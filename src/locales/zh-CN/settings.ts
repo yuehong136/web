@@ -79,10 +79,11 @@ export default {
         searchPage: '搜索本页模型',
         selectPage: '选择本页结果',
         clearSelection: '清空选择',
+        removeSelection: '从选择中移除 {{name}}',
 
         title: '添加 {{provider}} 连接',
         description:
-          '发现模型后，最多选择 100 个候选，测试并保存此连接。保存成功后，发现的模型才可使用。',
+          '自动选中新发现的模型，最多 100 个。测试前请核对已选模型。',
         find: '发现模型',
         loading: '正在发现模型…',
         failed: '无法发现模型，请检查连接信息后重试。',

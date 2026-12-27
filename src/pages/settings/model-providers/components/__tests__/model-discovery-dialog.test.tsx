@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { apiClient, APIError } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
-import i18n from '@/locales/i18n'
+import i18n, { changeLanguage } from '@/locales/i18n'
 
 const mocks = vi.hoisted(() => ({
   discover: vi.fn(),
@@ -103,7 +103,7 @@ beforeEach(async () => {
   native = stubNativeDialog()
   useAuthStore.setState({ user: { id: 'discovery-owner' } as never })
   apiClient.setAuthToken('discovery-owner')
-  await i18n.changeLanguage('en-US')
+  await changeLanguage('en-US')
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -151,8 +151,8 @@ it('keeps discovery separate from registration and verifies the selected typed c
   expect(document.body.textContent).toContain('Vision')
   expect(document.body.textContent).toContain('Tool calling')
   expect(document.body.textContent).toContain('Reasoning')
-  await choose('First model')
-  await choose('Second model')
+  expect(document.body.textContent).toContain('2 models selected')
+  expect(mocks.verify).not.toHaveBeenCalled()
   const results = rows.map(({ model_name }) => ({
     verified: true,
     model_name,
@@ -226,7 +226,7 @@ it('invalidates verification after a selection change and discards candidates af
   await render()
   await change('discovery-instance-name', 'name')
   await click(button('Find models'))
-  await choose('First model')
+  await choose('Second model')
   await click(button('Test connection'))
   expect(button('Save').disabled).toBe(false)
   await choose('Second model')
@@ -254,11 +254,11 @@ it('retains selection across explicit pages and clears private form state on own
   await change('discovery-key', 'synthetic-owner-private-key')
   await click(button('Find models'))
   expect(document.body.textContent).toContain('1 / 20')
-  expect(document.body.textContent).toContain('0 models selected')
-  await choose('First model')
+  expect(document.body.textContent).toContain('1 model selected')
+  expect(mocks.verify).not.toHaveBeenCalled()
   await click(button('Next'))
   expect(document.body.textContent).toContain('2 / 20')
-  await choose('Second model')
+  expect(mocks.verify).not.toHaveBeenCalled()
   expect(document.body.textContent).toContain('2 models selected')
   await act(async () =>
     useAuthStore.setState({ user: { id: 'new-owner' } as never }),
@@ -326,6 +326,8 @@ it('searches only the current page and clears the explicit cross-page selection'
   await render()
   await change('discovery-instance-name', 'Selected connection')
   await click(button('Find models'))
+  expect(document.body.textContent).toContain('12 models selected')
+  await click(button('Clear selection'))
   const search = document.querySelector<HTMLInputElement>('input[type=search]')!
   expect(search.getAttribute('aria-label')).toBe('Search models on this page')
   await act(async () => {
@@ -339,10 +341,14 @@ it('searches only the current page and clears the explicit cross-page selection'
   await click(button('Select page results'))
   expect(document.body.textContent).toContain('1 model selected')
   await click(button('Next'))
-  // Changing pages preserves selected descriptors; current-page search never
-  // silently queries the provider or selects unseen rows.
+  // Search is local. Only opening the next page preselects new results.
+  expect(
+    document
+      .querySelector('[aria-label="Second model"]')
+      ?.getAttribute('aria-checked'),
+  ).toBe('true')
   expect(mocks.discover).toHaveBeenCalledTimes(2)
-  expect(document.body.textContent).toContain('1 model selected')
+  expect(document.body.textContent).toContain('2 models selected')
   await click(button('Clear selection'))
   expect(document.body.textContent).not.toContain('1 model selected')
   expect(button('Test connection').disabled).toBe(true)
@@ -354,6 +360,7 @@ it('searches only the current page and clears the explicit cross-page selection'
 it('keeps the picker open when its background is clicked and toggles a row once', async () => {
   await render()
   await click(button('Find models'))
+  await click(button('Clear selection'))
   const text = [...document.querySelectorAll('span')].find(
     (element) => element.textContent === 'First model',
   )!
@@ -439,7 +446,7 @@ it('keeps the 100-model bound across pages and restores selection after an expli
   })
   await render()
   await click(button('Find models'))
-  await click(button('Select page results'))
+  expect(button('Select page results').disabled).toBe(true)
   expect(document.body.textContent).toContain('100 models selected')
   await click(button('Next'))
   expect(button('Select page results').disabled).toBe(true)
@@ -475,7 +482,7 @@ it('discovers VolcEngine without an endpoint and verifies and saves the exact se
     expect.any(AbortSignal),
   )
   expect(mocks.create).not.toHaveBeenCalled()
-  await choose('First model')
+  await choose('Second model')
   await click(button('Test connection'))
   const candidate = mocks.verify.mock.calls[0][1]
   expect(candidate).toEqual({
@@ -504,7 +511,7 @@ it('mixes multiple manual drafts with discovered models, deduplicates names and 
   await render()
   await change('discovery-instance-name', 'Mixed connection')
   await click(button('Find models'))
-  await choose('First model')
+  await choose('Second model')
   await click(button('Add custom model'))
   await changeCustomModelName(' stable-a ')
   await click(button('Add to selection'))
@@ -575,7 +582,7 @@ it('keeps manual drafts through discovery failure and deduplicates a later remot
   expect(document.body.textContent).toContain('1 model selected')
   await click(button('Retry'))
   expect(document.querySelector('[aria-label="First model"]')).toBeNull()
-  await click(button('Select page results'))
+  expect(document.body.textContent).toContain('2 models selected')
   await click(button('Test connection'))
   expect(mocks.verify.mock.calls[0][1].custom_models).toEqual([
     {
@@ -594,7 +601,19 @@ it('keeps manual drafts through discovery failure and deduplicates a later remot
 })
 
 it('opens as a side panel and looks for models at once for a key it was opened with', async () => {
-  await render(undefined, 'catalog-pasted-key')
+  await act(async () =>
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog
+            provider="Ollama"
+            initialKey="catalog-pasted-key"
+            close={close}
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    ),
+  )
   expect(document.querySelector('dialog')?.dataset.placement).toBe('side')
   expect(mocks.discover).toHaveBeenCalledExactlyOnceWith(
     'Ollama',
@@ -645,7 +664,7 @@ it.each(['', 'synthetic-credential'])(
     await change('discovery-instance-name', 'Local')
     if (key) await change('discovery-key', key)
     await click(button('Find models'))
-    await choose('First model')
+    await choose('Second model')
     await click(button('Test connection'))
     await click(button('Save'))
     for (const action of [mocks.discover, mocks.verify, mocks.create]) {
@@ -674,7 +693,7 @@ it('waits for both New API credentials and invalidates verification after editin
   await change('discovery-url', 'https://gateway.invalid/proxy/v1')
   await change('discovery-instance-name', 'Test gateway')
   await click(button('Find models'))
-  await choose('First model')
+  await choose('Second model')
   await click(button('Test connection'))
   expect(button('Save').disabled).toBe(false)
   await click(
@@ -778,7 +797,9 @@ it.each([
     await click(button('Find models'))
     expect(mocks.create).not.toHaveBeenCalled()
     await click(button('Find models'))
-    await choose(deployment)
+    expect(
+      document.querySelector('[role=checkbox]')?.getAttribute('aria-checked'),
+    ).toBe('true')
     await change('discovery-instance-name', 'audio')
     await click(button('Test connection'))
     const candidate = {
@@ -816,8 +837,8 @@ it('keeps only checked names and safe reasons through failure, mixed success, an
   expect(name.classList.contains('bg-sunken')).toBe(true)
   await change(name.id, 'staged')
   await click(button('Find models'))
-  await choose('First model')
-  await choose('Second model')
+  expect(document.body.textContent).toContain('2 models selected')
+  expect(mocks.verify).not.toHaveBeenCalled()
   const failed = {
     verified: false,
     attempted: true,
@@ -851,4 +872,68 @@ it('keeps only checked names and safe reasons through failure, mixed success, an
   expect(document.body.textContent).not.toContain('Last test passed')
   expect(document.body.textContent).not.toContain('Some models passed')
   expect(button('Save').disabled).toBe(true)
+})
+
+it('merges only new names across refresh, retry and staged drafts, keeping deliberate exclusions', async () => {
+  const stage = vi.fn()
+  const open = (
+    staged?: Parameters<typeof ModelDiscoveryDialog>[0]['staged'],
+  ) =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog
+            provider="Ollama"
+            close={close}
+            stageOnly
+            staged={staged}
+            onStage={stage}
+          />
+        </QueryClientProvider>,
+      ),
+    )
+  await open()
+  await click(button('Find models'))
+  await choose('First model')
+  mocks.discover.mockRejectedValueOnce(new Error('private supplier details'))
+  await click(button('Find models'))
+  expect(document.body.textContent).toContain('1 model selected')
+  expect(document.body.textContent).not.toContain('private supplier details')
+  const extra = model('new', 'New deployment')
+  mocks.discover.mockResolvedValue({
+    items: [...rows, extra],
+    total: 3,
+    page: 1,
+    page_size: 100,
+  })
+  await click(button('Retry'))
+  expect(document.body.textContent).toContain('2 models selected')
+  const checked = (name: string) =>
+    document
+      .querySelector(`[aria-label="${name}"]`)
+      ?.getAttribute('aria-checked')
+  expect(checked('First model')).toBe('false')
+  expect(checked('Second model')).toBe('true')
+  expect(checked('New deployment')).toBe('true')
+  await choose('Second model')
+  expect(mocks.verify).not.toHaveBeenCalled()
+  await click(button('Test connection'))
+  expect(mocks.verify.mock.calls[0][1].custom_models).toEqual([
+    expect.objectContaining({ model_name: 'new' }),
+  ])
+  await click(button(i18n.t('settings.models.batch.stage')))
+  expect(stage).toHaveBeenCalledOnce()
+  const [input, discovery] = stage.mock.calls[0]
+  await open({ kind: 'create', id: 'staged', input, discovery })
+  await click(button('Find models'))
+  expect(checked('First model')).toBe('false')
+  expect(checked('Second model')).toBe('false')
+  expect(checked('New deployment')).toBe('true')
+  await click(button('Clear selection'))
+  await click(button('Find models'))
+  expect(document.body.textContent).toContain('0 models selected')
+  await change('discovery-url', 'http://127.0.0.1:11435')
+  await click(button('Find models'))
+  expect(document.body.textContent).toContain('3 models selected')
+  expect(mocks.create).not.toHaveBeenCalled()
 })
