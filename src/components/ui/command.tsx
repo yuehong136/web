@@ -86,12 +86,14 @@ export function Command<Item extends CommandEntry>({
     if (!onReachEnd || !list || !count) return
     // A remote page can shrink to a single row after local filtering. There
     // is no scroll event to ask for another page until the list overflows.
-    const fill = () => {
-      if (list.clientHeight > 0 && list.scrollHeight <= list.clientHeight)
+    const observer = new ResizeObserver(() => {
+      if (list.clientHeight > 0 && list.scrollHeight <= list.clientHeight) {
+        // Initial observation also reports the current size. Ask only once
+        // per page, even if a fast failure arrives before React re-renders.
+        observer.disconnect()
         onReachEnd()
-    }
-    fill()
-    const observer = new ResizeObserver(fill)
+      }
+    })
     observer.observe(list)
     return () => observer.disconnect()
   }, [count, onReachEnd])

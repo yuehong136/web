@@ -316,6 +316,17 @@ it('offers tag sets by the server filter and lets their models differ', async ()
 })
 
 it('fills a short menu, retries a failed page on demand, and keeps the later choice', async () => {
+  const previousObserver = ResizeObserver
+  globalThis.ResizeObserver = class extends previousObserver {
+    private readonly report: ResizeObserverCallback
+    constructor(report: ResizeObserverCallback) {
+      super(report)
+      this.report = report
+    }
+    override observe(target: Element) {
+      if (target.matches('[role=listbox]')) this.report([], this)
+    }
+  }
   const height = vi
     .spyOn(Element.prototype, 'clientHeight', 'get')
     .mockImplementation(function (this: Element) {
@@ -342,7 +353,7 @@ it('fills a short menu, retries a failed page on demand, and keeps the later cho
         ...kb('tag-' + page + '-' + i),
         parser_id: 'tag',
       }))
-      if (page === 1) rows[0] = kb('first')
+      if (page === 1 || page === 2) rows[0] = kb('first')
       if (page === 3)
         return {
           kbs: [kb('first'), kb('later'), kb('wrong', 'embedding@B')],
@@ -380,6 +391,7 @@ it('fills a short menu, retries a failed page on demand, and keeps the later cho
     expect(container.textContent).toContain('later')
     expect(knowledgeAPI.knowledgeBase.get).not.toHaveBeenCalled()
   } finally {
+    globalThis.ResizeObserver = previousObserver
     height.mockRestore()
     scroll.mockRestore()
   }
