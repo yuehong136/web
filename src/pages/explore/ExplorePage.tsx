@@ -3,16 +3,15 @@ import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
 import { useExploreAskAgain } from '@/pages/explore/hooks/use-explore-ask-again'
 import { useExploreQueue } from '@/pages/explore/hooks/use-explore-queue'
+import { useCallback, useMemo, useRef, useState, type FC } from 'react'
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FC,
-} from 'react'
+  CompareModelsButton,
+  ExploreModelComparison,
+} from '@/pages/explore/components/explore-model-comparison'
 import { RotateCw } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import type { RetrievalDepth } from '@/api/conversation'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -91,7 +90,7 @@ function ExploreWorkspace({
     error: dialogAppsError,
   } = apps
 
-  // 状态管理
+  const [comparing, setComparing] = useState(false)
   const [activeTab, setActiveTab] = useState<ExploreTab>('workspace')
   const [mode, setMode] = useState<'chat' | 'market'>('chat')
   const conversation = useExploreConversation()
@@ -122,22 +121,13 @@ function ExploreWorkspace({
 
   // 附件面板；拖入文件时自动打开，松手即上传
   const [headerOpen, setHeaderOpen] = useState(false)
-  const openAttachments = useCallback(() => setHeaderOpen(true), [])
-  const addFileRef = useRef<(file: File) => void>(() => {})
-  const dropFiles = useCallback((files: FileList) => {
-    for (const file of Array.from(files)) addFileRef.current(file)
-  }, [])
-  const { containerRef: dropContainerRef, isDragging } = useExploreDrop(
-    openAttachments,
-    dropFiles,
-  )
-
-  // 深度研究与联网搜索（联网需要应用配置 Tavily Key）
-  const [enableReasoning, setEnableReasoning] = useState(false)
+  const [depth, chooseDepth] = useState<RetrievalDepth>()
   const [enableInternet, setEnableInternet] = useState(false)
 
-  // 获取选中应用的详情和设置
   const appSettings = useExploreSettings(selectedApp)
+  const currentApp = dialogApps.find((app) => app.id === selectedApp)
+  const canSearch = hasKnowledgeSearch(currentApp, appSettings.saved)
+  const retrievalDepth = canSearch ? depth : undefined
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -163,9 +153,10 @@ function ExploreWorkspace({
     },
     [t, uploadFile],
   )
-  useEffect(() => {
-    addFileRef.current = addFile
-  }, [addFile])
+  const { containerRef: dropContainerRef, isDragging } = useExploreDrop(
+    () => setHeaderOpen(true),
+    (files) => Array.from(files).forEach(addFile),
+  )
 
   // Files and the quote belong to the conversation they were added in.
   const clearAdditions = useCallback(() => {
@@ -176,7 +167,6 @@ function ExploreWorkspace({
   const { knowledgeBases, loadKnowledgeBases } = useKnowledgeBases()
   const rerankModels = useRerankModels(myLLMs)
 
-  // 获取选中应用的对话列表
   const {
     conversations: dialogConversations,
     isLoading: dialogConversationsLoading,
@@ -220,7 +210,7 @@ function ExploreWorkspace({
     appModelReference: appSettings.saved.llmId,
     selectedModel,
     settings: appSettings.saved,
-    enableReasoning,
+    retrievalDepth,
     enableInternet: enableInternet && internetAvailable,
     uploadedAttachments,
     clearUploadFiles: clearAdditions,
@@ -254,6 +244,7 @@ function ExploreWorkspace({
     blocked: editing,
   })
   const editQueued = (id: string) => {
+    chooseDepth(queue.items.find((item) => item.id === id)?.retrievalDepth)
     queue.editInDraft(id)
     // After the draft has been drawn, at its end.
     requestAnimationFrame(() => {
@@ -276,15 +267,15 @@ function ExploreWorkspace({
         ? withQuote(quote, message.trim() || t('explore.attachmentOnlyPrompt'))
         : message,
     )
-    if (sending === false || !origin) return
+    if (sending === false) return
+    chooseDepth(undefined)
+    if (!origin) return
     setDockFrom(origin)
     // Read once, by the composer this message docks; not by a later one.
     void sending.finally(() =>
       setDockFrom((current) => (current === origin ? null : current)),
     )
   }
-
-  const currentApp = dialogApps.find((app) => app.id === selectedApp)
 
   const handleCopyContent = useCallback(
     (content: string) =>
@@ -300,12 +291,14 @@ function ExploreWorkspace({
     resetConversation()
     clearAdditions()
     setMode('market')
+    chooseDepth(undefined)
     setSelectedApp('')
   }, [clearAdditions, resetConversation, setSelectedApp])
 
   const handleAppSelect = useCallback(
     (appId: string) => {
       setMode('chat')
+      chooseDepth(undefined)
       setSelectedApp(appId)
       setActiveTab('workspace')
       resetConversation()
@@ -315,6 +308,7 @@ function ExploreWorkspace({
   )
 
   const handleTopicsClick = useCallback(() => {
+    chooseDepth(undefined)
     setActiveTab('topics')
     setMode('chat')
     resetConversation()
@@ -323,6 +317,7 @@ function ExploreWorkspace({
 
   const handleConversationSelect = useCallback(
     (key?: string) => {
+      chooseDepth(undefined)
       clearAdditions()
       if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
       else resetConversation()
@@ -339,6 +334,24 @@ function ExploreWorkspace({
 
   const appName = currentApp?.name || t('explore.assistantFallback')
   const conversationTitle = activeTab === 'topics' ? changes.title : undefined
+  if (comparing) {
+    return (
+      <ExploreModelComparison
+        key={selectedApp}
+        appId={selectedApp}
+        appName={appName}
+        providers={myLLMs ?? {}}
+        settings={appSettings.saved}
+        initialModel={appSettings.saved.llmId || selectedModel || undefined}
+        canSearch={canSearch}
+        internetAvailable={internetAvailable}
+        onClose={() => {
+          setComparing(false)
+          requestAnimationFrame(focusComposer)
+        }}
+      />
+    )
+  }
   // On the topics tab a chosen conversation has to load first.
   const showComposer =
     activeTab !== 'topics' ||
@@ -354,7 +367,10 @@ function ExploreWorkspace({
       onQuoteRemove={() => setQuote('')}
       onSubmit={handleSubmit}
       onStop={abortChat}
-      onQueue={queue.addDraft}
+      onQueue={(message) => {
+        queue.addDraft(message, retrievalDepth)
+        chooseDepth(undefined)
+      }}
       isStreaming={isStreaming}
       disabled={isLoadingConversation || editing}
       uploads={{
@@ -369,8 +385,8 @@ function ExploreWorkspace({
       attachmentsOpen={headerOpen}
       onAttachmentsOpenChange={setHeaderOpen}
       dragging={isDragging}
-      reasoning={enableReasoning}
-      onReasoningChange={setEnableReasoning}
+      retrievalDepth={retrievalDepth}
+      onRetrievalDepthChange={canSearch ? chooseDepth : undefined}
       internet={enableInternet}
       onInternetChange={setEnableInternet}
       internetAvailable={internetAvailable}
@@ -437,12 +453,20 @@ function ExploreWorkspace({
               }
               actions={
                 mode === 'chat' && (
-                  <ExploreSettingsButton
-                    ref={settingsButton}
-                    open={settingsPanelOpen}
-                    onToggle={() => setSettingsPanelOpen(!settingsPanelOpen)}
-                    unsaved={appSettings.unsaved}
-                  />
+                  <>
+                    <CompareModelsButton
+                      onClick={() => setComparing(true)}
+                      disabled={
+                        !canSend || modelRequest.loading || appSettings.loading
+                      }
+                    />
+                    <ExploreSettingsButton
+                      ref={settingsButton}
+                      open={settingsPanelOpen}
+                      onToggle={() => setSettingsPanelOpen(!settingsPanelOpen)}
+                      unsaved={appSettings.unsaved}
+                    />
+                  </>
                 )
               }
             />

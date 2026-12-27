@@ -39,7 +39,8 @@ export default {
       refresh: 'Refresh',
       retry: 'Retry',
       emptyDescription: 'No description',
-      documentsCount: '{{count}} documents',
+      documentsCount_one: '{{count}} document',
+      documentsCount_other: '{{count}} documents',
       chunksCount: '{{count}} chunks',
       tokensCount: '{{count}} tokens',
       unsaved: {
@@ -420,6 +421,16 @@ export default {
           'Select an existing data pipeline to process documents. Data pipelines can customize the parsing flow.',
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
+        pipelineParameters: 'Pipeline parameters',
+        pipelineParametersHint:
+          'These settings apply to new documents in this knowledge base. They do not change the shared pipeline.',
+        pipelineFilenameWeight: 'Filename embedding weight',
+        pipelineRemoveToc: 'Remove table of contents',
+        pipelineRemoveHeaders: 'Remove headers and footers',
+        pipelineParametersError:
+          'Unable to load the selected pipeline. Retry to edit its settings.',
+        pipelineParametersEmpty:
+          'This pipeline has no adjustable parsing parameters.',
         createFromScratch: 'Create from scratch',
         layoutParser: 'PDF parser',
         layoutParserTooltip:
@@ -534,6 +545,22 @@ export default {
           'The saved parser is unavailable or its availability cannot be verified. Its value is kept until you choose a replacement.',
         savedUnverified:
           'The saved parser could not be checked. Its value is kept until you choose a replacement.',
+      },
+      methods: {
+        naive: 'General',
+        qa: 'Q&A',
+        resume: 'Resume',
+        manual: 'Manual',
+        table: 'Table',
+        paper: 'Paper',
+        book: 'Book',
+        laws: 'Laws',
+        presentation: 'Presentation',
+        picture: 'Picture',
+        one: 'One',
+        audio: 'Audio',
+        email: 'Email',
+        tag: 'Tag',
       },
       parserDescription: {
         fallbackTitle: 'Select a parser type',
@@ -859,7 +886,8 @@ export default {
       confirm: 'Confirm',
       deleteTitle: 'Confirm deletion',
       deleteDescription: 'Delete this document? This action cannot be undone.',
-      bulkDeleteConfirm: 'Delete {{count}} selected documents?',
+      bulkDeleteConfirm_one: 'Delete {{count}} selected document?',
+      bulkDeleteConfirm_other: 'Delete {{count}} selected documents?',
       time: {
         justNow: 'Just now',
         todayAt: 'Today {{time}}',
@@ -894,7 +922,8 @@ export default {
         renameSuccess: 'Document renamed.',
         renameError: 'Failed to rename. Try again.',
         downloadError: 'Download failed. Try again.',
-        deleteSuccess: 'Deleted {{count}} documents.',
+        deleteSuccess_one: 'Deleted {{count}} document.',
+        deleteSuccess_other: 'Deleted {{count}} documents.',
         deleteError: 'Delete failed. Try again.',
       },
       upload: {
@@ -1097,6 +1126,9 @@ export default {
         builtin: 'Built-in',
         selectPipeline: 'Select pipeline',
         parserPlaceholder: 'Select a parser',
+        methodsFailed: 'Could not load chunk methods.',
+        methodUnavailable:
+          'Method {{method}} is unavailable for this selection.',
         parserEmpty: 'No matching parsers',
         pipelinePlaceholder: 'Select a pipeline',
         pipelineEmpty: 'No matching pipelines',
@@ -1575,6 +1607,7 @@ export default {
         retry: 'Retry',
         empty: 'No matching chunks',
         itemLabel: 'Chunk #{{no}}',
+        added: 'Added chunk',
         selectChunk: 'Select chunk #{{no}}',
         pageSuffix: '· p.{{page}}',
         copyId: 'Copy chunk ID',

@@ -1,5 +1,8 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
+import { wikiLink } from './wiki-link'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { APIError } from '@/api/client'
@@ -7,7 +10,6 @@ import {
   compilationAPI,
   type ArtifactItem,
   type ArtifactTopic,
-  type SkillNode,
   type CompilationKind,
 } from '@/api/knowledge-compilation'
 import {
@@ -22,10 +24,78 @@ import { Representation } from './representation'
 import { Feedback, Pager } from './common'
 
 import { Markdown } from './markdown'
-import { CreateMethod } from './method-author'
+import { SkillsView } from './skills-view'
 import { History } from './history'
 import { DownloadMarkdown, Sources } from './article-tools'
+function DraftGuard() {
+  const { t } = useTranslation()
+  const leaving = useLeaveGuard(true, { holdQuery: true })
+  return (
+    <ConfirmDialog
+      open={leaving.held}
+      onOpenChange={(open) => {
+        if (!open) leaving.stay()
+      }}
+      title={t('knowledge.common.unsaved.title')}
+      cancelLabel={t('knowledge.common.unsaved.keep')}
+      confirmLabel={t('knowledge.common.unsaved.discard')}
+      variant="destructive"
+      onConfirm={leaving.leave}
+    />
+  )
+}
+
 export function Article({ id, page }: { id: string; page: ArtifactItem }) {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const source = JSON.stringify([id, page.page_type, page.slug])
+  const target =
+    params.get('wikiFrom') === source
+      ? wikiLink(params.get('wiki') ?? '', id)
+      : null
+  const current = target ?? page
+  const go = (next?: ArtifactItem) => {
+    const updated = new URLSearchParams(params)
+    if (next) {
+      if (next.slug === current.slug && next.page_type === current.page_type)
+        return
+      updated.set('wikiFrom', source)
+      updated.set('wiki', next.page_type + '/' + encodeURIComponent(next.slug))
+    } else {
+      updated.delete('wikiFrom')
+      updated.delete('wiki')
+    }
+    setParams(updated, { preventScrollReset: true })
+  }
+  return (
+    <>
+      {target && (
+        <Button type="button" size="sm" variant="ghost" onClick={() => go()}>
+          {t('common.back')} · {page.title || page.slug}
+        </Button>
+      )}
+      <ArticleBody
+        key={JSON.stringify([id, current.page_type, current.slug])}
+        id={id}
+        page={current}
+        onWiki={go}
+        linked={!!target}
+      />
+    </>
+  )
+}
+
+function ArticleBody({
+  id,
+  page,
+  onWiki,
+  linked,
+}: {
+  id: string
+  page: ArtifactItem
+  onWiki: (item: ArtifactItem) => void
+  linked: boolean
+}) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const key = compilationKeys.result(id, 'article', page.page_type, page.slug)
@@ -81,9 +151,20 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
   if (!data) return t('knowledge.compilation.empty')
   return (
     <article className="grid min-w-0 gap-space-sm py-space-sm">
+      {linked && (
+        <h4 className="font-medium break-words">{data.title || page.slug}</h4>
+      )}
+      {draft !== null &&
+        (draft !== data.content_md_rendered || comments.trim() !== '') && (
+          <DraftGuard />
+        )}
       {draft === null ? (
         <>
-          <Markdown text={data.content_md_rendered} />
+          <Markdown
+            text={data.content_md_rendered}
+            dataset={id}
+            onWiki={onWiki}
+          />
           <div className="flex flex-wrap items-center gap-space-xs">
             <Button
               type="button"
@@ -118,7 +199,11 @@ export function Article({ id, page }: { id: string; page: ArtifactItem }) {
             {t('knowledge.compilation.preview')}
           </Button>
           {preview ? (
-            <Markdown text={draft} />
+            <Markdown
+              text={draft}
+              dataset={id}
+              onWiki={save.isPending ? undefined : onWiki}
+            />
           ) : (
             <Textarea
               rows={10}
@@ -216,9 +301,12 @@ function Wiki({ id }: { id: string }) {
             open('')
             toggle(false)
           }}
-          options={(topics.data ?? []).map(({ topic, title }) => ({
+          options={(topics.data ?? []).map(({ topic, title, page_count }) => ({
             value: topic,
-            label: title || topic,
+            label:
+              page_count > 0
+                ? `${title || topic} (${page_count})`
+                : title || topic,
           }))}
         />
       )}
@@ -291,75 +379,33 @@ function Wiki({ id }: { id: string }) {
     </>
   )
 }
-const skillChecks = {
-  staleTime: 0,
-  gcTime: 0,
-  refetchOnWindowFocus: 'always',
-} as const
-function Skill({ id, node }: { id: string; node: SkillNode }) {
-  const { t } = useTranslation()
-  const [enabled, toggle] = useState(false)
-  const skill = useQuery({
-    queryKey: compilationKeys.result(id, 'skill', node.skill_kwd),
-    queryFn: () => compilationAPI.skill(id, node.skill_kwd),
-    ...skillChecks,
-    enabled,
-    retry: false,
-  })
-  return (
-    <details
-      className="min-w-0 break-words"
-      onToggle={(event) => toggle(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer font-medium">{node.skill_kwd}</summary>
-      {enabled && (
-        <div className="grid min-w-0 gap-space-sm border-l border-line pl-space-sm">
-          <Feedback error={skill.error} retry={() => void skill.refetch()} />
-          {skill.isPending && t('knowledge.common.loading')}
-          {skill.data && !skill.isError ? (
-            <>
-              <CreateMethod dataset={id} node={skill.data.id} />
-              <Markdown text={skill.data.md_with_weight} />
-              <DownloadMarkdown
-                title={node.skill_kwd}
-                content={skill.data.md_with_weight}
-              />
-              <Sources id={id} docs={skill.data.source_doc_ids} />
-            </>
-          ) : (
-            skill.isSuccess && t('knowledge.compilation.empty')
-          )}
-          {node.children_kwd?.map((child) => (
-            <Skill key={child.skill_kwd} id={id} node={child} />
-          ))}
-        </div>
-      )}
-    </details>
-  )
-}
-function Skills({ id }: { id: string }) {
-  const { t } = useTranslation()
-  const tree = useQuery({
-    queryKey: compilationKeys.result(id, 'skills'),
-    queryFn: () => compilationAPI.skills(id),
-    ...skillChecks,
-    retry: false,
-  })
-  if (tree.isError)
-    return <Feedback error={tree.error} retry={() => void tree.refetch()} />
-  if (tree.isPending) return t('knowledge.common.loading')
-  if (!tree.data?.skill_with_weight.length)
-    return <p className="text-fg-muted">{t('knowledge.compilation.empty')}</p>
-  return tree.data.skill_with_weight.map((node) => (
-    <Skill key={node.skill_kwd} id={id} node={node} />
-  ))
-}
 function Task({ id, kind }: { id: string; kind: CompilationKind }) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const { trace, submit } = useCompilationTask(id, kind)
   const [confirm, ask] = useState(false)
   const progress = trace.data?.progress
+  const completed =
+    progress !== undefined && progress >= 1 ? trace.data?.id : undefined
+  const previous = useRef(completed)
+  useEffect(() => {
+    // A fast build can complete before even the first page of cached results
+    // expires. The new trace alone does not invalidate those published pages.
+    if (kind === 'artifact' && completed && completed !== previous.current) {
+      for (const result of [
+        'articles',
+        'article',
+        'graph',
+        'search',
+        'versions',
+      ]) {
+        void client.invalidateQueries({
+          queryKey: compilationKeys.result(id, result),
+        })
+      }
+    }
+    previous.current = completed
+  }, [client, id, kind, completed])
   const active = typeof progress === 'number' && progress >= 0 && progress < 1
   const refresh = () =>
     void client.invalidateQueries({ queryKey: compilationKeys.dataset(id) })
@@ -389,7 +435,7 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         >
           {t('knowledge.common.refresh')}
         </Button>
-        {!active && trace.data?.id && (
+        {kind === 'artifact' && !active && trace.data?.id && (
           <Button
             variant="ghost"
             type="button"
@@ -433,10 +479,18 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         ) : null}
       </output>
       <div
-        key={trace.data?.id + ':' + (progress !== undefined && progress >= 1)}
+        key={
+          kind === 'skill'
+            ? id
+            : trace.data?.id + ':' + (progress !== undefined && progress >= 1)
+        }
         className="grid min-w-0 gap-space-sm"
       >
-        {kind === 'artifact' ? <Wiki key={id} id={id} /> : <Skills id={id} />}
+        {kind === 'artifact' ? (
+          <Wiki key={id} id={id} />
+        ) : (
+          <SkillsView id={id} busy={active || disabled} completed={completed} />
+        )}
       </div>
     </>
   )

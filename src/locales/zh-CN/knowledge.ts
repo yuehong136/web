@@ -37,7 +37,8 @@ export default {
       refresh: '刷新',
       retry: '重试',
       emptyDescription: '暂无描述',
-      documentsCount: '{{count}} 个文档',
+      documentsCount_one: '{{count}} 个文档',
+      documentsCount_other: '{{count}} 个文档',
       chunksCount: '{{count}} 个块',
       tokensCount: '{{count}} Token',
       unsaved: {
@@ -406,6 +407,14 @@ export default {
           '选择一个已创建的数据管道来处理文档。数据管道可以自定义解析流程。',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
+        pipelineParameters: '管线参数',
+        pipelineParametersHint:
+          '这些设置只影响当前知识库的新文档，不会更改共用管线。',
+        pipelineFilenameWeight: '文件名向量权重',
+        pipelineRemoveToc: '去除目录',
+        pipelineRemoveHeaders: '去除页眉和页脚',
+        pipelineParametersError: '无法加载所选管线，请重试后再调整参数。',
+        pipelineParametersEmpty: '这条管线没有可调的解析参数。',
         createFromScratch: '从头创建',
         layoutParser: 'PDF解析器',
         layoutParserTooltip:
@@ -514,6 +523,22 @@ export default {
         savedUnverified:
           '无法核对已保存的解析器。在选择替代解析器前，将保留原值。',
       },
+      methods: {
+        naive: '通用',
+        qa: '问答',
+        resume: '简历',
+        manual: '手册',
+        table: '表格',
+        paper: '论文',
+        book: '图书',
+        laws: '法规',
+        presentation: '演示文稿',
+        picture: '图片',
+        one: '整篇',
+        audio: '音频',
+        email: '邮件',
+        tag: '标签',
+      },
       parserDescription: {
         fallbackTitle: '选择解析器类型',
         fallbackDescription:
@@ -537,7 +562,7 @@ export default {
           },
           qa: {
             description:
-              '此块方法支持 excel 和 csv/txt 文件格式。\n\n如果文件是 excel 格式，则应由两个列组成没有标题：一个提出问题，另一个用于答案，答案列之前的问题列。多张纸是只要列正确结构，就可以接受。\n\n如果文件是 csv/txt 格式以 UTF-8 编码且用 TAB 作分开问题和答案的定界符。\n\n未能遵循上述规则的文本行将被忽略，并且每个问答对将被认为是一个独特的部分。',
+              '问答分块支持 Excel、CSV 和 TXT 文件。每组问答会生成一个独立的分块。\n\nExcel 文件应包含两列，不要添加表头。第一列填写问题，第二列填写答案。可以使用多个工作表，每个工作表都应采用相同的两列格式。\n\nCSV 和 TXT 文件请使用 UTF-8 编码，用制表符（TAB）分隔问题和答案。',
             supportedFormats: 'Excel、CSV、TXT',
           },
           resume: {
@@ -820,7 +845,8 @@ export default {
       confirm: '确定',
       deleteTitle: '确认删除',
       deleteDescription: '确定要删除这个文档吗？此操作不可逆。',
-      bulkDeleteConfirm: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_one: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_other: '确定要删除选中的 {{count}} 个文档吗？',
       time: {
         justNow: '刚刚',
         todayAt: '今天 {{time}}',
@@ -852,7 +878,8 @@ export default {
         renameSuccess: '文档已重命名',
         renameError: '重命名失败，请重试',
         downloadError: '下载失败，请重试',
-        deleteSuccess: '成功删除 {{count}} 个文档',
+        deleteSuccess_one: '成功删除 {{count}} 个文档',
+        deleteSuccess_other: '成功删除 {{count}} 个文档',
         deleteError: '删除失败，请重试',
       },
       upload: {
@@ -1042,6 +1069,8 @@ export default {
         builtin: '内置',
         selectPipeline: '选择数据管道',
         parserPlaceholder: '请选择解析器',
+        methodsFailed: '分块方法加载失败。',
+        methodUnavailable: '当前无法使用分块方法「{{method}}」。',
         parserEmpty: '暂无匹配的解析器',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '没有匹配的流水线',
@@ -1491,6 +1520,7 @@ export default {
         retry: '重试',
         empty: '暂无匹配的分段',
         itemLabel: '切片 #{{no}}',
+        added: '已添加切片',
         selectChunk: '选择切片 #{{no}}',
         pageSuffix: '· P{{page}}',
         copyId: '复制切片 ID',

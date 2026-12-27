@@ -16,6 +16,7 @@ import { dialogAPI } from '../dialog'
 const knowledgeBlock = zhCN.chat.knowledgePrompt.block
 
 interface ChatRequestBody {
+  llm_id?: string
   dataset_ids: string[]
   search_mode?: unknown
   llm_setting: unknown
@@ -365,4 +366,42 @@ test('unknown, disabled, unavailable, wrong provider and ambiguous models cannot
     ).model_type,
     'chat',
   )
+})
+
+test('explicit saves use one authorized registration for both the ID and modality while keeping legacy drafts intact', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const name = 'org/model@sha@q8_0'
+  const rows = ['primary', 'second'].map((instance, index) => ({
+    id: String(index + 1).repeat(32),
+    reference: String(index + 1).repeat(32),
+    instance_name: instance,
+    name,
+    type: index === 0 ? ('chat' as const) : ('image2text' as const),
+    used_token: 0,
+  }))
+  const providers = { Provider: { tags: '', llm: rows } }
+  for (const row of rows) {
+    const ref = name + '@Provider#' + row.instance_name
+    const studio = studioConfig({ llm_id: ref })
+    const explore = exploreSettings({ llmId: ref })
+    assert.equal(buildChatSaveRequest(studio, knowledgeBlock).llm_id, ref)
+    assert.equal(settingsToDialogUpdate(explore, knowledgeBlock).llm_id, ref)
+    await dialogAPI.createChat(
+      buildChatSaveRequest(studio, knowledgeBlock, providers),
+    )
+    await dialogAPI.updateChat(
+      'chat-1',
+      settingsToDialogUpdate(explore, knowledgeBlock, providers),
+    )
+    for (const call of calls.slice(-2)) {
+      assert.equal(call.body.llm_id, row.id)
+      assert.equal(
+        (call.body.llm_setting as { model_type: string }).model_type,
+        row.type,
+      )
+      assert.ok(!JSON.stringify(call.body).includes(ref))
+    }
+    assert.equal(studio.llm_id, ref)
+    assert.equal(explore.llmId, ref)
+  }
 })

@@ -189,7 +189,7 @@ export function KnowledgeConfig({
         <NumericField
           label={t('studio.editor.topN')}
           hint={t('studio.editor.topNHint')}
-          min={1}
+          min={0}
           max={30}
           step={1}
           value={config.top_n}

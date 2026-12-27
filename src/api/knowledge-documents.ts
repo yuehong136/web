@@ -12,7 +12,6 @@ import {
   createEmptyDatasetDocument,
   createWebDatasetDocument,
   deleteDatasetDocuments,
-  deleteDocumentsLegacy,
   getDatasetDocumentFilter,
   listDatasetDocuments,
   uploadDatasetDocument,
@@ -121,7 +120,7 @@ const normalizeChunkList = (response: CanonicalChunkList) => {
     doc: {
       ...doc,
       kb_id: doc.dataset_id,
-      parser_id: doc.chunk_method,
+      parser_id: doc.parser_id ?? doc.chunk_method,
       token_num: doc.token_count,
       chunk_num: doc.chunk_count,
     },
@@ -158,16 +157,8 @@ export const knowledgeDocumentAPI = {
   createWeb: createWebDatasetDocument,
   createEmpty: createEmptyDatasetDocument,
 
-  /**
-   * 删除文档。
-   *
-   * TODO(2026-08-01): datasetId 可选是兼容期设计。待调用方与后端全部升级后，
-   * 改为必填参数并删除 legacy 分支。
-   */
-  delete: (docIds: string[], datasetId?: string): Promise<void> =>
-    datasetId
-      ? deleteDatasetDocuments(datasetId, docIds)
-      : deleteDocumentsLegacy(docIds),
+  delete: (docIds: string[], datasetId: string): Promise<void> =>
+    deleteDatasetDocuments(datasetId, docIds),
   ingest: ingestDatasetDocuments,
   parse: parseDatasetDocuments,
   stop: stopDatasetDocuments,
@@ -204,7 +195,7 @@ export const knowledgeDocumentAPI = {
       )
       .then(normalizeChunkList) as Promise<LegacyChunkList>,
 
-  createChunk: (params: {
+  createChunk: async (params: {
     kb_id: string
     doc_id: string
     content_with_weight: string
@@ -215,21 +206,31 @@ export const knowledgeDocumentAPI = {
     available_int?: number
     /** 图片 Base64 编码（纯 Base64，不含 Data URL 前缀）。 */
     image_base64?: string
-  }): Promise<boolean> =>
-    apiClient
-      .post(
-        `/datasets/${params.kb_id}/documents/${params.doc_id}/chunks`,
-        {
-          content: params.content_with_weight,
-          important_keywords: params.important_kwd ?? [],
-          questions: params.question_kwd ?? [],
-          tag_feas: params.tag_feas,
-          tag_kwd: params.tag_kwd,
-          image_base64: params.image_base64,
-        },
-        sdkBase,
-      )
-      .then(() => true),
+  }): Promise<string> => {
+    const result = await apiClient.post<{
+      chunk?: { id?: unknown; dataset_id?: string; document_id?: string }
+    }>(
+      `/datasets/${params.kb_id}/documents/${params.doc_id}/chunks`,
+      {
+        content: params.content_with_weight,
+        important_keywords: params.important_kwd ?? [],
+        questions: params.question_kwd ?? [],
+        tag_feas: params.tag_feas,
+        tag_kwd: params.tag_kwd,
+        image_base64: params.image_base64,
+      },
+      sdkBase,
+    )
+    const chunk = result?.chunk
+    if (
+      typeof chunk?.id !== 'string' ||
+      !chunk.id.trim() ||
+      chunk.dataset_id !== params.kb_id ||
+      chunk.document_id !== params.doc_id
+    )
+      throw new APIError(200, 'CHUNK_UNCONFIRMED', 'Unconfirmed chunk creation')
+    return chunk.id
+  },
   setChunk: (params: {
     kb_id: string
     doc_id: string

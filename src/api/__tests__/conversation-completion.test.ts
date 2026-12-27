@@ -298,3 +298,158 @@ test('application sessions use the RESTful routes scoped to their app', async ()
     globalThis.fetch = originalFetch
   }
 })
+
+test('app requests preserve numeric retrieval depth including zero and omit the default', async () => {
+  const originalFetch = globalThis.fetch
+  const requests: Record<string, unknown>[] = []
+  globalThis.fetch = (async (input, init) => {
+    assert.equal(new URL(String(input)).pathname, '/api/v1/chat/completions')
+    requests.push(JSON.parse(String(init?.body)))
+    return new Response('data: {"data":true}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }) as typeof fetch
+  try {
+    for (const reasoning of [undefined, 0, 1, 2, 3, 4, true, false] as const) {
+      await conversationAPI.completion({
+        chat_id: 'app',
+        session_id: 'session',
+        messages: [{ role: 'user', content: 'Question', id: 'turn' }],
+        reasoning,
+        regenerate: reasoning === 0,
+      })
+      const body = requests.at(-1)!
+      if (reasoning === undefined) assert.ok(!Object.hasOwn(body, 'reasoning'))
+      else assert.equal(body.reasoning, reasoning)
+      assert.deepEqual(body.messages, [
+        { role: 'user', content: 'Question', id: 'turn' },
+      ])
+    }
+    assert.equal(requests[1].pass_all_history_messages, true)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('voice input uploads a single authenticated recording and validates the transcript', async () => {
+  const original = globalThis.fetch
+  const file = new File(['sample'], 'voice.webm', { type: 'audio/webm' })
+  const calls: RequestInit[] = []
+  let reply: unknown = {
+    code: 0,
+    message: 'success',
+    data: { text: '  Hello  ' },
+  }
+  apiClient.setAuthToken('recording-owner')
+  globalThis.fetch = async (input, init) => {
+    assert.equal(
+      new URL(String(input)).pathname,
+      '/api/v1/chat/audio/transcription',
+    )
+    assert.equal(init?.method, 'POST')
+    assert.ok(init?.body instanceof FormData)
+    assert.deepEqual([...init.body.keys()], ['file', 'stream'])
+    const uploaded = init.body.get('file')
+    assert.ok(uploaded instanceof File)
+    assert.equal(uploaded.name, 'voice.webm')
+    assert.equal(await uploaded.text(), 'sample')
+    assert.equal(init.body.get('stream'), 'false')
+    assert.equal(
+      new Headers(init.headers).get('Authorization'),
+      'Bearer recording-owner',
+    )
+    assert.equal(new Headers(init.headers).has('Content-Type'), false)
+    calls.push(init)
+    return Response.json(reply)
+  }
+  try {
+    assert.equal(await conversationAPI.transcribeAudio(file), 'Hello')
+    for (const invalid of [
+      { code: 0, data: { text: ' ' } },
+      { code: 0, data: { text: 42 } },
+      { code: 500, message: 'failed' },
+      { text: 'outside envelope' },
+    ]) {
+      reply = invalid
+      await assert.rejects(conversationAPI.transcribeAudio(file))
+    }
+    const aborted = new AbortController()
+    aborted.abort()
+    await assert.rejects(
+      conversationAPI.transcribeAudio(file, { signal: aborted.signal }),
+      { name: 'AbortError' },
+    )
+    await assert.rejects(
+      conversationAPI.transcribeAudio(new File([], 'silent.webm')),
+    )
+    await assert.rejects(
+      conversationAPI.transcribeAudio(
+        new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'large.webm'),
+      ),
+    )
+    assert.equal(calls.length, 5)
+  } finally {
+    globalThis.fetch = original
+    apiClient.setAuthToken(null)
+  }
+})
+
+test('comparison always uses the complete local branch without a session or dialog mutation', async () => {
+  const originalFetch = globalThis.fetch
+  const calls: Record<string, unknown>[] = []
+  apiClient.setAuthToken('unit-token')
+  globalThis.fetch = (async (url, init) => {
+    assert.equal(new URL(String(url)).pathname, '/api/v1/chat/completions')
+    assert.equal(
+      new Headers(init?.headers).get('Authorization'),
+      'Bearer unit-token',
+    )
+    calls.push(JSON.parse(String(init?.body)))
+    return new Response('data:{"code":0,"data":true}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }) as typeof fetch
+  try {
+    const messages = [
+      { role: 'user', content: 'Question', id: 'one' },
+      { role: 'assistant', content: 'My answer', id: 'one' },
+      { role: 'user', content: 'Follow up', id: 'two' },
+    ]
+    const branch = {
+      chat_id: 'app',
+      llm_id: 'chosen',
+      messages,
+      temperature: 0,
+      thinking: false,
+      reasoning: 0 as const,
+      internet: false,
+      quote: true,
+    }
+    const untrusted = {
+      ...branch,
+      session_id: 'original',
+      conversation_id: 'other',
+      store_history_messages: true,
+    }
+    const controller = new AbortController()
+    await conversationAPI.comparison(untrusted, controller)
+    assert.deepEqual(calls, [
+      {
+        ...branch,
+        pass_all_history_messages: true,
+        store_history_messages: false,
+        stream: true,
+        audio_output: 'none',
+        filter_condition: '',
+      },
+    ])
+    controller.abort()
+    await assert.rejects(conversationAPI.comparison(branch, controller), {
+      name: 'AbortError',
+    })
+    assert.equal(calls.length, 1)
+  } finally {
+    apiClient.setAuthToken(null)
+    globalThis.fetch = originalFetch
+  }
+})

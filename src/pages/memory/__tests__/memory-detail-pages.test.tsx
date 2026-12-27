@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
+import { useAuthStore } from '@/stores/auth'
 import type { Memory, MemoryMessage } from '@/types/memory'
 import { MemoryMessagesPage } from '../MemoryMessagesPage'
 import { MemorySettingsPage } from '../MemorySettingsPage'
@@ -59,7 +60,8 @@ const memory = {
   avatar: '',
   memory_type: ['raw', 'semantic'],
   storage_type: 'table',
-  permissions: 'me',
+  tenant_id: 'owner',
+  permissions: 'team',
   embd_id: 'bge-m3@BAAI',
   llm_id: 'gpt-4o@OpenAI',
   memory_size: 5242880,
@@ -94,6 +96,7 @@ const source = {
   extract: [extract, disabled],
 } as MemoryMessage
 
+const originalUser = useAuthStore.getState().user
 let root: Root
 let container: HTMLDivElement
 const listMessages = (list: MemoryMessage[]) =>
@@ -142,6 +145,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  useAuthStore.setState({ user: originalUser })
 })
 
 it('heads the workspace with the memory identity and extraction model', async () => {
@@ -243,48 +247,59 @@ it('offers start paths when the memory has no messages yet', async () => {
   expect(router.state.location.pathname).toBe('/memory/m1/settings')
 })
 
-it('shows locked models with their logos and saves without the memory type', async () => {
-  listMessages([])
-  mock.save.mockResolvedValue({ ...memory, name: 'Renamed memory' })
-  await render('/memory/m1/settings')
-  const head = container.querySelector('[data-slot="page-title-bar"]')!
-  expect(head.querySelector('h1')?.textContent).toBe('Settings & policies')
-  expect(
-    head.querySelector<HTMLAnchorElement>('a[href="/memory/m1"]')?.textContent,
-  ).toBe('Support memory')
-  expect(
-    head.querySelector('[data-slot="status-dot"]')?.getAttribute('data-tone'),
-  ).toBe('success')
-  const rows = [...container.querySelectorAll('[data-slot="memory-model-row"]')]
-  expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringContaining('bge-m3@BAAI'),
-    expect.stringContaining('gpt-4o@OpenAI'),
-  ])
-  expect(rows[1].querySelector('[data-slot="provider-logo"]')).toBeTruthy()
+it.each(['owner', 'member'])(
+  'allows %s settings edits but only the owner to change sharing',
+  async (actor) => {
+    useAuthStore.setState({ user: { id: actor, tenant_id: 'owner' } } as never)
+    listMessages([])
+    mock.save.mockResolvedValue({ ...memory, name: 'Renamed memory' })
+    await render('/memory/m1/settings')
+    const head = container.querySelector('[data-slot="page-title-bar"]')!
+    expect(head.querySelector('h1')?.textContent).toBe('Settings & policies')
+    expect(
+      head.querySelector<HTMLAnchorElement>('a[href="/memory/m1"]')
+        ?.textContent,
+    ).toBe('Support memory')
+    expect(
+      head.querySelector('[data-slot="status-dot"]')?.getAttribute('data-tone'),
+    ).toBe('success')
+    const rows = [
+      ...container.querySelectorAll('[data-slot="memory-model-row"]'),
+    ]
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('bge-m3@BAAI'),
+      expect.stringContaining('gpt-4o@OpenAI'),
+    ])
+    expect(rows[1].querySelector('[data-slot="provider-logo"]')).toBeTruthy()
 
-  const save = byText('Save', head)!
-  expect(save.disabled).toBe(true)
-  const name = container.querySelector<HTMLInputElement>('input[name="name"]')!
-  await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!.set!
-    setter.call(name, 'Renamed memory')
-    name.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  expect(
-    head.querySelector('[data-slot="status-dot"]')?.getAttribute('data-tone'),
-  ).toBe('warning')
-  await act(async () => save.click())
-  await vi.waitFor(() => expect(mock.save).toHaveBeenCalled())
-  const [{ id, data }] = mock.save.mock.calls[0]
-  expect(id).toBe('m1')
-  expect(data.name).toBe('Renamed memory')
-  expect(data.memory_type).toBeUndefined()
-  expect(data.embd_id).toBeUndefined()
-  expect(data.llm_id).toBeUndefined()
-})
+    const permission = byText('Team', container)!
+    expect(permission.disabled).toBe(actor !== 'owner')
+    const save = byText('Save', head)!
+    expect(save.disabled).toBe(true)
+    const name =
+      container.querySelector<HTMLInputElement>('input[name="name"]')!
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!
+      setter.call(name, 'Renamed memory')
+      name.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(
+      head.querySelector('[data-slot="status-dot"]')?.getAttribute('data-tone'),
+    ).toBe('warning')
+    await act(async () => save.click())
+    await vi.waitFor(() => expect(mock.save).toHaveBeenCalled())
+    const [{ id, data }] = mock.save.mock.calls[0]
+    expect(id).toBe('m1')
+    expect(data.name).toBe('Renamed memory')
+    expect(data.permissions).toBeUndefined()
+    expect(data.memory_type).toBeUndefined()
+    expect(data.embd_id).toBeUndefined()
+    expect(data.llm_id).toBeUndefined()
+  },
+)
 
 it.each([
   { message_list: [] },

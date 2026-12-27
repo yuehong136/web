@@ -15,6 +15,8 @@ import {
  * on the backend and no longer used here, except for the search mind map,
  * whose REST replacement does not accept `doc_ids` yet.
  */
+export const MAX_TRANSCRIPTION_BYTES = 20 * 1024 * 1024
+
 const restBase = { baseURL: `${API_BASE_URL}/api` }
 
 export type CompletionMessage = {
@@ -67,6 +69,9 @@ export interface ConversationSession {
   update_date?: string
 }
 
+/** Per-question search depth. Zero disables deeper retrieval, omission inherits the app. */
+export type RetrievalDepth = 0 | 1 | 2 | 3 | 4
+
 export interface CompletionRequest {
   chat_id: string
   session_id: string
@@ -82,9 +87,24 @@ export interface CompletionRequest {
   doc_ids?: string // 文档 ID 列表，逗号分隔
   filter_condition?: string
   metadata_condition?: MetadataCondition
-  reasoning?: boolean // 深度研究开关
+  reasoning?: RetrievalDepth | boolean
   internet?: boolean // 联网搜索开关，应用需配置 Tavily
   audio_output?: 'configured' | 'none'
+}
+
+/** The caller owns one temporary history. A stored session cannot be supplied. */
+export interface ComparisonRequest extends Pick<
+  CompletionRequest,
+  | 'chat_id'
+  | 'messages'
+  | 'reasoning'
+  | 'internet'
+  | 'quote'
+  | 'metadata_condition'
+> {
+  llm_id: string
+  temperature?: number
+  thinking?: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -135,6 +155,27 @@ const toBranchHistory = (messages: CompletionMessage[]) => {
       : message
   })
 }
+
+const completionStream = (
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+) =>
+  apiClient.post<Response>(
+    '/chat/completions',
+    {
+      quote: false,
+      filter_condition: '',
+      audio_output: 'none',
+      ...body,
+      stream: true,
+    },
+    {
+      ...restBase,
+      signal,
+      headers: { Accept: 'text/event-stream' },
+      readResponse: async (response) => response,
+    },
+  )
 
 export const conversationAPI = {
   /**
@@ -225,25 +266,70 @@ export const conversationAPI = {
     { messages, regenerate = false, ...data }: CompletionRequest,
     options?: { signal?: AbortSignal },
   ): Promise<Response> =>
-    apiClient.post<Response>(
-      '/chat/completions',
+    completionStream(
       {
-        quote: false,
-        filter_condition: '',
-        // These surfaces render text; read-aloud uses its own audio stream.
-        audio_output: 'none',
         ...data,
-        stream: true,
         messages: regenerate ? toBranchHistory(messages) : messages.slice(-1),
         ...(regenerate ? { pass_all_history_messages: true } : {}),
       },
+      options?.signal,
+    ),
+
+  comparison: (
+    request: ComparisonRequest,
+    { signal }: { signal: AbortSignal },
+  ) =>
+    completionStream(
+      {
+        chat_id: request.chat_id,
+        llm_id: request.llm_id,
+        messages: toBranchHistory(request.messages),
+        pass_all_history_messages: true,
+        store_history_messages: false,
+        temperature: request.temperature,
+        thinking: request.thinking,
+        quote: request.quote ?? false,
+        reasoning: request.reasoning,
+        internet: request.internet,
+        metadata_condition: request.metadata_condition,
+      },
+      signal,
+    ),
+
+  /** Recordings go directly to the authenticated speech model, never the attachment library. */
+  transcribeAudio: async (
+    file: File,
+    options?: { signal?: AbortSignal },
+  ): Promise<string> => {
+    if (!file.size || file.size > MAX_TRANSCRIPTION_BYTES) {
+      throw new APIError(400, 'INVALID_RECORDING', 'Invalid recording size')
+    }
+    const result = await apiClient.upload<unknown>(
+      '/chat/audio/transcription',
+      file,
+      { stream: 'false' },
       {
         ...restBase,
         signal: options?.signal,
-        headers: { Accept: 'text/event-stream' },
-        readResponse: async (response) => response,
+        responseContract: 'rest200',
+        timeout: 120_000,
       },
-    ),
+    )
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !('text' in result) ||
+      typeof result.text !== 'string' ||
+      !result.text.trim()
+    ) {
+      throw new APIError(
+        200,
+        'INVALID_TRANSCRIPT',
+        'Unexpected transcription response',
+      )
+    }
+    return result.text.trim()
+  },
 
   // 文本转语音 - 流式版本（用于实时播放）
   textToSpeechStream: (

@@ -287,6 +287,7 @@ function WidgetChatWindow({
         await downloadShareAttachment({
           file,
           agentId: access.agentId,
+          sessionId: runner.sessionId,
           betaToken: access.betaToken,
           t,
         })
@@ -298,7 +299,7 @@ function WidgetChatWindow({
         )
       }
     },
-    [access.agentId, access.betaToken, t],
+    [access.agentId, access.betaToken, runner.sessionId, t],
   )
 
   if (!access.agentId || !access.betaToken) {

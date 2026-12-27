@@ -1,4 +1,6 @@
 import { act } from 'react'
+import { conversationAPI } from '@/api/conversation'
+import { apiClient } from '@/api/client'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -17,7 +19,10 @@ const change = vi.fn()
 const render = (
   state: ComposerState = { kind: 'ready' },
   value = 'draft',
-  options: Pick<ChatComposerProps, 'disabled' | 'allowEmpty' | 'slots'> = {},
+  options: Pick<
+    ChatComposerProps,
+    'disabled' | 'allowEmpty' | 'slots' | 'transcriptionScope'
+  > = {},
 ) =>
   act(async () =>
     root.render(
@@ -55,6 +60,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 it('submits a normal Enter exactly once and leaves modified Enter to the editor', async () => {
@@ -188,4 +194,130 @@ it('allows attachment or task-only submission while preserving disabled and run 
   await key()
   expect(send).not.toHaveBeenCalled()
   expect(host.querySelector('textarea')!.disabled).toBe(false)
+})
+
+function microphone(type = 'audio/webm;codecs=opus') {
+  const stopTrack = vi.fn()
+  const stream = { getTracks: () => [{ stop: stopTrack }] }
+  const getUserMedia = vi.fn(async () => stream)
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+  class Recorder {
+    static isTypeSupported = (candidate: string) => candidate === type
+    state = 'inactive'
+    onstop?: () => void
+    ondataavailable?: (event: { data: Blob }) => void
+    start() {
+      this.state = 'recording'
+    }
+    stop() {
+      this.state = 'inactive'
+      this.ondataavailable?.({ data: new Blob(['voice'], { type }) })
+      this.onstop?.()
+    }
+  }
+  vi.stubGlobal('MediaRecorder', Recorder)
+  const transcribe = vi.spyOn(conversationAPI, 'transcribeAudio')
+  return { stopTrack, transcribe, getUserMedia, stream }
+}
+
+const startVoice = 'Start voice input'
+const endVoice = 'Stop and transcribe'
+const scope = { transcriptionScope: 'account/thread-1' }
+const voiceButton = (name: string) =>
+  host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+const clickVoice = (name: string) => act(async () => voiceButton(name).click())
+
+it.each([
+  ['audio/webm;codecs=opus', 'webm'],
+  ['audio/mp4', 'm4a'],
+  ['audio/ogg;codecs=opus', 'ogg'],
+])(
+  'adds %s speech to the current draft without sending',
+  async (type, extension) => {
+    const { stopTrack, transcribe, getUserMedia } = microphone(type)
+    transcribe.mockResolvedValue('transcript')
+    await render()
+    expect(voiceButton(startVoice)).toBeNull()
+    await render({ kind: 'ready' }, 'draft', scope)
+    await clickVoice(startVoice)
+    expect(getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true })
+    await key()
+    await render({ kind: 'ready' }, 'edited', scope)
+    await clickVoice(endVoice)
+    expect(stopTrack).toHaveBeenCalledOnce()
+    expect(transcribe).toHaveBeenCalledOnce()
+    const [file] = transcribe.mock.calls[0]
+    expect(file.name).toBe('voice.' + extension)
+    expect(file.type).toBe(type)
+    expect(file.size).toBe(5)
+    expect(change).toHaveBeenCalledExactlyOnceWith('edited transcript')
+    expect(send).not.toHaveBeenCalled()
+  },
+)
+
+it('cancels active recording on Escape and discards late permission grants', async () => {
+  const { getUserMedia, stream, stopTrack, transcribe } = microphone()
+  const granting = Promise.withResolvers<typeof stream>()
+  getUserMedia.mockReturnValueOnce(granting.promise)
+  await render({ kind: 'ready' }, 'draft', scope)
+  await clickVoice(startVoice)
+  await clickVoice('Cancel voice input')
+  await act(async () => granting.resolve(stream))
+  expect(stopTrack).toHaveBeenCalledOnce()
+  await clickVoice(startVoice)
+  await key({ key: 'Escape' })
+  expect(stopTrack).toHaveBeenCalledTimes(2)
+  expect(transcribe).not.toHaveBeenCalled()
+  expect(change).not.toHaveBeenCalled()
+})
+
+it('aborts pending transcription before switching conversations', async () => {
+  const { transcribe } = microphone()
+  const pending = Promise.withResolvers<string>()
+  transcribe.mockReturnValue(pending.promise)
+  await render({ kind: 'ready' }, 'draft', scope)
+  await clickVoice(startVoice)
+  await clickVoice(endVoice)
+  expect(host.textContent).toContain('Transcribing')
+  await key()
+  await render({ kind: 'ready' }, 'unrelated', {
+    transcriptionScope: 'account/thread-2',
+  })
+  expect(transcribe.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  await act(async () => pending.resolve('previous draft'))
+  expect(change).not.toHaveBeenCalled()
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('discards a microphone recording on account change before upload', async () => {
+  const { stopTrack, transcribe } = microphone()
+  const owner = vi.fn(() => true)
+  vi.spyOn(apiClient, 'captureOwner').mockReturnValue(owner)
+  await render({ kind: 'ready' }, 'draft', scope)
+  await clickVoice(startVoice)
+  owner.mockReturnValue(false)
+  await clickVoice(endVoice)
+  expect(transcribe).not.toHaveBeenCalled()
+  expect(stopTrack).toHaveBeenCalledOnce()
+})
+
+it('keeps text intact when microphone permission or transcription fails', async () => {
+  const { getUserMedia, transcribe, stopTrack } = microphone()
+  getUserMedia.mockRejectedValueOnce(new Error('sensitive microphone detail'))
+  transcribe.mockRejectedValueOnce(new Error('sensitive provider detail'))
+  await render({ kind: 'ready' }, 'draft', scope)
+  await clickVoice(startVoice)
+  expect(host.querySelector('[role=alert]')?.textContent).toContain(
+    'microphone',
+  )
+  await clickVoice(startVoice)
+  await clickVoice(endVoice)
+  expect(host.querySelector('[role=alert]')?.textContent).toContain(
+    'Could not transcribe',
+  )
+  expect(host.textContent).not.toContain('sensitive')
+  expect(stopTrack).toHaveBeenCalledOnce()
+  expect(change).not.toHaveBeenCalled()
+  await key()
+  expect(send).toHaveBeenCalledExactlyOnceWith('draft')
 })

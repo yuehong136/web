@@ -126,11 +126,11 @@ export function DocumentPageModals({
 
       {kbId && upload && pageModals.uploadModalOpen && (
         <DocumentUploadModal
-          key={kbId}
+          key={upload.scope}
           onClose={upload.closeUpload}
           initial={upload.selection}
           kbId={kbId}
-          isTableParser={currentKnowledgeBase?.parser_id === 'table'}
+          table={upload.table}
         />
       )}
 

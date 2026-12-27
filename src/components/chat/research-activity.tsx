@@ -6,6 +6,7 @@ import {
 } from 'react'
 import {
   CircleCheck,
+  Clock,
   FileText,
   ListTree,
   ScanSearch,
@@ -19,6 +20,11 @@ import './research-activity.css'
 
 const ICONS: Record<ResearchStep['kind'], ReactElement | null> = {
   search: <Search />,
+  sources: <Search />,
+  activity: <ScanSearch />,
+  plan: <ListTree />,
+  targets: <ScanSearch />,
+  limit: <Clock />,
   found: <FileText />,
   check: <ScanSearch />,
   questions: <ListTree />,
@@ -57,6 +63,19 @@ export function ResearchActivity({
     }).format(milliseconds < 1000 ? milliseconds : milliseconds / 1000)
   const describe = (step: ResearchStep): ReactNode => {
     switch (step.kind) {
+      case 'activity':
+        return t(`chat.research.activity.${step.operation}`)
+      case 'sources':
+        return t('chat.research.sources')
+      case 'plan':
+        return t('chat.research.plan')
+      case 'targets':
+        return t('chat.research.targets', {
+          count: step.count,
+          round: step.round,
+        })
+      case 'limit':
+        return t('chat.research.limit')
       case 'search':
         return t('chat.research.search', { query: step.query })
       case 'found':

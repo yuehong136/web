@@ -6,6 +6,8 @@ import {
   COMPOSER_PILL,
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
+import { Skeleton } from '@/components/ui/skeleton'
+import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { useHomeStore } from '@/stores/home'
@@ -44,6 +46,14 @@ const ChosenMethods = lazyPanel(async () => ({
 const SkillPanel = lazyPanel(async () => ({
   default: (await import('./SkillPanel')).SkillPanel,
 }))
+// Ordinary model conversations do not need the knowledge-search picker.
+const RetrievalDepthSelect = lazyPanel(
+  async () => ({
+    default: (await import('@/components/chat/retrieval-depth-select'))
+      .RetrievalDepthSelect,
+  }),
+  <Skeleton className="h-[var(--control-height-sm)] w-24 rounded-radius-full" />,
+)
 const McpRunOptions = lazyPanel(async () => ({
   default: (await import('./mcp-run-options')).McpRunOptions,
 }))
@@ -100,6 +110,8 @@ export function HomeComposer({
     selectedMCPServers,
     selectedAppIds,
     selectedApps,
+    retrievalDepth,
+    setRetrievalDepth,
     selectedModelId,
     selectedConversationId,
     selectApp,
@@ -180,6 +192,7 @@ export function HomeComposer({
   const chooseApp = (app: DialogApp, conversationId?: string | null) => {
     if (!locked) {
       cleanAt()
+      if (hasKnowledgeSearch(app)) void RetrievalDepthSelect.preload()
       // selectApp toggles the active app off. Its history changes only the thread.
       if (conversationId && selectedAppIds.includes(app.id)) {
         selectConversation(conversationId)
@@ -201,6 +214,16 @@ export function HomeComposer({
     <ChatInputBox
       inputRef={sender}
       inputValue={value}
+      transcriptionScope={
+        user?.id
+          ? JSON.stringify([
+              user.id,
+              user.tenant_id,
+              selectedAppIds,
+              selectedConversationId,
+            ])
+          : undefined
+      }
       quote={quote}
       onQuoteChange={onQuoteChange}
       onInputChange={change}
@@ -216,6 +239,13 @@ export function HomeComposer({
       }
       leadingAddons={
         <>
+          {hasKnowledgeSearch(selectedApps[0]) && (
+            <RetrievalDepthSelect
+              value={retrievalDepth}
+              onChange={setRetrievalDepth}
+              disabled={sendBlocked && !queues}
+            />
+          )}
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
           {methods && !selectedApps.length && (
             <MethodPill desk={methods} disabled={locked} />

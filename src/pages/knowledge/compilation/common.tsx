@@ -92,7 +92,7 @@ export function Links({ graph }: { graph: CompilationGraph }) {
               <strong>
                 {entityName(entity, t('knowledge.graph.unnamed'))}
               </strong>{' '}
-              {entity.type} {entity.description}
+              {entity.type} {entity.description ?? entity.discription}
             </li>
           ))}
         </ul>

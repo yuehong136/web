@@ -39,7 +39,7 @@ export interface ChatSettings {
   refineMultiturn: boolean
   /** 使用知识图谱 */
   useKnowledgeGraph: boolean
-  /** 深度思考/推理 */
+  /** 应用默认开启多轮知识库检索 */
   reasoning: boolean
 
   // === API Key ===

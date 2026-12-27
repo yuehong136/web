@@ -78,6 +78,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
   local: [
     'Ollama',
     'OpenAI-API-Compatible',
+    'FunASR',
     'VLLM',
     'LM-Studio',
     'Xinference',

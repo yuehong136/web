@@ -1,22 +1,23 @@
+import { verifiedModel } from './provider-verification'
 import * as z from 'zod/mini'
 import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
+import { createDefaultModelsAPI } from './llm-defaults'
 import {
   catalogModelSchema,
   providerPresetSchema,
   type CatalogModel,
   providerSchema,
-  responseModelTypeSchema,
   modelIdSchema,
   type TenantModel,
   instanceSchema,
+  draftInstanceSchema,
+  savedInstanceSchema,
   instanceCatalogSchema,
   modelImportResultSchema,
   type ModelImport,
   tenantModelSchema,
-  modelDefaultSchema,
   discoveredModelSchema,
-  type ModelType,
   type InstanceInput,
   type ConnectionCandidate,
   type InstanceUpdate,
@@ -95,18 +96,6 @@ function invalid(): never {
     'INVALID_MODEL_INVENTORY',
     'The model inventory is incomplete or invalid',
   )
-}
-
-function verifiedModel(response: unknown) {
-  const decoded = z
-    .object({
-      verified: z.literal(true),
-      model_name: z.string().check(z.minLength(1)),
-      model_type: responseModelTypeSchema,
-    })
-    .safeParse(response)
-  if (!decoded.success) invalid()
-  return decoded.data
 }
 
 function confirmedModel(
@@ -435,7 +424,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         candidate,
         { ...rest, signal },
       )
-      return verifiedModel(response)
+      return verifiedModel(response, candidate)
     },
     verifyInstance: async (
       provider: string,
@@ -458,33 +447,30 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       return result
     },
     createDraft: async (provider: string, name: string) => {
-      const draft = instanceSchema.safeParse(
+      const draft = draftInstanceSchema(provider, name).safeParse(
         await apiClient.post(
           `${providerPath(provider)}/instances`,
           { instance_name: name },
           rest,
         ),
       )
-      if (
-        !draft.success ||
-        !modelIdSchema.safeParse(draft.data.id).success ||
-        draft.data.instance_name !== name ||
-        draft.data.provider_name !== provider ||
-        draft.data.has_api_key ||
-        draft.data.status !== 'inactive'
-      )
-        invalid()
+      if (!draft.success) invalid()
       return draft.data
     },
-    createInstance: (
+    createInstance: async (
       provider: string,
       input: InstanceInput,
       signal?: AbortSignal,
-    ) =>
-      apiClient.post(`${providerPath(provider)}/instances`, input, {
-        ...rest,
-        signal,
-      }),
+    ) => {
+      const created = savedInstanceSchema(input.instance_name).safeParse(
+        await apiClient.post(`${providerPath(provider)}/instances`, input, {
+          ...rest,
+          signal,
+        }),
+      )
+      if (!created.success) invalid()
+      return created.data
+    },
     updateInstance: (
       provider: string,
       instance: string,
@@ -568,25 +554,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
         ...rest,
         data: { model_name: Array.isArray(name) ? name : [name] },
       }),
-    defaults: async (signal?: AbortSignal) => {
-      const response: unknown = await apiClient.get('/v1/models/default', {
-        ...rest,
-        signal,
-      })
-      const decoded = z
-        .object({ models: z.array(modelDefaultSchema) })
-        .safeParse(response)
-      if (!decoded.success) invalid()
-      const types = decoded.data.models.map((row) => row.model_type)
-      if (new Set(types).size !== types.length) invalid()
-      return decoded.data.models
-    },
-    setDefault: (type: ModelType, modelId: string) =>
-      apiClient.patch(
-        '/v1/models/default',
-        { model_type: type, model_id: modelId },
-        rest,
-      ),
+    ...createDefaultModelsAPI(rest),
   }
 }
 

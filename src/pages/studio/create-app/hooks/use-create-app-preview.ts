@@ -158,7 +158,11 @@ export function useCreateAppPreview(options: PreviewOptions) {
   )
 
   const handleSendPreviewMessage = useCallback(
-    async (content: string, historyOverride?: PreviewMessage[]) => {
+    async (
+      content: string,
+      historyOverride?: PreviewMessage[],
+      questionId?: string,
+    ) => {
       const { dialogId, savedConfig, canSend } = optionsRef.current
       if (
         !content.trim() ||
@@ -236,7 +240,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
         }
         if (owner.current !== run) return
         const question = {
-          id: `user-${uuidv4()}`,
+          id: questionId || `user-${uuidv4()}`,
           role: 'user' as const,
           content: content.trim(),
         }
@@ -347,6 +351,7 @@ export function useCreateAppPreview(options: PreviewOptions) {
       void handleSendPreviewMessage(
         messages[index].content,
         messages.slice(0, index),
+        messages[index].id,
       )
   }, [handleSendPreviewMessage, transcript])
 

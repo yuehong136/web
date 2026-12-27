@@ -1,8 +1,11 @@
+import { builtinSettings } from './pipeline-parameters'
+import { parserFormId } from '@/types/document-parser'
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { sameContent } from '@/lib/rebase-edits'
 import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
   knowledgeSettingsFormValuesSchema,
+  parserConfigSchema,
   getDefaultFormValues,
   type KnowledgeSettingsFormData,
   type KnowledgeSettingsFormInput,
@@ -36,13 +39,16 @@ export const buildKnowledgeSettingsFormValues = (
     permission: (currentKnowledgeBase.permission as 'me' | 'team') || 'me',
     avatar: currentKnowledgeBase.avatar || '',
     parseType: currentKnowledgeBase.pipeline_id ? 2 : 1,
-    parser_id: currentKnowledgeBase.parser_id || 'naive',
+    parser_id: parserFormId(currentKnowledgeBase.parser_id || 'naive'),
     pipeline_id: currentKnowledgeBase.pipeline_id || '',
     embd_id: normalizeEmbdId(currentKnowledgeBase.embd_id || ''),
     pagerank: currentKnowledgeBase.pagerank || 0,
     parser_config: {
       ...defaultValues.parser_config,
-      ...currentKnowledgeBase.parser_config,
+      ...builtinSettings(
+        config,
+        currentKnowledgeBase.pipeline_id ? parserConfigSchema.shape : undefined,
+      ),
       raptor: normalizeRaptorConfig(
         config?.raptor ?? defaultValues.parser_config?.raptor,
       ),
@@ -103,7 +109,11 @@ export function buildKnowledgeSettingsUpdate(
     parser_config:
       builtin && data.parser_config
         ? buildKnowledgeSettingsParserConfig(data.parser_config)
-        : null,
+        : !builtin &&
+            data.pipeline_edits &&
+            data.pipeline_edits.pipelineId === data.pipeline_id
+          ? data.pipeline_edits.patch
+          : null,
     pipeline_id: builtin ? '' : data.pipeline_id,
   }
 }

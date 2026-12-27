@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react'
+import { probeTimedOut } from '@/api/provider-verification'
+import { invalidInstanceName } from './connection-batch'
+import type { ConnectionBatch } from './use-connection-batch'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyRound, MapPin } from 'lucide-react'
 import { APIError } from '@/api/client'
@@ -27,6 +30,7 @@ import { ModelMutationError } from './model-mutation-error'
  * the provider's model table.
  */
 export function ConnectionRow({
+  batch,
   instance,
   gatewayDefault,
   modelCount,
@@ -35,6 +39,7 @@ export function ConnectionRow({
   editing,
   onEditingChange,
 }: {
+  batch?: ConnectionBatch
   gatewayDefault?: boolean
   instance: ModelInstance
   /** Models registered on this connection; undefined while they load. */
@@ -47,7 +52,23 @@ export function ConnectionRow({
 }) {
   const { t } = useTranslation()
   const nameInput = useRef<HTMLInputElement>(null)
-  const [draftName, setDraftName] = useState(instance.instance_name)
+  useEffect(() => {
+    if (!editing) return
+    // Wait until the creation dialog has restored focus to its trigger.
+    const frame = requestAnimationFrame(() => {
+      nameInput.current?.focus({ preventScroll: true })
+      nameInput.current?.scrollIntoView?.({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editing])
+  const queued = batch?.entries.find(
+    (entry) => entry.kind === 'update' && entry.id === instance.id,
+  )
+  const staged =
+    editing && queued?.kind === 'update' ? queued.changes : undefined
+  const [draftName, setDraftName] = useState(
+    staged?.instance_name ?? instance.instance_name,
+  )
   const [nameError, setNameError] = useState<
     'nameTaken' | 'invalidName' | null
   >(null)
@@ -55,11 +76,11 @@ export function ConnectionRow({
     useModelProviderMutation<
       Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
     >()
-  const [key, setKey] = useState('')
-  const [baseUrl, setBaseUrl] = useState(instance.base_url)
-  const [region, setRegion] = useState(instance.region)
-  const [activate, setActivate] = useState(false)
-  const [clear, setClear] = useState(false)
+  const [key, setKey] = useState(staged?.api_key ?? '')
+  const [baseUrl, setBaseUrl] = useState(staged?.base_url ?? instance.base_url)
+  const [region, setRegion] = useState(staged?.region ?? instance.region)
+  const [activate, setActivate] = useState(staged?.status === 'active')
+  const [clear, setClear] = useState(!!staged?.clear_api_key)
   const [failure, setFailure] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
   const mutation = useModelProviderMutation()
@@ -80,15 +101,63 @@ export function ConnectionRow({
       : instance.instance_name
   const toggleEditing = () => {
     check.reset()
-    setDraftName(instance.instance_name)
-    setNameError(null)
-    setKey('')
-    setClear(false)
-    setActivate(false)
-    setBaseUrl(instance.base_url)
-    setRegion(instance.region)
-    setFailure(null)
     onEditingChange(!editing)
+  }
+  const submit = (stage: boolean) => {
+    if (mutation.isPending) return
+    const nextName = draftName.trim()
+    if (invalidInstanceName(nextName)) {
+      setNameError('invalidName')
+      nameInput.current?.focus()
+      return
+    }
+    const nextRegion = google ? region.trim() : region
+    const changes = {
+      ...(!active && activate && { status: 'active' as const }),
+      ...(nextName !== instance.instance_name && {
+        instance_name: nextName,
+      }),
+      ...(!google && baseUrl !== instance.base_url && { base_url: baseUrl }),
+      ...(nextRegion !== instance.region && { region: nextRegion }),
+      ...(key.trim() && { api_key: google ? key.trim() : key }),
+      ...(!google && clear && { clear_api_key: true }),
+    }
+    if (stage && batch) {
+      batch.stageEdit(instance, changes)
+      onEditingChange(false)
+      return
+    }
+    if (!Object.keys(changes).length) {
+      toggleEditing()
+      return
+    }
+    setFailure(null)
+    setNameError(null)
+    check.reset()
+    mutation.mutate(
+      () =>
+        modelProvidersAPI.updateInstance(
+          instance.provider_name,
+          instance.id,
+          changes,
+        ),
+      {
+        onSuccess: () => {
+          setKey('')
+          onEditingChange(false)
+        },
+        onError: (error) => {
+          if (
+            'instance_name' in changes &&
+            error instanceof APIError &&
+            error.status === 409
+          ) {
+            setNameError('nameTaken')
+            nameInput.current?.focus()
+          } else setFailure(error)
+        },
+      },
+    )
   }
   return (
     <li
@@ -134,7 +203,13 @@ export function ConnectionRow({
               name: instance.instance_name,
             })}
             checked={active}
-            disabled={mutation.isPending || check.isPending || editing}
+            disabled={
+              mutation.isPending ||
+              check.isPending ||
+              editing ||
+              !!queued ||
+              batch?.saving
+            }
             onCheckedChange={(next) =>
               perform(() =>
                 modelProvidersAPI.updateInstance(
@@ -181,7 +256,7 @@ export function ConnectionRow({
           <Button
             size="sm"
             variant="ghost"
-            disabled={mutation.isPending || check.isPending}
+            disabled={mutation.isPending || check.isPending || batch?.saving}
             aria-expanded={editing}
             onClick={toggleEditing}
           >
@@ -190,7 +265,9 @@ export function ConnectionRow({
           <Button
             size="sm"
             variant="ghost"
-            disabled={mutation.isPending || check.isPending}
+            disabled={
+              mutation.isPending || check.isPending || !!queued || batch?.saving
+            }
             className="text-danger-fg"
             onClick={() => {
               setFailure(null)
@@ -226,7 +303,11 @@ export function ConnectionRow({
       )}
       {!editing && active && check.isError && (
         <p role="alert" className="text-sm text-danger-fg">
-          {t('settings.models.connection.invalid')}
+          {t(
+            probeTimedOut(check.error)
+              ? 'settings.models.connection.probe.timeout'
+              : 'settings.models.connection.invalid',
+          )}
         </p>
       )}
       {editing ? (
@@ -234,60 +315,7 @@ export function ConnectionRow({
           className="grid gap-space-sm rounded-radius-lg bg-sunken p-space-md sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
-            if (mutation.isPending) return
-            const nextName = draftName.trim()
-            if (
-              !nextName ||
-              ['.', '..'].includes(nextName) ||
-              /[@/]/.test(nextName)
-            ) {
-              setNameError('invalidName')
-              nameInput.current?.focus()
-              return
-            }
-            const nextRegion = google ? region.trim() : region
-            const changes = {
-              ...(!active && activate && { status: 'active' as const }),
-              ...(nextName !== instance.instance_name && {
-                instance_name: nextName,
-              }),
-              ...(!google &&
-                baseUrl !== instance.base_url && { base_url: baseUrl }),
-              ...(nextRegion !== instance.region && { region: nextRegion }),
-              ...(key.trim() && { api_key: google ? key.trim() : key }),
-              ...(!google && clear && { clear_api_key: true }),
-            }
-            if (!Object.keys(changes).length) {
-              toggleEditing()
-              return
-            }
-            setFailure(null)
-            setNameError(null)
-            check.reset()
-            mutation.mutate(
-              () =>
-                modelProvidersAPI.updateInstance(
-                  instance.provider_name,
-                  instance.id,
-                  changes,
-                ),
-              {
-                onSuccess: () => {
-                  setKey('')
-                  onEditingChange(false)
-                },
-                onError: (error) => {
-                  if (
-                    'instance_name' in changes &&
-                    error instanceof APIError &&
-                    error.status === 409
-                  ) {
-                    setNameError('nameTaken')
-                    nameInput.current?.focus()
-                  } else setFailure(error)
-                },
-              },
-            )
+            submit(!!batch?.active)
           }}
         >
           {!active && (
@@ -312,6 +340,10 @@ export function ConnectionRow({
               label={t('settings.models.instances.name')}
               maxLength={128}
               required
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !event.nativeEvent.isComposing)
+                  toggleEditing()
+              }}
               value={draftName}
               error={
                 nameError
@@ -406,7 +438,7 @@ export function ConnectionRow({
               )}
             </div>
           )}
-          <div className="flex justify-end gap-space-sm sm:col-span-2">
+          <div className="flex flex-wrap justify-end gap-space-sm sm:col-span-2">
             <Button
               type="button"
               size="sm"
@@ -416,8 +448,25 @@ export function ConnectionRow({
             >
               {t('common.cancel')}
             </Button>
+            {batch && !batch.active && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={mutation.isPending}
+                onClick={() => submit(true)}
+              >
+                {t('settings.models.batch.stage')}
+              </Button>
+            )}
             <Button type="submit" size="sm" loading={mutation.isPending}>
-              {t('common.save')}
+              {t(
+                batch?.active
+                  ? queued
+                    ? 'settings.models.batch.apply'
+                    : 'settings.models.batch.stage'
+                  : 'common.save',
+              )}
             </Button>
           </div>
         </form>

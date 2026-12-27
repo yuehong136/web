@@ -1,5 +1,6 @@
 import {
   useId,
+  useRef,
   useEffect,
   useMemo,
   type FC,
@@ -19,6 +20,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  NewDatasetPipelineSelector,
+  ParserModeSelector,
+} from '@/components/knowledge/document-parser/selectors'
+import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
 import { cn } from '@/lib/utils'
@@ -46,6 +52,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 }) => {
   const { t } = useTranslation()
   const id = useId()
+  const nameInput = useRef<HTMLInputElement>(null)
   const {
     myLLMs: modelProviders,
     isLoading: isLoadingModels,
@@ -53,7 +60,10 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
     refetch: retryModels,
   } = useFetchMyLLMs()
   const {
+    builtinEmbedding,
     canSubmit,
+    parsers,
+    tenantId,
     formData,
     handleModelSelect,
     handleNameChange,
@@ -66,6 +76,10 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
   useEffect(() => {
     onSubmittingChange?.(isLoading)
   }, [isLoading, onSubmittingChange])
+
+  useEffect(() => {
+    if (nameError && !isLoading) nameInput.current?.focus()
+  }, [nameError, isLoading])
 
   const languageOptions = useMemo(
     () =>
@@ -107,6 +121,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
             <FormTooltip tooltip={t('knowledge.create.fields.nameTooltip')} />
           </div>
           <Input
+            ref={nameInput}
             id={id + '-name'}
             required
             aria-describedby={nameError ? id + '-error' : id + '-rule'}
@@ -192,6 +207,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
           error={modelsFailed ? t('common.modelPicker.loadFailed') : undefined}
           onRetry={retryModels}
           modelProviders={modelProviders}
+          builtinEmbedding={builtinEmbedding}
           onSelect={handleModelSelect}
           selectedModelId={formData.embd_id || null}
         />
@@ -230,6 +246,36 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-space-xs">
+          <ParserModeSelector
+            value={formData.parseType}
+            onChange={(value) => updateField('parseType', value)}
+            disabled={isLoading || !tenantId}
+          />
+          <Label htmlFor={id + '-parser'}>
+            {formData.parseType === 1
+              ? t('knowledge.settings.fields.chunkMethod')
+              : t('knowledge.settings.fields.pipeline')}
+          </Label>
+          {formData.parseType === 1 ? (
+            <BuiltinParserSelect
+              id={id + '-parser'}
+              catalog={parsers}
+              value={formData.parser_id}
+              disabled={isLoading}
+              onChange={(value) => updateField('parser_id', value)}
+            />
+          ) : (
+            <NewDatasetPipelineSelector
+              id={id + '-parser'}
+              tenantId={tenantId ?? ''}
+              value={formData.pipeline_id}
+              disabled={isLoading || !tenantId}
+              onChange={(value) => updateField('pipeline_id', value)}
+            />
+          )}
         </div>
 
         <div className="flex items-start gap-space-sm rounded-radius-xl bg-info-soft p-space-base">

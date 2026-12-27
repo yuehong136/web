@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * Whole-page file drag state: files dragged in show the overlay and open the
@@ -8,7 +8,6 @@ export function useExploreDrop(
   onFilesEnter: () => void,
   onFilesDrop: (files: FileList) => void,
 ) {
-  const containerRef = useRef<HTMLDivElement>(null)
   const counter = useRef(0)
   const [isDragging, setIsDragging] = useState(false)
   const enter = useRef(onFilesEnter)
@@ -18,9 +17,9 @@ export function useExploreDrop(
     drop.current = onFilesDrop
   }, [onFilesEnter, onFilesDrop])
 
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return undefined
+  // Returning from a comparison mounts a fresh conversation container.
+  const containerRef = useCallback((container: HTMLDivElement | null) => {
+    if (!container) return
     const stop = (event: DragEvent) => {
       event.preventDefault()
       event.stopPropagation()
@@ -50,6 +49,8 @@ export function useExploreDrop(
     container.addEventListener('dragover', stop)
     container.addEventListener('drop', onDrop)
     return () => {
+      counter.current = 0
+      setIsDragging(false)
       container.removeEventListener('dragenter', onEnter)
       container.removeEventListener('dragleave', onLeave)
       container.removeEventListener('dragover', stop)

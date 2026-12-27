@@ -1,3 +1,4 @@
+import { probeTimedOut } from '@/api/provider-verification'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -143,7 +144,11 @@ export function ModelRowActions({
           </Button>
           {check.isError && (
             <p role="alert" className="px-space-sm text-xs text-danger-fg">
-              {t('settings.models.connection.invalid')}
+              {t(
+                probeTimedOut(check.error)
+                  ? 'settings.models.connection.probe.timeout'
+                  : 'settings.models.connection.invalid',
+              )}
             </p>
           )}
           {check.isSuccess && (

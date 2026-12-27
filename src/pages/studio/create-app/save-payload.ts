@@ -50,16 +50,17 @@ export const buildChatSaveRequest = (
   const config = withAppKnowledgeRetrieval(editorConfig, knowledgeBlock)
   const isRetrievalApp = hasAppRetrievalSource(config)
   const promptConfig = config.prompt_config
+  const model = models ? chatModelSetting(models, config.llm_id) : undefined
 
   const requestData: Record<string, unknown> = {
     name: config.name,
     description: config.description,
     icon: config.icon || '',
-    llm_id: config.llm_id,
+    llm_id: model?.reference ?? config.llm_id,
     // Always an object: `{}` means no overrides, and chat generation reads a dict.
     llm_setting: {
       ...pickEnabledLlmSettings(config),
-      ...(models ? chatModelSetting(models, config.llm_id) : {}),
+      ...(model && { model_type: model.model_type }),
     },
     prompt_config: {
       system: isRetrievalApp

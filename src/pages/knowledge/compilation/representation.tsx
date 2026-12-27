@@ -2,15 +2,19 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useEffect,
+  useRef,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CompilationGraph } from '@/api/knowledge-compilation'
-import type { KnowledgeGraph } from '@/types/api'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
-import { entityName, Links } from './common'
+import { cn } from '@/lib/utils'
+import { Links } from './common'
+import { MindMap } from './mind-map'
+import { indexGraph } from './representation-data'
 
 const ForceGraph = lazy(() =>
   import('../graph/components/force-graph').then(({ ForceGraph }) => ({
@@ -18,76 +22,6 @@ const ForceGraph = lazy(() =>
   })),
 )
 type Entity = CompilationGraph['entities'][number]
-
-// Keep dataset slugs and source IDs intact. Repeated headings are separate
-// entries. An ambiguous name-only edge cannot identify a specific heading.
-function indexGraph(
-  graph: CompilationGraph,
-  kind: string | undefined,
-  unnamed: string,
-) {
-  const names = new Map<string, string | null>()
-  const keys = new Map<string, string | null>()
-  const entries = new Map<string, Entity>()
-  const add = (map: Map<string, string | null>, value: string, key: string) =>
-    map.set(value, map.has(value) ? null : key)
-  const data: KnowledgeGraph = { nodes: [], edges: [] }
-  graph.entities.forEach((entity, index) => {
-    const key = 'node-' + index
-    const name = entityName(entity, unnamed)
-    entries.set(key, { ...entity, name })
-    if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
-    if (entity.name) add(names, entity.name, key)
-    data.nodes.push({
-      id: key,
-      label: name,
-      type: entity.type ?? '',
-      properties: { description: entity.description },
-    })
-  })
-  const incoming = new Set<string>()
-  const children = new Map<string, string[]>()
-  const resolve = (key: string) =>
-    keys.has(key) ? keys.get(key) : names.get(key)
-  graph.relations.forEach((relation, index) => {
-    const source = resolve(relation.from)
-    const target = resolve(relation.to)
-    if (!source || !target || source === target) return
-    if (
-      (kind === 'tree' && relation.type !== 'child') ||
-      (kind === 'page_index' && relation.type !== 'include')
-    )
-      return
-    data.edges.push({
-      id: 'edge-' + index,
-      source,
-      target,
-      label: relation.type ?? '',
-      properties: { description: relation.description },
-    })
-    incoming.add(target)
-    const row = children.get(source) ?? []
-    row.push(target)
-    children.set(source, row)
-  })
-  // Traversal must terminate on cycles, orphaned nodes and deep documents.
-  const order: { key: string; depth: number }[] = []
-  const seen = new Set<string>()
-  const all = [...entries.keys()]
-  const roots = all.filter((key) => !incoming.has(key))
-  const stack = [...roots, ...all].reverse().map((key) => ({ key, depth: 0 }))
-  while (stack.length) {
-    const item = stack.pop()!
-    if (seen.has(item.key)) continue
-    seen.add(item.key)
-    order.push(item)
-    const next = children.get(item.key)
-    if (next)
-      for (let i = next.length - 1; i >= 0; i--)
-        stack.push({ key: next[i], depth: item.depth + 1 })
-  }
-  return { data, entries, order }
-}
 
 export function Representation({
   graph,
@@ -101,11 +35,19 @@ export function Representation({
   const { t } = useTranslation()
   const unnamed = t('knowledge.graph.unnamed')
   const [selected, select] = useState('')
-  const { entries, order, data } = useMemo(
+  const tree = useMemo(
     () => indexGraph(graph, kind, unnamed),
     [graph, kind, unnamed],
   )
+  const { entries, order, data } = tree
   const current = entries.get(selected)
+  const selectedRow = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    selectedRow.current?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }, [selected])
   const selection = useMemo(
     () => (selected ? { type: 'node' as const, id: selected } : null),
     [selected],
@@ -120,6 +62,7 @@ export function Representation({
   )
   const hierarchy = kind === 'tree' || kind === 'page_index'
   const timeline = kind === 'timeline'
+  const mindMap = kind === 'mind_map' || kind === 'session_essence'
   if (!data.nodes.length) return <Links graph={graph} />
   return (
     <div className="grid min-w-0 gap-space-sm">
@@ -134,9 +77,11 @@ export function Representation({
           label: node.label,
         }))}
       />
-      {timeline || hierarchy ? (
+      {mindMap ? (
+        <MindMap tree={tree} selected={selected} select={select} />
+      ) : timeline || hierarchy ? (
         <ol
-          className="max-h-64 overflow-auto pl-space-sm"
+          className="max-h-80 overflow-auto p-space-xs"
           aria-label={t(
             timeline
               ? 'knowledge.compilation.timeline'
@@ -145,10 +90,16 @@ export function Representation({
         >
           {order.map(({ key, depth }) => {
             const entity = entries.get(key)!
+            const timestamp = timeline && entity.type === 'timestamp'
             return (
               <li
                 key={key}
-                className="relative border-l border-line py-space-2xs pl-space-sm"
+                className={cn(
+                  'relative py-space-2xs',
+                  timeline
+                    ? 'pl-6 before:absolute before:inset-y-0 before:left-2 before:w-px before:bg-line first:before:top-1/2 last:before:bottom-1/2'
+                    : 'border-l border-line pl-space-sm',
+                )}
                 style={
                   hierarchy
                     ? { marginInlineStart: Math.min(depth, 8) + 'rem' }
@@ -158,20 +109,29 @@ export function Representation({
                 {timeline && (
                   <span
                     aria-hidden
-                    className="absolute top-space-sm left-0 size-2 -translate-x-1/2 rounded-full bg-accent-fg"
+                    className={cn(
+                      'absolute top-1/2 left-2 -translate-y-1/2 rounded-full',
+                      timestamp
+                        ? 'size-3 -translate-x-1/2 bg-accent-solid ring-4 ring-accent-soft'
+                        : 'h-px w-4 bg-line',
+                    )}
                   />
                 )}
                 <button
                   type="button"
+                  ref={key === selected ? selectedRow : undefined}
                   aria-pressed={key === selected}
                   onClick={() => select(key)}
-                  className="w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft"
-                >
-                  {entity.type === 'timestamp' ? (
-                    <strong>{entity.name}</strong>
-                  ) : (
-                    entity.name
+                  className={cn(
+                    'w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft',
+                    timeline && 'min-h-9 py-space-xs',
+                    timestamp && 'text-accent-fg tabular-nums',
+                    timeline &&
+                      !timestamp &&
+                      'rounded-radius-md border border-line px-space-sm aria-pressed:border-line-focus',
                   )}
+                >
+                  {timestamp ? <strong>{entity.name}</strong> : entity.name}
                 </button>
               </li>
             )
@@ -182,6 +142,10 @@ export function Representation({
           <Suspense fallback={t('knowledge.common.loading')}>
             <ForceGraph
               data={data}
+              label={t('knowledge.graph.canvasLabel', {
+                nodes: data.nodes.length,
+                edges: data.edges.length,
+              })}
               selection={selection}
               onNodeClick={select}
               onCanvasClick={clear}
@@ -196,10 +160,12 @@ export function Representation({
           {current.description && (
             <p className="whitespace-pre-wrap">{current.description}</p>
           )}
-          {details(current)}
+          {(!mindMap || !!current.source_chunk_ids?.length) && details(current)}
         </div>
       )}
-      <Links graph={graph} />
+      <Links
+        graph={mindMap ? { ...graph, entities: [...entries.values()] } : graph}
+      />
     </div>
   )
 }

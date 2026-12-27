@@ -14,9 +14,11 @@ import {
   PageLoadingState,
 } from '@/components/patterns'
 import { type MyLLMProvider } from '@/stores/model'
-import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { useDefaultModelRequest } from '@/hooks/use-default-model-request'
-import { modelOptions } from '@/components/models/model-select-options'
+import {
+  embeddingOptions,
+  modelOptions,
+} from '@/components/models/model-select-options'
 import { ModelSelect } from '@/components/models/model-select'
 import type { TenantInfo } from '@/types/team'
 import type { TenantModelSettings } from '@/api/auth'
@@ -60,7 +62,7 @@ function getModelValues(tenant: TenantInfo): ModelValues {
 export function SystemSetting() {
   const { t } = useTranslation()
   const request = useDefaultModelRequest()
-  const models = useFetchMyLLMs()
+  const models = request.inventory
   if (!request.tenantInfo) {
     if (request.isError)
       return (
@@ -89,6 +91,7 @@ export function SystemSetting() {
       key={request.tenantInfo.tenant_id}
       tenant={request.tenantInfo}
       defaultModels={request.defaultModels}
+      builtinChoice={request.builtinEmbedding}
       models={models.myLLMs}
       saving={request.update.isPending}
       modelsFailed={models.isError}
@@ -104,6 +107,7 @@ export function SystemSetting() {
 function DefaultModelsForm({
   tenant,
   defaultModels,
+  builtinChoice,
   models,
   saving,
   modelsFailed,
@@ -113,6 +117,7 @@ function DefaultModelsForm({
 }: {
   tenant: TenantInfo
   defaultModels: ModelDefault[]
+  builtinChoice?: string
   models: MyLLMProvider
   saving: boolean
   modelsFailed: boolean
@@ -134,6 +139,8 @@ function DefaultModelsForm({
     (model) =>
       model.model_type === 'embedding' &&
       model.model_id === '' &&
+      model.enable &&
+      !builtinChoice &&
       model.model_provider === 'Builtin' &&
       model.model_instance === 'default' &&
       Boolean(model.model_name) &&
@@ -160,7 +167,9 @@ function DefaultModelsForm({
   const options = Object.fromEntries(
     MODEL_FIELDS.map(({ field, types }) => [
       field,
-      modelOptions(models, types),
+      field === 'embd_id'
+        ? embeddingOptions(models, builtinChoice)
+        : modelOptions(models, types),
     ]),
   ) as Record<ModelField, ReturnType<typeof modelOptions>>
 
@@ -200,12 +209,22 @@ function DefaultModelsForm({
   const uncertain = modelsLoading || modelsFailed
   const slots = MODEL_FIELDS.map((config) => {
     const builtin = config.field === 'embd_id' ? builtinEmbedding : undefined
-    const status = defaultModelStatus(
-      values[config.field],
-      options[config.field],
-      { uncertain, builtin: Boolean(builtin) },
-    )
-    return { config, builtin, status }
+    const unresolved =
+      !uncertain &&
+      !builtin &&
+      !values[config.field] &&
+      defaultModels.some(
+        (model) =>
+          model.model_type === config.types[0] &&
+          !!(model.model_id || model.model_name),
+      )
+    const status = unresolved
+      ? 'unavailable'
+      : defaultModelStatus(values[config.field], options[config.field], {
+          uncertain,
+          builtin: Boolean(builtin),
+        })
+    return { config, builtin, status, unresolved }
   })
   const setCount = slots.filter(({ status }) => status === 'set').length
   return (
@@ -248,7 +267,7 @@ function DefaultModelsForm({
           ) : null}
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] gap-x-space-lg gap-y-space-2xs">
-          {slots.map(({ config, builtin, status }) => {
+          {slots.map(({ config, builtin, status, unresolved }) => {
             const label = t(
               `settings.models.defaultFields.${config.name}.label`,
             )
@@ -294,12 +313,28 @@ function DefaultModelsForm({
                   loading={modelsLoading}
                   error={modelsFailed}
                   showStatus={false}
-                  onChange={(value) => commit({ field: config.field, value })}
+                  onChange={(value) =>
+                    commit({ field: config.field, value }, !unresolved)
+                  }
                   placeholder={t('settings.models.defaultsSelect')}
                   emptyText={t('settings.models.defaultsEmpty')}
                   searchPlaceholder={t('common.search')}
                   allowClear
                 />
+                {unresolved && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('common.modelPicker.clear', { name: label })}
+                    disabled={pending}
+                    onClick={() =>
+                      commit({ field: config.field, value: '' }, false)
+                    }
+                  >
+                    {t('common.clear')}
+                  </Button>
+                )}
               </DefaultModelRow>
             )
           })}

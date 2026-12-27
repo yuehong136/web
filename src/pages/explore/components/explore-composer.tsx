@@ -1,11 +1,13 @@
 import { useCallback, type ReactNode, type Ref } from 'react'
-import { Globe, Paperclip, Telescope } from 'lucide-react'
+import { Globe, Paperclip } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   ChatComposer,
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
+import type { RetrievalDepth } from '@/api/conversation'
+import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
 import { ComposerQuote } from '@/components/chat/composer-quote'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
@@ -69,7 +71,9 @@ export interface ExploreComposerProps {
   onSubmit: (message: string) => void
   onStop: () => void
   /** Takes the message while an answer runs, to be sent after it. */
-  onQueue: (message: string) => void
+  onQueue?: (message: string) => void
+  placeholder?: string
+  stopLabel?: string
   isStreaming: boolean
   disabled: boolean
   canSubmit: boolean
@@ -87,8 +91,8 @@ export interface ExploreComposerProps {
   onAttachmentsOpenChange: (open: boolean) => void
   /** Files are being dragged over the page. */
   dragging: boolean
-  reasoning: boolean
-  onReasoningChange: (enabled: boolean) => void
+  retrievalDepth?: RetrievalDepth
+  onRetrievalDepthChange?: (depth?: RetrievalDepth) => void
   internet: boolean
   onInternetChange: (enabled: boolean) => void
   /** The app has a Tavily key; without one web search stays off. */
@@ -139,6 +143,8 @@ export function ExploreComposer({
   onSubmit,
   onStop,
   onQueue,
+  placeholder,
+  stopLabel,
   isStreaming,
   disabled,
   canSubmit,
@@ -146,8 +152,8 @@ export function ExploreComposer({
   attachmentsOpen,
   onAttachmentsOpenChange,
   dragging,
-  reasoning,
-  onReasoningChange,
+  retrievalDepth,
+  onRetrievalDepthChange,
   internet,
   onInternetChange,
   internetAvailable,
@@ -162,13 +168,16 @@ export function ExploreComposer({
       className="tide-composer @container"
       value={value}
       onChange={onChange}
-      placeholder={t(
-        quote
-          ? 'chat.quote.placeholder'
-          : isStreaming && !queueBlocked
-            ? 'chat.queue.placeholder'
-            : 'explore.sender.placeholder',
-      )}
+      placeholder={
+        placeholder ??
+        t(
+          quote
+            ? 'chat.quote.placeholder'
+            : isStreaming && onQueue && !queueBlocked
+              ? 'chat.queue.placeholder'
+              : 'explore.sender.placeholder',
+        )
+      }
       disabled={disabled}
       // The page decides when a turn can go: text, or attachments alone.
       allowEmpty={canSubmit}
@@ -191,7 +200,7 @@ export function ExploreComposer({
       }}
       autoSize={{ minRows: 2, maxRows: 8 }}
       labels={{
-        stop: t('explore.sender.stop'),
+        stop: stopLabel ?? t('explore.sender.stop'),
       }}
       slots={{
         hint:
@@ -248,24 +257,33 @@ export function ExploreComposer({
                 <span className="font-mono">{uploads.readyCount}</span>
               )}
             </PromptInputButton>
-            <PromptInputButton
-              pressed={reasoning}
-              onClick={() => onReasoningChange(!reasoning)}
-            >
-              <Telescope aria-hidden="true" />
-              {t('explore.sender.thinking')}
-            </PromptInputButton>
+            {onRetrievalDepthChange && (
+              <RetrievalDepthSelect
+                value={retrievalDepth}
+                onChange={onRetrievalDepthChange}
+                disabled={disabled}
+              />
+            )}
             <Tooltip
               content={t('explore.sender.onlineSearchUnavailable')}
               disabled={internetAvailable}
             >
               <PromptInputButton
+                aria-label={t('explore.sender.onlineSearch')}
+                title={
+                  internetAvailable
+                    ? t('explore.sender.onlineSearch')
+                    : undefined
+                }
+                className="px-space-xs @xs:px-space-sm"
                 pressed={internet && internetAvailable}
                 disabled={!internetAvailable}
                 onClick={() => onInternetChange(!internet)}
               >
                 <Globe aria-hidden="true" />
-                {t('explore.sender.onlineSearch')}
+                <span className="hidden @xs:inline">
+                  {t('explore.sender.onlineSearch')}
+                </span>
               </PromptInputButton>
             </Tooltip>
           </>

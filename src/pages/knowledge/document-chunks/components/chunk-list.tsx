@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { prefersReducedMotion } from '@/themes/appearance'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import {
@@ -20,6 +21,7 @@ interface ChunkListProps {
   error: unknown
   chunks: ChunkData[]
   filteredChunks: ChunkData[]
+  created?: { id: string; text: string } | null
   total: number
   page: number
   pageSize: number
@@ -54,6 +56,7 @@ export const ChunkList = ({
   error,
   chunks,
   filteredChunks,
+  created,
   total,
   page,
   pageSize,
@@ -87,8 +90,36 @@ export const ChunkList = ({
     if (scrollRef.current) scrollRef.current.scrollTop = 0
   }, [page, pageSize, filterKey, documentId])
 
+  const visible = Boolean(
+    created &&
+    !loading &&
+    !error &&
+    filteredChunks.some((row) => row.chunk_id === created.id),
+  )
+  useEffect(() => {
+    if (!visible) return
+    const panel = scrollRef.current
+    const target = panel?.querySelector<HTMLElement>('[data-created]')
+    if (!panel || !target) return
+    const bounds = panel.getBoundingClientRect()
+    const row = target.getBoundingClientRect()
+    if (row.top >= bounds.top && row.bottom <= bounds.bottom) return
+    const offset =
+      row.top - bounds.top - Math.max(0, (panel.clientHeight - row.height) / 2)
+    panel.scrollTo({
+      top: Math.max(0, panel.scrollTop + offset),
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    })
+  }, [created, visible])
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      {created && !visible && (
+        <output className="mx-space-md mb-space-sm flex min-w-0 gap-space-sm rounded-radius-md bg-accent-soft px-space-md py-space-sm text-sm text-accent-fg">
+          <span className="shrink-0">{t('knowledge.chunks.list.added')}</span>
+          <span className="truncate">{created.text}</span>
+        </output>
+      )}
       <div
         ref={scrollRef}
         className={cn(
@@ -138,6 +169,7 @@ export const ChunkList = ({
                   pageNo={pageNo}
                   isSlide={fileType === 'pptx'}
                   isActive={isActive}
+                  isCreated={created?.id === chunk.chunk_id}
                   isSelected={isSelected}
                   isLocated={
                     isActive &&

@@ -1,9 +1,41 @@
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type {
   InstanceInput,
+  InstanceModelInput,
   ConnectionCandidate,
 } from '@/api/llm-provider-types'
 import { modelTypesSchema } from '@/api/llm-provider-types'
+
+// Only provider protocols supported by the discovery endpoint use this form.
+export const supportsModelDiscovery = (provider: string) =>
+  [
+    'Ollama',
+    'Fish Audio',
+    'MinerU',
+    'OpenRouter',
+    'OpenAI-API-Compatible',
+    'New API',
+    'FunASR',
+    'RAGcon',
+    'VLLM',
+    'LM-Studio',
+    'Xinference',
+    'LocalAI',
+    'BaiduYiyan',
+    'VolcEngine',
+  ].includes(provider)
+
+/** Presentation metadata must never leak into model registration payloads. */
+export function discoveredModelRegistration(
+  model: InstanceModelInput,
+): InstanceModelInput {
+  return {
+    model_name: model.model_name,
+    model_types: [...model.model_types],
+    max_tokens: model.max_tokens,
+    is_tools: model.is_tools,
+  }
+}
 
 /** Only exact official hosts imply a region; custom endpoints require an explicit choice. */
 export function resolveInstanceRegion(
@@ -56,7 +88,9 @@ export function buildConnectionCandidate(
     (typeof credential !== 'string' || credential.trim().startsWith('{'))
   )
     throw Error('raw-credential-required')
-  const endpoint = (baseUrl ?? String(fields.api_base ?? '')).trim()
+  const endpoint = (
+    baseUrl ?? (typeof fields.base_url === 'string' ? fields.base_url : '')
+  ).trim()
   const resolvedRegion =
     provider === 'Google Cloud' && typeof fields.google_region === 'string'
       ? fields.google_region
@@ -86,6 +120,7 @@ export function buildConnectionCandidate(
     'mdl_type',
     'max_tokens',
     'is_tools',
+    // Do not forward stale address metadata as a provider credential.
     'api_base',
     'base_url',
     'api_key',
@@ -163,6 +198,7 @@ export async function saveProviderInstance({
     if (!isCurrent()) throw new DOMException('Request superseded', 'AbortError')
   }
   current()
-  await api.createInstance(provider, payload.instance)
+  const created = await api.createInstance(provider, payload.instance)
   current()
+  return created
 }

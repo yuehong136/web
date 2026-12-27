@@ -181,7 +181,11 @@ it('retains search and list preferences across theme and locale updates without 
 it('keeps a failed create draft and its type while theme and locale change, with one inline error owner', async () => {
   mock.setAgent.mockRejectedValue(new Error('private-model-secret'))
   await render()
-  await click(button('New asset'))
+  const trigger = button('New asset')
+  expect(trigger.parentElement?.closest('button')).toBeNull()
+  expect(trigger.querySelector('button')).toBeNull()
+  await click(trigger)
+  expect(document.querySelectorAll('input[id$="-name"]')).toHaveLength(1)
   const name = document.querySelector<HTMLInputElement>('input[id$="-name"]')!
   await type(name, 'Draft workflow')
   await click(button('Continue'))
@@ -432,4 +436,39 @@ it('matches an exact canvas type independently of the agent and pipeline categor
   expect(mock.list).toHaveBeenLastCalledWith(
     expect.objectContaining({ canvas_type: undefined }),
   )
+})
+
+it.each([true, false])(
+  'does not flash zero results while the list loads on entry or return (cold %s)',
+  async (cold) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total: 0,
+      isLoading: cold,
+      isFetching: true,
+      isError: false,
+      refetch: mock.refetch,
+    })
+    await render()
+    expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+    expect(
+      container.querySelector('[data-slot="collection-skeleton"]'),
+    ).not.toBeNull()
+  },
+)
+it('keeps a cached list visible while refetching on return', async () => {
+  mock.list.mockReturnValue({
+    agents: [flow],
+    total: 1,
+    isLoading: false,
+    isFetching: true,
+    isError: false,
+    refetch: mock.refetch,
+  })
+  await render()
+  expect(container.textContent).toContain('Research')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(
+    container.querySelector('[data-slot="collection-skeleton"]'),
+  ).toBeNull()
 })

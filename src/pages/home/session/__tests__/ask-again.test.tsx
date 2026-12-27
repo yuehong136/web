@@ -48,7 +48,11 @@ afterEach(async () => {
 it('replaces the newest answer with a new one to the same question', async () => {
   await answered('one', 're: one')
   await answered('two', 're: two')
+  const pair = home.chat.transcript.getMessages().slice(-2)
   await askAgain()
+  const retried = home.chat.transcript.getMessages().slice(-2)
+  expect(retried[0].id).toBe(pair[0].id)
+  expect(retried[1].id).not.toBe(pair[1].id)
   expect(answers[2]).toMatchObject({
     question: 'two',
     history: ['one', 're: one'],
@@ -139,6 +143,7 @@ it('has the app follow the edited branch until the service holds it too', async 
   completion.mockResolvedValueOnce(sse(delta('half')))
   await askAgain('one, edited')
   expect(sent()).toEqual({ messages: ['one, edited'], regenerate: true })
+  expect(completion.mock.calls[0][0].messages[0].id).toBe('q1')
 
   completion.mockResolvedValueOnce(sse(delta('re: two'), done))
   await settled(() => home.chat.sendMessage('two'))
@@ -171,4 +176,47 @@ it('has the app follow the edited branch until the service holds it too', async 
     regenerate: true,
   })
   expect(home.contents()).toContain('four')
+})
+
+it('takes retrieval depth from the submitted question on retries and the queue', async () => {
+  vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
+    id: 'thread',
+    messages: [],
+    reference: [],
+  })
+  const completion = vi.spyOn(conversationAPI, 'completion')
+  await home.open({
+    selectedApp: {
+      id: 'app',
+      name: 'App',
+      kb_ids: ['kb'],
+      prompt_config: { system: '{knowledge}', reasoning: true },
+    } as DialogApp,
+    selectedConversationId: 'thread',
+  })
+  completion.mockResolvedValueOnce(sse(delta('partial')))
+  await settled(() => home.chat.sendMessage('first', [], { retrievalDepth: 0 }))
+  completion.mockResolvedValueOnce(sse(delta('retry'), done))
+  await askAgain()
+  expect(completion.mock.calls.at(-1)![0]).toMatchObject({
+    regenerate: true,
+    reasoning: 0,
+  })
+  completion.mockResolvedValueOnce(sse(delta('next'), done))
+  await settled(() => {
+    home.chat.queue.add('next', 4)
+    home.chat.queue.resume()
+  })
+  completion.mockResolvedValueOnce(sse(delta('last'), done))
+  await settled(() => home.chat.sendMessage('last'))
+  expect(completion.mock.calls.map(([body]) => body.reasoning)).toEqual([
+    0,
+    0,
+    4,
+    undefined,
+  ])
+  expect(completion.mock.calls.at(-1)![0]).not.toHaveProperty('reasoning')
+  for (const [body] of completion.mock.calls)
+    for (const message of body.messages)
+      expect(message).not.toHaveProperty('retrievalDepth')
 })

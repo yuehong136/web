@@ -365,6 +365,7 @@ it('retains the first reply’s citations when a later turn is retried and histo
   })
   const branch = post.mock.calls[2][1]
   const secondId = chat.transcript.getMessages()[2].id
+  expect(secondId).toBe(post.mock.calls[1][1].messages[0].id)
   expect(branch.pass_all_history_messages).toBe(true)
   expect(branch.messages).toMatchObject([
     { role: 'user', content: 'First', id: firstId },
@@ -469,4 +470,32 @@ it('restores model attribution paired to the saved turn without borrowing anothe
     provider: 'OpenAI',
   })
   expect(chat.transcript.getMessages()[2].modelIdentity).toBeUndefined()
+})
+
+it('preserves direct sources without attaching a stale group to a pending turn', async () => {
+  histories.set('pending', {
+    messages: [
+      ...turn(1),
+      ...turn(2).slice(0, 1),
+      { id: 'turn-2', role: 'assistant', content: '' },
+    ],
+    reference: [{ chunks: [chunk(1)] }, { chunks: [chunk(9)] }],
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'pending' })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  expect(shownReferences()).toEqual([[], ['chunk-1'], [], []])
+  histories.set('embedded', {
+    messages: [
+      ...turn(1).slice(0, 1),
+      {
+        id: 'turn-1',
+        role: 'assistant',
+        content: '',
+        reference: { chunks: [chunk(3)] },
+      },
+    ],
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'embedded' })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  expect(shownReferences()).toEqual([[], ['chunk-3']])
 })

@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next'
+import { fetchSharedAgentAttachment } from '@/api/agent-attachment'
 import type { RuntimeAttachment } from '../features/runtime-workbench/types'
-
-const EXTERNAL_API_BASE_URL = '/api'
 
 const getAttachmentDocId = (file: RuntimeAttachment) => {
   const docId = file.doc_id || file.docId || file.id
@@ -40,11 +39,13 @@ const downloadBlob = (blob: Blob, filename: string) => {
 export async function downloadShareAttachment({
   file,
   agentId,
+  sessionId,
   betaToken,
   t,
 }: {
   file: RuntimeAttachment
   agentId: string
+  sessionId: string | null
   betaToken: string
   /** The page's translator: share pages and widgets scope their own locale. */
   t: TFunction
@@ -59,17 +60,18 @@ export async function downloadShareAttachment({
     throw new Error(t('agent.share.attachmentMissingDocId'))
   }
 
-  const params = new URLSearchParams({
-    ext: getAttachmentExt(file),
+  if (!sessionId || !betaToken) {
+    throw new Error(t('agent.share.attachmentDownloadFailed'))
+  }
+
+  const response = await fetchSharedAgentAttachment({
+    agentId,
+    sessionId,
+    betaToken,
+    docId,
+    filename: file.name,
+    extension: getAttachmentExt(file),
   })
-  const response = await fetch(
-    `${EXTERNAL_API_BASE_URL}/v1/agentbots/${encodeURIComponent(agentId)}/attachments/${encodeURIComponent(docId)}?${params.toString()}`,
-    {
-      headers: {
-        Authorization: `Bearer ${betaToken}`,
-      },
-    },
-  )
 
   if (response.status !== 200) {
     throw new Error(

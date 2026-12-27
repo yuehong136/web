@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
 import { parseResearchLog } from '../parse-research-log'
 
-// The sentences of tree_structured_query_decomposition_retrieval.py, with the
-// line breaks MessageParts makes of its <br/>.
+// Persisted per-query logs have line breaks after the <br/> conversion.
 const LOG = [
   'Searching by `2026 差旅住宿标准`...',
   'Retrieval 12 results in 1834.6ms',
@@ -47,4 +46,82 @@ it('keeps lines it does not know as they are, together', () => {
   ])
   expect(log.passages).toBe(0)
   expect(parseResearchLog('')).toEqual({ steps: [], searches: 0, passages: 0 })
+})
+
+it('localizes research stages without presenting planned targets as completed searches', () => {
+  const log = parseResearchLog(
+    [
+      'Searching sources.',
+      'Planning follow-up searches.',
+      'Checking 2 search targets (round 1).',
+      'Checking sources and coverage.',
+      'Checking 1 search target (round 2).',
+      'Research time limit reached. Using available sources.',
+    ].join('\n'),
+  )
+  expect(log).toEqual({
+    searches: 0,
+    passages: 0,
+    steps: [
+      { kind: 'sources' },
+      { kind: 'plan' },
+      { kind: 'targets', count: 2, round: 1 },
+      { kind: 'check' },
+      { kind: 'targets', count: 1, round: 2 },
+      { kind: 'limit' },
+    ],
+  })
+  const unexpected = 'Checking 0 search targets (round 1).'
+  expect(parseResearchLog(unexpected).steps).toEqual([
+    { kind: 'text', text: unexpected },
+  ])
+})
+
+it('keeps tool activity separate from searches and covers empty, partial and time-limited outcomes', () => {
+  const log = parseResearchLog(
+    [
+      '[Direct search] Looking for matching passages.',
+      '[Hybrid search] Searching the knowledge base.',
+      '[BM25 search] Searching by keyword.',
+      '[Vector search] Searching by meaning.',
+      '[Structured search] Checking table data.',
+      '[Web search] Searching the web.',
+      '[Dataset navigation] Locating relevant documents.',
+      '[Catalog navigation] Reading the document outline.',
+      '[Mindmap navigation] Following the mind map.',
+      '[Graph exploration] Following knowledge graph links.',
+      '[Source inspection] Checking nearby passages.',
+      '[Source inspection] Comparing passages.',
+      '[Source inspection] Finding terms in passages.',
+      '[Agentic research] Reusing earlier results.',
+      '[Composing the answer] No matching passages found.',
+      '[Composing the answer] Some questions remain unresolved.',
+      '[Agentic research] Research time limit reached. Using available sources.',
+    ].join('\n'),
+  )
+  expect(log).toEqual({
+    searches: 0,
+    passages: 0,
+    steps: [
+      ...[
+        'direct',
+        'knowledge',
+        'keyword',
+        'semantic',
+        'table',
+        'web',
+        'dataset',
+        'catalog',
+        'mindMap',
+        'graph',
+        'nearby',
+        'compare',
+        'find',
+        'reuse',
+        'empty',
+        'partial',
+      ].map((operation) => ({ kind: 'activity', operation })),
+      { kind: 'limit' },
+    ],
+  })
 })

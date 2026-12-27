@@ -47,6 +47,11 @@ export function useValues(node?: RAGFlowNodeType) {
       return defaultValues
     }
 
+    const savedPrompt =
+      typeof formData.prompts === 'string'
+        ? formData.prompts
+        : get(formData, 'prompts.0.content')
+
     return {
       ...defaultValues,
       ...omitNonFormFields(formData),
@@ -56,9 +61,14 @@ export function useValues(node?: RAGFlowNodeType) {
         typeof formData.llm_id === 'string' ? formData.llm_id : null,
         true,
       ),
+      // An empty user prompt intentionally leaves the current system text
+      // in control. Only older drafts without that field use user_prompt.
       prompts:
-        get(formData, 'prompts.0.content', '') ||
-        (typeof formData.user_prompt === 'string' ? formData.user_prompt : ''),
+        typeof savedPrompt === 'string'
+          ? savedPrompt
+          : typeof formData.user_prompt === 'string'
+            ? formData.user_prompt
+            : '',
       showStructuredOutput: Boolean(
         get(formData, `outputs.${AgentStructuredOutputField}`),
       ),

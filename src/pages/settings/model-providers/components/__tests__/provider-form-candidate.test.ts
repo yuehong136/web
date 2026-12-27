@@ -462,3 +462,168 @@ test('Kling sends one API key to the Beijing catalog without a chat declaration'
     region: '',
   })
 })
+
+test('Bedrock accepts rerank and vision registrations with the same role in both requests', () => {
+  for (const modelType of ['rerank', 'image2text']) {
+    const modelName =
+      modelType === 'rerank' ? 'amazon.rerank-v1:0' : 'amazon.nova-pro-v1:0'
+    const form = buildProviderFormCandidate(
+      'Bedrock',
+      {
+        ...createProviderDraft('Bedrock'),
+        modelName,
+        modelType,
+        maxTokens: 8192,
+        bedrockRegion: 'eu-west-1',
+        bedrockAuthMode: 'iam_role',
+        awsRoleArn: 'arn:fixture',
+      },
+      false,
+      true,
+    )
+    assert.ok(form.ok)
+    const candidate = buildConnectionCandidate(
+      'Bedrock',
+      form.apiKey,
+      form.baseUrl,
+      form.fields,
+      '',
+    )
+    assert.deepEqual(JSON.parse(candidate.api_key), {
+      auth_mode: 'iam_role',
+      bedrock_region: 'eu-west-1',
+      aws_role_arn: 'arn:fixture',
+    })
+    assert.deepEqual(candidate.model_ids, [])
+    assert.deepEqual(candidate.custom_model?.model_types, [modelType])
+    assert.equal(candidate.custom_model?.model_name, modelName)
+    const payload = buildInstancePayload(
+      'Bedrock',
+      'ranked',
+      form.apiKey,
+      form.baseUrl,
+      form.fields,
+      '',
+    )
+    assert.deepEqual(payload.instance.custom_model, candidate.custom_model)
+    assert.equal(payload.instance.api_key, candidate.api_key)
+  }
+})
+
+test('OCR presets seed new drafts only and keep saved names and private addresses', () => {
+  for (const provider of ['MinerU', 'OpenDataLoader', 'SoMark']) {
+    assert.equal(createProviderDraft(provider).modelName, provider + '-model')
+    const restored = createProviderDraft(provider, {
+      name: 'stored',
+      type: 'ocr',
+      used_token: 0,
+      base_url: 'https://somark.tech/api/v1',
+    })
+    assert.equal(restored.modelName, 'stored')
+    assert.equal(restored.baseUrl, 'https://somark.tech/api/v1')
+  }
+})
+
+test('only wraps a credential when its optional provider field is populated', () => {
+  for (const [provider, field, wire, setting] of [
+    ['MiniMax', 'groupId', 'group_id', '101'],
+    ['OpenRouter', 'providerOrder', 'provider_order', 'alpha,beta'],
+    ['Azure-OpenAI', 'azureApiVersion', 'api_version', '2025-01-01-preview'],
+  ] as const) {
+    for (const value of ['  ', setting]) {
+      const draft = {
+        ...createProviderDraft(provider),
+        apiKey: 'fixture',
+        baseUrl: 'https://example.test/v1',
+        modelName: 'example',
+        modelType: 'chat',
+        [field]: value,
+      }
+      const result = buildProviderFormCandidate(
+        provider,
+        draft,
+        isLocalProvider(provider),
+        true,
+      )
+      assert.ok(result.ok, provider)
+      const input = buildConnectionCandidate(
+        provider,
+        result.apiKey,
+        result.baseUrl,
+        result.fields,
+        '',
+      )
+      if (value.trim())
+        assert.deepEqual(JSON.parse(input.api_key), {
+          api_key: 'fixture',
+          [wire]: setting,
+        })
+      else assert.equal(input.api_key, 'fixture')
+      assert.equal(
+        buildInstancePayload(
+          provider,
+          'demo',
+          result.apiKey,
+          result.baseUrl,
+          result.fields,
+          '',
+        ).instance.api_key,
+        input.api_key,
+      )
+    }
+  }
+})
+
+test('base_url is the only form address and never becomes credential data', () => {
+  const saved = {
+    type: 'chat' as const,
+    name: 'local-chat',
+    used_token: 0,
+    base_url: 'https://saved.example/v1',
+  }
+  assert.equal(createProviderDraft('Ollama', saved).baseUrl, saved.base_url)
+  assert.equal(
+    createProviderDraft('Ollama', { ...saved, base_url: '' }).baseUrl,
+    '',
+  )
+  const fields = {
+    base_url: ' https://form.example/v1 ',
+    api_base: 'https://stale.example',
+  }
+  for (const [explicit, expected] of [
+    [undefined, 'https://form.example/v1'],
+    ['', ''],
+    [' https://new.example/ ', 'https://new.example/'],
+  ] as const) {
+    const candidate = buildConnectionCandidate(
+      'Ollama',
+      'synthetic',
+      explicit,
+      fields,
+      '',
+    )
+    const { instance } = buildInstancePayload(
+      'Ollama',
+      'new',
+      'synthetic',
+      explicit,
+      fields,
+      '',
+    )
+    assert.deepEqual(candidate, {
+      api_key: 'synthetic',
+      base_url: expected,
+      region: '',
+    })
+    assert.deepEqual(instance, { ...candidate, instance_name: 'new' })
+  }
+  const stale = buildConnectionCandidate(
+    'Ollama',
+    'synthetic',
+    undefined,
+    { api_base: fields.api_base },
+    '',
+  )
+  assert.equal(stale.base_url, '')
+  assert.equal(stale.api_key, 'synthetic')
+})

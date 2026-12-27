@@ -81,10 +81,10 @@ export function ChunkMethodForm({
   })
 
   const ConfigurationComponent = React.useMemo(() => {
-    if (!parserId) {
+    if (!parserId || !Object.hasOwn(ConfigurationComponentMap, parserId)) {
       return EmptyConfiguration
     }
-    return ConfigurationComponentMap[parserId] || EmptyConfiguration
+    return ConfigurationComponentMap[parserId]
   }, [parserId])
 
   return (

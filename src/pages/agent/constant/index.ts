@@ -634,7 +634,7 @@ export const initialGithubValues = {
 
 // ExeSQL节点初始值
 export const initialExeSqlValues = {
-  sql: '',
+  sql: AgentGlobalsSysQueryWithBrace,
   db_type: 'mysql',
   database: '',
   username: '',
@@ -671,15 +671,14 @@ export const initialYahooFinanceValues = {
   stock_code: '',
   info: true,
   history: false,
+  count: false,
   financials: false,
+  income_stmt: false,
   balance_sheet: false,
   cash_flow_statement: false,
   news: true,
   outputs: {
-    report: {
-      value: '',
-      type: 'string',
-    },
+    report: { value: '', type: 'string' },
   },
 }
 
@@ -1057,7 +1056,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.TitleChunker]: [Operator.Begin],
   ...forFixedChunkers([Operator.Begin]),
   [Operator.Extractor]: [Operator.Begin],
-  [Operator.Compiler]: [Operator.Begin],
+  [Operator.Compiler]: [Operator.Begin, Operator.Compiler],
 }
 
 const pipelineNodes = [

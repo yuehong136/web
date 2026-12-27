@@ -562,3 +562,96 @@ it('combines provider capabilities, toggles each filter, and preserves search wh
   await act(async () => root.render(null))
   client.clear()
 })
+
+it('does not select an empty model id or alias when a grouped picker is cleared', async () => {
+  const onChange = vi.fn()
+  const model = { value: '0', aliases: [''], label: 'Vision' }
+  const render = async (value: string) =>
+    act(async () =>
+      root.render(
+        <ModelSelect
+          options={[
+            { label: 'Missing', value: '' },
+            {
+              label: 'Provider',
+              options: [{ label: 'Blank', value: '' }, model],
+            },
+          ]}
+          value={value}
+          placeholder="Choose a model"
+          onChange={onChange}
+          allowClear
+        />,
+      ),
+    )
+  await render('')
+  expect(container.textContent).toBe('Choose a model')
+  await open()
+  expect(document.querySelector('[data-value=""]')).toBeNull()
+  await act(async () =>
+    document.querySelector<HTMLElement>('[data-value="0"]')!.click(),
+  )
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('0')
+  await render('0')
+  expect(container.textContent).toBe('Vision')
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Clear"]')!
+      .click(),
+  )
+  expect(onChange).toHaveBeenLastCalledWith('')
+  await render('')
+  expect(container.textContent).toBe('Choose a model')
+})
+
+it('shows legacy quantized names for the saved instance and emits only the new registration id on an explicit switch', async () => {
+  const name = 'org/model@sha@q8_0'
+  const data = projectTenantModels([
+    { ...tenantModel(80, 'lmstudio'), name },
+    { ...tenantModel(81, 'CI'), name },
+  ])
+  const onChange = vi.fn()
+  for (const reference of [
+    name + '@DeepSeek#lmstudio',
+    name + '@lmstudio@DeepSeek',
+  ]) {
+    await act(async () =>
+      root.render(
+        <ModelSelect
+          {...modelOptions(data, ['chat'])}
+          value={reference}
+          onChange={onChange}
+        />,
+      ),
+    )
+    expect(container.textContent).toContain(name)
+    expect(container.textContent).toContain('lmstudio')
+    expect(container.textContent).not.toContain('Unavailable')
+    expect(onChange).not.toHaveBeenCalled()
+  }
+  await open()
+  await search('CI')
+  const options = document.querySelectorAll<HTMLElement>('[role="option"]')
+  expect(options).toHaveLength(1)
+  await act(async () => options[0].click())
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(fixtureId(81))
+})
+
+it('does not silently select an alias shared by an inactive instance and an active model containing @', async () => {
+  const data = projectTenantModels([
+    { ...tenantModel(82, 'default'), name: 'embed@q8' },
+    { ...tenantModel(83, 'q8'), name: 'embed', effective_status: 'inactive' },
+  ])
+  const onChange = vi.fn()
+  await act(async () =>
+    root.render(
+      <ModelSelect
+        {...modelOptions(data, ['chat'])}
+        value="embed@q8@DeepSeek"
+        onChange={onChange}
+      />,
+    ),
+  )
+  expect(container.textContent).toContain('Unavailable')
+  expect(onChange).not.toHaveBeenCalled()
+})

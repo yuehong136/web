@@ -69,6 +69,16 @@ describe('what can be added', () => {
     ])
   })
 
+  it('allows compilers on separate branches but not in direct succession', () => {
+    const present = new Set([Operator.Compiler])
+    expect(
+      operators(pipeline({ source: Operator.Compiler, present })),
+    ).not.toContain(Operator.Compiler)
+    expect(
+      operators(pipeline({ source: Operator.Extractor, present })),
+    ).toContain(Operator.Compiler)
+  })
+
   it('holds back a second singleton, and chunkers where they cannot go', () => {
     const present = new Set([Operator.Parser, Operator.TokenChunker])
     const left = operators(pipeline({ present }))

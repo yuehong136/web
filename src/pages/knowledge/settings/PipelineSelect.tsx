@@ -1,3 +1,4 @@
+import { PipelineParameters } from './PipelineParameters'
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
 import { Link } from 'react-router-dom'
@@ -16,10 +17,14 @@ import {
 export function PipelineSelect({
   datasetId,
   tenantId,
+  initialId,
+  initialConfig,
   disabled = false,
 }: {
   datasetId: string
   tenantId: string
+  initialId?: string
+  initialConfig?: Record<string, unknown>
   disabled?: boolean
 }) {
   const { t } = useTranslation()
@@ -37,7 +42,11 @@ export function PipelineSelect({
           <FormControl>
             <DocumentPipelineSelector
               value={field.value || ''}
-              onChange={field.onChange}
+              onChange={(id) => {
+                if (id !== field.value)
+                  form.setValue('pipeline_edits', undefined)
+                field.onChange(id)
+              }}
               datasetId={datasetId}
               tenantId={tenantId}
               actorKey={actor.key}
@@ -50,6 +59,17 @@ export function PipelineSelect({
             </Link>
           </Button>
           <FormMessage />
+          {field.value && (
+            <PipelineParameters
+              key={field.value}
+              datasetId={datasetId}
+              tenantId={tenantId}
+              pipelineId={field.value}
+              actorKey={actor.key}
+              stored={initialId === field.value ? initialConfig : undefined}
+              disabled={disabled}
+            />
+          )}
         </FormItem>
       )}
     />

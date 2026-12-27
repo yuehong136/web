@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { parserFileTypeOrder } from '@/pages/agent/form/parser/utils'
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -16,14 +17,22 @@ function definitionSteps(dsl: unknown) {
     if (!record(component) || !record(component.obj)) continue
     const { component_name: name, params } = component.obj
     if (typeof name !== 'string' || !name) continue
-    const setups = name === 'Parser' && record(params) ? params.setups : null
-    const formats = record(setups)
-      ? Object.entries(setups).flatMap(([input, setup]) =>
-          record(setup) && typeof setup.output_format === 'string'
-            ? [`${input} → ${setup.output_format}`]
-            : [],
-        )
-      : []
+    const formats: string[] = []
+    if (name === 'Parser' && record(params)) {
+      const legacy = record(params.setups) ? params.setups : {}
+      for (const family of [...parserFileTypeOrder, 'epub']) {
+        const setup = Object.hasOwn(params, family)
+          ? params[family]
+          : legacy[family]
+        const format = record(setup) ? setup.output_format : null
+        if (
+          typeof format === 'string' &&
+          /^(?:html|json|markdown|text)$/.test(format)
+        ) {
+          formats.push(`${family} → ${format}`)
+        }
+      }
+    }
     steps.set(id, {
       name,
       targets: Array.isArray(component.downstream) ? component.downstream : [],

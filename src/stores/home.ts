@@ -10,6 +10,7 @@
 
 import { create } from 'zustand'
 import { useAuthStore } from '@/stores/auth'
+import type { RetrievalDepth } from '@/api/conversation'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 
@@ -17,6 +18,7 @@ export interface HomeState {
   // 应用选择
   selectedAppIds: string[]
   selectedApps: DialogApp[]
+  retrievalDepth?: RetrievalDepth
 
   // 技能选择（MCP）
   selectedMCPIds: string[]
@@ -49,6 +51,7 @@ export interface HomeQuestion {
 }
 
 export interface HomeActions {
+  setRetrievalDepth: (depth?: RetrievalDepth) => void
   // 选择应用（应用单选，选择时清空技能）
   selectApp: (app: DialogApp, conversationId?: string | null) => void
 
@@ -87,6 +90,7 @@ const initialState: HomeState = {
   selectedMCPIds: [],
   selectedMCPServers: [],
   selectedConversationId: null,
+  retrievalDepth: undefined,
   previousModelId: '',
   selectedModelId: '',
   newChatRequest: 0,
@@ -95,6 +99,7 @@ const initialState: HomeState = {
 
 export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
   ...initialState,
+  setRetrievalDepth: (retrievalDepth) => set({ retrievalDepth }),
 
   selectApp: (app, conversationId = null) => {
     const state = get()
@@ -105,6 +110,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
         selectedAppIds: [],
         selectedApps: [],
         selectedConversationId: null,
+        retrievalDepth: undefined,
         // 恢复之前的模型
         selectedModelId: state.previousModelId || state.selectedModelId,
         previousModelId: '',
@@ -127,6 +133,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       selectedApps: [app],
       // 设置对话 ID
       selectedConversationId: conversationId,
+      retrievalDepth: undefined,
       // 保存之前的模型
       previousModelId,
       // 切换到应用绑定的模型
@@ -140,6 +147,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       selectedAppIds: [],
       selectedApps: [],
       selectedConversationId: null,
+      retrievalDepth: undefined,
       // 恢复之前的模型
       selectedModelId: state.previousModelId || state.selectedModelId,
       previousModelId: '',
@@ -150,6 +158,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
     // 保持当前应用选择，只清空对话 ID；模型/MCP 对话没有 ID，由计数通知首页
     set((state) => ({
       selectedConversationId: null,
+      retrievalDepth: undefined,
       newChatRequest: state.newChatRequest + 1,
     }))
   },
@@ -171,6 +180,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
         selectedAppIds: [],
         selectedApps: [],
         selectedConversationId: null,
+        retrievalDepth: undefined,
         // 恢复之前的模型
         selectedModelId: state.previousModelId || state.selectedModelId,
         previousModelId: '',
@@ -205,7 +215,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
   },
 
   selectConversation: (conversationId) => {
-    set({ selectedConversationId: conversationId })
+    set({ selectedConversationId: conversationId, retrievalDepth: undefined })
   },
 
   setSelectedModelId: (modelId) => {

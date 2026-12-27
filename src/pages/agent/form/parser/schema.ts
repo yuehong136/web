@@ -1,4 +1,19 @@
 import { z } from 'zod'
+import { pdfProviderFields } from './pdf-provider-fields'
+
+const validators = {
+  text: z.string().optional(),
+  flag: z.boolean().optional(),
+  timeout: z.number().positive().optional(),
+}
+
+function providerSchema<T extends Record<string, keyof typeof validators>>(
+  fields: T,
+) {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, kind]) => [name, validators[kind]]),
+  ) as { [K in keyof T]: (typeof validators)[T[K]] }
+}
 
 export const parserSchema = z.object({
   setups: z
@@ -13,6 +28,10 @@ export const parserSchema = z.object({
         remove_toc: z.boolean().optional(),
         flatten_media_to_text: z.boolean().optional(),
         parse_method: z.string().optional(),
+        layout_recognizer: z.string().optional(),
+        column_mode: z.string().optional(),
+        column_names: z.array(z.string()).optional(),
+        column_roles: z.record(z.string(), z.string()).optional(),
         lang: z.string().optional(),
         fields: z.array(z.string()).optional(),
         llm_id: z.string().optional(),
@@ -20,13 +39,10 @@ export const parserSchema = z.object({
         prompt: z.string().optional(),
         table_result_type: z.string().optional(),
         markdown_image_response_type: z.string().optional(),
-        mineru_parse_method: z.string().optional(),
-        mineru_formula_enable: z.boolean().optional(),
-        mineru_table_enable: z.boolean().optional(),
-        mineru_lang: z.string().optional(),
-        mineru_llm_name: z.string().optional(),
-        paddleocr_parse_method: z.string().optional(),
-        paddleocr_llm_name: z.string().optional(),
+        ...providerSchema(pdfProviderFields.MinerU),
+        ...providerSchema(pdfProviderFields.PaddleOCR),
+        ...providerSchema(pdfProviderFields.OpenDataLoader),
+        ...providerSchema(pdfProviderFields.SoMark),
         docling_parse_method: z.string().optional(),
       }),
     )

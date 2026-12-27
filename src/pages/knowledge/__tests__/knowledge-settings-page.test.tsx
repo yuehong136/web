@@ -1,5 +1,6 @@
 import { llmAPI } from '@/api/llm'
-import { act, Profiler } from 'react'
+import { act, Profiler, StrictMode } from 'react'
+import { knowledgeDetailQueryOptions } from '@/hooks/use-knowledge-request'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -72,7 +73,7 @@ async function waitForPage(check: () => void) {
     { timeout: WAIT_BOUND },
   )
 }
-async function render() {
+async function render(strict = false) {
   commits = 0
   router = createMemoryRouter(
     [
@@ -88,12 +89,13 @@ async function render() {
     ],
     { initialEntries: ['/knowledge/kb-1/settings'] },
   )
+  const page = (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
   await act(async () =>
-    root.render(
-      <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    ),
+    root.render(strict ? <StrictMode>{page}</StrictMode> : page),
   )
   // The form first renders defaults, then resets to the stored dataset.
   await waitForPage(() =>
@@ -125,9 +127,11 @@ async function input(label: string, value: string) {
   })
 }
 async function selectOption(label: string, value: string) {
-  await act(async () =>
-    field(label).querySelector<HTMLButtonElement>('[role=combobox]')!.click(),
-  )
+  const trigger = () =>
+    field(label).querySelector<HTMLButtonElement>('[role=combobox]')!
+  // The parser catalog may still be loading after the dataset has rendered.
+  await waitForPage(() => expect(trigger().disabled).toBe(false))
+  await act(async () => trigger().click())
   await vi.waitFor(
     () =>
       expect(
@@ -170,6 +174,21 @@ function mockModels(load: () => Promise<unknown>) {
     load as typeof llmAPI.getMyLLMs,
   )
 }
+it('keeps a pipeline already loaded by the route when StrictMode repeats effects', async () => {
+  stored.pipeline_id = 'a'.repeat(32)
+  await act(async () => root.unmount())
+  client.clear()
+  root = createRoot(container)
+  await client.fetchQuery(knowledgeDetailQueryOptions('kb-1'))
+  await render(true)
+  await waitForPage(() =>
+    expect(document.body.textContent).toContain('Pipeline parameters'),
+  )
+  await waitForQuiet()
+  expect(isUnsaved()).toBe(false)
+  expect(writes).toHaveLength(0)
+})
+
 async function reload() {
   await act(async () => root.unmount())
   client.clear()
@@ -222,6 +241,18 @@ beforeEach(async () => {
   writes = []
   vi.spyOn(llmAPI, 'getMyLLMs').mockResolvedValue({})
   vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
+    if (path === '/v1/language') return { language: 'python' } as never
+    if (path === '/v1/pipelines')
+      return {
+        total: 5,
+        canvas: ['general', 'qa', 'picture', 'table', 'tag'].map((id) => ({
+          id,
+          title: id,
+          enabled: id !== 'tag',
+        })),
+      } as never
+    if (path === '/users/me/models')
+      return { tenant_id: 'tenant-1', parser_ids: '' } as never
     if (path === '/v1/datasets/kb-1') return structuredClone(stored) as never
     if (path === '/agents') return { total: 0, canvas: [] } as never
     throw new Error(`Unexpected GET ${path}`)
@@ -679,6 +710,94 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
       ?.getAttribute('aria-checked'),
   ).toBe('true')
 })
+
+it.each(['Extractor:Words', 'imported'])(
+  'edits %s using the declared operator, retains zero, and retries a rejected detail response',
+  async (id) => {
+    const pipelineId = 'a'.repeat(32)
+    const original = vi.mocked(apiClient.get).getMockImplementation()!
+    let owner = 'foreign'
+    vi.mocked(apiClient.get).mockImplementation(async (path, config) => {
+      const row = {
+        id: pipelineId,
+        title: 'Active pipeline',
+        tenant_id: 'tenant-1',
+        canvas_category: 'dataflow_canvas',
+      }
+      if (path === '/agents') return { total: 1, canvas: [row] } as never
+      if (path === '/agents/' + pipelineId)
+        return {
+          ...row,
+          tenant_id: owner,
+          dsl: {
+            components: {
+              [id]: {
+                obj: {
+                  component_name: 'Extractor',
+                  params: {
+                    auto_questions: 9,
+                    auto_keywords: 2,
+                    llm_id: 'template',
+                  },
+                },
+              },
+              'Parser:Read': {
+                obj: {
+                  component_name: 'Parser',
+                  params: { pdf: { remove_toc: true } },
+                },
+              },
+            },
+          },
+        } as never
+      return original(path, config)
+    })
+    stored.pipeline_id = pipelineId
+    stored.parser_config = {
+      ...stored.parser_config,
+      [id]: { auto_questions: 4, auto_keywords: 2, llm_id: 'owned' },
+    }
+    await reload()
+    const open = async () => {
+      const panel = document.querySelector('details:has(summary)')!
+      const button = [...document.querySelectorAll('summary')].find(
+        (el) => el.textContent === 'Pipeline parameters',
+      )!
+      expect(panel).toBeTruthy()
+      await act(async () => button.click())
+    }
+    await open()
+    await waitForPage(() =>
+      expect(document.body.textContent).toContain(
+        'Unable to load the selected pipeline',
+      ),
+    )
+    expect(document.body.textContent).not.toContain(id)
+    owner = 'tenant-1'
+    const retry = [
+      ...document.querySelectorAll<HTMLButtonElement>('details button'),
+    ].find((el) => el.textContent === 'Retry')!
+    await act(async () => retry.click())
+    const count = () =>
+      [...document.querySelectorAll('details label')]
+        .find((x) => x.textContent === 'Auto question extraction')
+        ?.querySelector('input')
+    await waitForPage(() => expect(count()?.value).toBe('4'))
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(count(), '0')
+      count()!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await save()
+    expect(writes[0]).toMatchObject({ ext: { pipeline_id: pipelineId } })
+    expect(writes[0].parser_config).toEqual({ [id]: { auto_questions: 0 } })
+    await reload()
+    await open()
+    await waitForPage(() => expect(count()?.value).toBe('0'))
+  },
+)
 
 it('rejects over-budget names and an empty pipeline mode before making a request', async () => {
   await input('Knowledge base name', '中'.repeat(43))
@@ -1146,3 +1265,20 @@ it('says that changed chunking leaves existing documents alone', async () => {
   )
   expect(note()).not.toContain('documents added from now on')
 })
+
+it.each(['general', 'knowledge_graph', 'retired-method'])(
+  'keeps stored %s when saving an unrelated rename',
+  async (method) => {
+    stored.chunk_method = method
+    await reload()
+    await waitForPage(() =>
+      expect(selectedParser()).toBe(method === 'general' ? 'General' : method),
+    )
+    await input('Knowledge base name', 'Keep stored method')
+    await save()
+    expect(writes[0]).toMatchObject({ name: 'Keep stored method' })
+    expect(writes[0]).not.toHaveProperty('chunk_method')
+    expect(writes[0]).not.toHaveProperty('ext.pipeline_id')
+    expect(stored.chunk_method).toBe(method)
+  },
+)

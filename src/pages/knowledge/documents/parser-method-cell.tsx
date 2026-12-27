@@ -6,7 +6,8 @@ import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Document } from '@/types/api'
 import {
-  DocumentParserType,
+  type DocumentParserType,
+  parserFormId,
   DOCUMENT_PARSER_TYPE_LABELS,
 } from '@/types/document-parser'
 
@@ -16,8 +17,10 @@ export function getParserLabel(
   defaultLabel: string,
 ): string {
   if (!parserId) return defaultLabel
-  if (parserId === 'naive') return 'General'
-  return DOCUMENT_PARSER_TYPE_LABELS[parserId as DocumentParserType] || parserId
+  const value = parserFormId(parserId)
+  return Object.hasOwn(DOCUMENT_PARSER_TYPE_LABELS, value)
+    ? DOCUMENT_PARSER_TYPE_LABELS[value as DocumentParserType]
+    : value
 }
 
 export function useDocumentParserLabel(document: Document) {

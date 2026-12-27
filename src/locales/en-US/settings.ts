@@ -7,6 +7,10 @@ export default {
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
       somark: {
+        mainland: 'Mainland China',
+        international: 'International',
+        purchase: 'Buy API credits',
+        keys: 'Manage API keys',
         description:
           'Use this OCR model to parse PDF files in your datasets and pipelines.',
         keyHint:
@@ -112,7 +116,7 @@ export default {
         modelType: 'Model type',
         modelName: 'Model name',
         maxTokens: 'Maximum tokens (0 is allowed)',
-        apiKey: 'API key',
+        apiKey: 'API Key',
         baseUrl: 'Base URL',
         vision: 'Enable vision',
         secretId: 'Secret ID',
@@ -126,7 +130,7 @@ export default {
         serviceAccountKey: 'Service account key',
         apiVersion: 'API version',
         modelId: 'Model ID',
-        arkApiKey: 'ARK API key',
+        arkApiKey: 'ARK API Key',
         authMode: 'Authentication method',
         accessKey: 'AWS access key ID',
         roleArn: 'AWS role ARN',
@@ -152,11 +156,24 @@ export default {
         klingProbe:
           'Testing and saving only query task metadata. Check your API credits before generating.',
         imageProbe:
-          'Testing and saving each generate one image. Each request may incur a charge.',
+          'Testing and saving each generate one image per selected image model. Each request may incur a charge.',
         instanceImageProbe:
           'If the connection test uses an image model, it generates one image and may incur a charge.',
         videoProbe:
           'This checks metadata access only. It does not create a video. Confirm video generation access with your provider.',
+        probe: {
+          partial:
+            'Some models passed. Saving will include all selected models.',
+          scope:
+            'Each selected model is tested once. Saving repeats the tests. Provider charges may apply.',
+          timeout: 'The connection test timed out. Try again.',
+          skipped: 'Time ran out before this test started.',
+          network: 'Could not reach the provider.',
+          empty: 'The model returned no usable answer.',
+          unavailable: 'This model or capability is unavailable.',
+          rejected: 'The provider rejected the request.',
+          failed: 'This model failed the test.',
+        },
         verifiedModel: 'Connection verified with {{name}}.',
         validate: 'Test connection',
         valid: 'Connection verified',
@@ -362,6 +379,21 @@ export default {
           danger: 'Some models are unavailable',
         },
       },
+      batch: {
+        title: '{{provider}} · Pending changes ({{count}})',
+        hint: 'Changes stay in this page until you save. Switching providers discards them.',
+        finish: 'Apply or cancel the open edit before saving all changes.',
+        stage: 'Add to batch',
+        apply: 'Update draft',
+        discard: 'Discard all',
+        remove: 'Remove',
+        new: 'New connection {{index}}',
+        stale:
+          'This connection changed elsewhere. Remove the draft and edit the latest connection.',
+        invalidConfig: 'Check the connection address, region and credential.',
+        failed:
+          'Could not save this connection. Correct it and retry. Completed changes will not be sent again.',
+      },
       workspace: {
         description:
           'Connect model providers, manage the models of each connection and choose the default model for each use.',
@@ -371,6 +403,7 @@ export default {
         noneConnected: 'No provider is connected yet.',
         back: 'Back to list',
         notConnected: '{{name}} is not connected yet.',
+        website: '{{name}} website',
         docs: 'Setup guide',
         addConnection: 'Add connection',
         editConnection: 'Edit connection',

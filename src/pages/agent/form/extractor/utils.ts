@@ -46,6 +46,7 @@ export function getExtractorPromptPreset(fieldName?: string): {
   sys_prompt: string
   prompts: string
 } {
+  if (fieldName === '') return { sys_prompt: '', prompts: '' }
   return (
     extractorPromptPresetMap[fieldName || ''] ||
     extractorPromptPresetMap[extractorFieldName.Summary]!
@@ -82,15 +83,19 @@ export function normalizeExtractorFormForStore(
   form: Record<string, unknown> = {},
 ) {
   const fieldName =
-    typeof form.field_name === 'string' && form.field_name
+    typeof form.field_name === 'string'
       ? form.field_name
-      : extractorFieldName.Summary
+      : 'auto_keywords' in form || 'auto_questions' in form
+        ? ''
+        : extractorFieldName.Summary
   const preset = getExtractorPromptPreset(fieldName)
   const prompts = unwrapPromptsFromDsl(form.prompts)
 
   return {
     ...form,
     field_name: fieldName,
+    auto_keywords: form.auto_keywords ?? 0,
+    auto_questions: form.auto_questions ?? 0,
     sys_prompt:
       typeof form.sys_prompt === 'string' ? form.sys_prompt : preset.sys_prompt,
     prompts: typeof prompts === 'string' ? prompts : preset.prompts,

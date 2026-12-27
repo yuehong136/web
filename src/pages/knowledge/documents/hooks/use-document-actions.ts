@@ -11,16 +11,14 @@ import { useDocumentStatusActions } from './use-document-status-actions'
 import { useDocumentIngestActions } from './use-document-ingest-actions'
 
 export function useDocumentActions(
-  onSuccess?: () => void,
-  datasetId?: string,
+  onSuccess: (() => void) | undefined,
+  datasetId: string | undefined,
   onBulkStatus?: (succeededIds: string[]) => void,
 ) {
   const { t } = useTranslation()
   const ingestActions = useDocumentIngestActions(datasetId, onBulkStatus)
   const statusActions = useDocumentStatusActions(datasetId, onBulkStatus)
   const { renameDocument, isLoading: isRenaming } = useRenameDocument()
-  // TODO(2026-08-01): datasetId 可选是兼容期设计（见 api/knowledge-rest.ts），
-  // 后端全部升级后收紧为必填。
   const { deleteDocument, isLoading: isDeleting } = useDeleteDocument(datasetId)
   const { downloadDocument, isLoading: isDownloading } = useDownloadDocument()
 
@@ -49,18 +47,20 @@ export function useDocumentActions(
   )
 
   const handleDelete = useCallback(
-    async (docIds: string[]) => {
+    async (docIds: string[]): Promise<boolean> => {
       try {
         await deleteDocument(docIds)
-        toast.success(
-          t('knowledge.documents.toasts.deleteSuccess', {
-            count: docIds.length,
-          }),
-        )
-        onSuccess?.()
       } catch {
         toast.error(t('knowledge.documents.toasts.deleteError'))
+        return false
       }
+      toast.success(
+        t('knowledge.documents.toasts.deleteSuccess', {
+          count: new Set(docIds).size,
+        }),
+      )
+      onSuccess?.()
+      return true
     },
     [deleteDocument, onSuccess, t],
   )

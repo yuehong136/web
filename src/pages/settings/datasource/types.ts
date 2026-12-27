@@ -86,6 +86,7 @@ export interface IDataSourceBase {
  * 数据源完整信息
  */
 export interface IDataSource extends IDataSourceBase {
+  credentials_configured?: boolean
   config: Record<string, any>
   indexing_start: string | null
   input_type: string

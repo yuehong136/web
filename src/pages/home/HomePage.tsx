@@ -67,6 +67,8 @@ export const HomePage = () => {
     selectedMCPServers,
     selectedModelId,
     selectedApps,
+    retrievalDepth,
+    setRetrievalDepth,
     selectedConversationId,
     selectConversation,
     newChatRequest,
@@ -217,15 +219,18 @@ export const HomePage = () => {
       return
     if (methods.choices.length && methods.blocked) return
     const question = withQuote(quote, inputValue)
-    const accepted = sendFromWelcome(() =>
-      methods.choices.length
-        ? sendMessage(question, [], { methods: methods.choices })
-        : sendMessage(
-            question,
-            attachments.enabled ? attachments.readyFiles() : [],
-          ),
-    )
+    const accepted = sendFromWelcome(() => {
+      if (methods.choices.length)
+        return sendMessage(question, [], { methods: methods.choices })
+      if (selectedApp && retrievalDepth !== undefined)
+        return sendMessage(question, [], { retrievalDepth })
+      return sendMessage(
+        question,
+        attachments.enabled ? attachments.readyFiles() : [],
+      )
+    })
     if (accepted === false) return
+    if (retrievalDepth !== undefined) setRetrievalDepth(undefined)
     if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
     clearQuote(draftKey, quote)
@@ -233,14 +238,20 @@ export const HomePage = () => {
   }
   // 回答生成期间写下的下一条：排队的内容离开输入框，回答完成后自动发出
   const queueDraft = (text: string) => {
-    queue.add(withQuote(quote, text.trim()))
+    queue.add(withQuote(quote, text.trim()), retrievalDepth)
+    setRetrievalDepth(undefined)
     clearDraft(draftKey, text)
     clearQuote(draftKey, quote)
   }
   // 取回一条排队的消息时，输入框里已有的内容接在它后面，两边都不丢
   const editQueued = (id: string) => {
     const message = queue.take(id)
-    if (message) reopenMessage(message)
+    if (message) {
+      setRetrievalDepth(
+        queue.items.find((item) => item.id === id)?.retrievalDepth,
+      )
+      reopenMessage(message)
+    }
   }
   const handleSend = () => {
     if (methods.choices.length) methods.review()

@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -71,7 +71,8 @@ const model = {
 }
 
 /** The list and the detail as the page composes them, for one provider. */
-function Workspace() {
+function Workspace({ created }: { created?: string }) {
+  const [editing, setEditing] = useState<string | null>(created ?? null)
   const providers = useModelProviders()
   const models = useTenantModels()
   const name = providers.data?.[0]?.name
@@ -88,6 +89,8 @@ function Workspace() {
         onConnect={add}
       />
       <ProviderDetail
+        editing={editing}
+        onEditingChange={setEditing}
         name={name}
         gatewayDefault={true}
         models={models.data}
@@ -100,11 +103,11 @@ function Workspace() {
     </>
   )
 }
-const render = () =>
+const render = (created?: string) =>
   act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <Workspace />
+        <Workspace created={created} />
       </QueryClientProvider>,
     ),
   )
@@ -154,6 +157,32 @@ afterEach(async () => {
   native.restore()
   container.remove()
   vi.unstubAllGlobals()
+})
+
+it('keeps the newly saved connection open by ID across a refreshed order and respects a manual close', async () => {
+  const rows = [instance('same'), { ...instance('same'), id: 'saved' }]
+  mocks.instances
+    .mockResolvedValueOnce(rows)
+    .mockResolvedValue([...rows].reverse())
+  await render('saved')
+  const editor = () => detail()?.querySelector('form [id^="name-"]')
+  await vi.waitFor(() => expect(editor()?.id).toBe('name-saved'))
+  const refresh = () =>
+    act(async () => {
+      await client.invalidateQueries({ queryKey: modelProviderKeys.all })
+    })
+  await refresh()
+  await flush()
+  expect(editor()?.id).toBe('name-saved')
+  await act(async () =>
+    detail()
+      ?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
+      ?.click(),
+  )
+  expect(editor()).toBeNull()
+  await refresh()
+  await flush()
+  expect(editor()).toBeNull()
 })
 
 it('hides a provider from the list only after the instances query confirms an empty list', async () => {
@@ -365,6 +394,7 @@ it('tests the saved connection and retries a rejected rename without a credentia
   mocks.models.mockResolvedValue([{ ...model, instance_name: 'primary' }])
   mocks.verifyInstance
     .mockRejectedValueOnce(new Error('private'))
+    .mockRejectedValueOnce(new APIError(408, 'TIMEOUT', 'private'))
     .mockResolvedValue({ model_name: model.name })
   mocks.updateInstance
     .mockRejectedValueOnce(new APIError(409, '409', 'private'))
@@ -386,6 +416,9 @@ it('tests the saved connection and retries a rejected rename without a credentia
   expect(row().querySelector('[role="alert"]')?.textContent).toContain(
     'Connection test failed',
   )
+  expect(row().textContent).not.toContain('private')
+  await click('Test connection')
+  expect(row().textContent).toContain('The connection test timed out')
   expect(row().textContent).not.toContain('private')
   await click('Test connection')
   expect(mocks.verifyInstance).toHaveBeenCalledWith('OpenAI', 'instance-a')
@@ -927,3 +960,34 @@ it('fetches live inventory only on demand, exposes differences and refuses to su
   ).toHaveLength(2)
   expect(mocks.editModel).not.toHaveBeenCalled()
 })
+
+it.each([
+  [
+    'Ollama',
+    'https://ollama.com',
+    'https://github.com/infiniflow/ragflow/blob/main/docs/guides/models/deploy_local_llm.mdx',
+  ],
+  ['MinerU', 'https://mineru.net', 'https://github.com/opendatalab/MinerU'],
+  ['FunASR', 'https://github.com/modelscope/FunASR', null],
+  ['Unknown', null, null],
+])(
+  'keeps the %s website and setup guide distinct from the saved endpoint',
+  async (name, website, guide) => {
+    mocks.providers.mockResolvedValue([{ name }])
+    mocks.instances.mockResolvedValue([instance('saved', name!)])
+    await render()
+    await vi.waitFor(() => expect(detail()?.textContent).toContain('saved'))
+    const links = [...detail()!.querySelectorAll<HTMLAnchorElement>('header a')]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      [website, guide].filter(Boolean),
+    )
+    expect(
+      links.every(
+        (link) =>
+          link.target === '_blank' &&
+          link.relList.contains('noopener') &&
+          link.relList.contains('noreferrer'),
+      ),
+    ).toBe(true)
+  },
+)

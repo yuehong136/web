@@ -1,3 +1,4 @@
+import { probeTimedOut } from '@/api/provider-verification'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -31,7 +32,7 @@ export function useProviderFormActions(
     setVerified(null)
     setError('')
   }
-  const run = async (kind: 'save' | 'verify') => {
+  const run = async (kind: 'save' | 'verify' | 'stage') => {
     if (busy) return
     const candidate = buildProviderFormCandidate(
       props.providerName,
@@ -53,9 +54,17 @@ export function useProviderFormActions(
     }
     const generation = ++request.current
     const current = () => mounted.current && request.current === generation
-    setBusy(kind)
+    setBusy(kind === 'stage' ? 'save' : kind)
     try {
-      if (kind === 'verify') {
+      if (kind === 'stage') {
+        props.onStage?.(
+          draft,
+          candidate.apiKey,
+          candidate.baseUrl,
+          candidate.fields,
+        )
+        if (current()) props.onClose()
+      } else if (kind === 'verify') {
         const result = await props.onVerify?.(
           candidate.apiKey,
           candidate.baseUrl,
@@ -71,9 +80,11 @@ export function useProviderFormActions(
         )
         if (current()) props.onClose()
       }
-    } catch {
+    } catch (error) {
       if (current()) {
-        if (kind === 'verify') setVerified(false)
+        if (probeTimedOut(error))
+          setError(t('settings.models.connection.probe.timeout'))
+        else if (kind === 'verify') setVerified(false)
         else
           setError(
             t(

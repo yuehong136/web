@@ -35,6 +35,9 @@ function toStringArray(value: unknown): string[] {
 export function normalizeLegacyOperatorName(
   value?: string | null,
 ): OperatorType {
+  // Both generator names are accepted by the servers. Keep the original
+  // node id, including when both aliases share the same suffix in one graph.
+  if (value === 'DocsGenerator') return Operator.DocGenerator
   const nextValue = value || Operator.Note
   return LEGACY_COMPONENT_RENAMES[nextValue] || (nextValue as OperatorType)
 }

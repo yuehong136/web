@@ -59,7 +59,9 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     config?: RequestConfig,
   ) => {
     calls.push({ method: 'POST', endpoint, data, config })
-    return {}
+    return {
+      chunk: { id: 'confirmed-id', dataset_id: 'kb-1', document_id: 'doc-1' },
+    }
   }) as typeof apiClient.post
   apiClient.patch = (async (
     endpoint: string,
@@ -88,11 +90,14 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     assert.equal(listed.doc.kb_id, 'kb-1')
     assert.equal(listed.doc.parser_id, 'naive')
 
-    await knowledgeDocumentAPI.createChunk({
-      kb_id: 'kb-1',
-      doc_id: 'doc-1',
-      content_with_weight: 'new chunk',
-    })
+    assert.equal(
+      await knowledgeDocumentAPI.createChunk({
+        kb_id: 'kb-1',
+        doc_id: 'doc-1',
+        content_with_weight: 'new chunk',
+      }),
+      'confirmed-id',
+    )
     await knowledgeDocumentAPI.setChunk({
       kb_id: 'kb-1',
       doc_id: 'doc-1',
@@ -167,7 +172,13 @@ test('chunk image replacement serializes only the PATCH mode and propagates busi
   globalThis.fetch = (async (_url, init) => {
     bodies.push(JSON.parse(init?.body as string))
     return new Response(
-      JSON.stringify({ code, message: 'Private failure', data: {} }),
+      JSON.stringify({
+        code,
+        message: 'Private failure',
+        data: {
+          chunk: { id: 'new-chunk', dataset_id: 'kb', document_id: 'doc' },
+        },
+      }),
       {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -243,6 +254,33 @@ test('normalizeDatasetDocument keeps the frontend document model stable', () => 
   assert.equal(document.token_num, 12)
   assert.equal(document.parser_id, 'naive')
   assert.equal(document.run, '3')
+})
+
+test('listDatasetDocuments handles both parser fields without dropping custom pipelines', async (t) => {
+  t.mock.method(apiClient, 'get', async () => ({
+    total: 3,
+    docs: [
+      dto,
+      { ...dto, id: 'doc-2', parser_id: 'book', chunk_method: 'book' },
+      {
+        ...dto,
+        id: 'doc-3',
+        parser_id: '',
+        chunk_method: '',
+        pipeline_id: 'p1',
+      },
+    ],
+  }))
+
+  const { docs } = await listDatasetDocuments({
+    kb_id: 'kb-1',
+    filter_params: {},
+  })
+  assert.deepEqual(
+    docs.map((doc) => doc.parser_id),
+    ['naive', 'book', ''],
+  )
+  assert.equal(docs[2]?.pipeline_id, 'p1')
 })
 
 test('listDatasetDocuments uses the unified RESTful GET route and repeated filters', async () => {
@@ -362,32 +400,49 @@ test('deleteDatasetDocuments calls the RESTful route with the id list in the bod
   )
 })
 
-test('deleteDatasetDocuments falls back to the legacy route on 404/405', async () => {
+test('document deletion never retries a failed DELETE against another endpoint', async () => {
   for (const status of [404, 405]) {
+    const error = new APIError(status, 'HTTP_ERROR', `HTTP ${status}`)
     await withDeleteStubs(
       async () => {
-        throw new APIError(status, 'HTTP_ERROR', `HTTP ${status}`)
+        throw error
       },
-      async ({ legacy }) => {
-        await deleteDatasetDocuments('kb-1', ['doc-1'])
-
-        assert.equal(legacy.length, 1)
-        assert.equal(legacy[0]?.endpoint, '/v1/document/rm')
-        assert.deepEqual(legacy[0]?.data, { doc_id: ['doc-1'] })
+      async ({ deletes, legacy }) => {
+        await assert.rejects(() => deleteDatasetDocuments('kb-1', ['doc-1']), error)
+        assert.equal(deletes.length, 1)
+        assert.equal(legacy.length, 0)
       },
     )
   }
 })
 
-test('deleteDatasetDocuments falls back when the client silently returns FastAPI 404 body', async () => {
-  // apiClient 对非信封格式的错误响应不抛错，而是把 {"detail": "Not Found"} 原样透出
-  await withDeleteStubs(
-    async () => ({ detail: 'Not Found' }),
-    async ({ legacy }) => {
-      await deleteDatasetDocuments('kb-1', ['doc-1'])
+test('document deletion requires a confirmed count even for a rewritten 404', async () => {
+  for (const result of [{ detail: 'Not Found' }, null, {}, { deleted: '1' }, { deleted: 0 }, { deleted: 2 }]) {
+    await withDeleteStubs(
+      async () => result,
+      async ({ deletes, legacy }) => {
+        await assert.rejects(
+          () => deleteDatasetDocuments('kb-1', ['doc-1']),
+          { code: 'INVALID_DOCUMENT_RESPONSE' },
+        )
+        assert.equal(deletes.length, 1)
+        assert.equal(legacy.length, 0)
+      },
+    )
+  }
+})
 
-      assert.equal(legacy.length, 1)
-      assert.equal(legacy[0]?.endpoint, '/v1/document/rm')
+test('document deletion requires a dataset and a nonempty selection before sending', async () => {
+  await withDeleteStubs(
+    async () => ({ deleted: 1 }),
+    async ({ deletes, legacy }) => {
+      await assert.rejects(() => deleteDatasetDocuments(' ', ['doc-1']))
+      await assert.rejects(() => deleteDatasetDocuments('kb-1', []))
+      await assert.rejects(() => deleteDatasetDocuments('kb-1', ['doc-1', '']))
+      assert.equal(deletes.length, 0)
+      await deleteDatasetDocuments('kb-1', ['s3:bucket/a', 's3:bucket/a'])
+      assert.equal(deletes.length, 1)
+      assert.equal(legacy.length, 0)
     },
   )
 })
@@ -634,3 +689,93 @@ test('a spreadsheet upload carries its own column roles as JSON', () =>
       )
     }
   }))
+
+test('chunk creation requires a returned ID in the requested dataset and document', async (t) => {
+  const scoped = { id: 'new', dataset_id: 'kb', document_id: 'doc' }
+  let chunk: unknown
+  t.mock.method(apiClient, 'post', async () => ({ chunk }))
+  for (chunk of [
+    undefined,
+    { ...scoped, id: '' },
+    { ...scoped, dataset_id: 'another' },
+    { ...scoped, document_id: 'another' },
+  ]) {
+    await assert.rejects(
+      knowledgeDocumentAPI.createChunk({
+        kb_id: 'kb',
+        doc_id: 'doc',
+        content_with_weight: 'new text',
+      }),
+      APIError,
+    )
+  }
+})
+
+test('builtin methods use the server catalog without DSL, unknown ids or enabled aliases of disabled templates', async () => {
+  const originalGet = apiClient.get
+  const signal = new AbortController().signal
+  try {
+    apiClient.get = (async (path: string, config?: RequestConfig) => {
+      assert.equal(path, '/v1/pipelines')
+      assert.deepEqual(config?.params, { type: 'builtin' })
+      assert.equal(config?.signal, signal)
+      return {
+        total: 5,
+        canvas: [
+          {
+            id: 'general',
+            title: 'General',
+            enabled: false,
+            dsl: { opaque: true },
+          },
+          { id: 'naive', title: 'General', enabled: true },
+          { id: 'knowledge_graph', title: 'Graph', enabled: true },
+          { id: 'unknown', title: 'Future', enabled: true },
+          { id: 'qa', title: 'Q&A', enabled: true, dsl: { opaque: true } },
+        ],
+      }
+    }) as typeof apiClient.get
+    assert.deepEqual(await knowledgeAPI.knowledgeBase.builtinParsers(signal), [
+      { parser_id: 'naive', title: 'General', enabled: false },
+      { parser_id: 'qa', title: 'Q&A', enabled: true },
+    ])
+    for (const invalid of [
+      [{ parser_id: 'qa', title: 'Q&A', enabled: true }],
+      { total: 1, canvas: [{ parser_id: 'qa', title: 'Q&A', enabled: true }] },
+      { total: 1, canvas: [{ id: 'qa', title: 'Q&A' }] },
+      { total: 1, canvas: [] },
+    ]) {
+      apiClient.get = (async () => invalid) as typeof apiClient.get
+      await assert.rejects(
+        knowledgeAPI.knowledgeBase.builtinParsers(),
+        APIError,
+      )
+    }
+    apiClient.get = (async () => ({
+      total: 0,
+      canvas: [],
+    })) as typeof apiClient.get
+    assert.deepEqual(await knowledgeAPI.knowledgeBase.builtinParsers(), [])
+  } finally {
+    apiClient.get = originalGet
+  }
+})
+
+test('runtime probe uses the public REST endpoint and only accepts the Go marker', async () => {
+  const get = apiClient.get
+  let value: unknown = { language: 'go' }
+  apiClient.get = (async (path: string, config?: RequestConfig) => {
+    assert.equal(path, '/v1/language')
+    assert.ok(config?.baseURL?.endsWith('/api'))
+    assert.equal(config?.skipAuth, true)
+    return value
+  }) as typeof apiClient.get
+  try {
+    assert.equal(await knowledgeAPI.knowledgeBase.backendLanguage(), 'go')
+    for (value of [{ language: 'python' }, { language: 'Go' }, null, {}]) {
+      assert.equal(await knowledgeAPI.knowledgeBase.backendLanguage(), 'python')
+    }
+  } finally {
+    apiClient.get = get
+  }
+})

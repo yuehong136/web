@@ -1,7 +1,7 @@
 {
   "src/types/index.ts": 2048,
   "src/types/api.ts": 1380,
-  "src/pages/agent/constant/index.ts": 1331,
+  "src/pages/agent/constant/index.ts": 1330,
   "src/pages/agent/operators/serializers.ts": 830,
   "src/components/chat/ChatSettingsPanel.tsx": 735,
   "src/components/forms/KnowledgeFormFields.tsx": 733

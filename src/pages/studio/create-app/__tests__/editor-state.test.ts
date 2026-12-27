@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createInitialConfig } from '../constants'
 import { configSignature, hasRequiredPreviewVariables } from '../editor-state'
 import { normalizeDialogConfig } from '../data'
+import { buildChatSaveRequest } from '../save-payload'
 import { studioEditor as chinese } from '@/locales/zh-CN/studio-editor'
 import { studioEditor as english } from '@/locales/en-US/studio-editor'
 
@@ -55,6 +56,16 @@ test('saved zero thresholds and vector weights survive normalization', () => {
   assert.equal(config.similarity_threshold, 0)
   assert.equal(config.vector_similarity_weight, 0)
   assert.equal(config.llm_setting.temperature, 0)
+})
+test('Studio preserves a saved Top N of zero across edits and applies defaults only when omitted', () => {
+  const { config } = normalizeDialogConfig({ top_n: 0, do_refer: '0' })
+  assert.equal(config.top_n, 0)
+  assert.equal(config.do_refer, '0')
+  const saved = buildChatSaveRequest({ ...config, name: 'Renamed' }, '')
+  assert.equal(saved.top_n, 0)
+  assert.equal(saved.do_refer, '0')
+  assert.equal(normalizeDialogConfig({}).config.top_n, 8)
+  assert.equal(createInitialConfig({}).top_n, 8)
 })
 test('editor resources have matching nonempty Chinese and English keys', () => {
   assert.deepEqual(Object.keys(chinese).sort(), Object.keys(english).sort())

@@ -24,7 +24,7 @@ for (const algorithm of PADDLEOCR_ALGORITHMS) {
           mdl_type: 'ocr',
           max_tokens: 0,
           llm_factory: 'PaddleOCR',
-          api_base: '',
+          base_url: '',
           api_key: {
             paddleocr_api_url: `https://service.example${endpoint}`,
             paddleocr_access_token: 'test-token',

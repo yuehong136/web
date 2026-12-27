@@ -125,6 +125,15 @@ it('says why an operator cannot stand between two others', () => {
   expect(insertProblem(Operator.Switch, between)).toBeUndefined()
   expect(insertProblem(Operator.Message, between)).toBe('last')
   expect(insertProblem(Operator.Tokenizer, between)).toBe('last')
+  expect(insertProblem(Operator.Compiler, { source: Operator.Compiler })).toBe(
+    'afterSource',
+  )
+  expect(insertProblem(Operator.Compiler, { target: Operator.Compiler })).toBe(
+    'beforeTarget',
+  )
+  expect(
+    insertProblem(Operator.Compiler, { source: Operator.Extractor }),
+  ).toBeUndefined()
   // The canvas refuses a second Retrieval after a Retrieval.
   expect(
     insertProblem(Operator.Retrieval, {

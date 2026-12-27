@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -26,6 +26,10 @@ export function GroupForm({
   const { t } = useTranslation()
   const prefix = useId()
   const { save, templates } = editor
+  const error = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (save.error) error.current?.focus()
+  }, [save.error])
   const [name, setName] = useState(group?.name ?? '')
   const [description, setDescription] = useState(group?.description ?? '')
   const [selected, select] = useState<CompilationTemplate[]>(
@@ -44,8 +48,9 @@ export function GroupForm({
   const names = selected.map((item) =>
     (item.display_name ?? item.name ?? '').trim(),
   )
-  const invalidNames =
-    names.some((n) => !n) || new Set(names).size !== names.length
+  const invalidNames = new Set(
+    names.filter((name, index) => !name || names.indexOf(name) !== index),
+  )
   const wiki = selected.find((item) => item.kind === 'artifacts')
   const steps = [
     t('knowledge.compilation.details'),
@@ -56,15 +61,31 @@ export function GroupForm({
   const canSubmit =
     name.trim() &&
     (step === 0 ||
-      (selected.length && !invalidNames && !selected.some(hasInvalidFields)))
+      (selected.length &&
+        !invalidNames.size &&
+        !selected.some(hasInvalidFields)))
   const replace = (next: CompilationTemplate) =>
     select(selected.map((item) => (item.id === next.id ? next : item)))
   return (
     <form
       className="grid min-w-0 gap-space-sm rounded-radius-md border border-line p-space-base"
+      onInvalidCapture={(event) => {
+        if (!(event.target instanceof HTMLElement)) return
+        const section = event.target.closest('details')
+        if (section) section.open = true
+      }}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!canSubmit || save.isPending) return
+        if (save.isPending) return
+        if (!canSubmit) {
+          const invalid = event.currentTarget.querySelector<HTMLElement>(
+            '[aria-invalid="true"]',
+          )
+          const section = invalid?.closest('details')
+          if (section) section.open = true
+          invalid?.focus()
+          return
+        }
         if (!last) {
           go(step + 1)
           return
@@ -110,23 +131,34 @@ export function GroupForm({
         </legend>
         {step === 0 && (
           <>
-            <label className="grid gap-space-xs">
+            <Label
+              htmlFor={prefix + '-groupName'}
+              className="grid gap-space-xs"
+            >
               {t('knowledge.compilation.groupName')}
               <Input
+                id={prefix + '-groupName'}
                 value={name}
+                aria-invalid={!!name && !name.trim()}
                 onChange={(event) => setName(event.target.value)}
                 required
                 maxLength={128}
               />
-            </label>
-            <label className="grid gap-space-xs">
+            </Label>
+            <Label
+              htmlFor={prefix + '-description'}
+              className="grid gap-space-xs"
+            >
               {t('knowledge.compilation.description')}
               <Textarea
+                id={prefix + '-description'}
                 value={description}
+                rows={3}
+                className="resize-y"
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={1024}
               />
-            </label>
+            </Label>
             {group && (
               <p className="text-fg-muted">
                 {t('knowledge.compilation.usedByOthers')}
@@ -188,12 +220,18 @@ export function GroupForm({
                     </span>
                   </Label>
                   {chosen && (
-                    <TemplateFields template={chosen} replace={replace} />
+                    <TemplateFields
+                      template={chosen}
+                      invalidName={invalidNames.has(
+                        (chosen.display_name ?? chosen.name ?? '').trim(),
+                      )}
+                      replace={replace}
+                    />
                   )}
                 </div>
               )
             })}
-            {invalidNames && (
+            {!!invalidNames.size && (
               <p role="alert" className="text-danger-fg">
                 {t('knowledge.compilation.invalidNames')}
               </p>
@@ -209,7 +247,11 @@ export function GroupForm({
           />
         )}
       </fieldset>
-      <Feedback error={save.error} />
+      {!!save.error && (
+        <div ref={error} tabIndex={-1}>
+          <Feedback error={save.error} />
+        </div>
+      )}
       <div className="flex flex-wrap gap-space-xs">
         {step > 0 && (
           <Button
@@ -221,7 +263,10 @@ export function GroupForm({
             {t('knowledge.compilation.previous')}
           </Button>
         )}
-        <Button type="submit" disabled={save.isPending || !canSubmit}>
+        <Button
+          type="submit"
+          disabled={save.isPending || (step > 0 && !selected.length)}
+        >
           {last ? t('knowledge.common.save') : t('knowledge.compilation.next')}
         </Button>
         <Button

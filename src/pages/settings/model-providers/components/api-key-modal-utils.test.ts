@@ -57,7 +57,7 @@ test('OpenDataLoader params preserve the backend configuration shape', () => {
       opendataloader_timeout: '600',
       opendataloader_api_key: 'token',
     },
-    api_base: '',
+    base_url: '',
   })
 })
 
@@ -82,6 +82,16 @@ test('custom model and instance share one atomic request, including retry after 
         fail = false
         throw Error('controlled rejection')
       }
+      return {
+        id: 'a'.repeat(32),
+        provider_id: 'p',
+        provider_name: 'Ollama',
+        instance_name: 'same',
+        has_api_key: true,
+        base_url: '',
+        region: '',
+        status: 'active' as const,
+      }
     },
   }
   const save = (key: string) =>
@@ -99,7 +109,7 @@ test('custom model and instance share one atomic request, including retry after 
       api,
     })
   await assert.rejects(save('synthetic-a'), /controlled rejection/)
-  await save('synthetic-b')
+  assert.equal((await save('synthetic-b')).id, 'a'.repeat(32))
   assert.equal(calls.length, 2)
   assert.deepEqual(calls[1], {
     instance_name: 'same',

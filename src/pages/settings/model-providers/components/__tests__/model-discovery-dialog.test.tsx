@@ -7,7 +7,7 @@ import {
   supportsModelDiscovery,
 } from '../model-discovery-dialog'
 import { useAuthStore } from '@/stores/auth'
-import { apiClient } from '@/api/client'
+import { apiClient, APIError } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import i18n from '@/locales/i18n'
 
@@ -153,6 +153,12 @@ it('keeps discovery separate from registration and verifies the selected typed c
   expect(document.body.textContent).toContain('Reasoning')
   await choose('First model')
   await choose('Second model')
+  const results = rows.map(({ model_name }) => ({
+    verified: true,
+    model_name,
+    model_type: 'chat',
+  }))
+  mocks.verify.mockResolvedValueOnce({ ...results[0], results })
   expect(button('Save').disabled).toBe(true)
   await click(button('Test connection'))
   const candidate = {
@@ -394,6 +400,8 @@ it('enables only providers with an implemented discovery contract', () => {
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',
+    'FunASR',
+    'RAGcon',
     'VLLM',
     'LM-Studio',
     'Xinference',
@@ -452,6 +460,7 @@ it('discovers VolcEngine without an endpoint and verifies and saves the exact se
       </QueryClientProvider>,
     ),
   )
+  expect(button('Find models').disabled).toBe(true)
   await change('discovery-key', 'synthetic-ark-key')
   await change('discovery-instance-name', 'Ark connection')
   await click(button('Find models'))
@@ -698,7 +707,12 @@ it('waits for both New API credentials and invalidates verification after editin
 
 it('reserves just the connection name in the discovery-only form without sending credentials', async () => {
   const saved = vi.fn()
-  mocks.draft.mockResolvedValue({})
+  const draft = {
+    id: 'a'.repeat(32),
+    provider_name: 'New API',
+    instance_name: 'Reserved',
+  }
+  mocks.draft.mockResolvedValue(draft)
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
@@ -706,7 +720,7 @@ it('reserves just the connection name in the discovery-only form without sending
           provider="New API"
           initialKey="fixture"
           close={close}
-          onDraftSaved={saved}
+          onSaved={saved}
         />
       </QueryClientProvider>,
     ),
@@ -715,9 +729,126 @@ it('reserves just the connection name in the discovery-only form without sending
   await click(button('Save name only'))
   expect(mocks.draft).not.toHaveBeenCalled()
   await click(button('Confirm'))
-  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(draft))
   expect(mocks.draft).toHaveBeenCalledWith('New API', 'Reserved')
   expect(mocks.discover).not.toHaveBeenCalled()
   expect(mocks.create).not.toHaveBeenCalled()
   expect(mocks.verify).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['FunASR', 'http://localhost:8000/v1', '', 'sensevoice'],
+  ['RAGcon', 'https://connect.ragcon.com/v1', 'synthetic-key', 'whisper-1'],
+])(
+  'discovers and saves a speech deployment on %s',
+  async (provider, base, key, deployment) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog provider={provider} close={close} />
+        </QueryClientProvider>,
+      ),
+    )
+    expect(
+      (document.getElementById('discovery-url') as HTMLInputElement).value,
+    ).toBe(base)
+    if (key) {
+      expect(button('Find models').disabled).toBe(true)
+      await change('discovery-key', key)
+    }
+    await change('discovery-url', '')
+    expect(button('Find models').disabled).toBe(true)
+    await change('discovery-url', base)
+    const item = {
+      model_name: deployment,
+      model_types: ['speech2text'],
+      is_tools: false,
+      max_tokens: 8192,
+    }
+    mocks.discover
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValueOnce({
+        items: [
+          { ...item, source: 'remote', display_name: deployment, features: [] },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      })
+    await click(button('Find models'))
+    expect(mocks.create).not.toHaveBeenCalled()
+    await click(button('Find models'))
+    await choose(deployment)
+    await change('discovery-instance-name', 'audio')
+    await click(button('Test connection'))
+    const candidate = {
+      api_key: key,
+      base_url: base,
+      region: '',
+      model_ids: [],
+      custom_models: [item],
+    }
+    expect(mocks.verify).toHaveBeenCalledWith(
+      provider,
+      candidate,
+      expect.any(AbortSignal),
+    )
+    await click(button('Save'))
+    expect(mocks.create).toHaveBeenCalledWith(
+      provider,
+      { instance_name: 'audio', ...candidate },
+      expect.any(AbortSignal),
+    )
+  },
+)
+
+it('keeps only checked names and safe reasons through failure, mixed success, and a changed selection', async () => {
+  await render()
+  const name = document.getElementById(
+    'discovery-instance-name',
+  ) as HTMLInputElement
+  expect(name.required).toBe(true)
+  expect(
+    name.labels?.[0]
+      ?.querySelector('[aria-hidden]')
+      ?.classList.contains('text-danger-fg'),
+  ).toBe(true)
+  expect(name.classList.contains('bg-sunken')).toBe(true)
+  await change(name.id, 'staged')
+  await click(button('Find models'))
+  await choose('First model')
+  await choose('Second model')
+  const failed = {
+    verified: false,
+    attempted: true,
+    model_name: 'stable-b',
+    model_type: 'chat',
+    reason: 'timeout',
+  }
+  const passed = { verified: true, model_name: 'stable-a', model_type: 'chat' }
+  mocks.verify
+    .mockRejectedValueOnce(
+      new APIError(400, '400', 'private', {
+        results: [
+          { ...failed, model_name: 'stable-a', reason: 'empty' },
+          failed,
+        ],
+      }),
+    )
+    .mockResolvedValueOnce({ ...passed, results: [passed, failed] })
+  await click(button('Test connection'))
+  expect(document.body.textContent).not.toContain('private')
+  expect(document.body.textContent).toContain('no usable answer')
+  expect(document.body.textContent).toContain('The connection test timed out')
+  expect(button('Save').disabled).toBe(true)
+  await click(button('Test connection'))
+  expect(document.body.textContent).toContain('Some models passed')
+  expect(document.body.textContent).toContain('Last test passed')
+  expect(document.body.textContent).not.toContain('no usable answer')
+  expect(document.body.textContent).not.toContain('Connection verified')
+  expect(button('Save').disabled).toBe(false)
+  await choose('Second model')
+  expect(document.body.textContent).not.toContain('Last test passed')
+  expect(document.body.textContent).not.toContain('Some models passed')
+  expect(button('Save').disabled).toBe(true)
 })
