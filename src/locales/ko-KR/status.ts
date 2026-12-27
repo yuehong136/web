@@ -52,7 +52,7 @@ export const koreanTranslationStatus = {
     englishFallback: 25,
   },
   datasource: {
-    translated: 37,
+    translated: 104,
     englishFallback: 504,
   },
   explore: {

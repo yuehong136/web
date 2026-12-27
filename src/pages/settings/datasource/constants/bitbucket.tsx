@@ -7,7 +7,7 @@ export const getBitbucketFormFields = (
   t: (key: string) => string,
 ): FormFieldConfig[] => [
   {
-    label: 'Workspace',
+    label: t('datasource.connectorFields.workspace'),
     name: 'config.workspace',
     type: FormFieldType.Text,
     required: true,
@@ -27,7 +27,7 @@ export const getBitbucketFormFields = (
     ],
   },
   {
-    label: 'Repository Slugs',
+    label: t('datasource.connectorFields.repositorySlugs'),
     name: 'config.repository_slugs',
     type: FormFieldType.Text,
     required: false,
@@ -36,7 +36,7 @@ export const getBitbucketFormFields = (
     tooltip: t('datasource.bitbucketRepoSlugsTip'),
   },
   {
-    label: 'Projects',
+    label: t('datasource.connectorFields.projects'),
     name: 'config.projects',
     type: FormFieldType.Text,
     required: false,
@@ -53,7 +53,7 @@ export const getBitbucketFormFields = (
     tooltip: t('datasource.bitbucketAccountEmailTip'),
   },
   {
-    label: 'Bitbucket API Token',
+    label: t('datasource.connectorFields.bitbucketApiToken'),
     name: 'config.credentials.bitbucket_api_token',
     type: FormFieldType.Password,
     required: true,
