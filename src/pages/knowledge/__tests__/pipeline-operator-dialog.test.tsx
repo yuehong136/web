@@ -10,6 +10,16 @@ import useGraphStore from '@/pages/agent/store'
 import PipelineOperatorDialog from '../settings/PipelineOperatorDialog'
 import type { PipelineNode } from '../settings/pipeline-parameters'
 
+vi.mock('@/hooks/use-llm-request', () => ({
+  useLLMGroupedOptionsByTypes: () => ({
+    options: [],
+    knownOptions: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}))
+
 const i18n = createInstance()
 const originalUpdate = useGraphStore.getState().updateNodeForm
 const update = vi.fn()
@@ -163,4 +173,76 @@ it('keeps unsupported builtin edits open until the changed value is restored', a
   await click('Confirm')
   expect(close).toHaveBeenCalledOnce()
   expect(apply).toHaveBeenCalledOnce()
+})
+
+it('keeps invalid PDF ranges open and applies only complete pairs with original page numbers', async () => {
+  await mount({
+    id: 'read',
+    name: 'parser',
+    params: {
+      pdf: {
+        parse_method: 'plain_text',
+        output_format: 'json',
+        suffix: ['pdf'],
+        pages: [[1, 2]],
+      },
+    },
+  })
+  const inputs = () =>
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>(
+        'dialog input[data-pdf-page]',
+      ),
+    )
+  const values = () => inputs().map((i) => i.value)
+  expect(values()).toEqual(['1', '2'])
+  await click('Add page range')
+  expect(values()).toEqual(['1', '2', '1', '100000'])
+  const set = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!
+  const change = async (i: number, v: string) =>
+    act(async () => {
+      const number = inputs()[i]!
+      set.call(number, v)
+      number.dispatchEvent(new Event('input', { bubbles: true }))
+      number.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  await change(2, '4')
+  await change(3, '3')
+  await click('Confirm')
+  expect(apply).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
+  await change(3, '4')
+  await click('Confirm')
+  expect(apply).toHaveBeenCalledOnce()
+  expect(apply.mock.calls[0][1].pdf.pages).toEqual([
+    [1, 2],
+    [4, 4],
+  ])
+  expect(update).not.toHaveBeenCalled()
+})
+
+it('clears all PDF ranges explicitly and keeps non-PDF setups free of page settings', async () => {
+  await mount({
+    id: 'read',
+    name: 'parser',
+    params: {
+      pdf: {
+        parse_method: 'DeepDOC',
+        output_format: 'json',
+        suffix: ['pdf'],
+        pages: [[3, 4]],
+      },
+    },
+  })
+  const remove = document.querySelector<HTMLButtonElement>(
+    'dialog button[aria-label="Remove page range 1"]',
+  )
+  expect(remove).toBeTruthy()
+  await act(async () => remove!.click())
+  await click('Confirm')
+  expect(apply).toHaveBeenCalledOnce()
+  expect(apply.mock.calls[0][1].pdf.pages).toEqual([])
 })

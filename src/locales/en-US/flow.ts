@@ -212,6 +212,17 @@ export default {
     removeHeaderFooter: 'Remove headers and footers',
     removeHeaderFooterTip:
       'Remove identified header and footer regions. Plain-text PDF parsing cannot identify these regions.',
+    pdfPageRanges: 'PDF page ranges',
+    pdfPageRangesHint:
+      'Page numbers start at 1. Both ends are included. Remove all ranges to parse every page.',
+    pdfPageFrom: 'Start page of range {{number}}',
+    pdfPageTo: 'End page of range {{number}}',
+    pdfPageAdd: 'Add page range',
+    pdfPageRemove: 'Remove page range {{number}}',
+    pdfPageInvalid:
+      'Enter positive whole numbers. The end page must be at least the start page.',
+    pdfPageUnsupported:
+      'This parser uploads the entire file. Remove the ranges or choose a different parser.',
     removeToc: 'Remove table of contents',
     flattenMediaToText: 'Treat media as text',
     flattenMediaToTextTip:
