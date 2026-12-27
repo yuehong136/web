@@ -106,8 +106,8 @@ export const searchAPI = {
 
   // 更新搜索应用
   update: (data: UpdateSearchRequest): Promise<SearchApp> => {
-    const { search_id, tenant_id, ...body } = data
-    void tenant_id
+    const { search_id, name, description, avatar, search_config } = data
+    const body = { name, description, avatar, search_config }
     return apiClient.put(`/searches/${search_id}`, body, sdkBase)
   },
 

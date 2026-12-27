@@ -378,6 +378,8 @@ export interface TestConnectionRequest {
 export interface DialogApp {
   id: string
   tenant_id: string
+  nickname?: string | null
+  tenant_avatar?: string | null
   name: string
   description: string
   icon: string

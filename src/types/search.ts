@@ -71,6 +71,9 @@ export interface SearchApp {
 
 export interface SearchAppListItem {
   id: string
+  tenant_id?: string
+  nickname?: string | null
+  tenant_avatar?: string | null
   name: string
   description?: string
   avatar?: string | null

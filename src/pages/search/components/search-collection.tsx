@@ -1,3 +1,8 @@
+import {
+  AppByline,
+  AppDescription,
+  AppOwner,
+} from '@/components/studio/app-owner'
 import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -341,7 +346,7 @@ export function SearchAppCollection({
           <ResourceCard
             key={app.id}
             {...item(app)}
-            eyebrow={t('searchPage.card.kind')}
+            eyebrow={<AppByline app={app} kind={t('searchPage.card.kind')} />}
             status={<KnowledgeStatus app={app} card />}
             chips={hasSearchChips(app) ? <SearchChips app={app} /> : undefined}
             meta={<SearchUpdated app={app} timeFormat={timeFormat} />}
@@ -371,6 +376,12 @@ export function SearchAppCollection({
         <ResourceRow
           key={app.id}
           {...item(app)}
+          caption={
+            app.nickname || app.tenant_id ? <AppOwner app={app} /> : undefined
+          }
+          description={
+            <AppDescription app={app} description={app.description} />
+          }
           meta={<SearchMeta app={app} timeFormat={timeFormat} compact />}
         />
       ))}
