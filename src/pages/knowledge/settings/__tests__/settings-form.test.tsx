@@ -20,7 +20,9 @@ import {
 import { ChunkMethodForm } from '../ChunkMethodForm'
 import { GeneralForm } from '../GeneralForm'
 import {
+  buildKnowledgeSettingsFormValues,
   buildKnowledgeSettingsUpdate,
+  type KnowledgeBaseWithPipeline,
   hasChunkingChanges,
   hasSettingsChanges,
 } from '../knowledge-settings-form-values'
@@ -440,3 +442,48 @@ it.each([1, 2] as const)(
     expect(hasChunkingChanges(tagged, stored)).toBe(false)
   },
 )
+
+it('hydrates flat or nested child settings and sends a consistent disabled patch', async () => {
+  const fromSaved = (config: Config) =>
+    buildKnowledgeSettingsFormValues(
+      {
+        name: 'Docs',
+        parser_id: 'naive',
+        embd_id: 'embedding@Builtin',
+        parser_config: config,
+      } as KnowledgeBaseWithPipeline,
+      (id) => id,
+    )
+  const active = { enable_children: true, children_delimiter: '。\n' }
+  for (const config of [
+    active,
+    { ...active, parent_child: {} },
+    { parent_child: { use_parent_child: true, children_delimiter: '。\n' } },
+  ]) {
+    const data = fromSaved(config)
+    expect(data.parser_config).toMatchObject(active)
+    expect(
+      buildKnowledgeSettingsUpdate('id', data).parser_config,
+    ).toMatchObject({
+      ...active,
+      parent_child: { use_parent_child: true, children_delimiter: '。\n' },
+    })
+  }
+  await render(<ChunkMethodForm />, { config: active })
+  await act(async () => form.setValue('parser_config.enable_children', false))
+  await submit()
+  const patch = buildKnowledgeSettingsUpdate(
+    'id',
+    saved.mock.calls[0][0],
+  ).parser_config
+  expect(patch).toMatchObject({
+    enable_children: false,
+    children_delimiter: '',
+  })
+  expect(patch?.parent_child).toEqual({})
+  const reopened = fromSaved(patch as Config)
+  expect(reopened.parser_config).toMatchObject({
+    enable_children: false,
+    children_delimiter: '\n',
+  })
+})

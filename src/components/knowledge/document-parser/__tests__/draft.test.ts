@@ -411,3 +411,27 @@ test('Go uses catalog order without widening the workspace or re-enabling tag', 
     [],
   )
 })
+
+test('respects image suffixes on existing documents without widening unrelated names', () => {
+  for (const ext of 'png jpg jpeg gif bmp tiff tif webp svg ico avif heic apng'.split(
+    ' ',
+  )) {
+    for (const suffix of [ext, ext.toUpperCase()]) {
+      assert.equal(
+        requiredSourceParser({ name: 'image.v2.' + suffix, type: 'doc' }),
+        'picture',
+        suffix,
+      )
+    }
+  }
+  for (const name of [
+    'HEIC',
+    'png',
+    'movie.png.txt',
+    'sample.heic.docx',
+    'file.apng.pdf',
+    'a.jpg.',
+  ]) {
+    assert.equal(requiredSourceParser({ name, type: 'doc' }), undefined, name)
+  }
+})

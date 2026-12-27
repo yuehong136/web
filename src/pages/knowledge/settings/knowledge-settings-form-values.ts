@@ -52,13 +52,11 @@ export const buildKnowledgeSettingsFormValues = (
       raptor: normalizeRaptorConfig(
         config?.raptor ?? defaultValues.parser_config?.raptor,
       ),
-      // REST stores a nested parent_child object; the existing controls edit leaves.
-      ...(parentChild && typeof parentChild === 'object'
-        ? {
-            enable_children: parentChild.use_parent_child ?? false,
-            children_delimiter: parentChild.children_delimiter ?? '\n',
-          }
-        : {}),
+      // Older datasets may have only flat fields or an empty parent_child.
+      enable_children:
+        parentChild?.use_parent_child ?? config?.enable_children ?? false,
+      children_delimiter:
+        parentChild?.children_delimiter || config?.children_delimiter || '\n',
       chunk_token_num: normalizeChunkTokenNum(
         currentKnowledgeBase.parser_config?.chunk_token_num,
         defaultValues.parser_config?.chunk_token_num ?? 512,
@@ -82,10 +80,13 @@ export function buildKnowledgeSettingsParserConfig(
   return {
     ...config,
     raptor: normalizeRaptorConfig(config.raptor),
-    parent_child: {
-      use_parent_child: config.enable_children,
-      children_delimiter: config.children_delimiter,
-    },
+    children_delimiter: config.enable_children ? config.children_delimiter : '',
+    parent_child: config.enable_children
+      ? {
+          use_parent_child: true,
+          children_delimiter: config.children_delimiter,
+        }
+      : {},
     image_context_size: config.image_table_context_window,
     table_context_size: config.image_table_context_window,
   }
@@ -148,7 +149,9 @@ export function buildKnowledgeSettingsUpdate(
     // Null is left out of the request, which would keep the old text.
     description: data.description?.trim() ?? '',
     // Team members can save settings, but only the owner can change visibility.
-    ...(saved?.permission === data.permission ? {} : { permission: data.permission || null }),
+    ...(saved?.permission === data.permission
+      ? {}
+      : { permission: data.permission || null }),
     avatar: data.avatar || null,
     parser_id: builtin ? data.parser_id : null,
     embd_id: data.embd_id?.trim() || null,
