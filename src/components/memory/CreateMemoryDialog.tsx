@@ -45,7 +45,7 @@ import { EntityAvatar } from '@/components/patterns/entity-avatar'
 // ============ Create form schema ============
 const getCreateMemorySchema = (t: ReturnType<typeof useTranslation>['t']) =>
   z.object({
-    name: z.string().min(1, t('memory.validation.nameRequired')),
+    name: z.string().trim().min(1, t('memory.validation.nameRequired')),
     avatar: z.string().optional(),
     memory_type: z
       .array(z.string())
@@ -60,7 +60,7 @@ const getCreateMemorySchema = (t: ReturnType<typeof useTranslation>['t']) =>
 // ============ Edit form schema ============
 const getEditMemorySchema = (t: ReturnType<typeof useTranslation>['t']) =>
   z.object({
-    name: z.string().min(1, t('memory.validation.nameRequired')),
+    name: z.string().trim().min(1, t('memory.validation.nameRequired')),
     avatar: z.string().optional(),
   })
 
