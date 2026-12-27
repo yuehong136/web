@@ -135,6 +135,27 @@ describe('lazy locale resource registry', () => {
     }
   })
 
+  it.each(localeCodes)(
+    'loads search controls without the administration catalog in %s',
+    async (locale) => {
+      for (const path of ['/search', '/search/fixture', '/search/share']) {
+        const { instance } = await renderCold(locale, path, null)
+        for (const key of [
+          'searchPage.settings.title',
+          'searchPage.settings.knowledgeGraph',
+          'searchPage.settings.summary',
+          'searchPage.sharing.revoke',
+          'knowledge.search.topResults',
+        ]) {
+          expect(instance.exists(key), key).toBe(true)
+        }
+        expect(instance.exists('settings.title')).toBe(false)
+      }
+      const { instance } = await renderCold(locale, '/settings/models', null)
+      expect(instance.exists('settings.title')).toBe(true)
+    },
+  )
+
   it('renders shared model selectors with only the consuming route resources', async () => {
     for (const locale of localeCodes) {
       for (const path of [

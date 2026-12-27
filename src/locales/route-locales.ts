@@ -26,7 +26,8 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
     if (/^\/knowledge\/[^/]+\/settings(\/|$)/.test(pathname))
       domains.push('flow')
   } else if (/^\/search(\/|$)/.test(pathname)) {
-    domains.push('search', 'knowledge', 'chat', 'settings')
+    // The search drawer uses searchPage.settings from the search catalog.
+    domains.push('search', 'knowledge', 'chat')
   } else if (/^\/settings(\/|$)/.test(pathname)) {
     domains.push(
       'settings',
