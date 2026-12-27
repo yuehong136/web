@@ -753,14 +753,14 @@ it('keeps Wiki graph queries separate from the article list and can reset an emp
   await settle(() => expect(host.textContent).toContain('No connected results'))
   expect(fetch).toHaveBeenLastCalledWith(
     'kb',
-    { keywords: 'Atlas', top_n: 128 },
+    { keywords: 'Atlas', top_n: 512 },
     expect.any(AbortSignal),
   )
   await click(byText('button', 'Back to overview'))
   await settle(() =>
     expect(fetch).toHaveBeenLastCalledWith(
       'kb',
-      { top_n: 128 },
+      { top_n: 512 },
       expect.any(AbortSignal),
     ),
   )

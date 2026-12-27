@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 
-const initial = { draft: '', keywords: '', node: '', title: '', limit: '128' }
+const initial = { draft: '', keywords: '', node: '', title: '', limit: '512' }
 
 export function useGraphSearch(scope: string) {
   const [state, update] = useState({ ...initial, scope })

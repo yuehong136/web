@@ -282,6 +282,28 @@ it('finds a wiki page by alias and keeps its pin across ranking changes until cl
   }
 })
 
+it('connects wiki pages only by unambiguous loaded slugs, even when IDs or labels collide', () => {
+  const graph = {
+    entities: [
+      { id: 'row-a', slug: 'entity/a', name: 'Alpha' },
+      { id: 'row-b', slug: 'entity/b', name: 'entity/missing' },
+      { id: 'row-c', slug: 'entity/c', name: 'Gamma' },
+      { id: 'row-d', slug: 'entity/c', name: 'Delta' },
+    ],
+    relations: [
+      { from: 'entity/a', to: 'entity/b' },
+      { from: 'entity/b', to: 'entity/missing' },
+      { from: 'row-a', to: 'entity/b' },
+      { from: 'entity/c', to: 'entity/a' },
+      { from: 'entity/b', to: 'entity/c' },
+    ],
+  }
+  const { nodes, edges } = indexGraph(graph, undefined, '?').data
+  expect(edges).toEqual([
+    expect.objectContaining({ source: nodes[0].id, target: nodes[1].id }),
+  ])
+})
+
 it('sizes wiki nodes by relative outlinks and drops edges outside the loaded slice', () => {
   const graph = {
     entities: [
