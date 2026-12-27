@@ -298,7 +298,9 @@ export function serializeParserDraft(
 export function requiredSourceParser(
   document: Pick<Document, 'name' | 'type'>,
 ): string | undefined {
-  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  const dot = document.name.lastIndexOf('.')
+  const suffix =
+    dot > 0 ? document.name.slice(dot + 1).toLowerCase() : undefined
   if (
     document.type === 'visual' ||
     [
@@ -312,6 +314,9 @@ export function requiredSourceParser(
       'webp',
       'svg',
       'ico',
+      'avif',
+      'heic',
+      'apng',
       'mp4',
       'mov',
       'avi',
@@ -358,7 +363,9 @@ export function sourceParserChoices(
 ): readonly string[] {
   const required = requiredSourceParser(document)
   if (required) return [required]
-  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  const dot = document.name.lastIndexOf('.')
+  const suffix =
+    dot > 0 ? document.name.slice(dot + 1).toLowerCase() : undefined
   switch (suffix) {
     case 'pdf':
       return [
