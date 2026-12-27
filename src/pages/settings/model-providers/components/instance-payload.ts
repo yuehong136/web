@@ -1,3 +1,4 @@
+import { MISTRAL_OCR_MODEL } from './mistral-ocr-config'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type {
   InstanceInput,
@@ -152,17 +153,19 @@ export function buildConnectionCandidate(
           : '',
     base_url: endpoint,
     region: resolvedRegion,
-    ...(typeof modelName === 'string' && modelName.trim()
-      ? {
-          model_ids: [],
-          custom_model: {
-            model_name: modelName.trim(),
-            model_types: [...new Set(modelTypes)],
-            max_tokens: maxTokens,
-            is_tools: fields.is_tools === true,
-          },
-        }
-      : {}),
+    ...(provider === 'Mistral OCR'
+      ? { model_ids: [MISTRAL_OCR_MODEL] }
+      : typeof modelName === 'string' && modelName.trim()
+        ? {
+            model_ids: [],
+            custom_model: {
+              model_name: modelName.trim(),
+              model_types: [...new Set(modelTypes)],
+              max_tokens: maxTokens,
+              is_tools: fields.is_tools === true,
+            },
+          }
+        : {}),
   }
 }
 

@@ -110,6 +110,7 @@ export const SPECIAL_FORM_FACTORIES = [
   'Bedrock', // AWS Bedrock：AK + SK + Region
   'MinerU', // MinerU：API Server + Output Dir + Backend + Server URL
   'SoMark',
+  'Mistral OCR',
   'PaddleOCR', // PaddleOCR：API URL + Access Token + Algorithm
   'OpenDataLoader', // OpenDataLoader：API Server + optional API key/timeout
 ]
@@ -160,6 +161,7 @@ const providerWebsites = new Map<string, string>([
   [LLMFactory.ZhipuAI, 'https://open.bigmodel.cn/usercenter/apikeys'],
   [LLMFactory.XAI, 'https://x.ai/api/'],
   [LLMFactory.HuggingFace, 'https://huggingface.co/settings/tokens'],
+  [LLMFactory.MistralOCR, 'https://console.mistral.ai/api-keys/'],
   [LLMFactory.Mistral, 'https://console.mistral.ai/api-keys/'],
   [LLMFactory.Cohere, 'https://dashboard.cohere.com/api-keys'],
   [
@@ -334,6 +336,7 @@ export const FACTORY_MODEL_TYPES: Record<
     { value: 'image2text', label: 'Image2Text' },
   ],
   MinerU: [{ value: 'ocr', label: 'OCR' }],
+  'Mistral OCR': [{ value: 'ocr', label: 'OCR' }],
   SoMark: [{ value: 'ocr', label: 'OCR' }],
   PaddleOCR: [{ value: 'ocr', label: 'OCR' }],
   OpenDataLoader: [{ value: 'ocr', label: 'OCR' }],

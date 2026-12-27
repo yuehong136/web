@@ -115,7 +115,9 @@ export const getDefaultModelType = (providerName: string): string => {
     return 'speech2text'
   if (providerName === 'Azure-OpenAI') return 'embedding'
   if (
-    ['MinerU', 'PaddleOCR', 'SoMark', 'OpenDataLoader'].includes(providerName)
+    ['MinerU', 'Mistral OCR', 'PaddleOCR', 'SoMark', 'OpenDataLoader'].includes(
+      providerName,
+    )
   ) {
     return 'ocr'
   }

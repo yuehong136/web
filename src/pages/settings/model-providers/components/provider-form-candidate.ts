@@ -4,6 +4,7 @@ import {
   buildModelTypesWithVision,
   buildOpenDataLoaderParams,
 } from './api-key-modal-utils'
+import { buildMistralOcrCandidate } from './mistral-ocr-config'
 import { buildSoMarkCandidate } from './somark-config'
 import { buildPaddleOCRParams } from './paddleocr-config'
 import {
@@ -160,6 +161,8 @@ export function buildProviderFormCandidate(
         },
       })
       break
+    case 'Mistral OCR':
+      return buildMistralOcrCandidate(d)
     case 'SoMark':
       return buildSoMarkCandidate(d)
     case 'PaddleOCR': {

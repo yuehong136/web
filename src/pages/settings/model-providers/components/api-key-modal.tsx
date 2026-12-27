@@ -87,9 +87,11 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
               ? 'settings.models.connection.klingDescription'
               : paddle
                 ? 'settings.models.paddleOCR.description'
-                : provider === 'SoMark'
-                  ? 'settings.models.somark.description'
-                  : 'settings.models.localModel.description',
+                : provider === 'Mistral OCR'
+                  ? 'settings.models.mistralOcr.description'
+                  : provider === 'SoMark'
+                    ? 'settings.models.somark.description'
+                    : 'settings.models.localModel.description',
           )}
         />
         <fieldset

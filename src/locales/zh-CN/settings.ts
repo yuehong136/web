@@ -5,6 +5,13 @@ export default {
     title: '设置',
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
+      mistralOcr: {
+        description: '从 PDF 提取文本和表格。验证连接时不会上传文档。',
+        keyRequired: '请粘贴 Mistral API 密钥。',
+        invalidUrl: '请输入不含凭据、查询参数或片段的 HTTP 或 HTTPS 地址。',
+        tables: '表格格式',
+        headers: '保留页眉和页脚',
+      },
       somark: {
         mainland: '中国大陆',
         international: '国际站',

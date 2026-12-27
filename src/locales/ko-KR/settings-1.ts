@@ -1,4 +1,11 @@
 export const translations = {
+  'settings.models.mistralOcr.description':
+    'PDF에서 텍스트와 표를 추출합니다. 연결 확인 시 문서를 업로드하지 않습니다.',
+  'settings.models.mistralOcr.keyRequired': 'Mistral API 키를 붙여넣으세요.',
+  'settings.models.mistralOcr.invalidUrl':
+    '인증 정보, 쿼리 매개변수, 프래그먼트가 없는 HTTP 또는 HTTPS URL을 입력하세요.',
+  'settings.models.mistralOcr.tables': '표 형식',
+  'settings.models.mistralOcr.headers': '페이지 머리글 및 바닥글 유지',
   'settings.models.regions.cn': '중국',
   'settings.models.regions.intl': '국제',
   'settings.models.regions.cnBackup': '중국 (예비)',
