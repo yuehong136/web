@@ -332,11 +332,20 @@ export const aimlapiStartSchema = z.union([
       requested_usd_limit_minor: z.int().check(z.nonnegative()),
     })
     .check(
-      z.refine(
-        ({ request_id, verification_uri }) =>
-          verification_uri ===
-          'https://aimlapi.com/agent/authorize?request=' + request_id,
-      ),
+      z.refine(({ request_id, verification_uri }) => {
+        // Compare the full URL. Parsing its origin alone would tolerate
+        // credentials, alternate ports and unexpected query parameters.
+        const prefix = `https://aimlapi.com/agent/authorize?request=${request_id}&source=`
+        if (!verification_uri.startsWith(prefix)) return false
+        const source = new URLSearchParams(
+          'source=' + verification_uri.slice(prefix.length),
+        ).get('source')
+        return (
+          !!source &&
+          /^[A-Za-z0-9][A-Za-z0-9._:+/-]{0,127}$/.test(source) &&
+          verification_uri === prefix + encodeURIComponent(source)
+        )
+      }),
     ),
 ])
 export const aimlapiPollSchema = z.union([

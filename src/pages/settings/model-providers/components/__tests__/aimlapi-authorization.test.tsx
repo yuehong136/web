@@ -7,6 +7,7 @@ import {
   supportsModelDiscovery,
 } from '../model-discovery-dialog'
 import { useAuthStore } from '@/stores/auth'
+import { aimlapiStartSchema } from '@/api/llm-provider-types'
 import { apiClient } from '@/api/client'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { changeLanguage } from '@/locales/i18n'
@@ -71,7 +72,8 @@ afterEach(async () => {
 
 const grant = {
   request_id: 'approval-id',
-  verification_uri: 'https://aimlapi.com/agent/authorize?request=approval-id',
+  verification_uri:
+    'https://aimlapi.com/agent/authorize?request=approval-id&source=agent%2Fmultirag',
   expires_in: 60,
   interval: 3,
   requested_usd_limit_minor: 1250,
@@ -181,7 +183,7 @@ it('does not visit off-site approval URLs or reuse a grant for a new owner', asy
     .mockResolvedValueOnce({
       ...grant,
       verification_uri:
-        'https://aimlapi.com.evil.invalid/agent/authorize?request=approval-id',
+        'https://aimlapi.com.evil.invalid/agent/authorize?request=approval-id&source=agent%2Fmultirag',
     })
     .mockResolvedValueOnce(grant)
   await render()
@@ -203,4 +205,45 @@ it('keeps the key field when the deployment has no partner id', async () => {
   expect(document.body.textContent).toContain('Account linking is off')
   await change('discovery-key', 'manual')
   expect(button('Find models').disabled).toBe(false)
+})
+
+it('accepts only the trusted origin and the exact request and source parameters', () => {
+  const url = (verification_uri: string) =>
+    aimlapiStartSchema.safeParse({ ...grant, verification_uri }).success
+  const uri = grant.verification_uri
+  expect(url(uri)).toBe(true)
+  expect(url(uri.replace('agent%2Fmultirag', 'acme%2Fdemo%2Bprod'))).toBe(true)
+  for (const unsafe of [
+    uri.replace('.com/', '.com:443/'),
+    uri.replace('approval-id', 'another'),
+    uri.replace('agent%2Fmultirag', ''),
+    uri.replace('agent%2Fmultirag', '%0Ainvalid'),
+    uri.replace('agent%2Fmultirag', 'agent/multirag'),
+    uri.split('&')[0]!,
+    uri + '#anchor',
+    uri + '&request=other',
+    uri + '&source=other',
+    uri + '&redirect=https://example.invalid',
+  ])
+    expect(url(unsafe)).toBe(false)
+})
+
+it('loads the GreenPT endpoint and requires a credential before discovery', async () => {
+  expect(supportsModelDiscovery('GreenPT')).toBe(true)
+  const post = vi.spyOn(apiClient, 'post')
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog provider="GreenPT" close={close} />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(
+    document.querySelector<HTMLInputElement>('#discovery-url')!.value,
+  ).toBe('https://api.greenpt.ai/v1')
+  expect(button('Connect account')).toBeUndefined()
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-key', 'manual')
+  expect(button('Find models').disabled).toBe(false)
+  expect(post).not.toHaveBeenCalled()
 })
