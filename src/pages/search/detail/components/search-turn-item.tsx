@@ -212,7 +212,7 @@ function SearchTurnItem({
         {onResultSizeChange && (
           <SearchResultSize
             size={resultSize}
-            total={hasResults && !isRefining ? turn.total : undefined}
+            total={hasResults ? turn.total : undefined}
             fromAnswer={fromAnswer}
             onChange={onResultSizeChange}
             disabled={turn.isStreaming || selectedDocIds?.length === 0}
@@ -409,7 +409,7 @@ function SearchTurnItem({
                   <TabsTrigger value="passages">
                     <FileText aria-hidden />
                     {t('searchPage.workspace.results')}
-                    {(hasResults || found > 0) && !isRefining && (
+                    {(hasResults || found > 0) && (
                       <span className="text-xs text-fg-muted tabular-nums">
                         {passageCount}
                       </span>
