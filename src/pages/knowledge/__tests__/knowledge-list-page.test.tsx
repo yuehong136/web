@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
 import type { KnowledgeBase } from '@/types/api'
 import { KnowledgeListPage } from '../KnowledgeListPage'
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -240,6 +241,19 @@ it('starts an empty workspace with real start paths, not a bare message', async 
   ).toEqual(['Upload files', 'Connect a data source'])
   await click(paths[1])
   expect(router.state.location.pathname).toBe('/settings/datasource')
+})
+
+it('keeps a removed membership available for deselection and excludes invitations', async () => {
+  let options: { value: string; label: unknown }[] = []
+  function Probe() {
+    const filter = useOwnerFilter(['former-team'])
+    options = filter.options.map(({ value, label }) => ({ value, label }))
+    return null
+  }
+  await act(async () => root.render(<Probe />))
+  expect(options).toContainEqual({ value: 'former-team', label: 'former-team' })
+  expect(options).toContainEqual({ value: 'luna', label: 'Luna' })
+  expect(options.some(({ value }) => value === 'pending')).toBe(false)
 })
 
 it('finds an owner after a full page of personal bases and clears the filter', async () => {

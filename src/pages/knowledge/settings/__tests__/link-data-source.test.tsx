@@ -51,6 +51,18 @@ it('shows whether each source parses what it brings in, as the service says', as
   ).not.toBeNull()
   expect(wiki.getAttribute('aria-checked')).toBe('true')
   expect(drive.getAttribute('aria-checked')).toBe('false')
+  for (const control of [wiki, drive]) {
+    expect(control.closest('label')?.classList.contains('items-center')).toBe(
+      true,
+    )
+    expect(control.classList.contains('items-center')).toBe(true)
+    expect(control.classList.contains('shrink-0')).toBe(true)
+    expect(
+      control.firstElementChild?.hasAttribute(
+        control === wiki ? 'data-checked' : 'data-unchecked',
+      ),
+    ).toBe(true)
+  }
 
   await act(async () => wiki.click())
   await settle()
