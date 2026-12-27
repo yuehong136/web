@@ -103,3 +103,27 @@ it('uses the active MinerU layout when a saved PDF also names a local parser', (
     pdf: { parse_method: 'deepdoc', pages: [[2, 2]] },
   })
 })
+
+it('retains selected original pages for Mistral OCR without credentials or provider hints', () => {
+  const id = '5'.repeat(32)
+  for (const method of ['mistral ocr', 'latest@instance@MISTRAL OCR', id]) {
+    const pdf = {
+      fileFormat: 'pdf',
+      parse_method: method,
+      pdfModel: { id, provider: 'Mistral OCR' },
+      pages: [
+        [1, 2],
+        [4, 4],
+      ],
+      mistral_ocr_api_key: 'forbidden',
+      somark_table_format: 'unused',
+    }
+    const saved = serializeParserFormForDsl(
+      parserSchema.parse({ setups: [pdf] }),
+    ) as Record<string, Record<string, unknown>>
+    expect(saved.pdf).toMatchObject({ parse_method: method, pages: pdf.pages })
+    expect(saved.pdf).not.toHaveProperty('pdfModel')
+    expect(saved.pdf).not.toHaveProperty('somark_table_format')
+    expect(JSON.stringify(saved)).not.toContain('forbidden')
+  }
+})

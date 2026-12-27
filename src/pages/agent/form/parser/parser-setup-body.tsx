@@ -1,3 +1,4 @@
+import { isPdfOcrProvider } from './ocr-model'
 import { FormControl, FormField, FormItem } from '@/components/ui/form'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
@@ -166,13 +167,7 @@ export function ParserSetupBody({
   const pdfOCRModelOptions = useMemo(
     () =>
       buildModelOptions(
-        ocrModelOptions.filter(
-          (group) =>
-            group.providerName === 'MinerU' ||
-            group.providerName === 'SoMark' ||
-            group.providerName === 'PaddleOCR' ||
-            group.providerName === 'OpenDataLoader',
-        ),
+        ocrModelOptions.filter((group) => isPdfOcrProvider(group.providerName)),
       ),
     [ocrModelOptions],
   )
@@ -218,6 +213,11 @@ export function ParserSetupBody({
           label: 'MinerU',
           value: 'mineru',
           icon: <ProviderLogo provider="MinerU" size="sm" />,
+        },
+        {
+          label: 'Mistral OCR',
+          value: 'mistral ocr',
+          icon: <ProviderLogo provider="Mistral OCR" size="sm" />,
         },
         {
           label: 'SoMark',
@@ -299,6 +299,8 @@ export function ParserSetupBody({
     !showPaddleOCROptions &&
     !isParserMethodEqual(effectiveMethod, 'somark') &&
     !isParserMethodFromProvider(effectiveMethod, 'SoMark') &&
+    !isParserMethodEqual(effectiveMethod, 'mistral ocr') &&
+    !isParserMethodFromProvider(effectiveMethod, 'Mistral OCR') &&
     !showOpenDataLoaderOptions
   const showImageVisualFields =
     fileFormat === ParserFileType.Image &&
