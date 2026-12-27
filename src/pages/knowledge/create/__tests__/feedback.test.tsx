@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Toaster } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { APIError } from '@/api/client'
 import { toast } from '@/lib/toast'
 import { useCreateKnowledge } from '@/pages/knowledge/create/use-create-knowledge'
 import i18n from '@/locales/i18n'
@@ -17,6 +18,7 @@ const defaults = vi.hoisted(() => ({
 }))
 vi.mock('@/hooks/use-builtin-parsers', () => ({
   useBuiltinParsers: () => ({
+    runtimeReady: true,
     available: (id: string) => ['naive', 'qa'].includes(id),
   }),
 }))
@@ -260,3 +262,85 @@ it('submits a configured TEI default verbatim and hides it when an opaque defaul
     defaults.builtinEmbedding = undefined
   }
 })
+
+it('creates with exactly one selection, discards hidden pipelines and clears the draft on account changes', async () => {
+  defaults.tenantInfo = { tenant_id: 'owner', embd_id: 'embedding' }
+  await act(async () => root.render(<Probe />))
+  createKnowledge.mockResolvedValue({ kb_id: 'result' })
+  await fill()
+  await act(async () => form.updateField('parser_id', 'qa'))
+  await act(async () => form.updateField('parseType', 2))
+  expect(form.canSubmit).toBe(false)
+  await act(async () => form.updateField('pipeline_id', 'not-a-pipeline'))
+  await act(async () => form.submit())
+  expect(createKnowledge).not.toHaveBeenCalled()
+  const id = 'b'.repeat(32)
+  await act(async () => form.updateField('pipeline_id', id))
+  expect(form.canSubmit).toBe(true)
+  await act(async () => form.updateField('parseType', 1))
+  expect(form.formData.pipeline_id).toBe('')
+  expect(form.formData.parser_id).toBe('qa')
+  await act(async () => form.updateField('parseType', 2))
+  expect(form.canSubmit).toBe(false)
+  await act(async () => form.updateField('pipeline_id', id))
+  await act(async () => form.submit())
+  expect(createKnowledge.mock.calls[0][0]).toMatchObject({ pipeline_id: id })
+  expect(createKnowledge.mock.calls[0][0]).not.toHaveProperty('parser_id')
+  expect(form.formData.parseType).toBe(1)
+  await act(async () => {
+    form.updateField('parseType', 2)
+    form.updateField('pipeline_id', id)
+  })
+  defaults.tenantInfo = { tenant_id: 'another', embd_id: 'embedding' }
+  await act(async () => root.render(<Probe />))
+  expect(form.formData.pipeline_id).toBe('')
+  expect(form.formData.parseType).toBe(1)
+})
+it.each(['my_knowledge', 'MY_KNOWLEDGE'])(
+  'keeps the complete draft on a duplicate %s and retries only after renaming',
+  async (existing) => {
+    await fill()
+    await act(async () => {
+      form.updateField('description', 'My report')
+      form.updateField('parser_id', 'qa')
+    })
+    createKnowledge.mockRejectedValueOnce(
+      new APIError(
+        200,
+        '102',
+        "Dataset name '" + existing + "' already exists",
+      ),
+    )
+    await act(async () => form.submit())
+    expect(form.nameError).toBe(i18n.t('knowledge.create.errors.nameExists'))
+    expect(form.canSubmit).toBe(false)
+    expect(form.formData.name).toBe('my_knowledge')
+    await act(async () => form.submit())
+    expect(createKnowledge).toHaveBeenCalledTimes(1)
+    await act(async () => form.handleNameChange('renamed'))
+    expect(form.canSubmit).toBe(true)
+    createKnowledge.mockResolvedValueOnce({ kb_id: 'renamed-id' })
+    await act(async () => form.submit())
+    expect(createKnowledge).toHaveBeenLastCalledWith({
+      ...createKnowledge.mock.calls[0][0],
+      name: 'renamed',
+      description: 'My report',
+      parser_id: 'qa',
+    })
+    expect(created).toHaveBeenCalledExactlyOnceWith('renamed-id')
+  },
+)
+it.each([
+  ['102', 'private service detail'],
+  ['403', "Dataset name 'unrelated' already exists"],
+])(
+  'does not convert unrelated errors into name conflicts (%s)',
+  async (code, detail) => {
+    await fill()
+    createKnowledge.mockRejectedValue(new APIError(400, code, detail))
+    await act(async () => form.submit())
+    expect(form.nameError).toBeNull()
+    expect(form.canSubmit).toBe(true)
+    expect(document.body.textContent).not.toContain(detail)
+  },
+)

@@ -146,7 +146,7 @@ it.each([
   'connects one %s image model without probing the default chat or rerank model',
   async (provider, model) => {
     await render(true, provider)
-    await change(field('API key'), 'test-key')
+    await change(field('API Key'), 'test-key')
     await change(
       field(
         'Connect only this image model (optional, enter the full model ID)',
@@ -554,7 +554,7 @@ it('invalidates verification through the external Tongyi region Select without l
     )
   }
   await act(async () => root.render(<RegionalDraft />))
-  await change(field('API key'), 'synthetic-regional-key')
+  await change(field('API Key'), 'synthetic-regional-key')
   await act(async () => button('Test connection').click())
   expect(document.body.textContent).toContain('Connection verified')
   await act(async () =>
@@ -566,7 +566,7 @@ it('invalidates verification through the external Tongyi region Select without l
       .click(),
   )
   expect(document.body.textContent).not.toContain('Connection verified')
-  expect(field('API key').value).toBe('synthetic-regional-key')
+  expect(field('API Key').value).toBe('synthetic-regional-key')
 })
 
 it('reports timeouts in the manual form without exposing server diagnostics and recovers', async () => {

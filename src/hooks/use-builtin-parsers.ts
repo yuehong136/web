@@ -46,6 +46,8 @@ export function useBuiltinParsers(enabled = true, source?: readonly string[]) {
     disabled,
   }))
   return {
+    tenantId: tenant.tenantInfo?.tenant_id,
+    runtimeReady: !runtime.isPending,
     loading,
     failed,
     options,

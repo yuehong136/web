@@ -5,7 +5,9 @@ export const DEFAULT_CREATE_FORM_VALUES: CreateKnowledgeFormValues = {
   description: '',
   language: 'Chinese',
   permission: 'me',
+  parseType: 1,
   parser_id: '',
+  pipeline_id: '',
   embd_id: '',
 }
 

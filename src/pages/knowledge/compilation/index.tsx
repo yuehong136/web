@@ -14,15 +14,15 @@ export function KnowledgeCompilationPage() {
     <KnowledgeSectionTemplate title={t('knowledge.nav.compilation')}>
       <div
         key={id}
-        className="mx-auto max-w-6xl space-y-space-lg p-space-md text-sm text-fg"
+        className="mx-auto w-full max-w-6xl space-y-space-lg p-space-md text-sm text-fg"
       >
         <p className="text-fg-muted">{t('knowledge.compilation.subtitle')}</p>
         <LinkedMethod dataset={id} />
         <CompilationSearch id={id} />
         <DocumentOutline id={id} />
-        <div className="grid gap-space-xl lg:grid-cols-2">
-          <Templates id={id} />
+        <div className="grid min-w-0 grid-cols-1 gap-space-xl">
           <Results id={id} />
+          <Templates id={id} />
         </div>
       </div>
     </KnowledgeSectionTemplate>

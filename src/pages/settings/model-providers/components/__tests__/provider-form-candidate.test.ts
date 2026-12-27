@@ -523,3 +523,53 @@ test('OCR presets seed new drafts only and keep saved names and private addresse
     assert.equal(restored.baseUrl, 'https://somark.tech/api/v1')
   }
 })
+
+test('only wraps a credential when its optional provider field is populated', () => {
+  for (const [provider, field, wire, setting] of [
+    ['MiniMax', 'groupId', 'group_id', '101'],
+    ['OpenRouter', 'providerOrder', 'provider_order', 'alpha,beta'],
+    ['Azure-OpenAI', 'azureApiVersion', 'api_version', '2025-01-01-preview'],
+  ] as const) {
+    for (const value of ['  ', setting]) {
+      const draft = {
+        ...createProviderDraft(provider),
+        apiKey: 'fixture',
+        baseUrl: 'https://example.test/v1',
+        modelName: 'example',
+        modelType: 'chat',
+        [field]: value,
+      }
+      const result = buildProviderFormCandidate(
+        provider,
+        draft,
+        isLocalProvider(provider),
+        true,
+      )
+      assert.ok(result.ok, provider)
+      const input = buildConnectionCandidate(
+        provider,
+        result.apiKey,
+        result.baseUrl,
+        result.fields,
+        '',
+      )
+      if (value.trim())
+        assert.deepEqual(JSON.parse(input.api_key), {
+          api_key: 'fixture',
+          [wire]: setting,
+        })
+      else assert.equal(input.api_key, 'fixture')
+      assert.equal(
+        buildInstancePayload(
+          provider,
+          'demo',
+          result.apiKey,
+          result.baseUrl,
+          result.fields,
+          '',
+        ).instance.api_key,
+        input.api_key,
+      )
+    }
+  }
+})
