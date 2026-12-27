@@ -108,7 +108,10 @@ export default function PipelineOperatorDialog({
           <DialogDescription className="break-all">{node.id}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div onSubmit={(event) => event.stopPropagation()}>
+          <div
+            onChangeCapture={() => setInvalid(false)}
+            onSubmit={(event) => event.stopPropagation()}
+          >
             <FormBindingContext.Provider value={binding}>
               <OperatorForm />
             </FormBindingContext.Provider>

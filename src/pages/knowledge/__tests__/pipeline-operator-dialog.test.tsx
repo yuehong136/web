@@ -214,7 +214,13 @@ it('keeps invalid PDF ranges open and applies only complete pairs with original 
   await click('Confirm')
   expect(apply).not.toHaveBeenCalled()
   expect(close).not.toHaveBeenCalled()
+  const message = () => document.querySelector('dialog')!.textContent
+  expect(message()).toContain('Save failed')
+  await change(3, '2')
+  expect(message()).not.toContain('Save failed')
+  expect(message()).toContain('Enter positive whole numbers')
   await change(3, '4')
+  expect(message()).not.toContain('Enter positive whole numbers')
   await click('Confirm')
   expect(apply).toHaveBeenCalledOnce()
   expect(apply.mock.calls[0][1].pdf.pages).toEqual([
