@@ -264,18 +264,20 @@ export function ExploreModelComparison({
                     aria-label={t('explore.comparison.view')}
                     fullWidth
                     className="min-w-0 flex-1"
-                    itemClassName="min-w-0 basis-0 min-h-10"
+                    itemClassName="h-auto min-h-10 min-w-0 basis-0 px-space-xs py-space-xs"
                     value={String(active)}
                     onValueChange={(id) => setSelected(Number(id))}
                     options={columns.map(({ model }, index) => ({
                       value: String(index),
                       label: (
                         <span
-                          className="flex min-w-0 items-center justify-center gap-space-xs"
+                          className="comparison-tab flex min-w-0 items-center justify-center gap-x-space-xs gap-y-space-2xs"
                           title={model.label}
                         >
                           <ProviderLogo provider={model.provider} size="xs" />
-                          <span className="truncate">{model.label}</span>
+                          <span className="comparison-tab-name truncate">
+                            {model.label}
+                          </span>
                           <ComparisonStatus phase={statuses[index]} compact />
                         </span>
                       ),
@@ -378,8 +380,9 @@ export function ExploreModelComparison({
                 empty ? 'mb-auto pb-space-lg' : 'pt-space-sm pb-space-sm',
               )}
             >
-              {(away || above) && (
-                <div className="absolute bottom-full left-1/2 z-10 flex -translate-x-1/2 gap-space-xs">
+              {/* Keep jump controls out of the last reply's action row on narrow screens. */}
+              {!empty && (
+                <div className="mb-space-sm flex min-h-[var(--control-height-sm)] flex-wrap items-center justify-center gap-space-xs">
                   {above && (
                     <Button
                       type="button"

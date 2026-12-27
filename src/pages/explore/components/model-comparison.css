@@ -89,6 +89,16 @@
   }
 }
 
+@container comparison (width < 32rem) {
+  .comparison-tab {
+    flex-wrap: wrap;
+  }
+  .comparison-tab-name {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 @media (pointer: coarse) {
   .model-comparison .chat-composer-hint:not(:has(*)):not([role='alert']) {
     display: none;

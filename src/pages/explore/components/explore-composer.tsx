@@ -269,12 +269,21 @@ export function ExploreComposer({
               disabled={internetAvailable}
             >
               <PromptInputButton
+                aria-label={t('explore.sender.onlineSearch')}
+                title={
+                  internetAvailable
+                    ? t('explore.sender.onlineSearch')
+                    : undefined
+                }
+                className="px-space-xs @xs:px-space-sm"
                 pressed={internet && internetAvailable}
                 disabled={!internetAvailable}
                 onClick={() => onInternetChange(!internet)}
               >
                 <Globe aria-hidden="true" />
-                {t('explore.sender.onlineSearch')}
+                <span className="hidden @xs:inline">
+                  {t('explore.sender.onlineSearch')}
+                </span>
               </PromptInputButton>
             </Tooltip>
           </>
