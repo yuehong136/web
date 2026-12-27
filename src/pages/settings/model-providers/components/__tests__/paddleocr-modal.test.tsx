@@ -204,7 +204,7 @@ for (const algorithm of PADDLEOCR_ALGORITHMS) {
       llm_name: 'model',
       mdl_type: 'ocr',
       max_tokens: 0,
-      api_base: '',
+      base_url: '',
       api_key: {
         paddleocr_api_url: `https://service.example${endpoint}`,
         paddleocr_access_token: 'test-token',
@@ -352,7 +352,7 @@ it('explains both service protocols and keeps a cloud URL when switching algorit
     llm_name: 'cloud-model',
     mdl_type: 'ocr',
     max_tokens: 0,
-    api_base: '',
+    base_url: '',
     api_key: {
       paddleocr_base_url: apiUrl,
       paddleocr_api_url: apiUrl,

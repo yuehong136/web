@@ -53,7 +53,7 @@ const existing: MyLLMModel = {
   name: 'fixture',
   type: 'chat',
   used_token: 0,
-  api_base: 'http://fixture.invalid:11434',
+  base_url: 'http://fixture.invalid:11434',
   max_tokens: 4096,
   is_tools: true,
 }
@@ -111,7 +111,7 @@ it('loads saved capability, lets it be disabled and omits a blank credential', a
     llm_factory: 'Ollama',
     llm_name: 'fixture',
     mdl_type: 'chat',
-    api_base: existing.api_base,
+    base_url: existing.base_url,
     max_tokens: 4096,
     is_tools: false,
   })
@@ -419,7 +419,7 @@ it('registers a manual FunASR deployment as speech only without a stored key', a
     llm_factory: 'FunASR',
     llm_name: 'custom/sensevoice',
     mdl_type: 'speech2text',
-    api_base: 'http://localhost:8000/v1',
+    base_url: 'http://localhost:8000/v1',
   })
   expect(save.mock.calls[0][2]).not.toHaveProperty('api_key')
 })

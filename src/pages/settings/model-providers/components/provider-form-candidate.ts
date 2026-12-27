@@ -116,7 +116,7 @@ export function buildProviderFormCandidate(
     case 'Azure-OpenAI':
       model(buildModelTypesWithVision(d.modelType, d.vision).join(','))
       Object.assign(fields, {
-        api_base: d.baseUrl.trim(),
+        base_url: d.baseUrl.trim(),
         api_key: d.apiKey.trim(),
         ...(d.azureApiVersion.trim()
           ? { api_version: d.azureApiVersion.trim() }
@@ -146,7 +146,7 @@ export function buildProviderFormCandidate(
     case 'MinerU':
       model('ocr', 0)
       Object.assign(fields, {
-        api_base: '',
+        base_url: '',
         api_key: {
           mineru_apiserver: d.mineruApiServer.trim(),
           mineru_backend: d.mineruBackend,
@@ -213,7 +213,7 @@ export function buildProviderFormCandidate(
           d.modelName.trim()
         ) {
           model()
-          if (d.baseUrl.trim()) fields.api_base = d.baseUrl.trim()
+          if (d.baseUrl.trim()) fields.base_url = d.baseUrl.trim()
         }
         if (provider === 'MiniMax' && d.groupId.trim())
           fields.group_id = d.groupId.trim()

@@ -1,5 +1,18 @@
 export default {
   datasource: {
+    google: {
+      label: 'Google credentials',
+      upload: 'Choose JSON file',
+      paste: 'Paste JSON',
+      hint: 'Choose one Google OAuth web client or authorized token file (up to 64 KB).',
+      invalid:
+        'Choose a Google OAuth web client, or tokens with a client ID, client secret and refresh token.',
+      single: 'Choose one JSON file up to 64 KB.',
+      blocked: 'Allow pop-ups for this page and try again.',
+      saved: 'Credentials provided',
+      replace: 'Replace credentials',
+      reading: 'Reading file…',
+    },
     box: {
       blocked: 'Allow pop-ups for this page and try again.',
       clientId: 'Box client ID',
@@ -615,7 +628,7 @@ export default {
       'Connect to Google Drive and sync documents and files',
     google_drivePrimaryAdminTip: 'Google account email with admin permissions',
     google_driveTokenTip:
-      'OAuth credentials JSON containing access token and refresh token',
+      'Authorize a web client with Google, or provide an existing token file.',
     google_driveMyDriveEmailsTip:
       'Service accounts only: comma-separated user emails. Leave blank for OAuth connections.',
     google_driveSharedFoldersTip:
@@ -625,7 +638,7 @@ export default {
     gmailDescription: 'Connect to Gmail mailbox and sync email content',
     gmailPrimaryAdminTip: 'Gmail account email with admin permissions',
     gmailTokenTip:
-      'OAuth credentials JSON containing access token and refresh token',
+      'Authorize a web client with Google, or provide an existing token file.',
 
     // Discord related
     discordDescription:

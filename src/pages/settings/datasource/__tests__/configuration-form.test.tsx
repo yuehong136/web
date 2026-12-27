@@ -80,16 +80,19 @@ it('defaults Gmail deletion sync off and preserves credentials when enabling and
     input('config.credentials.google_primary_admin'),
     'user@example.test',
   )
-  const token = document.querySelector<HTMLTextAreaElement>(
-    'textarea[name="config.credentials.google_tokens"]',
-  )!
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLTextAreaElement.prototype,
-      'value',
-    )!.set!.call(token, '{"token":"synthetic"}')
-    token.dispatchEvent(new Event('input', { bubbles: true }))
+  await click(button('Paste JSON'))
+  const token = JSON.stringify({
+    client_id: 'test',
+    client_secret: 'test',
+    refresh_token: 'refresh',
+    token: 'synthetic',
+    expiry: null,
   })
+  await change(
+    document.querySelector<HTMLInputElement>('input[aria-label="Paste JSON"]')!,
+    token,
+  )
+  expect(document.querySelector('[aria-label="Paste JSON"]')).toBeNull()
   const deletion = Array.from(document.querySelectorAll('label')).find(
     (label) => label.textContent === 'Sync source deletions',
   )!
@@ -102,7 +105,7 @@ it('defaults Gmail deletion sync off and preserves credentials when enabling and
     sync_deleted_files: true,
     credentials: {
       google_primary_admin: 'user@example.test',
-      google_tokens: '{"token":"synthetic"}',
+      google_tokens: token,
       authentication_method: 'uploaded',
     },
   })

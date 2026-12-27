@@ -324,7 +324,7 @@ export default {
     addVariable: 'Add variable',
     advanced: 'advanced',
     advancedSettings: 'Advanced settings',
-    apiKey: 'API KEY',
+    apiKey: 'API Key',
     authCode: 'SMTP password / app password',
     autoPlay: 'Read answers aloud automatically',
     autoPlayHint:

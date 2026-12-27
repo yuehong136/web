@@ -57,7 +57,7 @@ test('OpenDataLoader params preserve the backend configuration shape', () => {
       opendataloader_timeout: '600',
       opendataloader_api_key: 'token',
     },
-    api_base: '',
+    base_url: '',
   })
 })
 
