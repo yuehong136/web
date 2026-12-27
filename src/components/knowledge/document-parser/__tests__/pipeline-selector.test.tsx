@@ -3,7 +3,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentAPI } from '@/api/agent'
-import { DocumentPipelineSelector } from '@/components/knowledge/document-parser/selectors'
+import {
+  DocumentPipelineSelector,
+  NewDatasetPipelineSelector,
+} from '@/components/knowledge/document-parser/selectors'
+import { useAuthStore } from '@/stores/auth'
 import { setProductLanguage } from '@/locales/i18n'
 import type { AgentListResponse } from '@/types/agent'
 
@@ -149,6 +153,42 @@ it('retries a failed saved-value lookup without leaking errors, then scopes name
   await render(id, 2, 'other')
   await waitFor(() => expect(input().value).toBe('Changed tenant'))
   expect(change).not.toHaveBeenCalled()
+})
+
+it('isolates the creation draft lookup when the session changes in one tenant', async () => {
+  const original = useAuthStore.getState().token
+  const otherSession = 'temporary-session'
+  request
+    .mockResolvedValueOnce(page('First session'))
+    .mockResolvedValueOnce(page('Second session'))
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <NewDatasetPipelineSelector
+          value={id}
+          onChange={change}
+          tenantId="owner"
+          disabled={false}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  await waitFor(() => expect(input()?.value).toBe('First session'))
+  try {
+    await act(async () => useAuthStore.setState({ token: otherSession }))
+    await waitFor(() => expect(input()?.value).toBe('Second session'))
+    const keys = client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey)
+    expect(JSON.stringify(keys)).not.toContain(otherSession)
+    expect(change).not.toHaveBeenCalled()
+  } finally {
+    await act(async () => {
+      root.render(null)
+    })
+    useAuthStore.setState({ token: original })
+  }
 })
 
 it('lets the server filter and retries the same query without mutating the draft ID', async () => {

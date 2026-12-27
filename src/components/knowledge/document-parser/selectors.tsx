@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label'
 import type { ParserPipeline } from './catalog'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useDocumentParserPipelines } from '@/hooks/use-document-parser-pipelines'
-import { resolveLocalizedText } from '@/lib/agent'
+import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
+import { resolveLocalizedText } from '@/lib/agent-entry'
 const prefix = 'knowledge.documents.chunkMethodModal.'
 
 export function ParserModeSelector({
@@ -68,6 +69,23 @@ interface PipelineSelectorProps extends Pick<
   actorKey: number
   showChangeHint?: boolean
   disabled: boolean
+}
+
+export function NewDatasetPipelineSelector(
+  props: Omit<
+    PipelineSelectorProps,
+    'datasetId' | 'actorKey' | 'showChangeHint'
+  >,
+) {
+  const actor = useDocumentParserActor()
+  return (
+    <DocumentPipelineSelector
+      {...props}
+      datasetId="create"
+      actorKey={actor.key}
+      showChangeHint={false}
+    />
+  )
 }
 
 export function DocumentPipelineSelector(props: PipelineSelectorProps) {

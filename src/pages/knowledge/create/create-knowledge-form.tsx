@@ -21,10 +21,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  DocumentPipelineSelector,
+  NewDatasetPipelineSelector,
   ParserModeSelector,
 } from '@/components/knowledge/document-parser/selectors'
-import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
 import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
@@ -53,7 +52,6 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 }) => {
   const { t } = useTranslation()
   const id = useId()
-  const actor = useDocumentParserActor()
   const nameInput = useRef<HTMLInputElement>(null)
   const {
     myLLMs: modelProviders,
@@ -270,15 +268,12 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
               onChange={(value) => updateField('parser_id', value)}
             />
           ) : (
-            <DocumentPipelineSelector
+            <NewDatasetPipelineSelector
               id={id + '-parser'}
-              datasetId="create"
-              actorKey={actor.key}
               tenantId={tenantId ?? ''}
               value={formData.pipeline_id}
               disabled={isLoading || !tenantId}
               onChange={(value) => updateField('pipeline_id', value)}
-              showChangeHint={false}
             />
           )}
         </div>
