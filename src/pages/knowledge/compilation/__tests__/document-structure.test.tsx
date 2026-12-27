@@ -374,7 +374,7 @@ const concepts = {
     {
       id: 'field',
       name: 'Fieldwork',
-      discription: 'First site',
+      description: 'First site',
       source_chunk_ids: ['chunk-1', '', 'chunk-2'],
     },
   ],
