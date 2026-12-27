@@ -743,6 +743,7 @@ it('retains drafts and active rounds across refetches and shares only the issued
   const dialog = await openShareDialog()
   expect(dialog.textContent).toContain('Research desk')
   expect(dialog.textContent).not.toMatch(/Unsent|A question|Final answer/)
+  expect(dialog.querySelector('a[target="_blank"]')).toBeNull()
   expect(create).not.toHaveBeenCalled()
   expect(writeText).not.toHaveBeenCalled()
   await shareAction(
@@ -761,7 +762,14 @@ it('retains drafts and active rounds across refetches and shares only the issued
     window.location.origin +
       '/search/share#shared_id=search-1&auth=issued-detail',
   )
+  const open = dialog.querySelector<HTMLAnchorElement>('a[target="_blank"]')!
+  expect(open.getAttribute('aria-label')).toBe('Open in a new tab')
+  expect(open.relList.contains('noopener')).toBe(true)
+  expect(open.relList.contains('noreferrer')).toBe(true)
+  expect(open.href).toBe(writeText.mock.calls[0][0])
+  expect(open.search).toBe('')
   await shareAction(dialog, 'Revoke link', 'Link revoked.')
+  expect(dialog.querySelector('a[target="_blank"]')).toBeNull()
   expect(revoke).toHaveBeenCalledExactlyOnceWith('search-1')
   expect(button('Copy link', dialog)).toBeUndefined()
   expect(input()).toBe(draft)

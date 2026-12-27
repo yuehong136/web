@@ -48,7 +48,7 @@ export function SearchResultSize({
         </SelectContent>
       </Select>
       {total !== undefined && (
-        <span className="text-xs text-fg-muted">
+        <span className="text-xs text-fg-muted tabular-nums">
           {t('searchPage.workspace.matchTotal', { count: total })}
           {fromAnswer > 0 &&
             ` · ${t('searchPage.workspace.fromAnswer', { count: fromAnswer })}`}

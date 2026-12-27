@@ -114,6 +114,7 @@ it('keeps owner, version, citation and shared search controls in Korean on their
     [
       '/search',
       [
+        'common.openInNewTab',
         'searchPage.sharing.description',
         'searchPage.sharing.revoke',
         'searchPage.sharing.unavailable',

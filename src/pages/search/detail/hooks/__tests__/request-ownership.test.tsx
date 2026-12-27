@@ -326,3 +326,49 @@ it('starts retrieval immediately with the saved reranker and without fetching a 
   expect(retrieve.mock.calls[0][0].rerank_id).toBe('saved-reranker')
   expect(turns()[0].rerankModelId).toBe('saved-reranker')
 })
+
+it('keeps the original source counts while filters race, fail or return no passages', async () => {
+  const docs = [
+    { doc_id: 'doc-a', doc_name: 'A', count: 25 },
+    { doc_id: 'doc-b', doc_name: 'B', count: 8 },
+    { doc_id: 'doc-c', doc_name: 'C', count: 4 },
+  ]
+  const old = deferred()
+  const test = vi
+    .spyOn(knowledgeAPI.retrievalTest, 'test')
+    .mockResolvedValueOnce({ ...empty, total: 37, doc_aggs: docs })
+    .mockReturnValueOnce(old.promise)
+    .mockResolvedValueOnce({ ...empty, total: 8, doc_aggs: [docs[1]] })
+    .mockRejectedValueOnce(new Error('unavailable'))
+    .mockResolvedValue(empty)
+  await act(async () => root.render(<Surface value={app('A')} />))
+  await act(async () => current.search('Question'))
+  const id = turns()[0].id
+  let pending!: Promise<void>
+  await act(async () => {
+    pending = current.retrieval.refine(id, { docIds: ['doc-a'] })
+  })
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  expect(turns()[0].total).toBe(37)
+  await act(async () => current.retrieval.refine(id, { docIds: ['doc-b'] }))
+  expect(test.mock.calls[1][1]?.signal?.aborted).toBe(true)
+  await act(async () => {
+    old.resolve({ ...empty, total: 999 })
+    await pending
+  })
+  expect(turns()[0].total).toBe(8)
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  await act(async () => current.retrieval.refine(id, { docIds: ['doc-c'] }))
+  expect(current.retrieval.errors[id]).toBe(true)
+  expect(turns()[0].total).toBe(8)
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  await act(async () => current.retrieval.refine(id, {}))
+  expect(test.mock.calls[4][0]).toEqual(test.mock.calls[3][0])
+  expect(turns()[0].total).toBe(0)
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  await act(async () => current.search('Next question'))
+  expect(test.mock.calls[5][0].doc_ids).toBeNull()
+  expect(current.retrieval.sources[turns()[1].id]).toEqual([])
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  expect(test).toHaveBeenCalledTimes(6)
+})
