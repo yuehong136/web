@@ -90,6 +90,9 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   const row = container.querySelector('[data-slot="resource-row"]')!
   expect(row.textContent).toContain('Support memory')
   expect(row.textContent).toContain('Team')
+  expect(
+    row.querySelector('[data-slot="resource-caption"]')?.textContent,
+  ).toContain('Support Chat')
   expect(row.textContent).toContain('Support Chat')
   expect(row.textContent).toContain('Support Embedding')
   expect(
@@ -98,6 +101,19 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   expect(container.textContent).toContain('1–12 / 25')
   await act(async () => button('Support memory')!.click())
   expect(router.state.location.pathname).toBe('/memory/m1')
+})
+
+it('shows display references without exposing registration IDs on cards', async () => {
+  const opaque = '0123456789abcdef0123456789abcdef'
+  list(
+    [{ ...memories[0], llm_id: 'research@q4@alpha@Example', embd_id: opaque }],
+    1,
+  )
+  await render()
+  const card = container.querySelector('[data-slot="resource-card"]')!
+  expect(card.textContent).toContain('research@q4')
+  expect(card.textContent).toContain('alpha')
+  expect(card.textContent).not.toContain(opaque)
 })
 
 it('keeps an edited bank in its creation order after refreshing cards', async () => {

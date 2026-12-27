@@ -37,6 +37,9 @@ const apps: SearchAppListItem[] = [
   {
     id: 'a',
     name: 'Handbook search',
+    tenant_id: 'docs',
+    nickname: 'Library team',
+    tenant_avatar: '/team.png',
     description: 'Policies',
     kb_ids: ['kb-1', 'kb-2'],
     summary: true,
@@ -47,6 +50,8 @@ const apps: SearchAppListItem[] = [
   {
     id: 'b',
     name: 'Unlinked search',
+    tenant_id: 'archive',
+    nickname: '  ',
     kb_ids: [],
     summary: false,
     related_search: true,
@@ -100,6 +105,8 @@ it('lists search apps as rows with knowledge status, page-scoped feature counts 
   const router = await render()
   const rows = container.querySelectorAll('[data-slot="resource-row"]')
   expect(rows).toHaveLength(2)
+  expect(rows[0].textContent).toContain('Library team')
+  expect(rows[1].textContent).toContain('archive')
   expect(rows[0].textContent).toContain('2 knowledge bases')
   expect(rows[1].textContent).toContain('No knowledge base')
   expect(
@@ -122,6 +129,8 @@ it('opens a small collection as search-badged cards and remembers a switch to ro
   await render()
   const cards = container.querySelectorAll('[data-slot="resource-card"]')
   expect(cards).toHaveLength(2)
+  expect(cards[0].textContent).toContain('Library team')
+  expect(cards[1].textContent).toContain('archive')
   expect(cards[0].textContent).toContain('2 knowledge bases')
   expect(cards[1].textContent).toContain('No knowledge base')
   expect(

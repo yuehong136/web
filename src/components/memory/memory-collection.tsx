@@ -258,6 +258,7 @@ export function MemoryCollection({
         <ResourceRow
           key={memory.id}
           {...item(memory)}
+          caption={memory.llm_id || memory.embd_id ? models(memory) : undefined}
           description={
             <span className="flex min-w-0 items-center gap-space-xs">
               {models(memory)}

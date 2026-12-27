@@ -41,6 +41,8 @@ type ChatListResponse = {
 const READONLY_CHAT_FIELDS = new Set([
   'id',
   'tenant_id',
+  'nickname',
+  'tenant_avatar',
   'created_by',
   'create_time',
   'create_date',

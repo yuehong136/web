@@ -12,6 +12,7 @@ import {
 import { buildChatSaveRequest } from '@/pages/studio/create-app/save-payload'
 import type { AppConfig } from '@/pages/studio/create-app/types'
 import { dialogAPI } from '../dialog'
+import { searchAPI } from '../search'
 
 const knowledgeBlock = zhCN.chat.knowledgePrompt.block
 
@@ -415,4 +416,22 @@ test('explicit saves use one authorized registration for both the ID and modalit
     assert.equal(studio.llm_id, ref)
     assert.equal(explore.llmId, ref)
   }
+})
+
+test('saving apps excludes server-managed owner fields and retains the app image', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const app = {
+    name: 'Notes',
+    tenant_id: 'tenant',
+    nickname: 'Library team',
+    tenant_avatar: '/team.png',
+  }
+  await dialogAPI.updateChat('chat-1', app)
+  await searchAPI.update({ ...app, search_id: 'search-1', avatar: '/app.png' })
+  for (const { body } of calls) {
+    assert.equal('tenant_id' in body, false)
+    assert.equal('nickname' in body, false)
+    assert.equal('tenant_avatar' in body, false)
+  }
+  assert.deepEqual(calls[1].body, { name: 'Notes', avatar: '/app.png' })
 })

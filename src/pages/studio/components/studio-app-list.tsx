@@ -1,4 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import {
+  AppByline,
+  AppDescription,
+  AppOwner,
+} from '@/components/studio/app-owner'
 import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -179,7 +184,7 @@ export function StudioAppList({
           <ResourceCard
             key={app.id}
             {...item(app)}
-            eyebrow={t('studio.card.chatApp')}
+            eyebrow={<AppByline app={app} kind={t('studio.card.chatApp')} />}
             chips={
               <>
                 <ModelChip reference={app.llm_id} />
@@ -219,6 +224,15 @@ export function StudioAppList({
         <ResourceRow
           key={app.id}
           {...item(app)}
+          caption={
+            app.nickname || app.tenant_id ? <AppOwner app={app} /> : undefined
+          }
+          description={
+            <AppDescription
+              app={app}
+              description={app.description || t('studio.card.noDescription')}
+            />
+          }
           meta={<AppMetadata app={app} timeFormat={timeFormat} compact />}
         />
       ))}

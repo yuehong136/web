@@ -52,6 +52,9 @@ const apps = [
   {
     id: 'one',
     name: 'Alpha',
+    tenant_id: 'blue',
+    nickname: 'Ocean group',
+    tenant_avatar: '/team.png',
     description: 'First app',
     status: '1',
     icon: '',
@@ -187,6 +190,20 @@ it('uses a real error state and retries without exposing backend content or pret
   expect(container.textContent).toContain('Apps: 20')
   expect(container.textContent).not.toContain('Recently updated')
 })
+it('keeps owner identity separate from the chat icon in both layouts', async () => {
+  await render()
+  const owner = () => container.querySelector('[title="Ocean group"]')
+  expect(owner()?.textContent).toContain('Ocean group')
+  expect(
+    container.querySelector('[data-slot="resource-caption"]')?.textContent,
+  ).toContain('Ocean group')
+  await click(labelled('Grid view'))
+  expect(
+    owner()?.closest('[data-slot="resource-card"]')?.textContent,
+  ).toContain('Ocean group')
+  expect(owner()).not.toBeNull()
+})
+
 it('keeps selected IDs through status filters, view, appearance, and locale changes', async () => {
   await render()
   await click(
