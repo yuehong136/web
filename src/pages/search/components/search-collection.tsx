@@ -346,10 +346,14 @@ export function SearchAppCollection({
           <ResourceCard
             key={app.id}
             {...item(app)}
-            eyebrow={<AppByline app={app} kind={t('searchPage.card.kind')} />}
+            eyebrow={t('searchPage.card.kind')}
             status={<KnowledgeStatus app={app} card />}
             chips={hasSearchChips(app) ? <SearchChips app={app} /> : undefined}
-            meta={<SearchUpdated app={app} timeFormat={timeFormat} />}
+            meta={
+              <AppByline app={app}>
+                <SearchUpdated app={app} timeFormat={timeFormat} />
+              </AppByline>
+            }
           />
         ))}
         {onCreate ? (

@@ -184,14 +184,18 @@ export function StudioAppList({
           <ResourceCard
             key={app.id}
             {...item(app)}
-            eyebrow={<AppByline app={app} kind={t('studio.card.chatApp')} />}
+            eyebrow={t('studio.card.chatApp')}
             chips={
               <>
                 <ModelChip reference={app.llm_id} />
                 <AppKnowledgeChip app={app} />
               </>
             }
-            meta={<AppMetadata app={app} timeFormat={timeFormat} card />}
+            meta={
+              <AppByline app={app}>
+                <AppMetadata app={app} timeFormat={timeFormat} card />
+              </AppByline>
+            }
           />
         ))}
         {onCreate ? (
