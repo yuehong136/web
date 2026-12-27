@@ -3,7 +3,7 @@
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
-import { SlidersHorizontal } from 'lucide-react'
+import { LockKeyhole, SlidersHorizontal, UsersRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -178,7 +178,7 @@ export function TocExtractionFormField() {
   )
 }
 
-export function PermissionFormField() {
+export function PermissionFormField({ readOnly = false }: { readOnly?: boolean }) {
   const { t } = useTranslation()
   const { control } = useFormContext()
   const label = t('knowledge.settings.fields.permission')
@@ -191,15 +191,29 @@ export function PermissionFormField() {
           label={label}
           hint={t('knowledge.settings.fields.permissionHint')}
         >
-          <SegmentedControl
-            aria-label={label}
-            value={field.value}
-            onValueChange={field.onChange}
-            options={PermissionOptions.map(({ value }) => ({
-              value,
-              label: t(`knowledge.settings.options.permission.${value}`),
-            }))}
-          />
+          {readOnly ? (
+            <output
+              aria-label={label}
+              className="inline-flex items-center gap-space-xs text-sm text-fg"
+            >
+              {field.value === 'team' ? (
+                <UsersRound className="size-icon-sm" aria-hidden="true" />
+              ) : (
+                <LockKeyhole className="size-icon-sm" aria-hidden="true" />
+              )}
+              {t(`knowledge.settings.options.permission.${field.value}`)}
+            </output>
+          ) : (
+            <SegmentedControl
+              aria-label={label}
+              value={field.value}
+              onValueChange={field.onChange}
+              options={PermissionOptions.map(({ value }) => ({
+                value,
+                label: t(`knowledge.settings.options.permission.${value}`),
+              }))}
+            />
+          )}
         </StackedField>
       )}
     />

@@ -408,7 +408,7 @@ export default {
         name: 'Knowledge base name',
         namePlaceholder: 'Enter a knowledge base name',
         permission: 'Access permission',
-        permissionHint: 'With team access, every member can use and change it',
+        permissionHint: 'Team members can edit shared knowledge bases. Only the owner can change access.',
         description: 'Description',
         descriptionPlaceholder: 'Enter a knowledge base description',
         embeddingModel: 'Embedding model',

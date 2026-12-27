@@ -396,7 +396,7 @@ export default {
         name: '知识库名称',
         namePlaceholder: '请输入知识库名称',
         permission: '访问权限',
-        permissionHint: '团队可见时，所有成员都可以使用和修改',
+        permissionHint: '团队成员可以编辑共享知识库。只有所有者可以更改可见范围。',
         description: '描述信息',
         descriptionPlaceholder: '请输入知识库描述',
         embeddingModel: '嵌入模型',
