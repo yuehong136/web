@@ -127,6 +127,7 @@ test('parser normalizer rebuilds keyed backend setups into file-type cards and b
   ])
   assert.deepEqual(serialized.pdf?.suffix, ['pdf'])
   assert.equal(serialized.pdf?.flatten_media_to_text, true)
+  assert.equal(serialized.image?.system_prompt, 'describe image')
   assert.equal(serialized.image?.parse_method, 'ocr')
   assert.equal(serialized.image?.output_format, 'json')
   assert.equal('fileFormat' in (serialized.pdf || {}), false)
