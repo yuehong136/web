@@ -454,6 +454,8 @@ export default {
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
         pipelineParameters: 'Pipeline parameters',
+        documentPipelineReadOnly:
+          'This built-in pipeline cannot change {{fields}} for this document. Restore these fields to save your other edits.',
         documentPipelineParametersHint:
           'These settings apply only to this document the next time it is parsed. The shared pipeline stays unchanged.',
         pipelineParametersHint:

@@ -437,6 +437,8 @@ export default {
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
         pipelineParameters: '数据管道参数',
+        documentPipelineReadOnly:
+          '此内置管道不支持为单个文档修改 {{fields}}。请还原这些字段再保存其他修改。',
         documentPipelineParametersHint:
           '仅对这份文档下次解析生效，不会修改共享数据管道。',
         pipelineParametersHint:

@@ -78,13 +78,14 @@ export type PipelineNode = {
   id: string
   name: PipelineOperator
   params: NodeValues
+  writable?: ReadonlySet<string>
 }
 
 /** Saved file families replace their entire counterpart in the canvas. */
 export function pipelineNodes(
   dsl: unknown,
   stored: NodeValues | undefined,
-  builtin = false,
+  builtinId?: string,
 ) {
   const nodes: PipelineNode[] = []
   const graph = isRecord(dsl) && isRecord(dsl.dsl) ? dsl.dsl : dsl
@@ -116,7 +117,7 @@ export function pipelineNodes(
       ...(isRecord(saved) ? saved : {}),
     }
     // Go uses the flat values of historical documents when applying the builtin graph.
-    if (builtin && stored) {
+    if (builtinId && stored) {
       const aliases =
         name === 'tokenchunker'
           ? {
@@ -137,9 +138,38 @@ export function pipelineNodes(
     }
     delete node.outputs
     if (name === 'parser') delete node.setups
-    nodes.push({ id, name, params: node })
+    const item: PipelineNode = { id, name, params: node }
+    if (builtinId) {
+      // Mirror Go's FilterPipelineParams and BuiltinDocumentDSL. A key that
+      // survives only in an old snapshot is not necessarily executable.
+      const writable = new Set(Object.keys(params))
+      if (name === 'parser' && isRecord(params.setups))
+        Object.keys(params.setups).forEach((family) => writable.add(family))
+      writable.delete('outputs')
+      writable.delete('setups')
+      if (name === 'extractor') writable.delete('llm_id')
+      if (
+        name === 'tokenchunker' &&
+        ['naive', 'general'].includes(builtinId) &&
+        hasChildSettings(stored)
+      )
+        writable.delete('children_delimiters')
+      item.writable = writable
+    }
+    nodes.push(item)
   }
   return nodes
+}
+
+function hasChildSettings(config?: NodeValues) {
+  const nested = config?.parent_child
+  return (
+    typeof config?.enable_children === 'boolean' ||
+    typeof config?.children_delimiter === 'string' ||
+    (isRecord(nested) &&
+      (typeof nested.use_parent_child === 'boolean' ||
+        typeof nested.children_delimiter === 'string'))
+  )
 }
 
 export function pipelineSettings(dsl: unknown, stored: NodeValues | undefined) {
@@ -205,6 +235,18 @@ function editedFields(original: NodeValues, draft: NodeValues): NodeValues {
     } else changes[key] = value
   }
   return changes
+}
+
+export function readOnlyChanges(
+  node: PipelineNode,
+  initial: NodeValues,
+  next: NodeValues,
+) {
+  const { writable } = node
+  if (!writable) return []
+  return Object.keys(editedFields(initial, next)).filter(
+    (key) => !writable.has(key),
+  )
 }
 
 export function updateOperator(
