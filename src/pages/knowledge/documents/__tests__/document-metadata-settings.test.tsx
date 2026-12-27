@@ -122,6 +122,9 @@ function Harness() {
 }
 
 async function render() {
+  // The Python parser form enables its inputs once runtime discovery settles.
+  // Keep metadata edits independent of the discovery query on every mount.
+  client.setQueryData(['backend-language'], 'python')
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
