@@ -53,6 +53,8 @@ export function buildGraphOptions({
     colors.textColorSub
   const labelSize = () => LABEL_SIZE * labels.scale
   const edgeLabel = (datum: EdgeData) => shorten(nameOf(datum))
+  const edgeWidth = (datum: EdgeData) =>
+    Math.min(Math.max((Number(datum.data?.weight) || 1) * 1.5, 1), 5)
   const layout =
     layoutMode === LayoutMode.COMBO ? COMBO_LAYOUT_CONFIG : FORCE_LAYOUT_CONFIG
 
@@ -62,7 +64,12 @@ export function buildGraphOptions({
       'zoom-canvas',
       { key: 'pinch', type: 'zoom-canvas', trigger: ['pinch'] },
       'drag-element',
-      { key: 'hover', type: 'hover-activate', degree: 1 },
+      {
+        key: 'hover',
+        type: 'hover-activate',
+        degree: 1,
+        inactiveState: 'hover-inactive',
+      },
       ...(layoutMode === LayoutMode.COMBO ? ['collapse-expand' as const] : []),
     ],
     plugins: [
@@ -99,6 +106,7 @@ export function buildGraphOptions({
       },
       state: {
         inactive: { opacity: 0.22, labelText: '' },
+        'hover-inactive': { opacity: 0.22, labelText: '', halo: false },
         lit: {},
         // G6 dims by these as well, and they stay when a dimmed one is hovered.
         active: {
@@ -125,10 +133,7 @@ export function buildGraphOptions({
         opacity: 1,
         cursor: 'pointer',
         stroke: colors.edgeColor,
-        lineWidth: (datum: EdgeData) => {
-          const weight = Number(datum.data?.weight) || 1
-          return Math.min(Math.max(weight * 1.5, 1), 5)
-        },
+        lineWidth: edgeWidth,
         endArrow: directed,
         endArrowSize: 6,
         labelText: (datum: EdgeData) => (labels.edges ? edgeLabel(datum) : ''),
@@ -141,7 +146,9 @@ export function buildGraphOptions({
       },
       state: {
         inactive: { opacity: 0.12, labelText: '' },
+        'hover-inactive': { opacity: 0.12, labelText: '' },
         lit: {
+          lineWidth: (datum: EdgeData) => edgeWidth(datum) + 1,
           stroke: colors.edgeActiveColor,
           // From further away the names are longer than the lines.
           labelText: (datum: EdgeData) =>
@@ -151,13 +158,13 @@ export function buildGraphOptions({
           opacity: 1,
           strokeOpacity: 1,
           stroke: colors.edgeActiveColor,
-          lineWidth: 2.5,
+          lineWidth: (datum: EdgeData) => edgeWidth(datum) + 1.5,
           labelOpacity: 1,
           labelText: edgeLabel,
         },
         selected: {
           stroke: colors.accentColor,
-          lineWidth: 4,
+          lineWidth: (datum: EdgeData) => edgeWidth(datum) + 2,
           labelText: nameOf,
           labelFontSize: () => (LABEL_SIZE - 1) * labels.scale,
         },

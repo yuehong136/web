@@ -271,6 +271,31 @@ describe('highlights', () => {
     })
     expect(highlightsFor(data, null, null).size).toBe(0)
   })
+  it('keeps hover dimming separate when the search pin moves or clears', () => {
+    const hovered: Record<string, string[]> = {
+      a: ['selected', 'hover-inactive'],
+      b: ['lit', 'active'],
+      c: ['inactive', 'active'],
+      'a>b': ['lit', 'hover-inactive'],
+      'b>c': ['inactive', 'active'],
+    }
+    const selection = { type: 'node', id: 'c' } as const
+    const patch = statePatch(
+      Object.keys(hovered),
+      highlightsFor(data, selection, litBy(index, selection)),
+      (id) => hovered[id],
+    )
+    expect(patch).toEqual({
+      a: ['inactive', 'hover-inactive'],
+      c: ['selected', 'active'],
+      'a>b': ['inactive', 'hover-inactive'],
+      'b>c': ['lit', 'active'],
+    })
+    expect(statePatch(['a', 'c'], new Map(), (id) => patch[id])).toEqual({
+      a: ['hover-inactive'],
+      c: ['active'],
+    })
+  })
   it('changes only what differs and keeps what is hovered on top', () => {
     const states: Record<string, string[]> = {
       a: ['active'],

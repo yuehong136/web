@@ -16,6 +16,7 @@ type Handler = (event: { target: { id?: string } }) => void
 const g6 = vi.hoisted(() => ({
   drawn: {} as Record<string, Drawn>,
   handlers: new Map<string, Handler>(),
+  behaviors: [] as unknown[],
 }))
 vi.mock('@antv/g', () => ({ CustomEvent: Event }))
 vi.mock('../components/graph-camera', () => ({
@@ -39,8 +40,11 @@ vi.mock('@antv/g6', () => ({
   Graph: class {
     destroyed = false
     private ready = () => {}
-    constructor(private options: { data: Record<string, Drawn[]> }) {
+    constructor(
+      private options: { data: Record<string, Drawn[]>; behaviors: unknown[] },
+    ) {
       g6.drawn = {}
+      g6.behaviors = options.behaviors
     }
     once(_: string, ready: () => void) {
       this.ready = ready
@@ -129,6 +133,13 @@ it('draws entities that are called like the insides of an object', async () => {
       ),
     )
   await show({ type: 'node', id: '__proto__' })
+  expect(g6.behaviors).toContainEqual(
+    expect.objectContaining({
+      type: 'hover-activate',
+      degree: 1,
+      inactiveState: 'hover-inactive',
+    }),
+  )
   expect(errors).not.toHaveBeenCalled()
   // Everything is there, by its own name.
   for (const name of [...names, 'knows']) expect(drawn(name)).toBeDefined()
