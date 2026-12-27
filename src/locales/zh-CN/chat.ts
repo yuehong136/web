@@ -3,9 +3,9 @@ export default {
     retrievalDepth: {
       next: '仅下一次提问',
       label: '检索深度',
-      hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。关闭后仍使用常规检索。',
+      hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。',
       inherit: '跟随应用',
-      off: '关闭',
+      off: '常规检索',
       low: '低',
       medium: '中',
       high: '高',

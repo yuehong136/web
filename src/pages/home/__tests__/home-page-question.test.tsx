@@ -245,3 +245,42 @@ it('is dropped when somebody else has signed in', async () => {
   expect(section.inputValue).toBe('')
   expect(useHomeStore.getState().question).toBeNull()
 })
+
+it.each([
+  { saved: undefined, choice: undefined, sent: 1 },
+  { saved: undefined, choice: null, sent: undefined },
+  { saved: true, choice: undefined, sent: undefined },
+  { saved: false, choice: undefined, sent: undefined },
+  { saved: true, choice: 0 as const, sent: 0 },
+  { saved: false, choice: 4 as const, sent: 4 },
+])(
+  'sends the selected search depth once (app=$saved, choice=$choice)',
+  async ({ saved, choice, sent }) => {
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
+      id: 'new',
+      messages: [],
+      reference: [],
+    })
+    const complete = vi
+      .spyOn(conversationAPI, 'completion')
+      .mockReturnValue(new Promise(() => undefined))
+    useHomeStore.getState().selectApp({
+      ...app,
+      kb_ids: ['kb'],
+      prompt_config: {
+        ...app.prompt_config,
+        system: 'Use {knowledge}',
+        reasoning: saved,
+      },
+    })
+    await open()
+    await settled(() => useHomeStore.getState().setRetrievalDepth(choice))
+    await type('search')
+    await send()
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1))
+    const request = complete.mock.calls[0][0]
+    if (sent === undefined) expect(request).not.toHaveProperty('reasoning')
+    else expect(request.reasoning).toBe(sent)
+    expect(useHomeStore.getState().retrievalDepth).toBeUndefined()
+  },
+)

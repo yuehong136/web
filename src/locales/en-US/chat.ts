@@ -3,9 +3,9 @@ export default {
     retrievalDepth: {
       next: 'Next question only',
       label: 'Search depth',
-      hint: 'Choose how deeply to search the knowledge base for the next question. Off keeps standard search.',
+      hint: 'Choose how deeply to search the knowledge base for the next question.',
       inherit: 'App default',
-      off: 'Off',
+      off: 'Standard',
       low: 'Low',
       medium: 'Medium',
       high: 'High',

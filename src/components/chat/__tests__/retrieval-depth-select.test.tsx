@@ -43,9 +43,9 @@ const options = () =>
   )
 
 it.each([
-  ['en-US', 'Next question only', 'Off', 'Very high', 'standard search'],
-  ['zh-CN', '仅下一次提问', '关闭', '极高', '常规检索'],
-  ['ko-KR', '다음 질문에만 적용', '끄기', '매우 높음', '기본 검색'],
+  ['en-US', 'Next question only', 'Standard', 'Very high', 'standard search'],
+  ['zh-CN', '仅下一次提问', '常规检索', '极高', '常规检索'],
+  ['ko-KR', '다음 질문에만 적용', '기본 검색', '매우 높음', '기본 검색'],
 ] as const)(
   'describes all choices in %s without changing the selected label',
   async (language, group, off, highest, standard) => {

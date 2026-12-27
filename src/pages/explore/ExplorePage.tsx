@@ -12,7 +12,7 @@ import { RotateCw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import type { RetrievalDepth } from '@/api/conversation'
-import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
+import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -144,13 +144,13 @@ function ExploreWorkspace({
 
   // 附件面板；拖入文件时自动打开，松手即上传
   const [headerOpen, setHeaderOpen] = useState(false)
-  const [depth, chooseDepth] = useState<RetrievalDepth>()
+  const [depth, chooseDepth] = useState<RetrievalDepth | null>()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
   const appSettings = useExploreSettings(currentApp ? selectedApp : '')
   const canSearch = hasKnowledgeSearch(currentApp, appSettings.saved)
-  const retrievalDepth = canSearch ? depth : undefined
+  const retrievalDepth = requestedDepth(canSearch, appSettings.reasoning, depth)
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -278,7 +278,9 @@ function ExploreWorkspace({
     blocked: editing,
   })
   const editQueued = (id: string) => {
-    chooseDepth(queue.items.find((item) => item.id === id)?.retrievalDepth)
+    chooseDepth(
+      queue.items.find((item) => item.id === id)?.retrievalDepth ?? null,
+    )
     queue.editInDraft(id)
     // After the draft has been drawn, at its end.
     requestAnimationFrame(() => {
@@ -341,6 +343,7 @@ function ExploreWorkspace({
         settings={appSettings.saved}
         initialModel={appSettings.saved.llmId || selectedModel || undefined}
         canSearch={canSearch}
+        defaultDepth={requestedDepth(canSearch, appSettings.reasoning)}
         internetAvailable={internetAvailable}
         onClose={() => {
           setComparing(false)
@@ -388,7 +391,9 @@ function ExploreWorkspace({
       onAttachmentsOpenChange={setHeaderOpen}
       dragging={isDragging}
       retrievalDepth={retrievalDepth}
-      onRetrievalDepthChange={canSearch ? chooseDepth : undefined}
+      onRetrievalDepthChange={
+        canSearch ? (value) => chooseDepth(value ?? null) : undefined
+      }
       internet={enableInternet}
       onInternetChange={setEnableInternet}
       internetAvailable={internetAvailable}

@@ -359,36 +359,70 @@ it('leaves the focus alone beside the thread, and Escape to an open list', async
   expect(nameInput()).toBeNull()
 })
 
-it('offers retrieval depth only for a saved knowledge app and leaves its default alone', async () => {
-  expect(button('Search depth')).toBeUndefined()
+it.each([true, false])(
+  'offers retrieval depth only for a saved knowledge app and leaves the %s default alone',
+  async (reasoning) => {
+    expect(button('Search depth')).toBeUndefined()
+    stored['app-2'].kb_ids = ['kb']
+    stored['app-2'].prompt_config.system = 'Use {knowledge}'
+    stored['app-2'].prompt_config.reasoning = reasoning
+    await act(async () => void router.navigate('/explore/app-2'))
+    await vi.waitFor(async () => {
+      await settle()
+      expect(button('Search depth')?.getAttribute('aria-description')).toBe(
+        'App default',
+      )
+    })
+    const select = button('Search depth')!
+    await act(async () => {
+      select.focus()
+      select.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+    })
+    await settle()
+    const off = document.querySelector<HTMLElement>(
+      '[role="option"][aria-label="Standard"]',
+    )!
+    expect(off.getAttribute('aria-description')).toContain('standard search')
+    await act(async () => off.click())
+    await settle()
+    expect(button('Search depth')?.getAttribute('aria-description')).toBe(
+      'Standard',
+    )
+    expect(sent.settings).toMatchObject({ reasoning })
+    await act(async () => void router.navigate('/explore/app-1'))
+    await settle()
+    expect(button('Search depth')).toBeUndefined()
+    expect(dialogAPI.updateChat).not.toHaveBeenCalled()
+  },
+)
+
+it('starts unconfigured retrieval at Low, respecting an explicit choice to follow the app', async () => {
   stored['app-2'].kb_ids = ['kb']
   stored['app-2'].prompt_config.system = 'Use {knowledge}'
-  stored['app-2'].prompt_config.reasoning = true
+  delete stored['app-2'].prompt_config.reasoning
   await act(async () => void router.navigate('/explore/app-2'))
   await vi.waitFor(async () => {
     await settle()
-    expect(button('Search depth')?.getAttribute('aria-description')).toBe(
-      'App default',
-    )
+    expect(button('Search depth')?.getAttribute('aria-description')).toBe('Low')
   })
-  const select = button('Search depth')!
   await act(async () => {
+    const select = button('Search depth')!
     select.focus()
     select.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
     )
   })
   await settle()
-  const off = document.querySelector<HTMLElement>(
-    '[role="option"][aria-label="Off"]',
-  )!
-  expect(off.getAttribute('aria-description')).toContain('standard search')
-  await act(async () => off.click())
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>('[role="option"][aria-label="App default"]')!
+      .click(),
+  )
   await settle()
-  expect(button('Search depth')?.getAttribute('aria-description')).toBe('Off')
-  expect(sent.settings).toMatchObject({ reasoning: true })
-  await act(async () => void router.navigate('/explore/app-1'))
-  await settle()
-  expect(button('Search depth')).toBeUndefined()
+  expect(button('Search depth')?.getAttribute('aria-description')).toBe(
+    'App default',
+  )
   expect(dialogAPI.updateChat).not.toHaveBeenCalled()
 })
