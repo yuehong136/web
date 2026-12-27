@@ -101,7 +101,35 @@ it('resolves edges by ID and refuses foreign sources and cross-document drill-do
     expect(container.textContent).not.toContain('foreign text')
     await act(async () => button('Planets')!.click())
     expect(container.textContent).toContain('Orbits')
+    const input = container.querySelector<HTMLInputElement>(
+      'form[role=search] input',
+    )!
+    const pending = vi
+      .mocked(compilationAPI.structure)
+      .mockImplementationOnce(() => new Promise(() => {}))
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Moon')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[type=submit]')!
+        .click(),
+    )
+    const latest = pending.mock.calls.at(-1)!
+    expect(latest[2]).toBe('Moon')
     await render(RAPTOR_DATASET_DOC)
+    expect(latest[3]?.aborted).toBe(true)
+    expect(container.querySelector('[role=search]')).toBeNull()
+    expect(pending).toHaveBeenLastCalledWith(
+      'kb',
+      RAPTOR_DATASET_DOC,
+      '',
+      expect.any(AbortSignal),
+    )
     expect(container.textContent).toContain('Orbits')
     expect(source()).toBeNull()
     expect(fetch).toHaveBeenCalledTimes(1)

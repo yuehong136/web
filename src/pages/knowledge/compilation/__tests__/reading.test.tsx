@@ -735,3 +735,35 @@ it('retries the authorized wiki comparison and keeps existing content visible un
     document.querySelector('[role=dialog], [role=alertdialog], dialog'),
   ).not.toBeNull()
 })
+
+it('keeps Wiki graph queries separate from the article list and can reset an empty neighbourhood', async () => {
+  const fetch = vi
+    .spyOn(compilationAPI, 'graph')
+    .mockResolvedValue({ entities: [], relations: [] })
+  await open('?view=graph')
+  await settle(() => expect(fetch).toHaveBeenCalledOnce())
+  await type(
+    host.querySelector<HTMLInputElement>(
+      'form[aria-label="Search graph"] input[type=search]',
+    )!,
+    '  Atlas  ',
+  )
+  expect(fetch).toHaveBeenCalledOnce()
+  await click(byText('button', 'Search graph'))
+  await settle(() => expect(host.textContent).toContain('No connected results'))
+  expect(fetch).toHaveBeenLastCalledWith(
+    'kb',
+    { keywords: 'Atlas', top_n: 128 },
+    expect.any(AbortSignal),
+  )
+  await click(byText('button', 'Back to overview'))
+  await settle(() =>
+    expect(fetch).toHaveBeenLastCalledWith(
+      'kb',
+      { top_n: 128 },
+      expect.any(AbortSignal),
+    ),
+  )
+  expect(compilationAPI.allArticles).toHaveBeenCalledOnce()
+  expect(compilationAPI.article).not.toHaveBeenCalled()
+})
