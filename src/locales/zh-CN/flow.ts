@@ -1199,7 +1199,8 @@ export default {
     extractor: '提取器',
     tavilyUrlsHint:
       '用逗号或换行分隔网址，也可引用变量，如 {sys.query}。留空时使用用户问题。',
-    compilerRequired: '请为每个知识编译节点选择聊天模型和一个文件模板组。',
+    compilerModelFallback: '使用模板指定的模型或默认模型',
+    compilerRequired: '请为每个知识编译节点选择文件模板组。',
     compiler: '知识编译',
     compilerDescription:
       '使用知识编译模板从文档分块中提取结构化信息，并将原始分块传给下一步。',

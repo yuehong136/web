@@ -39,11 +39,32 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
     undefined,
     {},
     { ...form, llm_id: ' ' },
+    { ...form, llm_id: 42 },
+    { ...form, llm_id: null },
     { ...form, compilation_template_group_ids: 'one' },
     { ...form, compilation_template_group_ids: [] },
     { ...form, compilation_template_group_ids: ['one', ' '] },
   ])
     assert.equal(compilerConfigured(invalid), false)
+  for (const optional of [
+    { compilation_template_group_ids: ['one'] },
+    { ...form, llm_id: '' },
+  ]) {
+    assert.ok(compilerConfigured(optional))
+    const node = buildGraphNode(Operator.Compiler, {
+      id: 'Compiler:empty',
+      form: optional,
+    })
+    const graph = serializeGraphToDsl({ graph: { nodes: [node], edges: [] } })
+    const restored = importDsl(exportDsl(graph)).dsl.components[node.id]!.obj
+      .params
+    assert.ok(compilerConfigured(restored))
+    assert.deepEqual(
+      restored.compilation_template_group_ids,
+      optional.compilation_template_group_ids,
+    )
+    assert.ok(!restored.llm_id)
+  }
   const compiler = buildGraphNode(Operator.Compiler, { id: 'Compiler:1', form })
   const dsl = serializeGraphToDsl({ graph: { nodes: [compiler], edges: [] } })
   const { kind, dsl: restored } = importDsl(exportDsl(dsl))

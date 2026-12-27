@@ -25,8 +25,10 @@ vi.mock('../components', async () => ({
   Output: () => null,
   buildOutputList: vi.fn(),
 }))
-vi.mock('../components/llm-select-field', () => ({
-  LLMSelectField: () => null,
+vi.mock('@/hooks/use-llm-request', () => ({
+  useLLMGroupedOptions: () => ({
+    options: [{ value: 'chat', label: 'Managed model' }],
+  }),
 }))
 
 const { render, cleanup } = createReactHarness()
@@ -67,7 +69,9 @@ const renderForm = async (ids: string[]) => {
       </FormBindingContext.Provider>
     </QueryClientProvider>,
   )
-  return () => draft?.read().compilation_template_group_ids
+  return Object.assign(() => draft?.read().compilation_template_group_ids, {
+    model: () => draft?.read().llm_id,
+  })
 }
 const until = (check: () => void) =>
   vi.waitFor(async () => {
@@ -77,7 +81,7 @@ const until = (check: () => void) =>
     check()
   })
 const picker = () =>
-  document.querySelector<HTMLButtonElement>('button[role="combobox"]')
+  document.querySelector<HTMLButtonElement>('fieldset button[role="combobox"]')
 const button = (text: string) =>
   [...document.querySelectorAll('button')].find((item) =>
     item.textContent?.includes(text),
@@ -126,7 +130,7 @@ it('preserves saved lists until the owner chooses one file group and writes a li
   expect(document.body.textContent).not.toContain('uses 2 groups')
   await act(async () =>
     document
-      .querySelector<HTMLButtonElement>('button[aria-label^="Clear"]')!
+      .querySelector<HTMLButtonElement>('fieldset button[aria-label^="Clear"]')!
       .click(),
   )
   expect(read()).toEqual([])
@@ -154,4 +158,19 @@ it('does not load the personal catalogue or expose selections in a shared pipeli
   expect(document.body.textContent).not.toContain('secret-old')
   expect(document.body.textContent).toContain('Only the pipeline owner')
   expect(read()).toEqual(['secret-old', 'atlas'])
+})
+
+it('lets the owner clear the model without changing saved file groups', async () => {
+  const read = await renderForm(['atlas'])
+  await until(() => expect(picker()?.textContent).toContain('Atlas'))
+  expect(read.model()).toBe('chat')
+  const clear = document.querySelector<HTMLButtonElement>(
+    'button[aria-label^="Clear"]',
+  )!
+  await act(async () => clear.click())
+  expect(read.model()).toBe('')
+  expect(document.body.textContent).toContain(
+    'Use the template or default model',
+  )
+  expect(read()).toEqual(['atlas'])
 })

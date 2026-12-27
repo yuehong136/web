@@ -20,7 +20,7 @@ export function CompilerForm({ node }: INextOperatorForm) {
   return (
     <Form {...form}>
       <FormWrapper>
-        <LLMSelectField />
+        <LLMSelectField placeholder={t('flow.compilerModelFallback')} />
         <FormField
           control={form.control}
           name="compilation_template_group_ids"

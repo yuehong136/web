@@ -31,6 +31,8 @@ export const translations = {
   'flow.ListOperationsOptions.filter': '필터',
   'flow.ListOperationsOptions.dropDuplicates': '중복 제거',
   'flow.strictMode': '엄격 모드',
+  'flow.compilerRequired': '각 지식 컴파일러의 파일 템플릿 그룹을 선택하세요.',
+  'flow.compilerModelFallback': '템플릿에 지정된 모델 또는 기본 모델 사용',
   'flow.model': '모델',
   'flow.modelSettings': '모델 설정',
   'flow.extractorKeywordCount': '청크당 키워드 수',
