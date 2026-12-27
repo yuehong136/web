@@ -403,6 +403,7 @@ it('enables only providers with an implemented discovery contract', () => {
   for (const provider of [
     'Ollama',
     'Fish Audio',
+    'NVIDIA',
     'MinerU',
     'OpenRouter',
     'OpenAI-API-Compatible',
@@ -1009,4 +1010,45 @@ it('preserves compatible discovery capabilities through verification and registr
     { instance_name: 'typed', ...candidate },
     expect.any(AbortSignal),
   )
+})
+
+it('keeps NVIDIA hosted and private NIM inventories and credentials separate', async () => {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog provider="NVIDIA" close={close} />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(
+    (document.getElementById('discovery-url') as HTMLInputElement).value,
+  ).toBe('https://integrate.api.nvidia.com/v1')
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-key', 'fixture-token')
+  await click(button('Find models'))
+  expect(mocks.discover).toHaveBeenCalledWith(
+    'NVIDIA',
+    {
+      api_key: 'fixture-token',
+      base_url: 'https://integrate.api.nvidia.com/v1',
+      region: '',
+    },
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(document.body.textContent).toContain('2 models selected')
+  await change('discovery-url', 'https://private.test/nim/v1')
+  expect(
+    (document.getElementById('discovery-key') as HTMLInputElement).value,
+  ).toBe('')
+  expect(document.body.textContent).not.toContain('2 models selected')
+  await click(button('Find models'))
+  expect(mocks.discover).toHaveBeenLastCalledWith(
+    'NVIDIA',
+    { api_key: '', base_url: 'https://private.test/nim/v1', region: '' },
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(mocks.verify).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
 })

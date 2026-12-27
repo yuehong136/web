@@ -94,8 +94,14 @@ function ModelDiscoveryForm({
     aimlapi && url.trim().replace(/\/+$/, '') === DEFAULT_BASE_URLS[provider]
   const [connected, setConnected] = useState(false)
 
+  const hostedNvidia =
+    provider === 'NVIDIA' &&
+    (!url.trim() ||
+      !URL.canParse(url) ||
+      new URL(url).hostname === 'integrate.api.nvidia.com')
   const requiresKey =
     gateway ||
+    hostedNvidia ||
     aimlapi ||
     provider === 'GreenPT' ||
     provider === 'RAGcon' ||
@@ -166,11 +172,9 @@ function ModelDiscoveryForm({
   ) => {
     generation.current += 1
     controller.current?.abort()
-    if (aimlapi) {
-      setConnected(false)
-      // A device grant belongs to the official host. This also protects a reopened draft.
-      if (setter === setUrl) setKey('')
-    }
+    if (aimlapi) setConnected(false)
+    // Re-enter credentials when switching between hosted and private endpoints.
+    if (setter === setUrl && (aimlapi || provider === 'NVIDIA')) setKey('')
     setter(value)
     setPhase('idle')
     setPage(undefined)

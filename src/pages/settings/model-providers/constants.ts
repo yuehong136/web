@@ -366,6 +366,7 @@ export const DEFAULT_BASE_URLS: Record<string, string> = {
   Kling: 'https://api-beijing.klingai.com',
   VolcEngine: 'https://ark.cn-beijing.volces.com/api/v3',
   GreenPT: 'https://api.greenpt.ai/v1',
+  NVIDIA: 'https://integrate.api.nvidia.com/v1',
   'aimlapi.com': 'https://api.aimlapi.com/v1',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Ollama: 'http://localhost:11434',

@@ -15,6 +15,7 @@ export const supportsModelDiscovery = (provider: string) =>
     'MinerU',
     'aimlapi.com',
     'GreenPT',
+    'NVIDIA',
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',
