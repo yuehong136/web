@@ -678,3 +678,47 @@ it('carries the draft name into the template editor without creating an agent', 
   expect(router.state.location.search).toBe('?sort=name')
   expect(mock.setAgent).not.toHaveBeenCalled()
 })
+
+it.each([
+  ['agent', 0, 1],
+  ['compilation_template_group', 25, 2],
+  ['compilation_template_group', 0, 1],
+] as const)(
+  'replaces an empty %s page after deletion with %i remaining items',
+  async (type, total, expected) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    const router = await render(
+      '/agents?type=' + type + '&q=cv&tag=ops&size=24&page=9&from=team',
+    )
+    const params = new URLSearchParams(router.state.location.search)
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(params.get('from')).toBe('team')
+    expect(params.get('tag')).toBe('ops')
+    expect(params.get('q')).toBe('cv')
+    expect(params.get('type')).toBe(type)
+    expect(Number(params.get('page') ?? 1)).toBe(expected)
+    expect(mock.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: expected, page_size: 24 }),
+    )
+  },
+)
+
+it.each(['isFetching', 'isLoading', 'isError'])(
+  'keeps the desired agent page during %s',
+  async (flag) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total: 0,
+      [flag]: true,
+      refetch: mock.refetch,
+    })
+    const router = await render('/agents?page=2')
+    expect(router.state.location.search).toBe('?page=2')
+  },
+)

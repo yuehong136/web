@@ -250,3 +250,61 @@ it('retains the owner scope during a page load and clears it from an empty match
   expect(mock.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
   expect(container.textContent).toContain('Handbook search')
 })
+
+it.each([0, 12])(
+  'returns to the first search page when only %i apps remain',
+  async (total) => {
+    list(apps, 13)
+    await render()
+    list([], total)
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Next"]')!
+        .click()
+    })
+    expect(mock.list.mock.calls.some(([params]) => params.page === 2)).toBe(
+      true,
+    )
+    expect(mock.list.mock.lastCall?.[0]).toMatchObject({
+      page: 1,
+      page_size: 12,
+    })
+  },
+)
+
+it('keeps the summary filter while the last locally paged match disappears', async () => {
+  const matches = Array.from({ length: 13 }, (_, i) => ({
+    ...apps[0],
+    id: String(i),
+    name: 'Handbook ' + i,
+  }))
+  list([...matches, apps[1]], 14)
+  await render()
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[data-filter-key="summary"]')!
+      .click(),
+  )
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
+      .find((el) => el.textContent?.trim() === 'Enabled')!
+      .click(),
+  )
+  expect(container.textContent).toContain('1–12 / 13')
+  list([...matches.slice(0, 12), apps[1]], 13)
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Next"]')!
+      .click(),
+  )
+  expect(container.textContent).toContain('1–12 / 12')
+  const active = [
+    ...container.querySelectorAll('[data-slot="resource-row"]:not([inert])'),
+  ]
+  expect(active).toHaveLength(12)
+  expect(
+    active.some((row) => row.textContent?.includes('Unlinked search')),
+  ).toBe(false)
+  expect(mock.list.mock.lastCall?.[0].page).toBe(1)
+  expect(mock.list.mock.lastCall?.[0].page_size).toBeGreaterThan(12)
+})
