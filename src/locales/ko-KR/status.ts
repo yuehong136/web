@@ -40,11 +40,11 @@ export const koreanTranslationStatus = {
     englishFallback: 116,
   },
   flow: {
-    translated: 617,
+    translated: 625,
     englishFallback: 793,
   },
   knowledge: {
-    translated: 754,
+    translated: 766,
     englishFallback: 1019,
   },
   'document-create': {
@@ -76,8 +76,8 @@ export const koreanTranslationStatus = {
     englishFallback: 166,
   },
   settings: {
-    translated: 383,
-    englishFallback: 1291,
+    translated: 388,
+    englishFallback: 1288,
   },
   sandbox: {
     translated: 79,

@@ -1,4 +1,15 @@
 export const translations = {
+  'flow.pdfPageRanges': 'PDF 페이지 범위',
+  'flow.pdfPageRangesHint':
+    '페이지 번호는 1부터 시작하며 시작 페이지와 끝 페이지를 모두 포함합니다. 모든 페이지를 처리하려면 범위를 모두 삭제하세요.',
+  'flow.pdfPageFrom': '범위 {{number}}의 시작 페이지',
+  'flow.pdfPageTo': '범위 {{number}}의 끝 페이지',
+  'flow.pdfPageAdd': '페이지 범위 추가',
+  'flow.pdfPageRemove': '범위 {{number}} 삭제',
+  'flow.pdfPageInvalid':
+    '양의 정수를 입력하세요. 끝 페이지는 시작 페이지보다 작을 수 없습니다.',
+  'flow.pdfPageUnsupported':
+    '이 파서는 파일 전체를 업로드합니다. 범위를 삭제하거나 다른 파서를 선택하세요.',
   'flow.lengthMode': '글자 수',
   'flow.windowCharacters': '청크당 글자 수',
   'flow.sharedCharacters': '겹치는 글자 수',
