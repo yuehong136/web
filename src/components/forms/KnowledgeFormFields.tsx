@@ -85,7 +85,7 @@ function DelimiterField({ name, copy }: { name: string; copy: string }) {
             onChange={(event) =>
               field.onChange(readEscapes(event.target.value))
             }
-            placeholder="\n"
+            placeholder="\n" // i18n-ignore: an escape sequence, not text
             spellCheck={false}
             className="font-mono"
           />
