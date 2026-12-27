@@ -32,8 +32,14 @@ const cut = (page = 1, size = 30): ConversationPage => {
   const sessions = stored.slice((page - 1) * size, page * size)
   return { sessions, hasMore: sessions.length === size }
 }
-const settle = () =>
-  act(async () => new Promise((done) => setTimeout(done, 20)))
+/**
+ * One round lets an answer arrive and be shown; a request that this starts is
+ * answered in the next. A single wait would miss it on a busy machine.
+ */
+const settle = async () => {
+  for (let round = 0; round < 3; round++)
+    await act(async () => new Promise((done) => setTimeout(done, 20)))
+}
 const ids = () => list.conversations.map(({ id }) => id)
 const pagesAsked = () => requests.mock.calls.map(([, options]) => options?.page)
 
