@@ -130,3 +130,33 @@ test('changing a nested flag to false only sends the changed key', () => {
     patch: { parser1: { pdf: { remove_toc: false } } },
   })
 })
+
+test('Go builtin defaults follow flat worker overrides while custom graphs stay independent', () => {
+  const graph = {
+    components: {
+      split: {
+        obj: {
+          component_name: 'TokenChunker',
+          params: { chunk_token_size: 256 },
+        },
+      },
+      'Extractor:AutoExtractDefault': {
+        obj: { component_name: 'Extractor', params: { auto_questions: 1 } },
+      },
+    },
+  }
+  const stored = {
+    chunk_token_num: 301,
+    auto_questions: 0,
+    split: { chunk_token_size: 180 },
+  }
+  assert.deepEqual(
+    pipelineNodes(graph, stored, true).map((node) => node.params),
+    [{ chunk_token_size: 301 }, { auto_questions: 0 }],
+  )
+  assert.deepEqual(
+    pipelineNodes(graph, stored).map((node) => node.params),
+    [{ chunk_token_size: 180 }, { auto_questions: 1 }],
+  )
+  assert.equal(graph.components.split.obj.params.chunk_token_size, 256)
+})
