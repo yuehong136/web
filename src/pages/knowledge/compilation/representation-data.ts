@@ -30,7 +30,7 @@ export function indexGraph(
         : ''
     const key = page && !entries.has(page) ? page : 'node-' + index
     const name = entityName(entity, unnamed)
-    const description = entity.description ?? entity.discription
+    const description = entity.description
     entries.set(key, { ...entity, name, description })
     if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
     if (entity.name) add(names, entity.name, key)
