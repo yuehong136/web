@@ -96,6 +96,18 @@ export interface SkillNode {
   md_with_weight: string
   children_kwd?: SkillNode[]
 }
+interface SkillTree {
+  kb_id: string
+  can_delete?: boolean
+  skill_with_weight: SkillNode[]
+}
+interface SkillPage {
+  id: string
+  kb_id: string
+  skill_kwd: string
+  md_with_weight: string
+  source_doc_ids?: string[]
+}
 export type CompilationKind = 'artifact' | 'skill'
 
 const config = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
@@ -106,6 +118,28 @@ function segment(value: string) {
     throw new APIError(400, 'INVALID_PATH', 'Invalid path')
   return encodeURIComponent(value)
 }
+function skillPath(id: string, key?: string) {
+  const path = '/v1/datasets/' + segment(id) + '/skills'
+  return key === undefined
+    ? path
+    : path + '/' + key.split('/').map(segment).join('/')
+}
+
+function validSkills(nodes: SkillNode[], seen = new Set<string>()): boolean {
+  return (
+    Array.isArray(nodes) &&
+    nodes.every((node) => {
+      if (typeof node?.skill_kwd !== 'string' || seen.has(node.skill_kwd))
+        return false
+      node.skill_kwd.split('/').forEach(segment)
+      seen.add(node.skill_kwd)
+      return (
+        node.children_kwd === undefined || validSkills(node.children_kwd, seen)
+      )
+    })
+  )
+}
+
 function pagePath(id: string, page: ArtifactItem) {
   const prefix = page.page_type + '/'
   const tail = page.slug.startsWith(prefix)
@@ -263,18 +297,41 @@ export const compilationAPI = {
     apiClient.get<
       { commit_id: string; message: string; create_time: number }[]
     >('/v1/files/' + segment(id) + '/versions', config),
-  skills: (id: string) =>
-    apiClient.get<{ skill_with_weight: SkillNode[] } | null>(
-      datasetPath(id) + '/skills',
-      config,
-    ),
-  skill: (id: string, key: string) =>
-    apiClient.get<{
-      id: string
-      md_with_weight: string
-      source_doc_ids?: string[]
-    } | null>(
-      datasetPath(id) + '/skills/' + key.split('/').map(segment).join('/'),
-      config,
-    ),
+  skills: (id: string, signal?: AbortSignal) =>
+    apiClient
+      .get<SkillTree | null>(skillPath(id), { ...config, signal })
+      .then((tree) => {
+        if (
+          tree !== null &&
+          (tree?.kb_id !== id || !validSkills(tree.skill_with_weight))
+        )
+          throw new APIError(502, 'INVALID_SKILLS', 'Unexpected skill tree')
+        return tree
+      }),
+  skill: (id: string, key: string, signal?: AbortSignal) =>
+    apiClient
+      .get<SkillPage | null>(skillPath(id, key), { ...config, signal })
+      .then((page) => {
+        if (
+          page !== null &&
+          (page?.kb_id !== id ||
+            page.skill_kwd !== key ||
+            !page.id ||
+            typeof page.md_with_weight !== 'string')
+        )
+          throw new APIError(502, 'INVALID_SKILL', 'Unexpected skill page')
+        return page
+      }),
+  deleteSkills: (id: string, key?: string) =>
+    apiClient
+      .delete<{ deleted: number }>(skillPath(id, key), config)
+      .then((result) => {
+        if (!Number.isSafeInteger(result?.deleted) || result.deleted < 0)
+          throw new APIError(
+            502,
+            'INVALID_SKILL_DELETION',
+            'Unconfirmed skill deletion',
+          )
+        return result
+      }),
 }

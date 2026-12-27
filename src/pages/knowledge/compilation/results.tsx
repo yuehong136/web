@@ -10,7 +10,6 @@ import {
   compilationAPI,
   type ArtifactItem,
   type ArtifactTopic,
-  type SkillNode,
   type CompilationKind,
 } from '@/api/knowledge-compilation'
 import {
@@ -25,7 +24,7 @@ import { Representation } from './representation'
 import { Feedback, Pager } from './common'
 
 import { Markdown } from './markdown'
-import { CreateMethod } from './method-author'
+import { SkillsView } from './skills-view'
 import { History } from './history'
 import { DownloadMarkdown, Sources } from './article-tools'
 function DraftGuard() {
@@ -380,69 +379,6 @@ function Wiki({ id }: { id: string }) {
     </>
   )
 }
-const skillChecks = {
-  staleTime: 0,
-  gcTime: 0,
-  refetchOnWindowFocus: 'always',
-} as const
-function Skill({ id, node }: { id: string; node: SkillNode }) {
-  const { t } = useTranslation()
-  const [enabled, toggle] = useState(false)
-  const skill = useQuery({
-    queryKey: compilationKeys.result(id, 'skill', node.skill_kwd),
-    queryFn: () => compilationAPI.skill(id, node.skill_kwd),
-    ...skillChecks,
-    enabled,
-    retry: false,
-  })
-  return (
-    <details
-      className="min-w-0 break-words"
-      onToggle={(event) => toggle(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer font-medium">{node.skill_kwd}</summary>
-      {enabled && (
-        <div className="grid min-w-0 gap-space-sm border-l border-line pl-space-sm">
-          <Feedback error={skill.error} retry={() => void skill.refetch()} />
-          {skill.isPending && t('knowledge.common.loading')}
-          {skill.data && !skill.isError ? (
-            <>
-              <CreateMethod dataset={id} node={skill.data.id} />
-              <Markdown text={skill.data.md_with_weight} />
-              <DownloadMarkdown
-                title={node.skill_kwd}
-                content={skill.data.md_with_weight}
-              />
-              <Sources id={id} docs={skill.data.source_doc_ids} />
-            </>
-          ) : (
-            skill.isSuccess && t('knowledge.compilation.empty')
-          )}
-          {node.children_kwd?.map((child) => (
-            <Skill key={child.skill_kwd} id={id} node={child} />
-          ))}
-        </div>
-      )}
-    </details>
-  )
-}
-function Skills({ id }: { id: string }) {
-  const { t } = useTranslation()
-  const tree = useQuery({
-    queryKey: compilationKeys.result(id, 'skills'),
-    queryFn: () => compilationAPI.skills(id),
-    ...skillChecks,
-    retry: false,
-  })
-  if (tree.isError)
-    return <Feedback error={tree.error} retry={() => void tree.refetch()} />
-  if (tree.isPending) return t('knowledge.common.loading')
-  if (!tree.data?.skill_with_weight.length)
-    return <p className="text-fg-muted">{t('knowledge.compilation.empty')}</p>
-  return tree.data.skill_with_weight.map((node) => (
-    <Skill key={node.skill_kwd} id={id} node={node} />
-  ))
-}
 function Task({ id, kind }: { id: string; kind: CompilationKind }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -478,7 +414,7 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         >
           {t('knowledge.common.refresh')}
         </Button>
-        {!active && trace.data?.id && (
+        {kind === 'artifact' && !active && trace.data?.id && (
           <Button
             variant="ghost"
             type="button"
@@ -522,10 +458,26 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         ) : null}
       </output>
       <div
-        key={trace.data?.id + ':' + (progress !== undefined && progress >= 1)}
+        key={
+          kind === 'skill'
+            ? id
+            : trace.data?.id + ':' + (progress !== undefined && progress >= 1)
+        }
         className="grid min-w-0 gap-space-sm"
       >
-        {kind === 'artifact' ? <Wiki key={id} id={id} /> : <Skills id={id} />}
+        {kind === 'artifact' ? (
+          <Wiki key={id} id={id} />
+        ) : (
+          <SkillsView
+            id={id}
+            busy={active || disabled}
+            completed={
+              progress !== undefined && progress >= 1
+                ? trace.data?.id
+                : undefined
+            }
+          />
+        )}
       </div>
     </>
   )
