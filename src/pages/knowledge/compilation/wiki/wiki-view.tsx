@@ -196,7 +196,12 @@ export function EmptyResults({
   const { t } = useTranslation()
   const { kind, submit, state, trace } = build
   const idle =
-    (state === 'none' || build.noSources) && !trace.isPending && !trace.isError
+    (state === 'none' || build.noSources) &&
+    !trace.isPending &&
+    !trace.isError &&
+    !build.changes?.isError &&
+    !build.changes?.isPending &&
+    !(kind === 'artifact' && build.noSources)
   return (
     <PageEmptyState
       icon={<BookOpenText aria-hidden className="size-icon-lg" />}

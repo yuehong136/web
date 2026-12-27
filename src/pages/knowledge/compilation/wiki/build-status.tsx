@@ -93,7 +93,29 @@ export function BuildNotice({
       </>
     )
   }
-  if (state === 'none' || state === 'done') return failure || null
+  if (build.changes?.isError && state !== 'failed')
+    return (
+      <div className="wiki-notice" role="alert">
+        <CircleAlert
+          aria-hidden
+          className="size-icon-sm shrink-0 text-warning-fg"
+        />
+        <p className="min-w-0 flex-1">
+          {t('knowledge.compilation.wikiSourcesFailed')}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          loading={build.changes.isFetching}
+          onClick={() => void build.changes?.refetch()}
+        >
+          {t('knowledge.common.retry')}
+        </Button>
+      </div>
+    )
+  if ((state === 'none' || state === 'done') && !build.noSources)
+    return failure || null
   const failed = state === 'failed'
   const Icon = failed ? CircleAlert : FileClock
   return (
@@ -111,7 +133,12 @@ export function BuildNotice({
           {build.noSources
             ? t('knowledge.compilation.buildNoSources')
             : state === 'stale'
-              ? t('knowledge.compilation.buildStale', { count: changed })
+              ? build.delta
+                ? t('knowledge.compilation.wikiChanges', {
+                    added: build.delta.newly_uploaded,
+                    removed: build.delta.removed,
+                  })
+                : t('knowledge.compilation.buildStale', { count: changed })
               : failed
                 ? t(
                     empty
@@ -237,7 +264,7 @@ export function BuildMenu({
             <ActionMenuLabel className="md:hidden">{built}</ActionMenuLabel>
           )}
           <ActionMenuItem
-            disabled={busy}
+            disabled={busy || build.noSources || build.changes?.isError}
             onSelect={() => (empty ? submit.mutate('run') : ask('run'))}
           >
             <Sparkles aria-hidden className="size-icon-sm" />

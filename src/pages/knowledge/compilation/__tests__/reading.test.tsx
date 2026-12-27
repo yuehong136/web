@@ -112,6 +112,14 @@ beforeEach(async () => {
     async () => trace as IndexTrace,
   )
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue({ groups: [], total: 0 })
+  vi.spyOn(compilationAPI, 'wikiAlteration').mockResolvedValue({
+    newly_uploaded: 0,
+    removed: 0,
+    newly_uploaded_doc_ids: [],
+    removed_doc_ids: [],
+    eligible_doc_ids: ['page-source'],
+    involved_doc_ids: ['page-source'],
+  })
   vi.spyOn(compilationAPI, 'allArticles').mockResolvedValue(items)
   vi.spyOn(compilationAPI, 'article').mockImplementation(async (_id, page) => {
     const found = items.find(({ slug }) => slug === page.slug)
@@ -700,4 +708,30 @@ it('keeps navigation separate from article and skills builds, including a read-o
   await settle(() => expect(host.textContent).toContain('Tree crops'))
   expect(router.state.location.search).toContain('view=navigation')
   expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
+})
+
+it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {
+  vi.mocked(compilationAPI.wikiAlteration)
+    .mockRejectedValueOnce(new Error('hidden detail'))
+    .mockResolvedValue({
+      newly_uploaded: 2,
+      removed: 1,
+      newly_uploaded_doc_ids: ['pipeline-doc', 'late-page'],
+      removed_doc_ids: ['retired'],
+      eligible_doc_ids: ['pipeline-doc', 'late-page'],
+      involved_doc_ids: ['retired'],
+    })
+  await open()
+  await settle(() =>
+    expect(host.textContent).toContain('Could not check the documents'),
+  )
+  expect(host.textContent).not.toContain('hidden detail')
+  await click(byText('button', 'Retry'))
+  await settle(() => expect(host.textContent).toContain('Added 2, removed 1'))
+  expect(host.textContent).toContain('Intro to Chunking')
+  await click(byText('button', 'Regenerate'))
+  expect(run).not.toHaveBeenCalled()
+  expect(
+    document.querySelector('[role=dialog], [role=alertdialog], dialog'),
+  ).not.toBeNull()
 })

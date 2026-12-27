@@ -4,6 +4,9 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  wikiChanges:
+    '위키 출처가 변경되었습니다. 추가 {{added}}건, 삭제 {{removed}}건.',
+  wikiSourcesFailed: '위키에 사용한 문서를 확인하지 못했습니다.',
   methodEvidence: '근거 및 테스트 결과',
   methodManage: '이 스킬 관리',
   methodNotCurrent:

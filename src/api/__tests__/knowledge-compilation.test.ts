@@ -432,3 +432,31 @@ test('navigation removes exactly a selected row or an explicitly confirmed publi
     APIError,
   )
 })
+
+test('wiki comparison encodes dataset identity and rejects incomplete provenance', async (t) => {
+  const comparison = {
+    newly_uploaded: 1,
+    removed: 0,
+    newly_uploaded_doc_ids: ['doc'],
+    removed_doc_ids: [],
+    eligible_doc_ids: ['doc'],
+    involved_doc_ids: [],
+  }
+  let data: unknown = comparison
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(
+      new URL(input).pathname,
+      '/api/v1/datasets/a%20b/artifacts/alteration',
+    )
+    return Response.json({ code: 0, data })
+  })
+  assert.deepEqual(await compilationAPI.wikiAlteration('a b'), comparison)
+  for (data of [
+    null,
+    { ...comparison, removed: 2 },
+    { ...comparison, involved_doc_ids: [42] },
+    { ...comparison, eligible_doc_ids: ['one', 'one'] },
+  ]) {
+    await assert.rejects(compilationAPI.wikiAlteration('a b'), APIError)
+  }
+})
