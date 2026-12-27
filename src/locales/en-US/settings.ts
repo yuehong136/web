@@ -83,10 +83,11 @@ export default {
         searchPage: 'Search models on this page',
         selectPage: 'Select page results',
         clearSelection: 'Clear selection',
+        removeSelection: 'Remove {{name}} from selection',
 
         title: 'Add {{provider}} connection',
         description:
-          'Find models, select up to 100 candidates, then test and save this connection. Found models are available for use after saving succeeds.',
+          'Newly discovered models are selected automatically, up to 100. Review your selection before testing.',
         find: 'Find models',
         loading: 'Finding models…',
         failed:

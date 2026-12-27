@@ -50,11 +50,6 @@ export function VerificationResults({
           {t('settings.models.connection.videoProbe')}
         </p>
       )}
-      {selected.length > 1 && (
-        <p className="text-xs text-fg-muted">
-          {t('settings.models.connection.probe.scope')}
-        </p>
-      )}
       {verified && (selected.length <= 1 || checks) && (
         <output className="block text-sm">
           <span className={mixed ? 'text-fg' : 'text-success-fg'}>

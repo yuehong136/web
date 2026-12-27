@@ -4,7 +4,7 @@ import {
   type ProbeResult,
 } from '@/api/provider-verification'
 import { VerificationResults } from './verification-results'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '@/api/client'
@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_BASE_URLS } from '../constants'
 import { SaveConnectionDraft } from './save-connection-draft'
 import { CustomModelDrafts } from './custom-model-drafts'
+import { DiscoverySelection } from './discovery-selection'
 import { DiscoveredModelPicker } from './discovered-model-picker'
 import { useProviderFeedback } from './use-provider-feedback'
 import { Button } from '@/components/ui/button'
@@ -56,7 +57,12 @@ export function ModelDiscoveryDialog(props: Props) {
   const owner = useAuthStore(
     (state) => `${state.user?.id ?? ''}:${state.user?.tenant_id ?? ''}`,
   )
-  return <ModelDiscoveryForm key={`${owner}:${props.provider}`} {...props} />
+  return (
+    <ModelDiscoveryForm
+      key={`${owner}:${props.provider}:${props.staged?.id ?? ''}`}
+      {...props}
+    />
+  )
 }
 
 function ModelDiscoveryForm({
@@ -83,32 +89,23 @@ function ModelDiscoveryForm({
   const gateway = provider === 'New API'
   const requiresKey =
     gateway || provider === 'RAGcon' || provider === 'VolcEngine'
+  const optionalKeyEndpoint = [
+    'Ollama',
+    'FunASR',
+    'LocalAI',
+    'LM-Studio',
+    'Xinference',
+    'VLLM',
+  ].includes(provider)
   const requiresUrl =
+    optionalKeyEndpoint ||
     gateway ||
-    [
-      'Ollama',
-      'RAGcon',
-      'FunASR',
-      'LocalAI',
-      'LM-Studio',
-      'Xinference',
-      'VLLM',
-      'OpenAI-API-Compatible',
-    ].includes(provider)
+    provider === 'RAGcon' ||
+    provider === 'OpenAI-API-Compatible'
   const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
   // Public catalogs can still be discovered without the credential required for an actual probe.
   const canVerify =
-    ready &&
-    (!!key.trim() ||
-      [
-        'Ollama',
-        'FunASR',
-        'MinerU',
-        'LocalAI',
-        'LM-Studio',
-        'VLLM',
-        'Xinference',
-      ].includes(provider))
+    ready && (!!key.trim() || optionalKeyEndpoint || provider === 'MinerU')
   const [edits, setEdits] = useState(
     restored?.edits ?? new Map<string, InstanceModelInput>(),
   )
@@ -183,17 +180,10 @@ function ModelDiscoveryForm({
     }
   }
   /** `pasted` is a key that has not reached state yet (paste, catalog). */
-  const discover = async (number = 1, reset = false, pasted?: string) => {
+  const discover = async (number = 1, pasted?: string) => {
     const operation = begin()
     setPhase('discovering')
     setDiscoveryFailed(false)
-    if (reset) {
-      setEdits(new Map())
-      setSelected(
-        (current) =>
-          new Map([...current].filter(([name]) => customModels.has(name))),
-      )
-    }
     invalidate()
     try {
       const result = await modelProvidersAPI.discoverModels(
@@ -207,12 +197,21 @@ function ModelDiscoveryForm({
         operation.signal,
       )
       if (operation.current()) {
+        // A pasted credential starts a new source in this same event. A
+        // refresh of the current source must keep manual exclusions and edits.
+        const seen = pasted === undefined ? discoveredNames : new Set<string>()
+        setSelected((current) => {
+          const next = new Map(current)
+          for (const model of result.items) {
+            if (next.size >= 100) break
+            const name = model.model_name
+            if (!seen.has(name) && !customModels.has(name) && !next.has(name))
+              next.set(name, model)
+          }
+          return next
+        })
         setDiscoveredNames(
-          (current) =>
-            new Set([
-              ...current,
-              ...result.items.map((model) => model.model_name),
-            ]),
+          new Set([...seen, ...result.items.map((model) => model.model_name)]),
         )
         setPage(result)
       }
@@ -227,19 +226,16 @@ function ModelDiscoveryForm({
   }
   // A key recognised in the provider catalog arrives with the form: look for
   // its models at once instead of asking for another click.
-  const started = useRef(false)
+  const discoverInitial = useEffectEvent(() => {
+    if (initialKey && !prior && !gateway && (!requiresUrl || url.trim()))
+      void discover(1, initialKey)
+  })
   useEffect(() => {
-    if (
-      started.current ||
-      !initialKey ||
-      gateway ||
-      (requiresUrl && !url.trim())
-    )
-      return
-    started.current = true
-    void discover(1, true, initialKey)
-    // Runs once for the key the form opened with.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Do not start a request for a discarded StrictMode mount.
+    const token = generation.current
+    queueMicrotask(() => {
+      if (token === generation.current) discoverInitial()
+    })
   }, [])
   const candidate = (): ConnectionCandidate => ({
     api_key: key,
@@ -361,7 +357,7 @@ function ModelDiscoveryForm({
                   return
                 event.preventDefault()
                 credentialsChanged(setKey, text)
-                void discover(1, true, text)
+                void discover(1, text)
               }}
             />
             <Label htmlFor="discovery-url">
@@ -418,28 +414,49 @@ function ModelDiscoveryForm({
                 invalidate()
               }}
             />
-            {!stageOnly && (
-              <SaveConnectionDraft
-                provider={provider}
-                name={name.trim()}
-                onSaved={onSaved ?? close}
-              />
+            {(!stageOnly || (configureManually && !gateway)) && (
+              <div className="flex flex-wrap items-center justify-between gap-space-xs">
+                {!stageOnly && (
+                  <SaveConnectionDraft
+                    provider={provider}
+                    name={name.trim()}
+                    onSaved={onSaved ?? close}
+                  />
+                )}
+                {configureManually && !gateway && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={configureManually}
+                    disabled={pending}
+                  >
+                    {t('settings.models.discovery.manual')}
+                  </Button>
+                )}
+              </div>
             )}
             <Button
               type="button"
               variant="outline"
               disabled={!ready}
-              onClick={() => void discover(1, true)}
+              onClick={() => void discover()}
             >
               {t('settings.models.discovery.find')}
             </Button>
           </fieldset>
-          {(page || selected.size > 0) && (
-            <output className="text-sm text-fg-muted">
-              {t('settings.models.discovery.selected', {
-                count: selected.size,
-              })}
-            </output>
+          {(page ||
+            selected.size > 0 ||
+            customModels.size > 0 ||
+            discoveredNames.size > 0) && (
+            <DiscoverySelection
+              selected={selected}
+              pending={pending}
+              changeSelection={(selection) => {
+                setSelected(selection)
+                invalidate()
+              }}
+            />
           )}
           {phase === 'discovering' ? (
             <PageLoadingState
@@ -453,7 +470,7 @@ function ModelDiscoveryForm({
               title={t('settings.models.discovery.failed')}
               description={null}
               retryLabel={t('common.retry')}
-              onRetry={() => void discover(1, true)}
+              onRetry={() => void discover()}
             />
           ) : page && !page.total ? (
             <PageEmptyState
@@ -522,16 +539,7 @@ function ModelDiscoveryForm({
             failure={failure}
           />
         </div>
-        <DialogFooter>
-          {configureManually && !gateway && (
-            <Button
-              variant="ghost"
-              onClick={configureManually}
-              disabled={pending}
-            >
-              {t('settings.models.discovery.manual')}
-            </Button>
-          )}
+        <DialogFooter className="flex-wrap max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-10 max-sm:[&>button]:whitespace-normal">
           <Button variant="outline" onClick={close} disabled={pending}>
             {t('common.cancel')}
           </Button>
