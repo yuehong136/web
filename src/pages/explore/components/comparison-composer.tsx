@@ -16,6 +16,7 @@ interface Props {
   inputRef: Ref<ChatComposerRef>
   comparison: ModelComparison
   canSearch: boolean
+  defaultDepth?: RetrievalDepth
   internetAvailable: boolean
   onDraftChange: (dirty: boolean) => void
 }
@@ -24,12 +25,14 @@ export function ComparisonComposer({
   inputRef,
   comparison,
   canSearch,
+  defaultDepth,
   internetAvailable,
   onDraftChange,
 }: Props) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
-  const [depth, setDepth] = useState<RetrievalDepth>()
+  const [choice, setDepth] = useState<RetrievalDepth | null>()
+  const depth = choice === undefined ? defaultDepth : (choice ?? undefined)
   const [internet, setInternet] = useState(false)
   const [tray, setTray] = useState(false)
   const uploads = useChatUpload()
@@ -130,7 +133,9 @@ export function ComparisonComposer({
         onAttachmentsOpenChange={setTray}
         dragging={isDragging}
         retrievalDepth={canSearch ? depth : undefined}
-        onRetrievalDepthChange={canSearch ? setDepth : undefined}
+        onRetrievalDepthChange={
+          canSearch ? (value) => setDepth(value ?? null) : undefined
+        }
         internet={internet}
         onInternetChange={setInternet}
         internetAvailable={internetAvailable}

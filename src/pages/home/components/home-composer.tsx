@@ -7,7 +7,7 @@ import {
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
 import { Skeleton } from '@/components/ui/skeleton'
-import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
+import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants'
@@ -254,8 +254,12 @@ export function HomeComposer({
         <>
           {hasKnowledgeSearch(app) && (
             <RetrievalDepthSelect
-              value={retrievalDepth}
-              onChange={setRetrievalDepth}
+              value={requestedDepth(
+                true,
+                app?.prompt_config?.reasoning,
+                retrievalDepth,
+              )}
+              onChange={(value) => setRetrievalDepth(value ?? null)}
               disabled={sendBlocked && !queues}
             />
           )}

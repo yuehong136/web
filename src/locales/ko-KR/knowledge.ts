@@ -136,8 +136,8 @@ const compilation = {
   methodWithdrawn: '철회되었습니다. 이전 버전을 선택할 수 없습니다.',
   methodEmpty: '규칙을 작성하고 테스트한 후 버전을 검토하세요.',
   datasetTree: '지식 베이스 RAPTOR 트리',
-  navigationTab: '목차',
-  navigationTitle: '문서 목차({{n}}개)',
+  navigationTab: '목차 및 페이지 색인',
+  navigationTitle: '목차 및 페이지 색인({{n}}개)',
   navigationClear: '목차 비우기',
   navigationClearNote_one:
     '모든 그룹과 문서 {{count}}개의 링크를 목차에서 삭제합니다. 원본 문서, 위키 페이지와 스킬은 유지됩니다.',
@@ -150,7 +150,7 @@ const compilation = {
   navigationRemoveNote_other:
     '이 항목과 하위 항목 전체를 문서 링크 {{count}}개와 함께 목차에서 삭제합니다. 원본 문서는 유지됩니다.',
   navigationEmpty:
-    '문서 목차가 아직 없습니다. 문서 구조 컴파일을 실행하면 여기에 표시됩니다.',
+    '문서 목차가 아직 없습니다. 문서 구조를 컴파일하면 목차와 페이지 색인이 표시됩니다.',
   navigationConflict:
     '목차가 변경되었거나 문서가 처리 중입니다. 이 창을 닫고 새로 고친 목차를 확인하세요.',
   treeNode: '요약 노드',

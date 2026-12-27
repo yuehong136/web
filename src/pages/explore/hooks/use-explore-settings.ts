@@ -11,6 +11,7 @@ import { useSettingsDrafts } from '../settings-drafts'
  */
 export function useExploreSettings(appId: string) {
   const {
+    dialog,
     settings: loaded,
     loading,
     error,
@@ -54,6 +55,12 @@ export function useExploreSettings(appId: string) {
 
   return {
     saved,
+    // The form displays false for a missing option. Keep the service's
+    // distinction between an absent default and an explicit false.
+    reasoning:
+      submitted?.over === loaded
+        ? submitted.settings.reasoning
+        : dialog?.prompt_config?.reasoning,
     settings,
     unsaved,
     loading,

@@ -15,7 +15,7 @@ export interface HomeState {
   // 应用选择
   selectedAppIds: string[]
   selectedApps: DialogApp[]
-  retrievalDepth?: RetrievalDepth
+  retrievalDepth?: RetrievalDepth | null
 
   // 技能选择（MCP）
   selectedMCPIds: string[]
@@ -41,7 +41,7 @@ export interface HomeQuestion {
 }
 
 export interface HomeActions {
-  setRetrievalDepth: (depth?: RetrievalDepth) => void
+  setRetrievalDepth: (depth?: RetrievalDepth | null) => void
   // 选择应用（应用单选，选择时清空技能）
   selectApp: (app: DialogApp) => void
 

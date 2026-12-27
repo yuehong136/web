@@ -9,6 +9,7 @@
  * - 模型/MCP 对话：附件、MCP 调用选项、本次访问内的对话列表
  */
 
+import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -90,10 +91,15 @@ export const HomePage = () => {
   const goToNewChat = useNewChat()
   const visit = useLocation()
   const isLeaving = useIsLeaving()
-  const { retrievalDepth, setRetrievalDepth } = useHomeStore()
+  const { retrievalDepth: depth, setRetrievalDepth } = useHomeStore()
 
   // 打开的会话由地址决定；新会话用什么来回答，由输入框里的选择决定
   const selection = useHomeSelection()
+  const retrievalDepth = requestedDepth(
+    hasKnowledgeSearch(selection.app),
+    selection.app?.prompt_config?.reasoning,
+    depth,
+  )
   const { appId, mcpIds: selectedMCPIds, modelId: selectedModelId } = selection
 
   // 草稿与请求都按身份隔离；草稿另按会话区分，只留在内存中
@@ -270,7 +276,7 @@ export const HomePage = () => {
       )
     })
     if (accepted === false) return
-    if (retrievalDepth !== undefined) setRetrievalDepth(undefined)
+    if (depth !== undefined) setRetrievalDepth(undefined)
     if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
     clearQuote(draftKey, quote)
@@ -288,7 +294,7 @@ export const HomePage = () => {
     const message = queue.take(id)
     if (message) {
       setRetrievalDepth(
-        queue.items.find((item) => item.id === id)?.retrievalDepth,
+        queue.items.find((item) => item.id === id)?.retrievalDepth ?? null,
       )
       reopenMessage(message)
     }

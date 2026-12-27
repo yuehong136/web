@@ -2,9 +2,9 @@ export const translations = {
   'chat.retrievalDepth.next': '다음 질문에만 적용',
   'chat.retrievalDepth.label': '검색 깊이',
   'chat.retrievalDepth.hint':
-    '다음 질문에 사용할 지식 베이스 검색 깊이를 선택합니다. 꺼도 기본 검색은 계속됩니다.',
+    '다음 질문에 사용할 지식 베이스 검색 깊이를 선택합니다.',
   'chat.retrievalDepth.inherit': '앱 기본값',
-  'chat.retrievalDepth.off': '끄기',
+  'chat.retrievalDepth.off': '기본 검색',
   'chat.retrievalDepth.low': '낮음',
   'chat.retrievalDepth.medium': '보통',
   'chat.retrievalDepth.high': '높음',

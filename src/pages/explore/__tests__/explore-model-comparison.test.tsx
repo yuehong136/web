@@ -20,7 +20,8 @@ const fixtures = vi.hoisted(() => ({
     settings: {
       llmId: 'b',
       quote: true,
-      kbIds: [],
+      kbIds: [] as string[],
+      systemPrompt: '',
       tavilyApiKey: '',
       temperature: 0.4,
     },
@@ -607,4 +608,27 @@ it('keeps a comparison draft and the surviving conversation when the first colum
   await click('Exit comparison')
   await click('Exit comparison', dialog())
   expect(field().value).toBe('single chat draft')
+})
+
+it('sends the initial depth with each knowledge comparison but never persists it', async () => {
+  const requests = captureChat()
+  const old = fixtures.settings.settings
+  fixtures.settings.settings = {
+    ...old,
+    kbIds: ['kb'],
+    systemPrompt: 'Use {knowledge}',
+  }
+  try {
+    await render()
+    await click('Compare models')
+    await ask('search the documents')
+    expect(requests).toHaveLength(2)
+    for (const { body } of requests)
+      expect(body).toMatchObject({
+        reasoning: 1,
+        store_history_messages: false,
+      })
+  } finally {
+    fixtures.settings.settings = old
+  }
 })

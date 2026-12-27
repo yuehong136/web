@@ -14,6 +14,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
+import type { RetrievalDepth } from '@/api/conversation'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { ExploreMessageAttachments } from '@/pages/explore/components/message-attachments'
 import { ComparisonColumn } from '@/pages/explore/components/comparison-column'
@@ -34,6 +35,7 @@ interface ComparisonProps extends ModelComparisonOptions {
   appName: string
   modelRequest: ModelRequestState
   canSearch: boolean
+  defaultDepth?: RetrievalDepth
   internetAvailable: boolean
 }
 
@@ -134,6 +136,7 @@ export function ExploreModelComparison({
   modelRequest,
   internetAvailable,
   canSearch,
+  defaultDepth,
   ...options
 }: ComparisonProps) {
   const { t } = useTranslation()
@@ -434,6 +437,7 @@ export function ExploreModelComparison({
                 inputRef={input}
                 comparison={comparison}
                 canSearch={canSearch}
+                defaultDepth={defaultDepth}
                 internetAvailable={internetAvailable}
                 onDraftChange={setDraft}
               />
