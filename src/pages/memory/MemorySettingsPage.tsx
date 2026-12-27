@@ -52,6 +52,7 @@ import {
   useMessageList,
 } from '@/hooks/use-memory'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
+import { useMemoryEmbedding } from '@/components/memory/use-memory-embedding'
 import { ROUTES } from '@/constants'
 import { useAuthStore } from '@/stores/auth'
 import { formatBytes } from '@/lib/utils'
@@ -91,6 +92,7 @@ function MemorySettings({
   const messages = useMessageList(memoryId, { page: 1, page_size: 1 })
   // Model names and logos resolve from the cached provider list.
   const models = useFetchMyLLMs()
+  const builtinEmbedding = useMemoryEmbedding()
   const update = useUpdateMemory()
   const schema = useMemo(() => getMemorySettingsSchema(t), [t])
   const form = useForm<MemorySettingsValues>({
@@ -365,6 +367,7 @@ function MemorySettings({
                           ) : (
                             <FormControl>
                               <EmbeddingModelSelector
+                                builtinEmbedding={builtinEmbedding}
                                 selectedModelId={field.value}
                                 onSelect={(id) => field.onChange(id || '')}
                                 modelProviders={models.myLLMs}

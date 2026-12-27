@@ -34,6 +34,7 @@ import { ChatModelSelector } from './ChatModelSelector'
 import { AvatarUpload } from './AvatarUpload'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
+import { useMemoryEmbedding } from '@/components/memory/use-memory-embedding'
 import type {
   Memory,
   CreateMemoryParams,
@@ -93,6 +94,7 @@ export const CreateMemoryDialog: FC<CreateMemoryDialogProps> = ({
     isError: modelsFailed,
     refetch: retryModels,
   } = useFetchMyLLMs()
+  const builtinEmbedding = useMemoryEmbedding()
 
   // ============ Create form ============
   const createForm = useForm<CreateMemoryFormValues>({
@@ -317,6 +319,7 @@ export const CreateMemoryDialog: FC<CreateMemoryDialogProps> = ({
                     </div>
                     <FormControl>
                       <EmbeddingModelSelector
+                        builtinEmbedding={builtinEmbedding}
                         isLoadingModels={isLoadingModels}
                         error={
                           modelsFailed

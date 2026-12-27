@@ -38,6 +38,12 @@ vi.mock('@/hooks/use-memory-revisions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-memory-revisions')>()),
   useMemoryCapabilities: () => ({ data: mock.capabilities() }),
 }))
+vi.mock('@/hooks/use-default-model-request', () => ({
+  useDefaultModelRequest: () => ({
+    tenantInfo: { tenant_id: 'owner', embd_id: 'shared@Builtin' },
+    builtinEmbedding: 'shared',
+  }),
+}))
 vi.mock('@/hooks/use-llm-request', () => ({
   useFetchMyLLMs: () => ({ myLLMs: {}, isPending: false, isError: false }),
 }))
