@@ -179,6 +179,7 @@ const providerWebsites = new Map<string, string>([
     LLMFactory.AzureOpenAI,
     'https://portal.azure.com/#create/Microsoft.CognitiveServicesOpenAI',
   ],
+  [LLMFactory.GreenPT, 'https://greenpt.ai'],
   [LLMFactory.AIMLAPI, 'https://aimlapi.com/app/keys'],
   [LLMFactory.OpenRouter, 'https://openrouter.ai/keys'],
   [LLMFactory.XunFeiSpark, 'https://console.xfyun.cn/services/cbm'],
@@ -364,6 +365,7 @@ export const FACTORY_MODEL_TYPES: Record<
 export const DEFAULT_BASE_URLS: Record<string, string> = {
   Kling: 'https://api-beijing.klingai.com',
   VolcEngine: 'https://ark.cn-beijing.volces.com/api/v3',
+  GreenPT: 'https://api.greenpt.ai/v1',
   'aimlapi.com': 'https://api.aimlapi.com/v1',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Ollama: 'http://localhost:11434',
