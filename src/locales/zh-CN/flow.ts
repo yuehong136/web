@@ -1267,6 +1267,16 @@ Tokenizer 会根据所选方式将内容存储为对应的数据结构。`,
     removeHeaderFooter: '移除页眉页脚',
     removeHeaderFooterTip:
       '移除识别出的页眉和页脚区域。PDF 纯文本解析无法识别这些区域。',
+    pdfPageRanges: 'PDF 页码范围',
+    pdfPageRangesHint:
+      '从第 1 页起算，包含起止页。移除所有范围可解析全部页面。',
+    pdfPageFrom: '范围 {{number}} 起始页',
+    pdfPageTo: '范围 {{number}} 结束页',
+    pdfPageAdd: '添加页码范围',
+    pdfPageRemove: '移除页码范围 {{number}}',
+    pdfPageInvalid: '请填写正整数，结束页不能小于起始页。',
+    pdfPageUnsupported:
+      '此解析方法需要上传完整文件。请移除页码范围或更换解析方法。',
     removeToc: '移除目录',
     flattenMediaToText: '将媒体内容按文本处理',
     flattenMediaToTextTip:

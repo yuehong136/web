@@ -1,7 +1,7 @@
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
 import { pdfProviderFields } from './pdf-provider-fields'
-import type { ParserSetupFormValue } from './schema'
+import { allPdfPages, type ParserSetupFormValue } from './schema'
 import {
   cloneValue,
   normalizeBoolean,
@@ -215,6 +215,7 @@ const defaultParserSetupMap: Record<ParserFileTypeValue, ParserSetupValue> = {
   },
   [ParserFileType.PDF]: {
     fileFormat: ParserFileType.PDF,
+    pages: [[1, allPdfPages]],
     output_format: 'json',
     parse_method: ParserParseMethod.DeepDOC,
     lang: 'Chinese',
@@ -405,6 +406,9 @@ export function normalizeParserSetup(
     suffix: normalizeStringArray(rawValue.suffix ?? baseValue.suffix),
     output_format: outputFormat,
     parse_method: parseMethod,
+    ...(fileFormat === ParserFileType.PDF
+      ? { pages: cloneValue(rawValue.pages ?? baseValue.pages) }
+      : {}),
     preprocess: normalizeParserPreprocess(
       fileFormat,
       rawValue.preprocess ?? baseValue.preprocess,
@@ -580,10 +584,14 @@ export function serializeParserSetupsForDsl(value: unknown) {
       nextSetup.column_names = item.column_names
       nextSetup.column_roles = item.column_roles
     }
-    acc[item.fileFormat] = stripUndefined({
+    const serialized: ParserSetupValue = stripUndefined({
       ...nextSetup,
       ...normalizeParserCleanup(item.fileFormat, item),
     })
+    // An empty selection explicitly clears a saved subset. Generic cleanup
+    // would omit it from a sparse dataset or document patch.
+    if (item.fileFormat === ParserFileType.PDF) serialized.pages = item.pages
+    acc[item.fileFormat] = serialized
     return acc
   }, {})
 }
