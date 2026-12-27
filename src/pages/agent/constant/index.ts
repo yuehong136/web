@@ -715,7 +715,7 @@ export const initialTavilyValues = {
   max_results: 5,
   days: 7,
   include_answer: false,
-  include_raw_content: true,
+  include_raw_content: false,
   include_images: false,
   include_image_descriptions: false,
   include_domains: [] as string[],

@@ -437,8 +437,6 @@ export default {
     includeAnswer: 'Include answer',
     includeDomains: 'Include domains',
     includeImageDescriptions: 'Include image descriptions',
-    includeImages: 'Include images',
-    includeRawContent: 'Include raw content',
     info: 'Info',
     input: 'Input',
     integer: 'Number',
