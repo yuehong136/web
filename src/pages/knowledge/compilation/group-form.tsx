@@ -14,6 +14,31 @@ import { WikiPreset, type WikiLayout } from './wiki-preset'
 import { Feedback } from './common'
 import { TemplateFields, hasInvalidFields } from './template-fields'
 
+// Saved names are user data. Suggest a distinct name only when adding a
+// built-in, and leave manual collisions to the normal validation below.
+function addTemplate(
+  template: CompilationTemplate,
+  suggested: string,
+  names: string[],
+) {
+  const encoder = new TextEncoder()
+  const base =
+    template.display_name?.trim() || template.name?.trim() || suggested
+  for (let index = 1; ; index++) {
+    const suffix = index === 1 ? '' : ' ' + index
+    // The server limits names to 128 UTF-8 bytes, including any suffix.
+    const { read } = encoder.encodeInto(
+      base,
+      new Uint8Array(128 - suffix.length),
+    )
+    const name = base.slice(0, read).trimEnd() + suffix
+    if (!names.includes(name))
+      return name === (template.display_name ?? template.name)
+        ? template
+        : { ...template, display_name: name }
+  }
+}
+
 export function GroupForm({
   group,
   editor,
@@ -182,7 +207,11 @@ export function GroupForm({
                   ? t('knowledge.compilation.conversation')
                   : item.display_name && item.kind === 'session_essence'
                     ? t('knowledge.compilation.synopsis')
-                    : item.display_name || item.name
+                    : item.display_name?.trim() ||
+                      item.name?.trim() ||
+                      (item.kind === 'knowledge_graph'
+                        ? t('knowledge.search.badges.knowledgeGraph')
+                        : item.kind.replaceAll('_', ' '))
               const chosen = selected.find((value) => value.id === item.id)
               const disabled = selected.some(
                 (value) =>
@@ -206,7 +235,14 @@ export function GroupForm({
                         select(
                           chosen
                             ? selected.filter((value) => value.id !== item.id)
-                            : [...selected, item],
+                            : [
+                                ...selected,
+                                group?.templates.some(
+                                  (saved) => saved.id === item.id,
+                                )
+                                  ? item
+                                  : addTemplate(item, title, names),
+                              ],
                         )
                       }}
                     />

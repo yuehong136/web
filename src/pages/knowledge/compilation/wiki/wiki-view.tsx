@@ -257,6 +257,7 @@ function PageGraph({ id, address }: { id: string; address: ReadingAddress }) {
         <Feedback error={graph.error} retry={() => void graph.refetch()} />
         {graph.data && (
           <Representation
+            key={id}
             graph={graph.data}
             details={({ slug, type, name }) =>
               slug && type ? (

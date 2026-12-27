@@ -34,12 +34,13 @@ export function Representation({
 }) {
   const { t } = useTranslation()
   const unnamed = t('knowledge.graph.unnamed')
-  const [selected, select] = useState('')
+  const [picked, select] = useState('')
   const tree = useMemo(
     () => indexGraph(graph, kind, unnamed),
     [graph, kind, unnamed],
   )
   const { entries, order, data } = tree
+  const selected = entries.has(picked) ? picked : ''
   const current = entries.get(selected)
   const selectedRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -67,7 +68,7 @@ export function Representation({
   return (
     <div className="grid min-w-0 gap-space-sm">
       <SelectWithSearch
-        value={current ? selected : ''}
+        value={selected}
         ariaLabel={t('knowledge.compilation.findNode')}
         placeholder={t('knowledge.compilation.findNode')}
         allowClear
@@ -75,6 +76,7 @@ export function Representation({
         options={data.nodes.map((node) => ({
           value: node.id,
           label: node.label,
+          keywords: entries.get(node.id)?.aliases,
         }))}
       />
       {mindMap ? (

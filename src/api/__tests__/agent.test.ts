@@ -110,6 +110,10 @@ test('setAgent does not backfill agent_canvas during graph-only updates', async 
   assert.equal(calls.length, 1)
   assert.equal(calls[0]?.endpoint, '/agents/pipeline-1')
   assert.equal(
+    'permission' in JSON.parse(JSON.stringify(calls[0]?.data)),
+    false,
+  )
+  assert.equal(
     'canvas_category' in ((calls[0]?.data as Record<string, unknown>) || {}),
     false,
   )

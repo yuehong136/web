@@ -22,7 +22,13 @@ export function indexGraph(
   const attach = mindMap ? branchFilter() : undefined
   const entities = mindMap ? mindMapEntities(graph.entities) : graph.entities
   entities.forEach((entity, index) => {
-    const key = 'node-' + index
+    // A refreshed wiki graph is ranked by outlinks. A pin must follow its
+    // page, not whichever page happens to occupy its previous array slot.
+    const page =
+      entity.slug && !kind
+        ? 'page:' + JSON.stringify([entity.type, entity.slug])
+        : ''
+    const key = page && !entries.has(page) ? page : 'node-' + index
     const name = entityName(entity, unnamed)
     const description = entity.description ?? entity.discription
     entries.set(key, { ...entity, name, description })

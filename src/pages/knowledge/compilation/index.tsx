@@ -6,6 +6,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { KnowledgeSectionTemplate } from '@/pages/knowledge/components/knowledge-section-template'
 import { LinkedMethod } from './method-author'
 import { BuildMenu } from './wiki/build-status'
+import { NavigationView } from './wiki/navigation-view'
 import { SkillsView, useSkills } from './wiki/skills-view'
 import { useBuild } from './wiki/use-build'
 import { useReadingAddress } from './wiki/use-reading-address'
@@ -63,12 +64,16 @@ function Compilation({ id }: { id: string }) {
               options={[
                 { value: 'wiki', label: t('knowledge.compilation.artifact') },
                 { value: 'skills', label: t('knowledge.compilation.skill') },
+                {
+                  value: 'navigation',
+                  label: t('knowledge.compilation.navigationTab'),
+                },
                 { value: 'setup', label: t('knowledge.compilation.setup') },
               ]}
             />
           </div>
           <span className="flex-1" />
-          {view !== 'setup' && (
+          {view !== 'setup' && view !== 'navigation' && (
             <BuildMenu
               key={kind}
               id={id}
@@ -87,6 +92,7 @@ function Compilation({ id }: { id: string }) {
       {(view === 'wiki' || view === 'graph') && (
         <WikiView id={id} articles={articles} build={build} address={address} />
       )}
+      {view === 'navigation' && <NavigationView id={id} />}
       {view === 'skills' && (
         <SkillsView id={id} skills={skills} build={build} address={address} />
       )}

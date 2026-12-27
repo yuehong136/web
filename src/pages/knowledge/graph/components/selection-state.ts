@@ -31,8 +31,8 @@ export function highlightsFor(
 }
 
 /**
- * What has to change to get from the current states to these. Hovering marks
- * elements `active` on its own; that mark comes last, so it shows on top.
+ * Keep G6's temporary hover states above the pinned selection. Leaving a
+ * node removes those states without clearing a permanent inactive mark.
  */
 export function statePatch(
   ids: Iterable<string>,
@@ -45,7 +45,9 @@ export function statePatch(
     const current = statesOf(id)
     const next = [
       ...(highlight ? [highlight] : []),
-      ...current.filter((state) => state === 'active'),
+      ...current.filter(
+        (state) => state === 'active' || state === 'hover-inactive',
+      ),
     ]
     if (next.join() !== current.join()) patch[id] = next
   }
