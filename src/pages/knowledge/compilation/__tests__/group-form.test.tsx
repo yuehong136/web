@@ -367,6 +367,41 @@ describe('template field editing', () => {
       fields: [{ type: 'City', description: 'Settlement', rule: '' }],
     })
   })
+  it('names new templates without overwriting earlier edits or the cached choices', async () => {
+    const long = '城'.repeat(42)
+    const builtins = [
+      { ...template, id: 'graph', display_name: ' ', name: '' },
+      { id: 'tree', name: long, kind: 'tree', config: {} },
+    ]
+    vi.mocked(compilationAPI.templates).mockResolvedValue(builtins)
+    await mount()
+    await fill(document.querySelector('input')!, 'Places')
+    await submit()
+    const choices = () =>
+      document.querySelectorAll<HTMLElement>('[role="checkbox"]')
+    const names = () =>
+      document.querySelectorAll<HTMLInputElement>(
+        'section input[maxlength="128"]',
+      )
+    await until(() => expect(choices()).toHaveLength(2))
+    await click(choices()[0])
+    expect(names()[0].value).toBe('Knowledge graph')
+    await fill(names()[0], long)
+    await click(choices()[1])
+    expect(names()[0].value).toBe(long)
+    expect(names()[1].value).toBe(long + ' 2')
+    expect(new TextEncoder().encode(names()[1].value)).toHaveLength(128)
+    await submit()
+    await until(() => expect(done).toHaveBeenCalledTimes(1))
+    const saved = vi.mocked(compilationAPI.saveGroup).mock.calls[0][0]
+    expect(saved.templates.map((child) => child.display_name)).toEqual([
+      long,
+      long + ' 2',
+    ])
+    expect(builtins[0].display_name).toBe(' ')
+    expect(builtins[1].name).toBe(long)
+  })
+
   it('blocks duplicate template names, accepts a new custom name and does not persist choice IDs', async () => {
     await mount()
     await fill(document.querySelector('input')!, 'Fresh')
