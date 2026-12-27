@@ -719,3 +719,47 @@ test('Mistral keeps an optional speech voice on one connection and leaves a plai
   assert.equal(build('Mistral', '  ').api_key, 'local-credential')
   assert.equal(build('OpenAI', 'voice-one').api_key, 'local-credential')
 })
+
+test('one Azure model probe reads the current deployment, version and key without mutating the earlier receipt', () => {
+  const draft = {
+    ...createProviderDraft('Azure-OpenAI'),
+    modelName: 'first',
+    baseUrl: 'https://azure.invalid',
+    apiKey: 'fixture-one',
+    modelType: 'chat',
+    vision: true,
+  }
+  const probe = () => {
+    const result = buildProviderFormCandidate(
+      'Azure-OpenAI',
+      draft,
+      false,
+      true,
+    )
+    assert.ok(result.ok)
+    const fields = [result.apiKey, result.baseUrl, result.fields, ''] as const
+    const candidate = buildConnectionCandidate('Azure-OpenAI', ...fields)
+    assert.deepEqual(
+      buildInstancePayload('Azure-OpenAI', 'azure', ...fields).instance,
+      { ...candidate, instance_name: 'azure' },
+    )
+    return candidate
+  }
+  const before = probe()
+  draft.modelName = 'second'
+  draft.apiKey = 'fixture-two'
+  draft.azureApiVersion = '2025-01-01-preview'
+  const after = probe()
+  assert.deepEqual(JSON.parse(before.api_key), {
+    api_key: 'fixture-one',
+    api_version: '2024-02-01',
+  })
+  assert.deepEqual(JSON.parse(after.api_key), {
+    api_key: 'fixture-two',
+    api_version: '2025-01-01-preview',
+  })
+  assert.equal(before.custom_model?.model_name, 'first')
+  assert.equal(after.custom_model?.model_name, 'second')
+  assert.deepEqual(after.custom_model?.model_types, ['chat', 'image2text'])
+  assert.deepEqual(after.model_ids, [])
+})
