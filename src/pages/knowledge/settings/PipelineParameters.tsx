@@ -88,7 +88,11 @@ export function PipelineParameters({
       return dsl
     },
   })
-  const nodes = pipelineNodes(detail.data, stored, builtin)
+  const nodes = pipelineNodes(
+    detail.data,
+    stored,
+    builtin ? pipelineId : undefined,
+  )
   const prefix = 'knowledge.settings.fields'
   const instance = useId()
   const change = (
@@ -109,7 +113,7 @@ export function PipelineParameters({
     )
     form.setValue('pipeline_edits', next, { shouldDirty: true })
   }
-  function controls({ id, name, params }: PipelineNode) {
+  function controls({ id, name, params, writable }: PipelineNode) {
     function numeric(
       field: string,
       label: string,
@@ -118,6 +122,7 @@ export function PipelineParameters({
       max: number,
       step = 1,
     ) {
+      if (writable && !writable.has(field)) return null
       const saved = params[field]
       const original =
         typeof saved === 'number' && Number.isFinite(saved) ? saved : fallback
@@ -164,12 +169,14 @@ export function PipelineParameters({
             0,
             Number.MAX_SAFE_INTEGER,
           ),
-          <TagSource
-            key="tag_file_id"
-            value={typeof selected === 'string' ? selected : original}
-            disabled={disabled}
-            onChange={(fileId) => change(id, 'tag_file_id', fileId, original)}
-          />,
+          (!writable || writable.has('tag_file_id')) && (
+            <TagSource
+              key="tag_file_id"
+              value={typeof selected === 'string' ? selected : original}
+              disabled={disabled}
+              onChange={(fileId) => change(id, 'tag_file_id', fileId, original)}
+            />
+          ),
         ]
       }
       case 'tokenchunker':
@@ -189,6 +196,7 @@ export function PipelineParameters({
         ]
       case 'parser':
         return ['pdf', 'doc', 'docx', 'html', 'markdown'].flatMap((family) => {
+          if (writable && !writable.has(family)) return []
           const saved = params[family]
           if (!isRecord(saved)) return []
           const modified = patch[id]?.[family]

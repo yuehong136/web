@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import common from '@/locales/en-US/common'
 import flow from '@/locales/en-US/flow'
+import knowledge from '@/locales/en-US/knowledge'
 import useGraphStore from '@/pages/agent/store'
 import PipelineOperatorDialog from '../settings/PipelineOperatorDialog'
 import type { PipelineNode } from '../settings/pipeline-parameters'
@@ -29,7 +30,9 @@ beforeEach(async () => {
   )
   await i18n.init({
     lng: 'en-US',
-    resources: { 'en-US': { translation: { ...common, ...flow } } },
+    resources: {
+      'en-US': { translation: { ...common, ...flow, ...knowledge } },
+    },
   })
   container = document.createElement('div')
   document.body.append(container)
@@ -123,3 +126,41 @@ it.each(['tokenchunker', 'titlechunker'] as const)(
     expect(update).not.toHaveBeenCalled()
   },
 )
+
+it('keeps unsupported builtin edits open until the changed value is restored', async () => {
+  await mount({
+    id: 'index',
+    name: 'tokenizer',
+    params: {
+      search_method: ['embedding'],
+      filename_embd_weight: 0.15,
+      fields: 'text',
+    },
+    writable: new Set(['fields', 'search_method']),
+  })
+  const number = document.querySelector<HTMLInputElement>(
+    'dialog input[type=number]',
+  )!
+  const set = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )!.set!
+  async function change(value: string) {
+    await act(async () => {
+      set.call(number, value)
+      number.dispatchEvent(new Event('input', { bubbles: true }))
+      number.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+  await change('0.2')
+  await click('Confirm')
+  expect(apply).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
+  expect(
+    document.querySelector('dialog [role="alert"]')?.textContent,
+  ).toContain('filename_embd_weight')
+  await change('0.15')
+  await click('Confirm')
+  expect(close).toHaveBeenCalledOnce()
+  expect(apply).toHaveBeenCalledOnce()
+})
