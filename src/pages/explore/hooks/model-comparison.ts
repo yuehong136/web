@@ -302,9 +302,27 @@ export function createComparison(models: ComparisonModel[]) {
       })
     },
     removeExtra() {
-      const { columns, turns } = store.getState()
-      if (!runs.size && !turns.some((turn) => turn.answers[2]))
-        store.setState({ columns: columns.slice(0, 2) })
+      const { columns, turns, focus } = store.getState()
+      if (runs.size || columns.length !== 3) return
+      requests.delete(2)
+      const retained: Turn[] = []
+      turns.forEach(({ question, answers }, turn) => {
+        if (!answers[0] && !answers[1]) return
+        // Questions asked only of the removed model disappear. Remap the
+        // surviving snapshots so a later retry still updates its own row.
+        const remaining = { ...answers }
+        delete remaining[2]
+        for (const [index, request] of requests) {
+          if (request.turn === turn)
+            requests.set(index, { ...request, turn: retained.length })
+        }
+        retained.push({ question, answers: remaining })
+      })
+      store.setState({
+        columns: columns.slice(0, 2),
+        turns: retained,
+        focus: focus === 2 ? undefined : focus,
+      })
     },
   }
 }

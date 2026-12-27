@@ -5,6 +5,9 @@ export const translations = {
   'explore.comparison.intro':
     '각 모델에는 해당 대화만 전송됩니다. 비교를 종료하면 내용이 지워집니다.',
   'explore.comparison.add': '모델 추가',
+  'explore.comparison.removeTitle': '세 번째 모델을 제거할까요?',
+  'explore.comparison.removeText':
+    '이 열의 답변과 이 모델에만 보낸 질문이 삭제됩니다. 나머지 두 대화는 그대로 유지됩니다.',
   'explore.comparison.remove': '모델 제거',
   'explore.comparison.exit': '종료',
   'explore.comparison.leaveTitle': '비교를 종료할까요?',

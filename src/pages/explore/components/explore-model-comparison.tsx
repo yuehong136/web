@@ -417,6 +417,20 @@ export function ExploreModelComparison({
           </div>
         )}
         <ConfirmDialog
+          open={comparison.removing}
+          onOpenChange={comparison.setRemoving}
+          title={t('explore.comparison.removeTitle')}
+          description={t('explore.comparison.removeText')}
+          confirmLabel={t('explore.comparison.remove')}
+          variant="destructive"
+          confirmDisabled={running}
+          onConfirm={() => {
+            comparison.removeExtra()
+            comparison.setRemoving(false)
+            input.current?.focus()
+          }}
+        />
+        <ConfirmDialog
           open={leaving}
           onOpenChange={setLeaving}
           title={t('explore.comparison.leaveTitle')}

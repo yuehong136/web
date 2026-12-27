@@ -6,6 +6,9 @@ export default {
       title: '同一个问题，看看不同的回答',
       intro: '各模型只会收到各自的对话。退出后对比内容会清除。',
       add: '添加模型',
+      removeTitle: '移除第三个模型？',
+      removeText:
+        '这一列的回答和只向它提出的问题会被清除。其他两列的对话和设置都会保留。',
       remove: '移除此模型',
       exit: '退出',
       leaveTitle: '退出本次对比？',

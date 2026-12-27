@@ -222,3 +222,36 @@ it('stops all pending requests on app or identity change, including a batched sw
   ).toBe(true)
   expect(host.querySelector('.model-comparison')).toBeNull()
 })
+
+it('confirms removing a model with replies even when that model is no longer available', async () => {
+  const compare = vi
+    .spyOn(conversationAPI, 'comparison')
+    .mockImplementation(
+      async ({ llm_id }) =>
+        new Response(
+          `data: {"data":{"answer":"Answer ${llm_id}","final":true}}\n\ndata: {"data":true}\n\n`,
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    )
+  await render()
+  await click('Compare models')
+  await click('Add model')
+  await ask('question')
+  expect(compare).toHaveBeenCalledTimes(3)
+  fixtures.models.myLLMs.Vendor.llm[2].available = false
+  fixtures.models.myLLMs = { ...fixtures.models.myLLMs }
+  await render()
+  expect(host.querySelector('[role="alert"]')).toBeTruthy()
+  const dialog = () => document.querySelector('[role="alertdialog"]')!
+  await click('Remove model')
+  expect(dialog().textContent).toContain('Remove the third model?')
+  await click('Cancel', dialog())
+  expect(host.textContent).toContain('Answer c')
+  await click('Remove model')
+  await click('Remove model', dialog())
+  expect(host.textContent).not.toContain('Answer c')
+  expect(host.textContent).toContain('Answer a')
+  expect(host.textContent).toContain('Answer b')
+  await ask('continue with two')
+  expect(compare.mock.calls.slice(3).map(([r]) => r.llm_id)).toEqual(['b', 'a'])
+})
