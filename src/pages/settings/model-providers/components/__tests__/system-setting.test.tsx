@@ -53,6 +53,14 @@ vi.mock('@/hooks/use-llm-request', () => ({
             status: '1',
           },
           {
+            id: fixtureId(8),
+            reference: fixtureId(8),
+            name: 'model@rev',
+            instance_name: 'east-2',
+            type: 'chat',
+            used_token: 0,
+          },
+          {
             id: fixtureId(3),
             reference: fixtureId(3),
             name: 'ocr',
@@ -64,6 +72,7 @@ vi.mock('@/hooks/use-llm-request', () => ({
             id: fixtureId(4),
             reference: fixtureId(4),
             name: 'disabled',
+            instance_name: 'a',
             type: 'chat',
             used_token: 0,
             status: '0',
@@ -72,6 +81,7 @@ vi.mock('@/hooks/use-llm-request', () => ({
             id: fixtureId(5),
             reference: fixtureId(5),
             name: 'vision-only',
+            instance_name: 'a',
             type: 'image2text',
             used_token: 0,
             status: '1',
@@ -412,4 +422,64 @@ it('selects the configured TEI name and can undo and clear without inventing a r
   await choose('embedding', '')
   expect(mocks.update).toHaveBeenLastCalledWith('embedding', '')
   expect(select('embedding').value).toBe('')
+})
+
+it.each([
+  ['same', 'b', fixtureId(2)],
+  ['model@rev', 'east-2', fixtureId(8)],
+])(
+  'recovers a complete ID-less default for %s in %s and persists registered selections',
+  async (name, instance, id) => {
+    defaults[0] = {
+      ...defaults[0],
+      model_id: '',
+      model_name: name,
+      model_instance: instance,
+    }
+    await render()
+    expect(select('chat').value).toBe(id)
+    expect(mocks.update).not.toHaveBeenCalled()
+    await choose('chat', fixtureId(1))
+    await act(async () => {
+      button('settings.models.defaultsUndo')!.click()
+      await settle()
+    })
+    await act(settle)
+    expect(mocks.update.mock.calls).toEqual([
+      ['chat', fixtureId(1)],
+      ['chat', id],
+    ])
+    client.clear()
+    await render()
+    expect(select('chat').value).toBe(id)
+  },
+)
+it.each([
+  { model_id: fixtureId(1), enable: false },
+  { model_id: '', model_instance: 'missing' },
+  { model_id: '', model_name: 'disabled' },
+  { model_id: '', model_name: 'vision-only' },
+  { model_id: '', model_provider: 'Other' },
+  { model_id: '', model_instance: '' },
+  { model_id: '', model_provider: '__proto__' },
+])('only clears an unavailable default explicitly: %j', async (custom) => {
+  defaults[0] = { ...defaults[0], ...custom }
+  await render()
+  expect(select('chat').value).toBe('')
+  expect(container.textContent).toContain(
+    i18n.t('settings.models.defaultUnavailableHint'),
+  )
+  await choose('ocr', fixtureId(3))
+  expect(mocks.update.mock.calls).toEqual([['ocr', fixtureId(3)]])
+  await act(async () => {
+    button('common.clear')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['ocr', fixtureId(3)],
+    ['chat', ''],
+  ])
+  expect(button('common.clear')).toBeUndefined()
+  expect(button('settings.models.defaultsUndo')).toBeUndefined()
 })
