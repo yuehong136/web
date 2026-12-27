@@ -95,7 +95,11 @@ function ModelDiscoveryForm({
   const [connected, setConnected] = useState(false)
 
   const requiresKey =
-    gateway || aimlapi || provider === 'RAGcon' || provider === 'VolcEngine'
+    gateway ||
+    aimlapi ||
+    provider === 'GreenPT' ||
+    provider === 'RAGcon' ||
+    provider === 'VolcEngine'
   const optionalKeyEndpoint = [
     'Ollama',
     'FunASR',

@@ -3,6 +3,7 @@ import { providerCategory } from '../provider-categories'
 
 it('groups catalog names by kind of vendor, ignoring case', () => {
   expect(providerCategory('Kling')).toBe('china')
+  expect(providerCategory('GreenPT')).toBe('international')
   expect(providerCategory('OpenAI')).toBe('international')
   expect(providerCategory('Tongyi-Qianwen')).toBe('china')
   expect(providerCategory('OpenRouter')).toBe('aggregator')

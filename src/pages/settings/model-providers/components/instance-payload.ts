@@ -14,6 +14,7 @@ export const supportsModelDiscovery = (provider: string) =>
     'Fish Audio',
     'MinerU',
     'aimlapi.com',
+    'GreenPT',
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',

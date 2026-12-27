@@ -227,6 +227,7 @@ it.each(['grid', 'list'] as const)(
   'opens verified destinations separately from %s connection controls',
   async (layout) => {
     const destinations = new Map([
+      ['GreenPT', 'https://greenpt.ai'],
       ['Ollama', 'https://ollama.com'],
       ['MinerU.Net', 'https://mineru.net'],
       ['Astraflow', 'https://astraflow.ucloud-global.com/en-us'],

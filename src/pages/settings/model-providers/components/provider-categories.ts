@@ -24,6 +24,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'Bedrock',
     'Mistral',
     'Cohere',
+    'GreenPT',
     'Groq',
     'xAI',
     'Perplexity',
