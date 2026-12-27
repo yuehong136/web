@@ -1,4 +1,17 @@
 export const translations = {
+  'knowledge.settings.fields.delimiter': '텍스트 구분자',
+  'knowledge.settings.fields.delimiterHint':
+    '이 문자에서 나눕니다. \\n은 줄 바꿈을 나타냅니다.',
+  'knowledge.settings.fields.delimiterTooltip':
+    '문자 하나가 구분자 하나입니다. 여러 문자를 묶으려면 백틱으로 감싸세요. 예를 들어 \\n`##`;를 입력하면 줄 바꿈, ## 또는 세미콜론에서 나뉩니다.',
+  'knowledge.settings.fields.childDelimiter': '하위 청크 구분자',
+  'knowledge.settings.fields.childDelimiterHint':
+    '이 문자에서 상위 청크를 나눕니다.',
+  'knowledge.settings.fields.childDelimiterTooltip':
+    '줄 바꿈은 \\n, 탭은 \\t로 입력하세요. ##에서 나누려면 `##`를 입력하세요.',
+  'knowledge.settings.fields.delimiterPreview': '구분자 미리 보기',
+  'knowledge.settings.fields.delimiterPreviewEmpty':
+    '입력한 구분자가 없습니다.',
   'knowledge.settings.fields.permissionHint':
     '팀원은 공유 지식베이스를 편집할 수 있습니다. 공개 범위는 소유자만 변경할 수 있습니다.',
   'knowledge.settings.fields.pipelineParameters': '파이프라인 매개변수',
