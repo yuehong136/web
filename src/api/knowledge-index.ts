@@ -1,8 +1,15 @@
 import { apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 
+export type DatasetStructureJob =
+  | 'structure_graph'
+  | 'structure_mindmap'
+  | 'session_graph'
+  | 'session_essence'
+  | 'timeline'
+  | 'structure'
 export type DatasetIndexType =
-  'graph' | 'raptor' | 'mindmap' | 'artifact' | 'skill'
+  DatasetStructureJob | 'graph' | 'raptor' | 'mindmap' | 'artifact' | 'skill'
 export interface IndexTrace {
   id: string
   progress: number

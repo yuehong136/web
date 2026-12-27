@@ -322,6 +322,19 @@ export const compilation = {
     'The skills are organized again from the documents as they are now, which uses the model.',
   buildRunning: 'Generating from your documents',
   buildUpdating: 'Updating. Below is the previous version',
+  structureTab: 'Structures',
+  structureKind: 'Structure type',
+  structureGraph: 'Knowledge graph',
+  structureChat: 'Session graph',
+  structureAll: 'Generate all types',
+  structureEmpty:
+    'Compile a document with a matching template, then generate this view.',
+  structureStale:
+    'Some source documents changed. Generate again to include them.',
+  structureClear: 'Delete all {{type}} results?',
+  structureClearNote:
+    'This removes the results for every template of this type. Individual documents and their structures stay intact.',
+  structureRunAll: 'Generating all structure types',
   wikiChanges: 'Wiki sources changed. Added {{added}}, removed {{removed}}.',
   wikiSourcesFailed: 'Could not check the documents used for this wiki.',
   buildFailed: 'The last attempt to generate did not succeed.',
