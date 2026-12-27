@@ -27,6 +27,7 @@ import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
 import { FormWrapper, Output, buildOutputList } from '../components'
 import { LLMSelectField } from '../components/llm-select-field'
+import { TagSource } from './tag-source'
 import { LlmSetting } from '../components/llm-setting'
 import {
   extractorFieldName,
@@ -43,6 +44,8 @@ const extractorSchema = z.object({
   max_tokens: z.number().optional(),
   auto_keywords: z.number().int().nonnegative(),
   auto_questions: z.number().int().nonnegative(),
+  auto_tags: z.number().int().nonnegative(),
+  tag_file_id: z.string(),
   field_name: z.string().optional(),
   sys_prompt: z.string().optional(),
   prompts: z.string().optional(),
@@ -77,11 +80,18 @@ export function ExtractorForm({ node }: INextOperatorForm) {
   })
 
   useWatchFormChange(node?.id, form)
-  const [destination, keywords, questions] = useWatch({
+  const [destination, keywords, questions, tags, source] = useWatch({
     control: form.control,
-    name: ['field_name', 'auto_keywords', 'auto_questions'],
+    name: [
+      'field_name',
+      'auto_keywords',
+      'auto_questions',
+      'auto_tags',
+      'tag_file_id',
+    ],
   })
-  const autoEnabled = keywords > 0 || questions > 0
+  const autoEnabled =
+    keywords > 0 || questions > 0 || (tags > 0 && !!source.trim())
 
   const outputs = useMemo(
     () => buildOutputList(form.getValues('outputs')),
@@ -114,38 +124,50 @@ export function ExtractorForm({ node }: INextOperatorForm) {
     <Form {...form}>
       <FormWrapper>
         <div className="grid grid-cols-2 gap-space-md">
-          {(['auto_keywords', 'auto_questions'] as const).map((key) => (
-            <FormField
-              key={key}
-              control={form.control}
-              name={key}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {key === 'auto_keywords'
-                      ? t('flow.extractorKeywordCount')
-                      : t('flow.extractorQuestionCount')}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      type="number"
-                      min={0}
-                      step={1}
-                      onChange={(event) => {
-                        const count = event.currentTarget.valueAsNumber
-                        if (event.currentTarget.value === '') field.onChange(0)
-                        else if (Number.isSafeInteger(count) && count >= 0)
-                          field.onChange(count)
-                      }}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-          ))}
+          {(['auto_keywords', 'auto_questions', 'auto_tags'] as const).map(
+            (key) => (
+              <FormField
+                key={key}
+                control={form.control}
+                name={key}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {key === 'auto_keywords'
+                        ? t('flow.extractorKeywordCount')
+                        : key === 'auto_questions'
+                          ? t('flow.extractorQuestionCount')
+                          : t('flow.extractorTagCount')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="number"
+                        min={0}
+                        step={1}
+                        onChange={(event) => {
+                          const count = event.currentTarget.valueAsNumber
+                          if (event.currentTarget.value === '')
+                            field.onChange(0)
+                          else if (Number.isSafeInteger(count) && count >= 0)
+                            field.onChange(count)
+                        }}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            ),
+          )}
         </div>
         <p className="text-xs text-fg-muted">{t('flow.extractorAutoHint')}</p>
+        <FormField
+          control={form.control}
+          name="tag_file_id"
+          render={({ field }) => (
+            <TagSource value={field.value} onChange={field.onChange} />
+          )}
+        />
 
         <FormField
           control={form.control}

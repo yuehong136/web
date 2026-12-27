@@ -114,7 +114,7 @@ it('saves per-chunk counts without enabling custom prompts, then reopens and dis
   )
   expect(container.textContent).toContain(i18n.t('flow.extractorPassThrough'))
   expect(container.querySelector('[data-model], [data-prompt]')).toBeNull()
-  expect(counts().map((control) => control.value)).toEqual(['0', '0'])
+  expect(counts().map((control) => control.value)).toEqual(['0', '0', '0'])
   await change(0, '3')
   await change(1, '2')
   expect(container.querySelector('[data-model]')).not.toBeNull()
@@ -130,14 +130,14 @@ it('saves per-chunk counts without enabling custom prompts, then reopens and dis
     graph.nodes.find((node) => node.id === id)! as RAGFlowNodeType,
     'reopened',
   )
-  expect(counts().map((control) => control.value)).toEqual(['3', '2'])
+  expect(counts().map((control) => control.value)).toEqual(['3', '2', '0'])
   await act(async () => {
     await i18n.changeLanguage('zh-CN')
   })
   expect(container.textContent).toContain('每块关键词数')
   await change(0, '-1')
   await change(1, '0.5')
-  expect(counts().map((control) => control.value)).toEqual(['3', '2'])
+  expect(counts().map((control) => control.value)).toEqual(['3', '2', '0'])
   await change(0, '')
   await change(1, '0')
   expect(save().components?.[id].obj.params).toMatchObject(disabled)
@@ -165,5 +165,45 @@ it('preserves the user prompt and model of an existing custom node when automati
     ...form,
     auto_keywords: 0,
     auto_questions: 1,
+  })
+})
+
+it('round trips a tag-only operator without setting a prompt or losing an inaccessible source when disabled', async () => {
+  const form = { auto_tags: 3, tag_file_id: 'old-file' }
+  await mount(
+    buildGraphNode(Operator.Extractor, { id, form }) as RAGFlowNodeType,
+    'tags',
+  )
+  expect(container.textContent).toContain('old-file')
+  expect(container.querySelector('[data-model]')).not.toBeNull()
+  expect(container.querySelector('[data-custom], [data-prompt]')).toBeNull()
+  await change(2, '-1')
+  await change(2, '2.5')
+  const saved = save()
+  expect(saved.components?.[id].obj.params).toMatchObject({
+    ...form,
+    field_name: '',
+    sys_prompt: '',
+    prompts: '',
+  })
+  const { graph } = deserializeDslToGraph(saved)
+  await mount(
+    graph.nodes.find((entry) => entry.id === id)! as RAGFlowNodeType,
+    'reload',
+  )
+  expect(counts()[2]!.value).toBe('3')
+  await change(2, '0')
+  expect(container.querySelector('[data-model]')).toBeNull()
+  expect(save().components?.[id].obj.params).toMatchObject({
+    auto_tags: 0,
+    tag_file_id: 'old-file',
+  })
+  const clear = [...container.querySelectorAll('button')].find(
+    (item) => item.textContent === 'common.clear',
+  )!
+  await act(async () => clear.click())
+  expect(save().components?.[id].obj.params).toMatchObject({
+    auto_tags: 0,
+    tag_file_id: '',
   })
 })

@@ -396,6 +396,13 @@ export default {
     field: 'Field',
     extractorKeywordCount: 'Keywords per chunk',
     extractorQuestionCount: 'Questions per chunk',
+    extractorTagCount: 'Tags per chunk',
+    extractorTagFile: 'Tag file',
+    extractorTagPick: 'Choose tag file',
+    extractorTagHint:
+      'Set a count above zero and choose a TXT, CSV or XLSX file with text and comma-separated tags in two columns. A chat model can suggest tags for unmatched chunks.',
+    extractorTagFilesEmpty: 'No supported tag files on this page.',
+    extractorTagFilesFailed: 'Could not load the file list.',
     extractorAutoHint:
       'Set a count to 0 to turn it off. Existing terms and questions are kept.',
     extractorNoCustomField: 'No custom prompt',

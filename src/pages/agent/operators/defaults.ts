@@ -166,7 +166,10 @@ export function mergeOperatorFormWithDefaults(
     operator === Operator.Extractor &&
     form &&
     !('field_name' in form) &&
-    ('auto_keywords' in form || 'auto_questions' in form)
+    ('auto_keywords' in form ||
+      'auto_questions' in form ||
+      'auto_tags' in form ||
+      'tag_file_id' in form)
   ) {
     return normalizeOperatorFormForStore(operator, form)
   }

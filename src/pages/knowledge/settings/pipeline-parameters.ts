@@ -127,8 +127,8 @@ export function changePipelineSetting(
   id: string,
   family: string | undefined,
   field: string,
-  value: number | boolean,
-  original: number | boolean,
+  value: number | boolean | string,
+  original: number | boolean | string,
 ): PipelineEdits | undefined {
   const patch = draft?.pipelineId === pipelineId ? { ...draft.patch } : {}
   const node = { ...patch[id] }

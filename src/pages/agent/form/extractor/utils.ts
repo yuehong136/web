@@ -85,7 +85,10 @@ export function normalizeExtractorFormForStore(
   const fieldName =
     typeof form.field_name === 'string'
       ? form.field_name
-      : 'auto_keywords' in form || 'auto_questions' in form
+      : 'auto_keywords' in form ||
+          'auto_questions' in form ||
+          'auto_tags' in form ||
+          'tag_file_id' in form
         ? ''
         : extractorFieldName.Summary
   const preset = getExtractorPromptPreset(fieldName)
@@ -96,6 +99,8 @@ export function normalizeExtractorFormForStore(
     field_name: fieldName,
     auto_keywords: form.auto_keywords ?? 0,
     auto_questions: form.auto_questions ?? 0,
+    auto_tags: form.auto_tags ?? 0,
+    tag_file_id: typeof form.tag_file_id === 'string' ? form.tag_file_id : '',
     sys_prompt:
       typeof form.sys_prompt === 'string' ? form.sys_prompt : preset.sys_prompt,
     prompts: typeof prompts === 'string' ? prompts : preset.prompts,
