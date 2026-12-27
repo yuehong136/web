@@ -41,6 +41,7 @@ export const parserFormId = (id: string) =>
 export function isBuiltinParser(id: string): id is DocumentParserType {
   return (
     id !== DocumentParserType.KnowledgeGraph &&
+    id !== DocumentParserType.Tag &&
     Object.hasOwn(DOCUMENT_PARSER_TYPE_LABELS, id)
   )
 }

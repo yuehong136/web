@@ -79,8 +79,8 @@ const toDatasetBody = (
     } else if (data.parser_id) {
       body.parse_type = 1
       body.parser_id = data.parser_id
-    } else if (data.pipeline_id === '') {
-      body.pipeline_id = ''
+    } else if (data.pipeline_id === '' || data.parser_id === '') {
+      throw new APIError(400, 'INVALID_PARSER', 'Choose a parser or pipeline')
     }
   } else if (data.parser_id != null) {
     body.chunk_method = data.parser_id

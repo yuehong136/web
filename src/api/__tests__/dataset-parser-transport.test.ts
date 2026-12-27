@@ -25,13 +25,20 @@ test('dataset selection uses one parser authority for each backend', async (t) =
     'go',
   )
   assert.equal(saved.parser_id, 'book')
-  await api.update({ name: 'test', kb_id: 'kb', pipeline_id: '' }, 'go')
+  await assert.rejects(
+    api.update({ name: 'test', kb_id: 'kb', pipeline_id: '' }, 'go'),
+    /parser/i,
+  )
+  await api.update(
+    { kb_id: 'kb', name: 'test', description: 'unchanged' },
+    'go',
+  )
   await api.create(canvas)
   await api.update({ ...builtin, kb_id: 'kb', pipeline_id: '' })
   assert.deepEqual(bodies, [
     { name: 'test', parse_type: 2, pipeline_id, ext: { language: 'English' } },
     { ...builtin, parse_type: 1 },
-    { name: 'test', pipeline_id: '' },
+    { name: 'test', description: 'unchanged' },
     {
       name: 'test',
       chunk_method: 'book',

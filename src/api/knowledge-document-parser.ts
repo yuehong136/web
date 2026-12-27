@@ -150,12 +150,19 @@ export async function updateDocumentParser(
     request.docId,
     request.patch,
   )
-  const { chunk_method, ...fields } = patch
+  const { chunk_method, pipeline_id, parser_config } = patch
+  let body: object = patch
+  if (backend === 'go') {
+    const config = parser_config === undefined ? {} : { parser_config }
+    if (chunk_method)
+      body = { ...config, parse_type: 1, parser_id: chunk_method }
+    else if (pipeline_id) body = { ...config, parse_type: 2, pipeline_id }
+    else if (pipeline_id === '')
+      throw new APIError(400, 'INVALID_PARSER', 'Choose a parser or pipeline')
+  }
   const response = await apiClient.patch<ApiEnvelope<unknown>>(
     `/v1/datasets/${encodeURIComponent(datasetId)}/documents/${encodeURIComponent(docId)}`,
-    backend === 'go' && chunk_method
-      ? { ...fields, parser_id: chunk_method }
-      : patch,
+    body,
     { ...knowledgeRestConfig, readResponse: readParserEnvelope },
   )
   if (response?.retcode !== 0 || response.retmsg !== 'success')
