@@ -596,3 +596,35 @@ it('names the required base URL consistently in the Chinese label and validation
   expect(document.body.textContent).toContain('请填写基础 URL。')
   expect(verify).not.toHaveBeenCalled()
 })
+
+it('keeps provider setup help accessible before the first connection', async () => {
+  const client = new QueryClient()
+  vi.spyOn(modelProvidersAPI, 'providers').mockResolvedValue([])
+  vi.spyOn(modelProvidersAPI, 'models').mockResolvedValue([])
+  vi.spyOn(modelProvidersAPI, 'defaultSelections').mockResolvedValue({
+    models: [],
+  })
+  const create = vi.spyOn(modelProvidersAPI, 'createInstance')
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter
+          initialEntries={['/settings/model-providers?view=defaults']}
+        >
+          <ModelProvidersPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  )
+  await vi.waitFor(() => {
+    const guide = container.querySelector<HTMLAnchorElement>(
+      '[data-slot="empty-start"] a',
+    )
+    expect(guide?.href).toBe('https://ragflow.io/docs/llm_api_key_setup')
+    expect(guide?.target).toBe('_blank')
+    expect(guide?.rel).toBe('noopener noreferrer')
+    expect(guide?.closest('button')).toBeNull()
+  })
+  expect(create).not.toHaveBeenCalled()
+  client.clear()
+})
