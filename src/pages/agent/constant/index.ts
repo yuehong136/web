@@ -1056,7 +1056,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.TitleChunker]: [Operator.Begin],
   ...forFixedChunkers([Operator.Begin]),
   [Operator.Extractor]: [Operator.Begin],
-  [Operator.Compiler]: [Operator.Begin],
+  [Operator.Compiler]: [Operator.Begin, Operator.Compiler],
 }
 
 const pipelineNodes = [
