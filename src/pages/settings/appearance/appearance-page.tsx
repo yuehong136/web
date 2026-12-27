@@ -5,7 +5,6 @@ import { SettingsTemplate } from '@/components/page-templates/settings-template'
 import { SettingRow, SettingSection } from '@/components/patterns/setting-row'
 import { SETTINGS_CARD } from '@/pages/settings/components/settings-card'
 import { PaletteChoices, ReadingChoices } from './reading-choices'
-import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { supportedLocales } from '@/locales/i18n'
 import { useUIStore } from '@/stores/ui'
@@ -53,18 +52,16 @@ export function AppearancePage() {
           </span>
         </>
       }
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t('reset')}
-          title={t('reset')}
-          leftIcon={<RotateCcw className="size-icon-sm" aria-hidden />}
-          onClick={() => setAppearance(DEFAULT_APPEARANCE)}
-        >
-          <span className="hidden sm:inline">{t('reset')}</span>
-        </Button>
-      }
+      actions={[
+        {
+          key: 'reset',
+          label: t('reset'),
+          icon: <RotateCcw aria-hidden />,
+          variant: 'ghost',
+          size: 'sm',
+          onSelect: () => setAppearance(DEFAULT_APPEARANCE),
+        },
+      ]}
     >
       <div className="@container">
         <div className="grid items-start gap-space-lg @min-[49rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @min-[49rem]:gap-space-xl">

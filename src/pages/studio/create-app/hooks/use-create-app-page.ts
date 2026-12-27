@@ -93,20 +93,21 @@ export const useCreateAppPage = () => {
     knowledgePage,
     showKnowledgeModal,
   )
+  // Saving sends the whole app, so the editor never starts from a copy that
+  // another page has read before. Query still has that one after a failed read.
+  const { isFetchedAfterMount, isSuccess, isError, isFetching } = data.detail
+  const app = isFetchedAfterMount && isSuccess ? data.detail.data : undefined
+  const isUnread = isError && !isFetching
   useEffect(() => {
-    if (
-      !currentDialogId ||
-      !data.detail.data ||
-      hydratedId.current === currentDialogId
-    )
+    if (!currentDialogId || !app || hydratedId.current === currentDialogId)
       return
-    const loaded = normalizeDialogConfig(data.detail.data)
+    const loaded = normalizeDialogConfig(app)
     form.reset(loaded.config)
     setSavedConfig(loaded.config, currentDialogId)
     setTempConfig(createTempConfig(loaded.config))
     setCurrentPreset(loaded.matchedPreset)
     hydratedId.current = currentDialogId
-  }, [currentDialogId, data.detail.data, form, setSavedConfig])
+  }, [currentDialogId, app, form, setSavedConfig])
   const setCurrentDialogId = useCallback(
     (id: string) => {
       hydratedId.current = id
@@ -423,13 +424,13 @@ export const useCreateAppPage = () => {
     initialLoading:
       !!currentDialogId &&
       !savedConfig &&
-      !data.detail.isError &&
+      !isUnread &&
       saveStatus !== 'saving' &&
       saveStatus !== 'unconfirmed',
     initialError:
       !!currentDialogId &&
       !savedConfig &&
-      data.detail.isError &&
+      isUnread &&
       saveStatus !== 'saving' &&
       saveStatus !== 'unconfirmed',
     retryLoad: data.detail.refetch,

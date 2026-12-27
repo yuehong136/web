@@ -386,14 +386,19 @@ export const agentAPI = {
       restBase,
     ),
 
-  fetchExternalAgentInputs: async (canvasId: string, betaToken: string) =>
-    apiClient.get<AgentExternalInputs>(`/agentbots/${canvasId}/inputs`, {
-      ...agentAPI.externalApiBase,
-      skipAuth: true,
-      headers: {
-        Authorization: `Bearer ${betaToken}`,
+  fetchExternalAgentInputs: async (
+    canvasId: string,
+    betaToken: string,
+    release = false,
+  ) =>
+    apiClient.get<AgentExternalInputs>(
+      `/agentbots/${canvasId}/inputs${release ? '?release=true' : ''}`,
+      {
+        ...agentAPI.externalApiBase,
+        skipAuth: true,
+        headers: { Authorization: `Bearer ${betaToken}` },
       },
-    }),
+    ),
 
   runExternalAgent: async (
     payload: ExternalAgentCompletionPayload,

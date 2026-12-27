@@ -1,68 +1,63 @@
 export const memorySegmentMessages = {
   previewCoverageHint:
-    'Coverage at this explicit preview. Planned fragment counts and child-job progress use separate units.',
+    'This is how things stood when you looked. Parts and batches are counted separately.',
   liveCoverageHint:
-    'Current effective coverage for this saved plan, read from the server. The selection counts above remain frozen.',
-  totalParts: 'Required primary fragments',
-  analyzedParts: 'Effectively analyzed fragments',
+    'This is where things stand now. The numbers above are from when the plan was saved.',
+  totalParts: 'Parts to analyze',
+  analyzedParts: 'Parts analyzed',
   snapshotInputs:
-    'Snapshot inputs: {{selected}} selected, {{included}} included, {{analyzed}} analyzed, {{deferred}} deferred.',
+    '{{selected}} chosen, {{included}} included, {{analyzed}} analyzed, {{deferred}} left for next time.',
 
-  enable: 'Split long sources into fragments',
+  enable: 'Split long conversations',
   selectionHint:
-    'Analyze bounded fragments in separate child jobs. A source version is analyzed only after every required fragment finishes and actual work settles. Candidate review and publication remain explicit.',
+    'A long conversation is analyzed in parts and counts as done only when all of them are. Candidates still need review and publication.',
   unavailable:
-    'This backend does not advertise fragmented analysis. Select whole-source mode to continue.',
-  wholeMode: 'Whole sources',
-  segmentedMode: 'Source fragments',
-  mode: 'Analysis units',
-  fragmentBudget: 'Target token limit per fragment',
-  maxParts: 'Maximum fragments per source',
+    'Splitting is not available for this memory bank. Choose whole conversations.',
+  wholeMode: 'Whole conversations',
+  segmentedMode: 'Split into parts',
+  mode: 'How to analyze',
+  fragmentBudget: 'Limit per part (tokens)',
+  maxParts: 'Most parts per conversation',
   fragmentBudgetHint:
-    'The server also checks the full child input, including surrounding text, context and instructions.',
+    'What is read also includes surrounding text and instructions.',
   previewBoundary:
-    'This preview reads source bodies to plan and check fragments. It creates no analysis job and makes no model call. Child snapshots recheck source versions and budgets before execution.',
+    'The text is read in order to split it. No model is called and no task is created.',
   createBoundary:
-    'Saving binds the reviewed fragment plan and stable child handles. It may reread sources to confirm versions; it does not submit analysis or call a model.',
+    'Saving may read the conversations again to check them. It does not start the analysis.',
   fragment: 'Fragment {{number}} of {{total}}',
   core: 'Primary character range',
-  read: 'Read range with surrounding context',
+  read: 'Characters read, with context',
   range: '[{{start}}, {{end}})',
   offsetHint:
-    'Ranges use Unicode codepoints in the original source. Adjacent read context may overlap; only primary ranges count toward source coverage.',
-  provenance: 'Fragment provenance',
-  identity: 'Fragment fingerprint',
+    'Numbers are positions in the conversation, counted in Unicode characters. Surrounding text may overlap; only the main range counts.',
+  provenance: 'Where this part comes from',
+  identity: 'Part identifier',
   wholeHash: 'Whole source hash',
-  coreHash: 'Primary range hash',
-  readHash: 'Read range hash',
-  splitter: 'Splitter version',
+  coreHash: 'Main range checksum',
+  readHash: 'Read range checksum',
+  splitter: 'Splitting method version',
   reviewBoundary:
-    'A fragment can miss relationships with other fragments. Analysis coverage does not establish factual accuracy, complete cross-source synthesis or publication.',
+    'Analyzing in parts can miss connections between them. It does not mean the content is true or published.',
   sourceBoundary:
-    'A changed or withdrawn source invalidates its prior fragment coverage. Repeated context is not new primary coverage.',
-  selectedFragments: 'Planned primary fragments',
-  sourceCoverage: 'Source-version analysis coverage',
-  sourcesSelected: 'Selected source versions',
-  sourcesCovered: 'Fully analyzed source versions',
-  sourcesPartial: 'Partially analyzed source versions',
-  sourcesBlocked: 'Blocked source versions',
+    'When a conversation changes or is withdrawn, its earlier analysis no longer counts.',
+  selectedFragments: 'Parts planned',
+  sourceCoverage: 'Conversations processed',
+  sourcesSelected: 'Chosen',
+  sourcesCovered: 'Fully analyzed',
+  sourcesPartial: 'Partly analyzed',
+  sourcesBlocked: 'Blocked',
   partialHint:
-    'Some fragments were analyzed. The whole source version is not yet counted as analyzed.',
-  blockedSources: 'Sources deferred by planning',
-  reason: 'Deferral reason',
+    'Some parts are not analyzed yet, so the conversation does not count as done.',
+  blockedSources: 'Conversations left for next time',
+  reason: 'Reason',
   reasons: {
-    segment_parts_limit:
-      'The source needs more fragments than the selected limit.',
-    segment_plan_limit:
-      'The bounded plan cannot include all required fragments.',
-    segment_source_size_limit:
-      'The source exceeds the supported planning size.',
+    segment_parts_limit: 'It needs more parts than the limit allows.',
+    segment_plan_limit: 'One plan cannot hold all of its parts.',
+    segment_source_size_limit: 'The conversation is too long to handle.',
     segment_context_budget:
-      'Required surrounding or entry context exceeds the input budget.',
-    segment_no_fragment_fits:
-      'No complete fragment fits the selected input budget.',
+      'The surrounding text or reference memories exceed the reading limit.',
+    segment_no_fragment_fits: 'The reading limit is too small for any part.',
     input_budget: 'The complete input exceeds the child token budget.',
-    unknown:
-      'This input was deferred. Read the original job for its current state.',
+    unknown: 'Left for next time. Look at the task for the reason.',
   },
 }

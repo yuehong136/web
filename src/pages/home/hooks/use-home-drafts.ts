@@ -76,15 +76,5 @@ export function useHomeDrafts(identity: string, draftKey: string) {
       })),
     [session, draftKey],
   )
-  /** Carries a draft over when a new conversation receives its server id. */
-  const moveDraft = useCallback(
-    (from: string, to: string) =>
-      updateDrafts(session, (drafts) =>
-        drafts[from]?.text || drafts[from]?.quote
-          ? { ...drafts, [from]: {}, [to]: drafts[from] }
-          : drafts,
-      ),
-    [session],
-  )
-  return { ...draft, quote, setQuote, clearQuote, reopenMessage, moveDraft }
+  return { ...draft, quote, setQuote, clearQuote, reopenMessage }
 }

@@ -133,6 +133,11 @@ function SearchTurnItem({
         : evidence.passages,
     [evidence, selectedDocIds],
   )
+  // The answer has a retrieval of its own, with passages this one may lack.
+  const fromAnswer = useMemo(() => {
+    const returned = new Set(hits.map(({ id }) => `${id}`))
+    return passages.filter(({ chunk }) => !returned.has(`${chunk.id}`)).length
+  }, [hits, passages])
   const documents = sourceOptions ?? turn.docAggs
   const docs = useMemo(
     () => withEvidenceDocuments(documents, evidence.references),
@@ -173,6 +178,9 @@ function SearchTurnItem({
   const recoverable =
     turn.phase === SearchExecutionPhase.ERROR ||
     turn.phase === SearchExecutionPhase.STOPPED
+  // No round is stored, finished or not: say so while a part can be copied.
+  const unfinished =
+    recoverable && turn.summaryEnabled && Boolean(turn.summary.trim())
   const hasSummary =
     turn.summaryEnabled &&
     (turn.isStreaming || Boolean(turn.summary.trim() || turn.thinking))
@@ -205,6 +213,7 @@ function SearchTurnItem({
           <SearchResultSize
             size={resultSize}
             total={hasResults && !isRefining ? turn.total : undefined}
+            fromAnswer={fromAnswer}
             onChange={onResultSizeChange}
             disabled={turn.isStreaming || selectedDocIds?.length === 0}
           />
@@ -365,11 +374,23 @@ function SearchTurnItem({
       >
         {expanded && (
           <>
-            {(turn.errorMessageKey || turn.errorMessage) && (
-              <output className="block rounded-radius-md bg-warning-soft p-space-base text-sm text-fg">
-                {turn.errorMessageKey
-                  ? t(turn.errorMessageKey)
-                  : t('searchPage.workspace.failed')}
+            {(turn.errorMessageKey || turn.errorMessage || unfinished) && (
+              <output
+                className={cn(
+                  'block rounded-radius-md p-space-base text-sm text-fg',
+                  turn.phase === SearchExecutionPhase.STOPPED
+                    ? 'bg-sunken'
+                    : 'bg-warning-soft',
+                )}
+              >
+                {t(
+                  turn.phase === SearchExecutionPhase.STOPPED
+                    ? 'chat.stream.locallyStopped'
+                    : (turn.errorMessageKey ?? 'searchPage.workspace.failed'),
+                )}
+                {unfinished && (
+                  <span className="block">{t('chat.stream.pageOnly')}</span>
+                )}
               </output>
             )}
             {hasSummary ? (

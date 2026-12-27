@@ -1,34 +1,23 @@
 import React from 'react'
 import { MessageSquarePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { PageEmptyState } from '@/components/patterns/page-states'
 import { Button } from '@/components/ui/button'
-import { ROUTES } from '@/constants'
+import { useHomeConversation } from '@/hooks/use-home-conversation'
+import { usePageHref } from '@/hooks/use-page-href'
 import { ProductCommandId, useApplicationCommands } from '@/lib/commands'
 import { cn } from '@/lib/utils'
-import { useHomeStore } from '@/stores/home'
 import { DesktopActivity, useUIStore } from '@/stores/ui'
 import { SidebarConversations } from '../SidebarConversations'
 import { desktopNavigationItems } from './desktop-navigation'
 
 const DesktopConversationPanel: React.FC = () => {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { execute } = useApplicationCommands()
-  const selectedApp = useHomeStore((state) => state.selectedApps[0])
-  const conversationId = useHomeStore((state) => state.selectedConversationId)
-  const selectConversation = useHomeStore((state) => state.selectConversation)
-  // Stable, so that the list draws only the rows that change.
-  const openConversation = React.useCallback(
-    (id: string) => {
-      selectConversation(id)
-      navigate(ROUTES.HOME)
-    },
-    [navigate, selectConversation],
-  )
+  const { appId, app, conversationId } = useHomeConversation()
 
-  if (!selectedApp) {
+  if (!appId) {
     return (
       <PageEmptyState
         compact
@@ -52,11 +41,9 @@ const DesktopConversationPanel: React.FC = () => {
 
   return (
     <SidebarConversations
-      appId={selectedApp.id}
-      appName={selectedApp.name}
-      appIcon={selectedApp.icon}
+      appId={appId}
+      app={app}
       currentConversationId={conversationId}
-      onSelectConversation={openConversation}
       onCreateNew={() => void execute(ProductCommandId.NEW_CONVERSATION)}
       isCollapsed={false}
     />
@@ -68,6 +55,7 @@ export const DesktopContextPanel: React.FC = () => {
   const activity = useUIStore((state) => state.desktopActivity)
   const { execute } = useApplicationCommands()
   const items = desktopNavigationItems[activity]
+  const pageHref = usePageHref()
 
   return (
     <aside className="flex h-full min-w-0 flex-col bg-canvas">
@@ -86,7 +74,7 @@ export const DesktopContextPanel: React.FC = () => {
           return (
             <NavLink
               key={item.href}
-              to={item.href}
+              to={pageHref(item.href)}
               className={({ isActive }) =>
                 cn(
                   'flex items-center gap-space-sm rounded-radius-lg px-space-sm py-space-sm text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus',

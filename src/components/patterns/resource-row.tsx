@@ -107,6 +107,8 @@ export interface ResourceRowProps extends ResourceItemProps {
   /** `hover` reveals actions on hover/focus for fine pointers only. */
   actionsVisibility?: 'always' | 'hover'
   density?: 'default' | 'compact'
+  /** A second line on phones, for what the hidden cells say elsewhere. */
+  caption?: ReactNode
 }
 
 /**
@@ -124,10 +126,12 @@ export function ResourceRow({
   meta,
   actions,
   onOpen,
+  href,
   selection,
   current = false,
   actionsVisibility = 'hover',
   density = 'default',
+  caption,
   className,
 }: ResourceRowProps) {
   const selected = selection?.checked ?? false
@@ -155,9 +159,16 @@ export function ResourceRow({
         leading={leading}
         size="sm"
       />
-      <div className="flex min-h-[var(--control-height-sm)] min-w-0 flex-1 items-center gap-space-sm text-sm">
+      <div
+        className={cn(
+          'flex min-h-[var(--control-height-sm)] min-w-0 flex-1 items-center gap-space-sm text-sm',
+          caption !== undefined &&
+            'max-sm:flex-col max-sm:items-stretch max-sm:gap-0',
+        )}
+      >
         <ResourceName
           name={name}
+          href={href}
           onOpen={onOpen}
           className="min-w-0 font-medium text-fg"
         />
@@ -165,6 +176,14 @@ export function ResourceRow({
           <ResourceText className="hidden min-w-0 flex-1 truncate text-fg-subtle sm:block">
             {description}
           </ResourceText>
+        ) : null}
+        {caption !== undefined ? (
+          <span
+            data-slot="resource-caption"
+            className="flex min-w-0 items-center gap-space-sm text-xs text-fg-subtle tabular-nums sm:hidden"
+          >
+            {caption}
+          </span>
         ) : null}
       </div>
       {activity}

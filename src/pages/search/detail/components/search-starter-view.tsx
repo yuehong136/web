@@ -37,9 +37,9 @@ function SearchStarterView({
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center gap-space-xl py-space-xl">
       <div className="flex flex-col items-center gap-space-sm text-center">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-pretty text-fg sm:text-3xl">
+        <h2 className="text-2xl leading-tight font-semibold tracking-tight text-pretty text-fg sm:text-3xl">
           {t('searchPage.workspace.starterTitle')}
-        </h1>
+        </h2>
         <p className="max-w-xl text-sm leading-relaxed text-pretty text-fg-muted sm:text-base">
           {t('searchPage.workspace.starterDescription')}
         </p>

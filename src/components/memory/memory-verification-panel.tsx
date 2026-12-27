@@ -129,7 +129,9 @@ function MemoryVerificationOwner({
       aria-label={t('memory.verification.title')}
     >
       <h3 className="text-sm font-medium">{t('memory.verification.title')}</h3>
-      <Alert variant="info">{t('memory.verification.boundary')}</Alert>
+      <p className="text-xs leading-relaxed text-fg-muted">
+        {t('memory.verification.boundary')}
+      </p>
       <Button
         asChild
         variant="outline"

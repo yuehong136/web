@@ -3,6 +3,8 @@ import {
   groupConsecutiveReferences,
   hasPicture,
   isPictureGroup,
+  punctuationAt,
+  withoutMarkerSpace,
 } from './reference-utils'
 import type { ReferenceChunk } from './reference-replacer'
 
@@ -33,30 +35,39 @@ export function prepareAnswer(content: string, references: ReferenceChunk[]) {
   const figures: ReferenceChunk[][] = []
   let markdown = ''
   let cursor = 0
+  // Chips with only spaces between them follow the same claim.
+  let claimEnd = 0
+  let afterChip = false
   for (const group of groups) {
     for (const { id } of group) {
       const chunk = getChunkByRefId(id, references)
       if (chunk) cited.add(chunk)
     }
-    markdown += content.slice(cursor, group[0].start)
+    const between = content.slice(cursor, group[0].start)
+    markdown += between
     cursor = group[group.length - 1].end
+    if (!afterChip || /[^ \t]/.test(between)) claimEnd = markdown.length
+    // Keep sentence punctuation with the claim, ahead of its chips.
+    const punctuation = punctuationAt(content, cursor)
+    if (punctuation) {
+      markdown =
+        withoutMarkerSpace(markdown.slice(0, claimEnd)) +
+        punctuation +
+        markdown.slice(claimEnd)
+      cursor += punctuation.length
+    }
     if (isPictureGroup(group, references)) {
       parts.push(markdown)
       markdown = ''
+      afterChip = false
       figures.push(
         uniquePictures(group.map(({ id }) => getChunkByRefId(id, references)!)),
       )
       continue
     }
-    // Keep sentence punctuation with the claim, ahead of the grouped chip.
-    while (
-      cursor < content.length &&
-      /[。．，、；：！？.,;:!?]/.test(content[cursor])
-    ) {
-      markdown += content[cursor++]
-    }
     const ids = group.map(({ id }) => id).join(',')
     markdown += `<${citationTag}>${ids}</${citationTag}>`
+    afterChip = !punctuation
   }
   parts.push(markdown + content.slice(cursor))
   return {

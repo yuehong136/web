@@ -1,6 +1,6 @@
 export const runtimePanelMessages = {
   workbench: {
-    title: 'Agent 运行工作台',
+    title: '智能体运行工作台',
     description: '设置启动参数，查看对话、运行步骤和结果。',
     runTab: '运行',
     conversationTab: '会话',
@@ -65,7 +65,7 @@ export const runtimePanelMessages = {
   },
   chatBox: {
     downloadFailed: '附件下载失败',
-    emptyTitle: '试试你的 Agent',
+    emptyTitle: '试试你的智能体',
     emptyDescription: '发送消息后，可以查看回答和执行步骤。',
     taskModeDescription:
       '请先在「运行」中启动任务，随后可在这里查看回答和执行步骤。',
@@ -77,7 +77,7 @@ export const runtimePanelMessages = {
     taskModeDescription:
       '请先在「运行」中启动任务，随后可在这里查看回答和执行步骤。',
     placeholder: '输入测试消息...',
-    attachmentMissingDocId: '附件缺少 doc_id，无法下载',
+    attachmentMissingDocId: '附件信息不完整，无法下载',
   },
   thoughtChain: {
     ioSummary: '输入：{{input}} · 输出：{{output}}',
@@ -136,10 +136,11 @@ export const runtimePanelMessages = {
     nodeTimeline: '节点时间线',
   },
   controller: {
-    missingCanvasForSave: '缺少画布 ID，无法保存当前运行上下文',
+    missingCanvasForSave: '没有找到这个智能体，无法保存。请从列表重新打开。',
     saveFailed: '草稿保存失败。请检查画布后重试。',
     inputsSynced: '运行参数已同步，开始输入测试消息',
-    missingCanvasForSession: '缺少画布 ID，无法创建会话',
+    missingCanvasForSession:
+      '没有找到这个智能体，无法新建会话。请从列表重新打开。',
   },
   logDetail: {
     copySessionId: '复制会话 ID',

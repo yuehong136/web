@@ -36,9 +36,13 @@ export function useGlobalVariableSheet() {
   )
 
   const saveVariables = useCallback(
-    async (nextVariables: Record<string, AgentGlobalVariable>) => {
-      const saved = await saveGraph(title, undefined, {
-        globalVariables: nextVariables,
+    async (
+      change: (
+        current: Record<string, AgentGlobalVariable>,
+      ) => Record<string, AgentGlobalVariable>,
+    ) => {
+      const saved = await saveGraph(title, {
+        globalVariables: (current) => change(normalizeGlobalVariables(current)),
       })
 
       if (!saved) {
@@ -70,26 +74,28 @@ export function useGlobalVariableSheet() {
   const handleSubmit = useCallback(
     async (values: GlobalVariableFormValues) => {
       const variable = buildGlobalVariableFromForm(values)
-      const nextVariables = { ...variables }
-      if (editingKey && editingKey !== variable.name) {
-        delete nextVariables[editingKey]
-      }
-      nextVariables[variable.name || values.name] = variable
-
-      if (await saveVariables(nextVariables)) {
-        hideAddModal()
-      }
+      const saved = await saveVariables((current) => {
+        const nextVariables = { ...current }
+        if (editingKey && editingKey !== variable.name) {
+          delete nextVariables[editingKey]
+        }
+        nextVariables[variable.name || values.name] = variable
+        return nextVariables
+      })
+      if (saved) hideAddModal()
     },
-    [editingKey, hideAddModal, saveVariables, variables],
+    [editingKey, hideAddModal, saveVariables],
   )
 
   const handleDelete = useCallback(
     async (key: string) => {
-      const nextVariables = { ...variables }
-      delete nextVariables[key]
-      await saveVariables(nextVariables)
+      await saveVariables((current) => {
+        const nextVariables = { ...current }
+        delete nextVariables[key]
+        return nextVariables
+      })
     },
-    [saveVariables, variables],
+    [saveVariables],
   )
 
   return {

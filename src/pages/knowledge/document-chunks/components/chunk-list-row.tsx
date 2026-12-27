@@ -90,6 +90,8 @@ export const ChunkListRow = ({
   const chunkType = normalizeChunkType(chunk.doc_type_kwd)
   const expanded = textMode === 'full' || isActive
   const available = chunk.available_int === 1
+  // Steps back without fading: a disabled chunk is still there to be read.
+  const quiet = !available && !isActive
   const meta = [
     pageNo
       ? t(`knowledge.chunks.list.${isSlide ? 'slideLabel' : 'pageLabel'}`, {
@@ -112,9 +114,9 @@ export const ChunkListRow = ({
         isActive
           ? 'border-line-focus bg-accent-soft shadow-elevation-low'
           : isSelected
-            ? 'border-accent-soft bg-surface'
-            : 'border-line-subtle bg-surface hover:border-line-strong',
-        !available && !isActive && 'opacity-70',
+            ? 'border-accent-soft'
+            : 'border-line-subtle hover:border-line-strong',
+        !isActive && (quiet ? 'bg-sunken' : 'bg-surface'),
       )}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-space-sm gap-y-space-2xs">
@@ -126,7 +128,12 @@ export const ChunkListRow = ({
             onCheckboxChange(chunk.chunk_id, checked === true)
           }
         />
-        <span className="font-mono text-xs font-medium text-fg">
+        <span
+          className={cn(
+            'font-mono text-xs font-medium',
+            quiet ? 'text-fg-muted' : 'text-fg',
+          )}
+        >
           #{sliceNo}
         </span>
         <span className="min-w-0 truncate text-xs text-fg-subtle tabular-nums">
@@ -202,7 +209,10 @@ export const ChunkListRow = ({
               source={{ kind: 'dataset', imageId: chunk.img_id }}
               retryable={false}
               alt={t('knowledge.chunks.list.thumbnailAlt')}
-              className="max-h-32 min-h-16 w-full object-cover"
+              className={cn(
+                'max-h-32 min-h-16 w-full object-cover',
+                quiet && 'opacity-60',
+              )}
             />
             <span className="absolute right-space-xs bottom-space-xs flex size-5 items-center justify-center rounded-radius-sm bg-surface text-fg-muted shadow-elevation-low">
               <Maximize2 className="size-icon-xs" aria-hidden="true" />
@@ -215,7 +225,10 @@ export const ChunkListRow = ({
           aria-label={t('knowledge.chunks.list.inspectChunk', { no: sliceNo })}
           aria-pressed={isActive}
           aria-expanded={expanded}
-          className="min-w-0 flex-1 cursor-pointer rounded-radius-sm text-left text-sm leading-relaxed text-fg outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
+          className={cn(
+            'min-w-0 flex-1 cursor-pointer rounded-radius-sm text-left text-sm leading-relaxed outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
+            quiet ? 'text-fg-muted' : 'text-fg',
+          )}
           onClick={() => onSelectChunk(chunk)}
           onDoubleClick={() => {
             if (!isMutationPending) onEditChunk(chunk)

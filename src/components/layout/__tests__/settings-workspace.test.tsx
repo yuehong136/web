@@ -16,6 +16,8 @@ import { ExploreSidebar } from '@/pages/explore/components/explore-sidebar'
 import { MemoryRouter } from 'react-router-dom'
 import i18n from '@/locales/i18n'
 import { supportedLocales } from '@/locales/locale-registry'
+import { DetailTemplate } from '@/components/page-templates'
+import { useSettingsCrumbs } from '@/pages/settings/use-settings-crumbs'
 import { AvailableModels } from '@/pages/settings/model-providers/components/available-models'
 
 vi.mock('@/hooks/use-llm-request', () => ({
@@ -40,13 +42,40 @@ vi.mock('@/hooks/use-memory', () => ({
     isLoading: false,
   }),
 }))
+// The memory menu asks what the bank can do; here it has not been told yet.
+vi.mock('@/hooks/use-memory-revisions', () => ({
+  useMemoryCapabilities: () => ({ data: undefined }),
+}))
 let root: Root
 let container: HTMLDivElement
+let phone = false
+
+/** One data source: a settings page that names its own title. */
+function SourceDetail() {
+  const crumbs = useSettingsCrumbs({
+    label: 'Data sources',
+    to: '/settings/datasource',
+  })
+  return (
+    <DetailTemplate title="Source entity" crumbs={crumbs}>
+      <p>Source</p>
+    </DetailTemplate>
+  )
+}
+/** The place in the bar, as read: "Settings / Data sources". */
+const place = () =>
+  [
+    ...container.querySelectorAll<HTMLAnchorElement>(
+      'header nav[aria-label="Breadcrumb"] a',
+    ),
+  ].map((link) => `${link.textContent} ${link.getAttribute('href')}`)
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  vi.stubGlobal('matchMedia', () =>
-    Object.assign(new EventTarget(), { matches: true }),
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: (query === '(width < 48rem)') === phone,
+    }),
   )
   useUIStore.setState({
     sidebarCollapsed: false,
@@ -64,6 +93,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  phone = false
   vi.unstubAllGlobals()
 })
 // The MCP page draws its own heading, so the layout heading is checked on a
@@ -95,7 +125,7 @@ const render = async (
               { path: 'api/keys', element: <p>API keys content</p> },
               { path: 'api/docs', element: <p>API docs content</p> },
               { path: 'profile', element: <p>Profile page</p> },
-              { path: 'datasource-detail', element: <h1>Source entity</h1> },
+              { path: 'datasource-detail', element: <SourceDetail /> },
             ],
           },
           { path: 'agent', element: <h1>Agent workspace</h1> },
@@ -185,9 +215,7 @@ it('keeps one precise settings heading in the top bar through route, locale, and
   const router = await render('/home')
   const title = () => container.querySelector('header h1')?.textContent
   expect(title()).toBe('Model gateway')
-  expect(
-    container.querySelectorAll('nav[aria-label="breadcrumb"]'),
-  ).toHaveLength(1)
+  expect(place()).toEqual(['Settings /settings/profile'])
   await click(button('Collapse secondary navigation'))
   expect(title()).toBe('Model gateway')
   for (const [route, expected] of [
@@ -207,17 +235,37 @@ it('keeps one precise settings heading in the top bar through route, locale, and
   expect(container.querySelector('h1')?.textContent).toBe('Home workspace')
 })
 
-it('leaves the entity heading to data source details and keeps a parent breadcrumb', async () => {
-  const router = await render('/home', '/settings/datasource-detail')
-  await act(async () => router.navigate('/settings/datasource-detail/'))
+it('leaves the breadcrumb out of a phone header, where the title needs the room', async () => {
+  phone = true
+  const router = await render('/home')
+  expect(container.querySelector('header h1')?.textContent).toBe(
+    'Model gateway',
+  )
+  expect(place()).toEqual([])
+  await act(async () => router.navigate('/settings/datasource-detail'))
   expect(container.querySelectorAll('h1')).toHaveLength(1)
   expect(container.querySelector('h1')?.textContent).toBe('Source entity')
+  // One data source is a level deeper: an arrow leads back to the list.
+  expect(place()).toEqual([])
   expect(
-    container.querySelector('header a[href="/settings/datasource"]'),
-  ).toBeTruthy()
-  expect(
-    container.querySelector('header [aria-current="page"]')?.textContent,
-  ).toBe(i18n.t('datasource.configuration'))
+    container
+      .querySelector('header a[href="/settings/datasource"]')
+      ?.getAttribute('aria-label'),
+  ).toBe('Back to Data sources')
+})
+
+it('writes the place of a page that names its own title the same way', async () => {
+  const router = await render('/home')
+  const headingClass = container.querySelector('header h1')!.className
+  await act(async () => router.navigate('/settings/datasource-detail/'))
+  const heading = container.querySelector('header h1')!
+  expect(container.querySelectorAll('h1')).toHaveLength(1)
+  expect(heading.textContent).toBe('Source entity')
+  expect(heading.className).toBe(headingClass)
+  expect(place()).toEqual([
+    'Settings /settings/profile',
+    'Data sources /settings/datasource',
+  ])
 })
 
 it('defaults Settings to Profile, preserves its return location, and orders account before workspace and administration', async () => {
@@ -471,11 +519,7 @@ it('saves the name being typed when the secondary navigation is collapsed over i
             failedConversationNames={{}}
             t={i18n.t.bind(i18n)}
             onTabChange={vi.fn()}
-            onTopicsClick={vi.fn()}
-            onDiscoverClick={vi.fn()}
-            onAppSelect={vi.fn()}
             onCreateConversation={vi.fn()}
-            onConversationSelect={vi.fn()}
             onRenameConversation={rename}
             onDiscardConversationName={vi.fn()}
             onDeleteConversation={vi.fn()}

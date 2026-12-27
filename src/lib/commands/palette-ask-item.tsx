@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BrandGlyph } from '@/components/layout/brand-glyph'
 import { ROUTES } from '@/constants'
+import { useNewChat } from '@/hooks/use-home-conversation'
 import { useHomeActivity } from '@/lib/chat-runs/home-activity'
+import { pageOfAddress } from '@/lib/conversation-address'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { PaletteItem } from './palette-items'
@@ -18,8 +20,11 @@ export const usePaletteAskItem = (
 ): PaletteItem | null => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const startNewChat = useNewChat()
+  const { pathname } = useLocation()
   const user = useAuthStore((state) => state.user)
-  const answering = useHomeActivity((state) => state.activity === 'running')
+  const { activity, place } = useHomeActivity()
+  const answering = activity === 'running'
   const text = query.trim()
   if (!text) return null
   return {
@@ -39,7 +44,13 @@ export const usePaletteAskItem = (
       })
       // An editor with unsaved work can hold this visit. The question then
       // belongs to it alone, and does not send itself the next time.
-      navigate(ROUTES.HOME, { state: { question: id } })
+      const visit = { question: id }
+      // Home itself knows whether its conversation is busy; from elsewhere only
+      // a running answer has to be found again.
+      if (pageOfAddress(pathname) === ROUTES.HOME)
+        navigate(pathname, { state: visit })
+      else if (answering) navigate(place, { state: visit })
+      else startNewChat(visit)
       onClose()
     },
   }

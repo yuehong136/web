@@ -1,11 +1,11 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ChatMessage } from '../../types'
 import { ChatSection } from '../ChatSection'
+import { HomeFrame } from './home-frame'
 
 vi.mock('@/components/chat/CodeBlock', () => ({ CodeBlock: () => null }))
 vi.mock('@/components/chat/MarkdownCodeBlock', () => ({
@@ -14,7 +14,8 @@ vi.mock('@/components/chat/MarkdownCodeBlock', () => ({
   mergeMarkdownComponents: (components?: object) => components ?? {},
   useMarkdownComponents: (components?: object) => components ?? {},
 }))
-vi.mock('@/hooks/use-llm-request', () => ({
+vi.mock('@/hooks/use-llm-request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-llm-request')>()),
   useFetchMyLLMs: () => ({ myLLMs: null, isLoading: false }),
 }))
 vi.mock('../chat-image-answer', () => ({ ChatImageAnswer: () => null }))
@@ -46,7 +47,7 @@ const thread = (
 const render = (messages: ChatMessage[], isStreaming = false) =>
   act(async () => {
     root.render(
-      <MemoryRouter>
+      <HomeFrame>
         <ChatSection
           transcript={createTranscriptStore(messages)}
           inputValue=""
@@ -56,7 +57,7 @@ const render = (messages: ChatMessage[], isStreaming = false) =>
           isStreaming={isStreaming}
           onRetry={onRetry}
         />
-      </MemoryRouter>,
+      </HomeFrame>,
     )
     await vi.dynamicImportSettled()
   })

@@ -3,12 +3,15 @@ import { workflowMessages } from './agent-workflow'
 import { traceWorkbenchMessages } from './agent-trace-workbench'
 import { pipelineWorkbenchMessages } from './agent-pipeline-workbench'
 import { deliveryMessages } from './agent-delivery'
+import { editorMessages } from './agent-editor'
 import { runtimePanelMessages } from './agent-runtime-panel'
+import { shareEmbedMessages } from './agent-share-embed'
 
 export default {
   agent: {
     ...workflowMessages,
-    unnamedAsset: 'Untitled asset',
+    ...editorMessages,
+    unnamedAsset: 'Untitled agent',
     unnamedAgent: 'Untitled Agent',
     unnamedTemplate: 'Untitled template',
     agent: 'Agent',
@@ -17,8 +20,6 @@ export default {
     agentTemplates: 'Agent Templates',
     agents: 'Agents',
     pipelines: 'Pipelines',
-    runtimeWorkbench: 'Runtime Workbench',
-    pipelineWorkbench: 'Pipeline Workbench',
     explore: {
       reliableRuns: 'Reliable runs',
       untitledChatNamed: 'Conversation · {{id}}',
@@ -137,14 +138,12 @@ export default {
       openingTitle: 'Opening Agent editor',
       openingDescription:
         'Loading canvas, node configuration, and runtime state.',
-      notFoundTitle: 'Agent asset not found',
+      notFoundTitle: 'Agent not found',
       notFoundDescription:
-        'Open it again from the Agent list or confirm that the asset is still available.',
+        'Open it again from the agent list, or check that it still exists.',
       backToList: 'Back to Agent list',
       namePlaceholder: 'Enter Agent name',
       nameLabel: 'Agent name',
-      autosavePending: 'not saved yet',
-      assetId: 'ID: {{id}}',
       saveState: {
         saved: 'Saved',
         savedAt: 'Saved {{time}}',
@@ -166,7 +165,6 @@ export default {
       publishSaveFailed: 'Publish failed: current canvas save is not complete',
       publishSuccess: 'Published',
       publishSuccessWithNote: 'Published: {{note}}',
-      publishFailed: 'Publish failed',
     },
     canvas: {
       ...canvasMessages,
@@ -185,69 +183,8 @@ export default {
           'This model has tool calling off, so runs do not use the tools and sub-agents below. Choose a model marked "Tool calling", or turn tool calling on for this model in model settings.',
       },
     },
-    editorRuntimeRail: {
-      currentAsset: 'Current asset',
-      recentlyUpdatedAt: 'Last updated: {{time}}',
-      pipelineIdleDescription:
-        'Upload documents to trigger the dataflow, then inspect the logs and outputs.',
-      recentActivity: 'Recent activity',
-      recentRun: 'Latest run',
-      waitingFirstRun: 'Waiting for the first run',
-      pipelineActivityDescription:
-        'Run logs and outputs appear after you upload documents.',
-      agentActivityDescription:
-        'Conversation messages and node logs appear after a run.',
-      saveStatus: 'Save status',
-      share: 'Share',
-    },
-    embedRail: {
-      assetSummary: 'Asset summary',
-      agentDescription:
-        'Orchestrate conversations, tool calls, and delivery actions.',
-      pipelineDescription:
-        'Upload documents, process the dataflow, and inspect node output.',
-      type: 'Type',
-      runtimeStatus: 'Runtime status',
-      nodes: 'Nodes',
-      edges: 'Edges',
-      updatedAt: 'Updated: {{time}}',
-      agentRun: 'Agent run',
-      pipelineRun: 'Pipeline run',
-      runningDescription:
-        'Running. Open the workbench to inspect live progress.',
-      lastRunAt: 'Last run: {{time}}',
-      agentIdleDescription:
-        'Enter the runtime, conversation, and log workbench from here.',
-      pipelineIdleDescription:
-        'Upload documents to trigger the dataflow and inspect outputs.',
-      nodeEvents: 'Node events',
-      available: 'Available',
-      none: 'None',
-      canOpen: 'Can open',
-      canDownload: 'Can download',
-      openWorkbench: 'Open workbench',
-      continueConversation: 'Continue conversation',
-      viewNodeLogs: 'View node logs',
-      uploadAndRunPipeline: 'Upload and run Pipeline',
-      viewDataflowTimeline: 'View dataflow timeline',
-      viewResultOutput: 'View result / END output',
-      deliveryTitle: 'Delivery and debug',
-      configTitle: 'Configuration',
-      explore: 'Explore session',
-      publish: 'Publish',
-      webhook: 'Webhook',
-      variables: 'Conversation variables',
-      settings: 'Edit basic settings',
-      hostManagedTitle: 'Host-managed surface',
-      hostManagedDescription:
-        'This iframe only exposes the save action. Runtime and delivery actions stay hidden until the host enables them through the show parameter.',
-    },
     webhook: {
       testFailed: 'Webhook test failed',
-    },
-    embedToolbar: {
-      explore: 'Explore',
-      settings: 'Settings',
     },
     embedShell: {
       waitingTitle: 'Waiting for the host',
@@ -262,7 +199,8 @@ export default {
       saveFailed: 'Could not save the conversation variables',
     },
     debugUpload: {
-      missingCanvas: 'Canvas ID is missing, so files cannot be uploaded',
+      missingCanvas:
+        'This agent could not be found, so files cannot be uploaded. Open it again from the list.',
       maxFiles_one: 'You can upload at most {{count}} file',
       maxFiles_other: 'You can upload at most {{count}} files',
       failed: 'File upload failed',
@@ -276,13 +214,9 @@ export default {
       copyFailed: 'Could not copy the link. Copy it from the address bar.',
       attachmentDownloadFailed: 'Attachment download failed',
       attachmentMissingAgentId:
-        'The Agent ID is missing, so the attachment cannot be downloaded',
+        'The attachment is incomplete and cannot be downloaded',
       attachmentMissingDocId:
-        'The attachment has no doc_id, so it cannot be downloaded',
-      noSystemToken:
-        'No system API token found. Create one in system token management first.',
-      systemTokenMissingBeta:
-        'The first system API token has no beta value, so a standard RAGFlow Share link cannot be generated.',
+        'The attachment is incomplete and cannot be downloaded',
       agentWidget: 'Chat with the assistant',
       agentShare: 'Shared assistant',
       conversation: 'Conversation',
@@ -342,110 +276,6 @@ export default {
       opening: 'Opening artifact...',
       openFailed: 'Failed to open artifact',
     },
-    shareEmbed: {
-      muteWidgetDescription:
-        'Silence sounds when opening the widget or receiving a reply.',
-      customization: 'Widget customization',
-      muteWidget: 'Mute widget sounds',
-      widgetTitle: 'Widget title',
-      widgetSubtitle: 'Subtitle',
-      widgetFooterText: 'Footer text',
-      widgetFooterLink: 'Footer link (HTTP/HTTPS)',
-      widgetAccentColor: 'Accent color',
-      widgetBackgroundColor: 'Background color',
-      widgetTextColor: 'Text color',
-      widgetHeaderTextColor: 'Header text color',
-      widgetFooterTextColor: 'Footer text color',
-      saveSettings: 'Save embed settings',
-      settingsSaved: 'Embed settings saved',
-      settingsSaveFailed: 'Could not save embed settings. Try again.',
-      tokenReady: 'Token ready',
-      tokenMissing: 'Missing token',
-      light: 'Light',
-      dark: 'Dark',
-
-      title: 'Share and Embed',
-      description: 'Configure and generate public access links or embed code.',
-      betaTokenTip:
-        'Links use the first system API Token beta as auth and keep parameters aligned with the RAGFlow Share link contract.',
-      agentInfo: 'Agent information',
-      sharedIdCopied: 'shared_id copied',
-      sharedIdCopyFailed: 'Failed to copy shared_id',
-      copySharedId: 'Copy shared_id',
-      tokenReadFailed:
-        'Failed to read the system Token. Refresh or check system Token management.',
-      missingBetaToken:
-        'No beta value was found on the first system API Token. Create or refresh the Token first; this dialog will not create it automatically.',
-      accessConfig: 'Access configuration',
-      useRelease: 'Use published version',
-      useReleaseDescription:
-        'Generated URLs include release=true when enabled.',
-      showAvatar: 'Show Agent avatar',
-      showAvatarDescription:
-        'Controls whether the public access page displays the Agent avatar.',
-      embedType: 'Embed type',
-      fullscreenIframe: 'Standalone iframe',
-      widget: 'Widget',
-      streaming: 'Enable streaming',
-      streamingDescription:
-        'The widget shows model output as it streams when enabled; otherwise it shows complete responses.',
-      displayConfig: 'Display configuration',
-      externalUserId: 'External user ID',
-      externalUserIdTip:
-        'Use this to isolate user sessions in external systems. It is passed as userId in generated links.',
-      externalUserIdPlaceholder: 'Enter an external user ID (optional)',
-      refreshTokenTip:
-        'Reload the system API Token. If the Token changed in the backend, old links may no longer work.',
-      refreshToken: 'Refresh Token',
-      preview: 'Preview',
-      outputTitle: 'Generated output',
-      liveUpdate: 'Live update',
-      fullscreenUrl: 'Standalone link',
-      fullscreenUrlDescription:
-        'Open the Agent in a new window with this link.',
-      waitingBeta: 'Waiting for beta token',
-      copyFullscreenUrl: 'Copy standalone link',
-      webEmbedCode: 'Web embed code',
-      widgetCodeDescription:
-        'Embed this code into your website to display the widget.',
-      iframeCodeDescription:
-        'Embed this code into your website to display the Agent inline.',
-      copyWebEmbedCode: 'Copy web embed code',
-      accessControlled:
-        'Share links and embed code are controlled by Agent access permissions.',
-      configLiveUpdate:
-        'Configuration changes update links and code in real time.',
-    },
-    center: {
-      openEditor: 'Open editor',
-      rename: 'Rename',
-      exportJson: 'Export JSON',
-      viewLogs: 'View run logs',
-      delete: 'Delete',
-      emptyTitle: 'No Agent assets yet',
-      emptyDescription:
-        'Create from blank, use a template, or import JSON to build your first Agent or Pipeline.',
-      noMatchTitle: 'No matching assets',
-      noMatchDescription: 'Try another keyword or adjust filters.',
-      name: 'Name',
-      type: 'Type',
-      nodes: 'Nodes',
-      updateTime: 'Updated',
-      actions: 'Actions',
-      createTitle: 'Create Agent asset',
-      createDescription:
-        'Choose a type and name it to start building an AI workflow.',
-      createAgent: 'Agent workflow',
-      createAgentDescription:
-        'Conversation, tool calls, and multi-turn task orchestration',
-      createPipeline: 'Ingestion pipeline',
-      createPipelineDescription:
-        'File parsing, chunking, extraction, and indexing',
-      chooseAgentType: 'Choose Agent type',
-      namePlaceholder: 'For example: Support assistant, Document analyzer',
-      creating: 'Creating...',
-      continue: 'Continue',
-    },
     runtime: {
       newSession: 'New session',
       sessionCreated: 'Session created',
@@ -504,7 +334,7 @@ export default {
       cancelPipelineFailed: 'Failed to cancel Pipeline',
       runFile: 'Run file: {{name}}',
       unnamedDocument: 'Untitled document',
-      viewInExplore: 'View in Explore',
+      viewInExplore: 'View in trial run',
       outputDetached: 'Output disconnected',
       listeningStopped: 'Stopped receiving output for this run.',
       cancelRequested:
@@ -583,6 +413,7 @@ export default {
     traceWorkbench: traceWorkbenchMessages,
     pipelineRun: pipelineWorkbenchMessages,
     delivery: deliveryMessages,
+    shareEmbed: shareEmbedMessages,
     runtimePanel: runtimePanelMessages,
   },
 }

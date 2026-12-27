@@ -1,0 +1,141 @@
+/* The column beside the canvas; see editor-columns.css for its width. */
+.editor-overview {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: var(--space-xl);
+  background-color: var(--color-canvas);
+}
+.editor-overview-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
+  background-color: var(--color-canvas);
+}
+.editor-overview-header h2 {
+  font-weight: 600;
+}
+.editor-overview section {
+  padding: var(--space-xs) var(--space-lg) var(--space-lg);
+}
+.editor-overview-heading {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.editor-overview-heading h3 {
+  display: flex;
+  gap: var(--space-xs);
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.editor-overview-heading h3 span {
+  color: var(--color-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.editor-overview-rows,
+.editor-overview-run,
+.editor-overview-variables {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+.editor-overview-run {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-base);
+}
+.editor-overview-run > p:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+}
+.editor-overview-error {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: var(--color-danger-fg);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.editor-overview-failed {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-sm);
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  text-align: start;
+}
+.editor-overview-failed span:not([aria-hidden]) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.editor-overview-failed > svg {
+  width: 1rem;
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+}
+@media (hover: hover) {
+  .editor-overview-failed:hover {
+    color: var(--color-accent-fg);
+  }
+}
+.editor-overview-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.editor-overview-links:empty {
+  display: none;
+}
+.editor-overview-variables > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-base);
+  font-size: 0.8125rem;
+}
+.editor-overview-variables > div + div {
+  border-top: 1px solid var(--color-line-subtle);
+}
+.editor-overview-variables dt {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+.editor-overview-variables dt span,
+.editor-overview-variables dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-overview-variables small {
+  flex-shrink: 0;
+  color: var(--color-fg-subtle);
+  font-size: 0.6875rem;
+}
+.editor-overview-variables dd {
+  color: var(--color-fg-muted);
+  text-align: end;
+}
+.editor-overview-empty {
+  padding: var(--space-sm) var(--space-lg);
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}

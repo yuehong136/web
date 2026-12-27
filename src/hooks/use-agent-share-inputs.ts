@@ -20,6 +20,8 @@ const emptyShare: AgentShareSummary = {
 export const useFetchExternalAgentInputs = (
   canvasId?: string,
   betaToken?: string,
+  /** What the published version asks, not the canvas as it stands. */
+  release = false,
 ) => {
   const params = useParams<{ id: string }>()
   const resolvedCanvasId = canvasId || params.id || ''
@@ -35,6 +37,7 @@ export const useFetchExternalAgentInputs = (
         await agentAPI.fetchExternalAgentInputs(
           resolvedCanvasId,
           betaToken || '',
+          release,
         ),
       ),
   })

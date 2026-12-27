@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/modal-primitives'
 import { useDeleteMCPServer } from '@/hooks/use-mcp-request'
 import type { MCPServer } from '@/types/mcp'
+import { MCPServerRecord } from './mcp-server-record'
 
 export type ServerDialogState =
   | { mode: 'create' }
@@ -34,6 +35,14 @@ export function MCPServerDialogs({
   const deleteMutation = useDeleteMCPServer()
   const formOpen = state?.mode === 'create' || state?.mode === 'edit'
   const deleting = state?.mode === 'delete' ? state.server : null
+
+  const form = {
+    onSuccess: () => {
+      onClose()
+      onSaved()
+    },
+    onCancel: onClose,
+  }
 
   const confirmDelete = async () => {
     if (!deleting) return
@@ -64,14 +73,13 @@ export function MCPServerDialogs({
             )}
           </ModalTitle>
           {formOpen ? (
-            <MCPServerForm
-              server={state.mode === 'edit' ? state.server : undefined}
-              onSuccess={() => {
-                onClose()
-                onSaved()
-              }}
-              onCancel={onClose}
-            />
+            state.mode === 'edit' ? (
+              <MCPServerRecord id={state.server.id} onClose={onClose}>
+                {(server) => <MCPServerForm server={server} {...form} />}
+              </MCPServerRecord>
+            ) : (
+              <MCPServerForm {...form} />
+            )
           ) : null}
         </ModalContent>
       </ModalRoot>

@@ -286,6 +286,34 @@ it('shows a failure once without treating its text as an answer or a stopped tas
   expect(host.textContent).not.toContain('Stopped')
 })
 
+it('says that a stopped run keeps no part of its answer', async () => {
+  const transcript = createRuntimeTranscript([
+    { id: 'q', role: 'user', content: 'Question' },
+    { id: 'a', role: 'assistant', content: 'Half an', locallyStopped: true },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.STOPPED}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  const notice = () =>
+    host.querySelector('[data-message-id="assistant_a"] output')?.textContent
+  expect(host.textContent).toContain('Half an')
+  expect(notice()).toBe(
+    'Stopped receiving. The server may still be running.Unfinished replies aren’t saved. Copy what you need, or ask again.',
+  )
+  // Nothing arrived, so there is nothing to copy.
+  await act(async () =>
+    transcript.updateMessage('a', (row) => ({ ...row, content: '' })),
+  )
+  expect(notice()).toBe('Stopped receiving. The server may still be running.')
+})
+
 it('identifies a failed operation and only marks an exact, expanded duplicate of the run error', async () => {
   const start = {
     component_id: 'node-id',

@@ -267,38 +267,40 @@ export default {
     },
     create: {
       title: 'Create knowledge base',
-      description: 'Create a knowledge base to manage and retrieve documents.',
-      steps: {
-        label: 'Steps',
-        details: 'Details',
-        import: 'Add documents',
-      },
+      description:
+        'Add files to get started, or create an empty knowledge base first.',
       actions: {
-        createAndImport: 'Create and add documents',
         back: 'Back',
         create: 'Create',
         submit: 'Create knowledge base',
-        creating: 'Creating...',
+        creating: 'Creating…',
+        createAndUpload_one: 'Create and upload {{count}} file',
+        createAndUpload_other: 'Create and upload {{count}} files',
       },
       fields: {
         name: 'Knowledge base name',
-        nameTooltip:
-          'Supports Chinese, spaces and punctuation. Maximum 128 UTF-8 bytes.',
-        namePlaceholder: 'Example: my_knowledge_base',
-        nameRule:
-          'Supports Chinese, spaces and punctuation. Maximum 128 UTF-8 bytes.',
+        namePlaceholder: 'For example: Product manuals',
         description: 'Description',
-        descriptionTooltip:
-          'Briefly describe the purpose and contents of this knowledge base.',
-        descriptionPlaceholder: 'Enter a knowledge base description',
+        descriptionPlaceholder: 'What it holds and what it is for',
         language: 'Language',
-        languageTooltip:
-          'Select the primary language of documents in this knowledge base.',
+        languageHint:
+          'The main language of your documents. It affects how words are recognized and found.',
         languagePlaceholder: 'Select a language',
         permission: 'Permission',
-        permissionTooltip:
-          'Set who can access this knowledge base. You can change it later.',
-        permissionPlaceholder: 'Select permission',
+        nameFromFile: 'Taken from the first file. You can change it.',
+        embeddingModel: 'Embedding model',
+        embeddingModelHint:
+          'Turns content into vectors that can be searched. Once there is content, only a compatible model can replace it.',
+        embeddingModelPlaceholder: 'Select an embedding model',
+        embeddingModelDefaultHint:
+          'This is your workspace’s default model. Once there is content, only a compatible model can replace it.',
+      },
+      files: {
+        label: 'Files',
+        title: 'Drop files here, or click to choose',
+        description:
+          'Optional. PDF, Word, Excel, PPT, Markdown, images, audio and video, up to {{limit}} files at a time and 1 GB each.',
+        drop: 'Drop to add',
       },
       options: {
         language: {
@@ -313,11 +315,6 @@ export default {
           team: 'Team visible',
         },
       },
-      tip: {
-        title: 'Tip',
-        description:
-          'After creating a knowledge base, upload documents for parsing and vectorization, then reference it in applications for retrieval-augmented generation.',
-      },
       validation: {
         title: 'Validation failed',
         nameRequired: 'Knowledge base name is required',
@@ -326,6 +323,14 @@ export default {
       success: {
         title: 'Created',
         message: 'Knowledge base created.',
+        away: 'The knowledge base “{{name}}” is ready',
+        open: 'Open',
+      },
+      leave: {
+        title: 'Leave without creating it?',
+        description: 'The files you chose and what you typed will not be kept.',
+        stay: 'Keep going',
+        confirm: 'Leave',
       },
       errors: {
         title: 'Create failed',
@@ -375,29 +380,46 @@ export default {
       embeddingIncompatible:
         'The selected model is incompatible with existing chunks. Choose another model or reparse the documents.',
       formLabel: 'Settings form',
-      previewLabel: 'Parser preview',
       sections: {
-        basic: 'Basic information',
-        indexing: 'Global indexing',
-        pipeline: 'Data pipeline',
-        datasource: 'Data source',
+        index: 'Settings sections',
+        basic: 'Basics',
+        basicNote: 'Its name, what it holds and who can use it',
+        parsing: 'Parsing',
+        parsingNote: 'How documents are split into chunks that can be searched',
+        retrieval: 'Retrieval',
+        retrievalNote:
+          'Which models are used and how relevant content is found',
+      },
+      help: {
+        more: 'Learn more',
+        moreAbout: 'Learn more: {{field}}',
+      },
+      advanced: {
+        title: 'Advanced options',
+        changed_one: '{{count}} differs from the default: {{names}}',
+        changed_other: '{{count}} differ from the default: {{names}}',
+        unchanged: 'All at their defaults',
       },
       fields: {
         avatar: 'Knowledge avatar',
         uploadAvatar: 'Upload avatar',
-        avatarTip: 'JPG and PNG supported. Recommended size: 128 x 128 px.',
+        avatarTip: 'JPG or PNG, ideally 128 × 128 px',
         name: 'Knowledge base name',
         namePlaceholder: 'Enter a knowledge base name',
         permission: 'Access permission',
-        permissionTooltip:
-          'When permission is set to Team, all team members can operate this knowledge base.',
+        permissionHint: 'With team access, every member can use and change it',
         description: 'Description',
         descriptionPlaceholder: 'Enter a knowledge base description',
         embeddingModel: 'Embedding model',
+        embeddingModelHint:
+          'Once there is content, only a compatible model can replace it',
         globalIndexModel: 'Global index model',
+        globalIndexModelHint: 'Writes the knowledge graph and RAPTOR summaries',
         globalIndexModelTip:
           'Used for RAPTOR and knowledge graph generation in subsequent tasks. Existing documents retain their saved parsing model.',
         documentParserModel: 'Document parsing model',
+        documentParserModelHint:
+          'The chat model used while parsing this document',
         documentParserModelTip:
           'The model saved for this document, used by parsing steps that require a chat model. Changing only the model retains existing parsing results; reparse to apply it to existing content. Dataset-level RAPTOR and knowledge graph tasks use the global index model.',
         parserModelDefault: 'Not specified; use the tenant default at runtime',
@@ -408,77 +430,92 @@ export default {
         embeddingModelPlaceholder: 'Select an embedding model',
         loading: 'Loading...',
         pageRank: 'PageRank weight',
+        pageRankHint:
+          'The higher the number, the higher content from here is ranked',
         pageRankTooltip:
           'Set a higher PageRank score for a specific knowledge base. Matching chunks from that knowledge base will receive this score in hybrid similarity ranking.',
         parseType: 'Parse type',
         chunkMethod: 'Chunk method',
-        chunkMethodTooltip:
-          'Choose how documents are parsed. Different parsers work best for different document types.',
-        chunkMethodPlaceholder: 'Select a chunk method',
+        chunkMethodHint:
+          'Pick the kind closest to your documents. Each box in a picture becomes one chunk.',
         pipeline: 'Data pipeline',
         pipelineTooltip:
-          'Select an existing data pipeline to process documents. Data pipelines can customize the parsing flow.',
+          'Runs documents through a pipeline you have built, with your own steps for parsing, cleaning and chunking.',
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
-        createFromScratch: 'Create from scratch',
+        createFromScratch: 'Create a data pipeline',
         layoutParser: 'PDF parser',
+        layoutParserHint: 'For PDF files only, other formats are not affected',
         layoutParserTooltip:
           'Use a visual model to analyze PDF layouts, identify document structure, and locate titles, text blocks, images, and tables. Plain text only extracts PDF text. This option only applies to PDF documents.',
         layoutParserPlaceholder: 'Select a parser',
         maxToken: 'Recommended chunk size',
+        maxTokenHint:
+          'In tokens. Larger keeps more context, smaller matches more precisely',
         maxTokenTooltip:
           'Recommended token threshold for generated chunks. Short segments are merged with following segments until the next merge would exceed this threshold.',
         delimiter: 'Text segmentation delimiter',
+        delimiterHint: 'Text is split at these characters, \\n is a line break',
         delimiterTooltip:
           'Multiple-character delimiters are supported. Wrap multi-character delimiters with two backticks ``. Make sure you understand the segmentation mechanism before changing this value.',
         autoKeywords: 'Auto keyword extraction',
+        autoKeywordsHint: 'Keywords to add to each chunk, 0 for none',
         autoKeywordsTooltip:
           'Extract N keywords from each chunk to improve query precision. This consumes additional tokens.',
         autoQuestions: 'Auto question extraction',
+        autoQuestionsHint: 'Questions each chunk can answer, 0 for none',
         autoQuestionsTooltip:
           'Use the default chat model to extract N questions from each chunk and improve ranking. This consumes additional tokens.',
         html4excel: 'Convert table to HTML',
-        html4excelTooltip:
-          'Used with the General chunk method. When enabled, spreadsheet files are parsed as HTML tables and split by row count.',
+        html4excelHint: 'Keeps the table structure and splits by row count',
         tocExtraction: 'TOC enhancement',
+        tocExtractionHint:
+          'Uses the table of contents to find the right section',
         tocExtractionTooltip:
           'Generate hierarchical table-of-contents information for existing chunks. During retrieval, TOC enhancement helps the system locate relevant chunks.',
         imageTableContext: 'Image and table context window',
+        imageTableContextHint:
+          'Tokens of nearby text kept with an image or table, 0 for none',
         imageTableContextTooltip:
           'Capture N tokens of surrounding text above and below images and tables to provide richer chunk context. Set to 0 to disable.',
         parserType: 'Parser type',
         parserTypePlaceholder: 'Select a parser type',
         mineruOptions: 'MinerU options',
         mineruParseMethod: 'Parse method',
-        mineruParseMethodTooltip:
-          'PDF parse method: auto for automatic detection, txt for text extraction, or ocr for optical character recognition.',
+        mineruParseMethodHint:
+          'auto decides, txt takes the text as it is, ocr reads it from the page image',
         mineruParseMethodPlaceholder: 'Select a parse method',
         mineruLanguage: 'OCR language',
-        mineruLanguageTooltip: 'Preferred OCR language for MinerU.',
         mineruLanguagePlaceholder: 'Select a language',
         mineruFormula: 'Formula recognition',
-        mineruFormulaTooltip:
-          'Enable formula recognition. It may not work properly for Cyrillic documents.',
+        mineruFormulaHint: 'May be inaccurate for Cyrillic documents',
         mineruTable: 'Table recognition',
-        mineruTableTooltip: 'Enable table recognition and extraction.',
         builtInMetadata: 'Built-in metadata',
         parseTime: 'Parsing time',
         builtInMetadataHint:
           'Parsing writes these fields without an AI model and replaces any existing values with the same names.',
         autoMetadata: 'Auto metadata',
-        autoMetadataTooltip:
-          'Choose built-in fields or configure custom fields for AI extraction.',
+        autoMetadataHint:
+          'Fills in the file name, time and more while parsing. AI can extract fields of your own.',
         settings: 'Settings',
         childrenChunks: 'Use child chunks for retrieval',
+        childrenChunksHint:
+          'Matches with small chunks and returns the large one around them',
         childrenChunksTooltip:
           'When enabled, the system splits parent chunks into child chunks with the child delimiter. Retrieval matches child chunks but returns the corresponding parent chunk.',
         childDelimiter: 'Child delimiter',
+        childDelimiterHint:
+          'Large chunks are split into small ones at these characters',
         childDelimiterTooltip:
           'Delimiter used to split parent chunks into child chunks. Escape sequences such as \\n for newline and \\t for tab are supported.',
         overlappedPercent: 'Overlap percentage',
+        overlappedPercentHint:
+          'Text shared by neighbouring chunks, so that no sentence is cut off',
         overlappedPercentTooltip:
           'Overlap ratio between adjacent chunks. Higher overlap can preserve more context but increases storage and processing cost.',
         tagSet: 'Tag set',
+        tagSetHint:
+          'Tags every chunk, and ranks content with matching tags higher',
         tagSetTooltip1:
           'Select one or more tag sets or tag knowledge bases to tag each chunk in this knowledge base.',
         tagSetTooltip2:
@@ -487,9 +524,7 @@ export default {
         tagSetSearchPlaceholder: 'Search knowledge bases...',
         tagSetEmpty: 'No tag knowledge bases available',
         tagSetTip:
-          'No tag knowledge bases are available. Create a knowledge base with the Tag parser first.',
-        topNTags: 'Number of tags',
-        topNTagsTooltip: 'Maximum number of tags assigned to each chunk.',
+          'There are no tag sets yet. Create a knowledge base with the Tag method first.',
       },
       options: {
         permission: {
@@ -500,8 +535,8 @@ export default {
           plainText: 'Plain text',
         },
         parseType: {
-          builtin: 'Built-in',
-          manual: 'Manual setup',
+          builtin: 'Built-in method',
+          manual: 'Data pipeline',
         },
         raptorScope: {
           dataset: 'Entire knowledge base',
@@ -535,108 +570,162 @@ export default {
         savedUnverified:
           'The saved parser could not be checked. Its value is kept until you choose a replacement.',
       },
+      parsers: {
+        unlisted:
+          'This knowledge base uses “{{name}}”, which is not listed above. It is kept until you choose another method.',
+        naive: {
+          kind: 'Everyday documents',
+          cut: 'Paragraphs merged up to a set length',
+        },
+        paper: {
+          kind: 'Research articles',
+          cut: 'Split by section, the abstract stays whole',
+        },
+        presentation: {
+          kind: 'Slide decks',
+          cut: 'One chunk per slide',
+        },
+        table: {
+          kind: 'Rows of data',
+          cut: 'One chunk per row, with its column names',
+        },
+        qa: {
+          kind: 'Question pairs',
+          cut: 'One chunk per question and its answer',
+        },
+        book: {
+          kind: 'Long reads',
+          cut: 'Split at the chapter headings',
+        },
+        manual: {
+          kind: 'Product guides',
+          cut: 'Split by section, figures stay whole',
+        },
+        laws: {
+          kind: 'Regulations',
+          cut: 'One chunk per article, with the headings above it',
+        },
+        resume: {
+          kind: 'Job applications',
+          cut: 'Reads out names, experience and skills',
+        },
+        picture: {
+          kind: 'Photos and scans',
+          cut: 'One chunk per image, from the text in it',
+        },
+        audio: {
+          kind: 'Recordings',
+          cut: 'Transcribed, one chunk per file',
+        },
+        email: {
+          kind: 'Messages',
+          cut: 'Body and attachments are split separately',
+        },
+        one: {
+          kind: 'Short texts',
+          cut: 'The whole file as one chunk',
+        },
+        knowledge_graph: {
+          kind: 'Graph sources',
+          cut: 'Larger chunks, for finding entities',
+        },
+        tag: {
+          kind: 'Label lists',
+          cut: 'One chunk per row: a description and its tags',
+        },
+      },
       parserDescription: {
-        fallbackTitle: 'Select a parser type',
-        fallbackDescription:
-          'Choose a parser type on the left to see details and examples.',
-        unknownTitle: 'Unknown parser',
-        unknownDescription: 'No description',
-        supportedFormats: 'Supported formats:',
-        methodDescription: 'Chunk method description',
-        examples: 'Examples',
-        examplesDescription:
-          'Reference screenshots help explain how this parser works.',
+        supportedFormats: 'Supported formats: ',
+        examples: 'How it works, with examples',
         exampleAlt: 'Example {{index}}',
-        exampleLabel: 'Example {{index}}',
-        defaultDescription: 'Configure parser options to get the best result.',
-        multipleFormats: 'Multiple formats',
         details: {
           naive: {
             description:
-              'This method applies a simple chunking strategy to files:\n\nThe system uses a visual detection model to split continuous text into segments. These segments are then merged into chunks whose token count does not exceed the configured token limit.',
+              'The page layout is analyzed first to break the text into short segments. Neighbouring segments are then merged until the next one would exceed the chunk size.',
             supportedFormats:
               'MD, MDX, DOCX, XLSX, XLS, PPT, PDF, TXT, JPEG, JPG, PNG, TIF, GIF, CSV, JSON, EML, HTML',
           },
+          paper: {
+            description:
+              'The text is split by sections such as Abstract, 1.1 and 1.2, so an answer can draw on a complete section. Chunks are larger, which uses more tokens in a chat.',
+            supportedFormats: 'PDF',
+          },
+          presentation: {
+            description:
+              'Each page becomes one chunk, and a thumbnail of the page is kept.',
+            supportedFormats: 'PDF, PPTX',
+          },
+          table: {
+            description:
+              'Each row becomes one chunk.\n\n• The first row must hold the column names\n• Column names should be meaningful, so that the model understands them\n• Separate synonyms with a slash, and put possible values in square brackets\n• In CSV or TXT files, separate the columns with a TAB',
+            supportedFormats: 'XLSX, CSV, TXT',
+          },
           qa: {
             description:
-              'This chunk method supports Excel and CSV/TXT files.\n\nFor Excel files, each sheet should contain two columns without headers: one question column followed by one answer column. Multiple sheets are accepted when the column structure is correct.\n\nFor CSV/TXT files, use UTF-8 encoding and separate questions from answers with TAB.\n\nRows that do not follow these rules are ignored. Each question-answer pair is treated as a distinct chunk.',
+              'Each question and its answer become one chunk. Rows that do not follow the format are skipped.\n\n• Excel: two columns without a header, questions first, then answers; several sheets are fine\n• CSV or TXT: UTF-8, with a TAB between question and answer',
             supportedFormats: 'Excel, CSV, TXT',
           },
-          resume: {
+          book: {
             description:
-              'Resumes come in many formats, but they often need to be normalized into structured data for search.\n\nInstead of chunking resumes, this parser extracts structured resume data. HR users can query the knowledge base to list qualified candidates.',
+              'For very long documents, split at the chapter headings. For PDFs you can set a page range for each book on the documents page, to skip what you do not need and parse faster.',
             supportedFormats: 'DOCX, PDF, TXT',
           },
           manual: {
             description:
-              'This parser assumes manuals have hierarchical section structures. It uses the lowest-level section titles as split points, so figures and tables in the same section are kept together and chunks may be large.',
+              'For manuals with several levels of headings. The text is split at the lowest level, and figures and tables stay with their section, so chunks can be large.',
             supportedFormats: 'PDF',
-          },
-          table: {
-            description:
-              'Tips:\n\n• For CSV or TXT files, use TAB as the column delimiter\n• The first row must contain column headers\n• Column headers should be meaningful terms that the language model can understand\n• Use slashes to list synonyms, or square brackets to enumerate values\n\nEach table row is treated as one chunk.',
-            supportedFormats: 'XLSX, CSV, TXT',
-          },
-          paper: {
-            description:
-              'When the model performs well, papers are split by sections such as Abstract, 1.1, and 1.2.\n\nThis helps the LLM summarize relevant sections more comprehensively. The tradeoff is a larger conversation context and higher compute cost.',
-            supportedFormats: 'PDF',
-          },
-          book: {
-            description:
-              'Books are long and not every section is useful. For PDFs, set page ranges to remove irrelevant content and reduce parsing cost.',
-            supportedFormats: 'DOCX, PDF, TXT',
           },
           laws: {
             description:
-              'Legal documents follow strict writing formats. This parser detects split points from textual features.\n\nChunk granularity follows ARTICLE-level sections, and upper-level context is included in each chunk.',
+              'Each article becomes one chunk, together with the headings of the part and chapter it belongs to.',
             supportedFormats: 'DOCX, PDF, TXT',
           },
-          presentation: {
+          resume: {
             description:
-              'Each page is treated as a chunk, and a thumbnail is stored for each page.\n\nUploaded PPT files are automatically chunked with this method without per-file setup.',
-            supportedFormats: 'PDF, PPTX',
+              'Resumes are not split by length. Whatever their layout, they are turned into structured details such as name, experience and skills, so you can ask things like “Which candidates know Python?”.',
+            supportedFormats: 'DOCX, PDF, TXT',
           },
           picture: {
             description:
-              'Image document processing uses OCR to extract text from images. It is suitable for documents with many images, charts, or scanned content.',
+              'The text in each image is read, and each image becomes one chunk. Works for scans, photos and charts.',
             supportedFormats: 'JPEG, JPG, PNG, TIF, GIF, PDF',
-          },
-          one: {
-            description:
-              'The entire document is treated as a single chunk and is not split.\n\nUse this method when summarization needs the full document context and the selected LLM context window can cover the document length.',
-            supportedFormats: 'DOCX, EXCEL, PDF, TXT',
           },
           audio: {
             description:
-              'Audio content processing supports speech-to-text and audio analysis. It is suitable for recordings, podcasts, and similar audio content.',
+              'Recordings are transcribed, and each file becomes one chunk. Works for meetings, interviews and podcasts.',
             supportedFormats: 'MP3, WAV, M4A, FLAC',
           },
           email: {
             description:
-              'Dedicated email parsing recognizes structures such as sender, recipient, and subject. It is suitable for email archives and analysis.',
+              'Sender, recipients and subject are recognized, and the body and attachments are split separately. Works for mail archives.',
             supportedFormats: 'EML, MSG, MBOX',
           },
-          tag: {
+          one: {
             description:
-              'Knowledge bases created with the Tag chunk method act as tag sets. Other knowledge bases can match tags from the tag set to their own chunks by similarity, and retrieval can use these tags for labeling.\n\nTag sets do not directly participate in RAG retrieval.\n\nEach chunk in a tag set is an independent pair of tag description and tag.\n\nFor XLSX files, the file should contain two columns without headers: tag description first, then tag.\n\nFor CSV/TXT files, use UTF-8 encoding and TAB as the delimiter between content and tag.\n\nUse English commas to separate multiple tags in the tag column.',
-            supportedFormats: 'XLSX, CSV, TXT',
+              'The whole file is one chunk. Use it for texts that have to be read in full to be summarized, as long as they fit into the context of the chosen model.',
+            supportedFormats: 'DOCX, EXCEL, PDF, TXT',
           },
           knowledge_graph: {
             description:
-              'Knowledge graph construction extracts entities and relationships to build a structured knowledge network. Entity recognition and relation extraction convert documents into graph-structured knowledge.',
+              'The text is cut into larger chunks, which makes it easier to extract entities and their relations for a knowledge graph.',
             supportedFormats: 'PDF, DOCX, TXT',
+          },
+          tag: {
+            description:
+              'Creates a tag set. Other knowledge bases can use it to tag their own chunks by similarity; the tag set itself is not searched.\n\n• Excel: two columns without a header, descriptions first, then tags\n• CSV or TXT: UTF-8, with a TAB between description and tags\n• Separate several tags with commas',
+            supportedFormats: 'XLSX, CSV, TXT',
           },
         },
       },
       graphrag: {
         enable: 'Extract knowledge graph',
+        enableHint:
+          'Maps people, organizations and how they relate, for questions that span several places',
         enableTooltip:
-          'Build a knowledge graph from all chunks in this knowledge base to improve multi-hop and complex question answering. This can consume many tokens and take a long time.',
+          'The graph is built from every chunk in this knowledge base. This can use many tokens and take a long time.',
         entityTypes: 'Entity types',
-        entityTypesTooltip:
-          'Specify entity types to extract from documents, such as organization, person, location, and event.',
-        entityTypesPlaceholder: 'Enter an entity type and press Enter',
+        entityTypesHint:
+          'What to look for, such as person, organization or location',
         method: 'Method',
         methodPlaceholder: 'Select a method',
         methodTooltipLight:
@@ -646,54 +735,64 @@ export default {
         methodTooltipNer:
           'Use local English or Chinese spaCy models for entities and sentence co-occurrence relations. Extraction needs no LLM; description summaries, entity resolution and community reports may still use one.',
         batchChunkTokenSize: 'Extraction batch tokens',
+        batchChunkTokenSizeHint:
+          'How much is sent to the model at a time, not used by NER',
         batchChunkTokenSizeTooltip:
           'Target tokens per LLM extraction batch. Source chunks remain whole when they exceed this target. NER processes each source chunk separately.',
         resolution: 'Entity resolution',
-        resolutionTooltip:
-          'During parsing, entities with the same meaning are merged to make the knowledge graph cleaner and more accurate.',
+        resolutionHint:
+          'Merges different spellings of the same thing for a more accurate graph',
         community: 'Community report generation',
-        communityTooltip:
-          'Chunks are clustered into hierarchical communities. The system then uses an LLM to generate a summary for each community.',
+        communityHint:
+          'Writes a summary for each group of related entities, with extra model calls',
+        methodHint: {
+          light: 'Fast, uses fewer tokens',
+          general: 'More detailed prompts, uses more tokens',
+          ner: 'Finds entities locally, without calling a language model for extraction',
+        },
       },
       raptor: {
+        options: 'RAPTOR summaries',
         afterParsing: 'Run RAPTOR after parsing this document',
         clusteringMethod: 'Clustering method',
         clusteringMethodTooltip:
           'GMM uses Gaussian mixture clustering; AHC uses hierarchical clustering. Changes apply on the next RAPTOR run.',
-        enable: 'Use RAPTOR retrieval enhancement',
+        enable: 'Improve retrieval with RAPTOR',
+        enableHint:
+          'Summarizes related content, for questions that draw on several places',
         enableTooltip:
-          'RAPTOR is commonly used for complex multi-hop QA. To enable it, go to the knowledge base document page and run Generate > RAPTOR.',
+          'The summaries are searched together with the original text, and writing them uses tokens. For existing documents, choose Generate > RAPTOR on the documents page.',
         scope: 'Generation scope',
-        scopeTooltip:
-          'Choose whether RAPTOR is generated for the entire knowledge base or a single file.',
+        scopeHint:
+          'Whether a summary covers one file or the entire knowledge base',
         prompt: 'Prompt',
-        promptTooltip:
-          'System prompts provide task instructions, response requirements, and other constraints for the LLM.',
+        promptHint:
+          'Tells the model how to summarize. {cluster_content} is replaced with the content',
         promptPlaceholder: 'Enter a summarization prompt',
         defaultPrompt:
-          'Summarize the key points of the following content. Be concise, accurate, and highlight the important information.\n\n{content}\n\nSummary:',
+          'Summarize the key points of the following content. Be concise, accurate, and highlight the important information.\n\n{cluster_content}\n\nSummary:',
         maxToken: 'Max tokens',
-        maxTokenTooltip: 'Maximum token count for each chunk to be summarized.',
+        maxTokenHint: 'The longest a summary can be',
         threshold: 'Clustering threshold',
+        thresholdHint: 'The higher, the smaller and more alike each group',
         thresholdTooltip:
           'In RAPTOR, chunks are clustered by semantic similarity. Higher thresholds create fewer chunks in each cluster; lower thresholds create larger clusters.',
         maxCluster: 'Max clusters',
-        maxClusterTooltip: 'Maximum number of clusters that can be created.',
+        maxClusterHint: 'The most groups the content is divided into',
         randomSeed: 'Random seed',
+        randomSeedHint: 'The same number gives the same groups when run again',
         randomSeedTitle: 'Generate random seed',
       },
       configuration: {
-        basic: 'Basic configuration',
-        enhancement: 'Intelligent enhancement',
-        selectParser: 'Select a parser type first',
+        selectParser: 'Choose a chunk method first',
         oneEmpty:
-          'The One parser treats the entire document as a single chunk. No additional configuration is required.',
+          'The whole document becomes one chunk. There is nothing to set up.',
         pictureEmpty:
           'Image parsing uses built-in OCR and the tenant’s default vision model when text is insufficient. The PDF parser selection does not affect images.',
         qaEmpty:
-          'The Q&A parser is specialized for question-answer documents. No additional configuration is required.',
+          'Each question and its answer become one chunk. There is nothing to set up.',
         resumeEmpty:
-          'The Resume parser uses dedicated structured parsing. No additional configuration is required.',
+          'The details are read out in a fixed structure. There is nothing to set up.',
         table: {
           mode: 'Column mode',
           auto: 'Auto',
@@ -711,14 +810,7 @@ export default {
           reparse: 'Re-parse existing documents for changes to take effect.',
         },
         tagEmpty:
-          'The Tag parser is used to create tag knowledge bases. No additional configuration is required.',
-      },
-      pipelinePreview: {
-        title: 'Data pipeline',
-        description:
-          'Data pipelines customize document processing, including parsing, cleaning, and chunking.',
-        createTip:
-          'Open the Agents workspace to create a pipeline if none fits this knowledge base.',
+          'Other knowledge bases use this tag set. There is nothing to set up.',
       },
     },
     uploads: {
@@ -933,6 +1025,23 @@ export default {
       clear: 'Clear',
       unknown: 'Unknown',
       defaultParser: 'Default',
+      parserNames: {
+        naive: 'General',
+        qa: 'Q&A',
+        resume: 'Resume',
+        manual: 'Manual',
+        table: 'Table',
+        paper: 'Paper',
+        book: 'Book',
+        laws: 'Laws',
+        presentation: 'Presentation',
+        picture: 'Picture',
+        one: 'One',
+        audio: 'Audio',
+        email: 'Email',
+        tag: 'Tag',
+        knowledge_graph: 'Knowledge Graph',
+      },
       configureParser: 'Configure parser',
       table: {
         fileType: 'File type',

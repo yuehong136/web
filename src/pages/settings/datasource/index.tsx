@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Lock } from 'lucide-react'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
 import { EmptyStart } from '@/components/patterns/empty-start'
-import { PageLoadingState } from '@/components/patterns/page-states'
+import {
+  PageEmptyState,
+  PageErrorState,
+} from '@/components/patterns/page-states'
 import { SettingSection } from '@/components/patterns/setting-row'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -11,11 +15,13 @@ import {
   useListDataSource,
 } from '@/hooks/use-datasource-request'
 import { AddDataSourceModal } from './components/add-datasource-modal'
+import { ConnectedSkeleton } from './components/connected-skeleton'
 import { ConnectedSources } from './components/connected-sources'
 import { ConnectorCatalog } from './components/connector-catalog'
 import { ConnectorStackIllustration } from './components/connector-logo'
+import { isNoAccess } from './access'
 import { useDataSourceInfo } from './constants'
-import { DataSourceKey, type IDataSource } from './types'
+import { DataSourceKey, DataSourceStatus, type IDataSource } from './types'
 
 /** First-use start paths: one common connector from each large group. */
 const START_PATHS = [
@@ -28,7 +34,7 @@ const START_PATHS = [
 export default function DataSourcePage() {
   const { t } = useTranslation()
   const { dataSourceInfo } = useDataSourceInfo()
-  const { list, isFetching } = useListDataSource()
+  const { list, isPending, error, refetch } = useListDataSource({ live: true })
   const { handleDeleteAsync, deleteLoading } = useDeleteDataSource()
   const [deleting, setDeleting] = useState<{
     source: IDataSource
@@ -45,6 +51,12 @@ export default function DataSourcePage() {
 
   // Connections of types this build no longer knows are left out, as before.
   const connected = list.filter((source) => dataSourceInfo[source.source])
+  const failed = connected.filter(
+    ({ status }) => status === DataSourceStatus.FAILED,
+  ).length
+  const connections: Partial<Record<DataSourceKey, number>> = {}
+  for (const { source } of connected)
+    connections[source] = (connections[source] ?? 0) + 1
   const addType = (id: DataSourceKey) =>
     showAddingModal({ id, ...dataSourceInfo[id] })
 
@@ -58,15 +70,34 @@ export default function DataSourcePage() {
     }
   }
 
+  if (isNoAccess(error) && !connected.length)
+    return (
+      <SettingsTemplate description={t('datasource.description')} width="wide">
+        <PageEmptyState
+          icon={<Lock className="size-icon-lg" aria-hidden="true" />}
+          title={t('datasource.noAccess')}
+          description={t('datasource.noAccessDescription')}
+        />
+      </SettingsTemplate>
+    )
+
   return (
     <>
       <SettingsTemplate description={t('datasource.description')} width="wide">
         {connected.length > 0 ? (
           <SettingSection
             title={t('datasource.addedSources')}
-            description={t('datasource.connectedCount', {
-              count: connected.length,
-            })}
+            description={
+              <>
+                {t('datasource.connectedCount', { count: connected.length })}
+                {failed ? (
+                  <span className="text-danger-fg">
+                    {' · '}
+                    {t('datasource.failedCount', { count: failed })}
+                  </span>
+                ) : null}
+              </>
+            }
           >
             <ConnectedSources
               sources={connected}
@@ -76,8 +107,16 @@ export default function DataSourcePage() {
               }
             />
           </SettingSection>
-        ) : isFetching ? (
-          <PageLoadingState compact className="min-h-40" />
+        ) : isPending ? (
+          <ConnectedSkeleton />
+        ) : error ? (
+          <PageErrorState
+            compact
+            className="min-h-0"
+            title={t('datasource.loadListFailed')}
+            description={t('datasource.loadFailedDescription')}
+            onRetry={() => void refetch()}
+          />
         ) : (
           <EmptyStart
             ghost={false}
@@ -114,6 +153,7 @@ export default function DataSourcePage() {
           <div className="pt-space-xs">
             <ConnectorCatalog
               info={dataSourceInfo}
+              connections={connections}
               onAdd={(source) => addType(source.id)}
             />
           </div>

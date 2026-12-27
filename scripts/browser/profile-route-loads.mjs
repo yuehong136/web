@@ -367,14 +367,10 @@ export async function profileRouteLoads(browser, { baseURL, output }) {
               .locator('input[value="Controlled profile agent"]')
               .count()),
         )
-        const railLabels = [
-          'Current asset',
-          'Runtime Workbench',
-          'Delivery and debug',
-          'Recent activity',
-        ]
+        // A canvas that has only a Begin node: the overview lists what is missing.
+        const railLabels = ['Overview', 'Needs attention']
         for (const label of railLabels)
-          await page.getByText(label, { exact: true }).waitFor()
+          await page.getByRole('heading', { name: label }).waitFor()
         readyEvidence = {
           kind: 'persisted-agent-canvas',
           nodeIds: await page

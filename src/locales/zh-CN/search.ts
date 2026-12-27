@@ -8,9 +8,7 @@ export default {
     feedback: {
       knowledgeRequired: '请至少选择一个知识库。',
       nameRequired: '请输入搜索应用名称。',
-      createTitle: '创建成功',
       createSuccess: '搜索应用已创建。',
-      createFailedTitle: '创建失败',
       createFailed: '无法创建搜索应用，请重试。',
       saveTitle: '保存成功',
       saveSuccess: '搜索配置已更新。',
@@ -19,9 +17,9 @@ export default {
     },
     createDialog: {
       title: '创建搜索应用',
-      description: '配置知识库和检索参数，快速查找文档信息',
+      description: '给它起个名字，选好要搜索的知识库就能用。',
       name: '名称',
-      namePlaceholder: '输入搜索应用名称',
+      namePlaceholder: '例如：产品手册搜索',
       descriptionLabel: '描述',
       descriptionPlaceholder: '简要描述搜索应用的用途',
       knowledge: '知识库',

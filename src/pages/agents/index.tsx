@@ -1,53 +1,42 @@
-import { ownerPage } from '@/utils/owner-filter'
-import { AGENTS_PAGE_SIZE } from './agents-route-data'
-import { useAuthStore } from '@/stores/auth'
-import { AgentTagEditor } from './components/agent-tag-editor'
-import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import { generatePath, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { ClipboardList, FileInput, LayoutTemplate, Plus } from 'lucide-react'
 import { CollectionTemplate } from '@/components/page-templates'
-import {
-  PageErrorState,
-  CollectionSkeleton,
-  Pager,
-} from '@/components/patterns'
-import { Button } from '@/components/ui/button'
+import { PageErrorState, Pager } from '@/components/patterns'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { toast } from '@/lib/toast'
+import { ROUTES } from '@/constants'
+import {
+  useDeleteAgent,
+  useFetchAgentTags,
+  useSetAgent,
+} from '@/hooks/use-agent-request'
+import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 import {
   buildAgentCanvasPath,
   buildInitialDsl,
   resolveCanvasCategory,
   resolveLocalizedText,
 } from '@/lib/agent'
-import {
-  useDeleteAgent,
-  useFetchAgentList,
-  useFetchAgentTags,
-  useSetAgent,
-} from '@/hooks/use-agent-request'
-import type { AgentCanvasType, AgentFlow } from '@/types/agent'
+import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import { toast } from '@/lib/toast'
 import { importDsl } from '@/pages/agent/utils/dsl-bridge'
-import { ClipboardList, FileInput, LayoutTemplate, Plus } from 'lucide-react'
-import {
-  AgentCollection,
-  AgentFilterBar,
-  type AgentKindFilter,
-  type AgentTimeFormat,
-} from './components/agent-collection'
+import { useAuthStore } from '@/stores/auth'
+import { useCollectionView } from '@/stores/collection-view'
+import type { AgentCanvasType, AgentFlow } from '@/types/agent'
+import { AGENT_PAGE_SIZES } from './agent-list-params'
+import { AgentCollection } from './components/agent-collection'
 import { AgentEmptyState } from './components/agent-empty-state'
+import { AgentSkeleton } from './components/agent-skeleton'
+import { AgentTagEditor } from './components/agent-tag-editor'
+import { AgentToolbar } from './components/agent-toolbar'
 import { CreateAgentDialog } from './components/create-agent-dialog'
-import { ImportAgentDialog } from './components/import-agent-dialog'
 import { DuplicateAgentDialog } from './components/duplicate-agent-dialog'
+import { ImportAgentDialog, warmImport } from './components/import-agent'
 import { RenameAgentDialog } from './components/rename-agent-dialog'
+import { useAgentListState } from './hooks/use-agent-list-state'
 import { useExportAgent } from './hooks/use-export-agent'
 import { useRenameAgent } from './hooks/use-rename-agent'
-import { useCollectionView } from '@/stores/collection-view'
-
-const DEFAULT_PAGE_SIZE = AGENTS_PAGE_SIZE
-const PAGE_SIZES = [6, 12, 24, 48]
 
 const RunHistoryNote = lazy(() =>
   import('./components/run-history-note').catch(() => ({
@@ -59,52 +48,23 @@ export default function AgentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const currentUserId = useAuthStore((state) => state.user?.id)
-  const [owners, setOwners] = useState<string[]>([])
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const [flowToEditTags, setFlowToEditTags] = useState<AgentFlow | null>(null)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [keyword, setKeyword] = useState('')
-  const [canvasType, setCanvasType] = useState('')
-  const [kind, setKind] = useState<AgentKindFilter>('all')
-  const [timeFormat, setTimeFormat] = useState<AgentTimeFormat>('detailed')
-  const [sortDesc, setSortDesc] = useState(true)
+  const list = useAgentListState()
+  const { agents, total, query, isLoading, filtered } = list
   const [createOpen, setCreateOpen] = useConsumedSearchFlag('create', '1')
   const [importOpen, setImportOpen] = useState(false)
+  const [flowToEditTags, setFlowToEditTags] = useState<AgentFlow | null>(null)
   const [flowToDelete, setFlowToDelete] = useState<AgentFlow | null>(null)
   const [flowToCopy, setFlowToCopy] = useState<AgentFlow | null>(null)
   const [flowToRename, setFlowToRename] = useState<AgentFlow | null>(null)
 
-  const listQuery = useFetchAgentList({
-    // With owner_ids the agent endpoint returns the complete authorized list.
-    page: owners.length ? 1 : page,
-    page_size: pageSize,
-    owner_ids: owners.length ? owners : undefined,
-    keywords: keyword,
-    tags: selectedTags,
-    canvas_category: kind === 'all' ? undefined : resolveCanvasCategory(kind),
-    canvas_type: canvasType.trim() || undefined,
-  })
   const { data: tagCounts } = useFetchAgentTags()
   const setAgent = useSetAgent({
     showToast: false,
     errorFeedback: MutationErrorFeedback.Local,
   })
   const renameAgent = useRenameAgent()
-  const exportAgent = useExportAgent()
   const deleteAgent = useDeleteAgent()
-
-  const { rows: list, total } = useMemo(
-    () => ownerPage(listQuery.agents, listQuery.total, owners, page, pageSize),
-    [listQuery.agents, listQuery.total, owners, page, pageSize],
-  )
-  const sortedAgents = useMemo(() => {
-    return [...list].sort((a, b) =>
-      sortDesc
-        ? (b.update_time || 0) - (a.update_time || 0)
-        : (a.update_time || 0) - (b.update_time || 0),
-    )
-  }, [list, sortDesc])
+  const exportAgent = useExportAgent()
 
   const handleCreate = async (payload: {
     title: string
@@ -148,139 +108,82 @@ export default function AgentsPage() {
       })
   }
 
-  const handleOpen = (flow: AgentFlow) => {
-    navigate(buildAgentCanvasPath(flow.id, flow))
-  }
-
-  const handleViewLogs = (flow: AgentFlow) => {
-    navigate(`/agents/log?canvas=${encodeURIComponent(flow.id)}`)
-  }
-
   const handleRename = async (nextTitle: string) => {
-    if (!flowToRename) {
-      return
+    if (!flowToRename) return
+    try {
+      await renameAgent.rename(flowToRename, nextTitle)
+      setFlowToRename(null)
+    } catch {
+      // Reported by the mutation; the name stays in the dialog for a retry.
     }
-
-    await renameAgent.rename(flowToRename, nextTitle)
-    setFlowToRename(null)
   }
 
-  const filtered = Boolean(
-    owners.length ||
-    keyword ||
-    canvasType ||
-    kind !== 'all' ||
-    selectedTags.length,
-  )
   const [viewMode, setViewMode] = useCollectionView(
     'agents',
-    listQuery.isLoading && !sortedAgents.length ? undefined : total,
+    isLoading ? undefined : total,
     filtered,
   )
-  const pageState: 'content' | 'loading' | 'empty' | 'error' = listQuery.isError
+  const pageState = query.isError
     ? 'error'
-    : (listQuery.isLoading || listQuery.isFetching) && !sortedAgents.length
+    : isLoading
       ? 'loading'
-      : !sortedAgents.length
-        ? 'empty'
-        : 'content'
+      : agents.length
+        ? 'content'
+        : 'empty'
   // The empty state carries create, template and import; keep them once.
-  const showCreateActions = pageState !== 'empty' || filtered
-  const firstUse = !showCreateActions
-  const resetFilters = () => {
-    setOwners([])
-    setKeyword('')
-    setCanvasType('')
-    setKind('all')
-    setSelectedTags([])
-    setPage(1)
-  }
+  const firstUse = pageState === 'empty' && !filtered
 
   return (
     <>
       <CollectionTemplate
         title={t('agents.center')}
-        count={total}
+        count={isLoading ? undefined : total}
         countLabel={t('agents.resultCount', { count: total })}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => navigate('/agents/log')}>
-              <ClipboardList className="size-icon-sm" aria-hidden="true" />
-              {t('agents.opsLogs')}
-            </Button>
-            {showCreateActions ? (
-              <>
-                <Button
-                  variant="ghost"
-                  onClick={() => navigate('/agent-templates')}
-                >
-                  <LayoutTemplate className="size-icon-sm" aria-hidden="true" />
-                  {t('agents.templatesButton')}
-                </Button>
-                <Button variant="ghost" onClick={() => setImportOpen(true)}>
-                  <FileInput className="size-icon-sm" aria-hidden="true" />
-                  {t('agents.importJson')}
-                </Button>
-                <Button onClick={() => setCreateOpen(true)}>
-                  <Plus className="size-icon-sm" aria-hidden="true" />
-                  {t('agents.createAsset')}
-                </Button>
-              </>
-            ) : null}
-          </>
-        }
+        actions={[
+          {
+            key: 'log',
+            label: t('agents.logs'),
+            icon: <ClipboardList aria-hidden="true" />,
+            variant: 'ghost',
+            onSelect: () => navigate('/agents/log'),
+          },
+          !firstUse && {
+            key: 'templates',
+            label: t('agents.templatesButton'),
+            icon: <LayoutTemplate aria-hidden="true" />,
+            variant: 'ghost',
+            onSelect: () => navigate('/agent-templates'),
+          },
+          !firstUse && {
+            key: 'import',
+            label: t('agents.importJson'),
+            icon: <FileInput aria-hidden="true" />,
+            variant: 'ghost',
+            onIntent: warmImport,
+            onSelect: () => setImportOpen(true),
+          },
+          !firstUse && {
+            key: 'create',
+            label: t('agents.createAsset'),
+            icon: <Plus aria-hidden="true" />,
+            primary: true,
+            onSelect: () => setCreateOpen(true),
+          },
+        ]}
         filterBar={
           firstUse ? undefined : (
-            <AgentFilterBar
-              owners={owners}
-              onOwnersChange={(value) => {
-                setPage(1)
-                setOwners(value)
-              }}
-              keyword={keyword}
-              onKeywordChange={(value) => {
-                setPage(1)
-                setKeyword(value)
-              }}
-              canvasType={canvasType}
-              onCanvasTypeChange={(value) => {
-                setPage(1)
-                setCanvasType(value)
-              }}
-              kind={kind}
-              onKindChange={(value) => {
-                setPage(1)
-                setKind(value)
-              }}
-              tags={selectedTags}
+            <AgentToolbar
+              list={list}
               tagCounts={tagCounts}
-              onTagsChange={(value) => {
-                setPage(1)
-                setSelectedTags(value)
-              }}
-              onClearFilters={() => {
-                setPage(1)
-                setOwners([])
-                setKind('all')
-                setCanvasType('')
-                setSelectedTags([])
-              }}
-              sortDescending={sortDesc}
-              onSortDescendingChange={setSortDesc}
-              timeFormat={timeFormat}
-              onTimeFormatChange={setTimeFormat}
               view={viewMode}
               onViewChange={setViewMode}
             />
           )
         }
         state={pageState}
-        refreshing={listQuery.isFetching && !listQuery.isLoading}
+        refreshing={query.isFetching && !isLoading}
         loadingState={
-          <CollectionSkeleton
-            view={viewMode === 'list' ? 'list' : 'grid'}
-            label={t('agents.loadingTitle')}
-          />
+          <AgentSkeleton view={viewMode} label={t('agents.loadingTitle')} />
         }
         errorState={
           <PageErrorState
@@ -288,7 +191,7 @@ export default function AgentsPage() {
             description={t('agents.loadFailedDescription')}
             retryLabel={t('common.retry')}
             onRetry={() => {
-              void listQuery.refetch()
+              void query.refetch()
             }}
           />
         }
@@ -298,36 +201,37 @@ export default function AgentsPage() {
             onCreate={() => setCreateOpen(true)}
             onTemplate={() => navigate('/agent-templates')}
             onImport={() => setImportOpen(true)}
-            onReset={resetFilters}
+            onReset={list.reset}
           />
         }
-        footerNote={t('agents.sortPageScope')}
         footer={
           <Pager
-            page={page}
-            pageSize={pageSize}
+            page={list.page}
+            pageSize={list.pageSize}
             total={total}
-            onPageChange={setPage}
-            pageSizeOptions={PAGE_SIZES}
-            onPageSizeChange={(size) => {
-              setPage(1)
-              setPageSize(size)
-            }}
+            onPageChange={list.setPage}
+            pageSizeOptions={AGENT_PAGE_SIZES}
+            onPageSizeChange={(pageSize) => list.change({ pageSize })}
           />
         }
       >
         <AgentCollection
-          agents={sortedAgents}
+          agents={agents}
           view={viewMode}
-          timeFormat={timeFormat}
+          timeFormat={list.time}
           currentUserId={currentUserId}
-          onOpen={handleOpen}
+          onOpen={(flow) => navigate(buildAgentCanvasPath(flow.id, flow))}
+          onChat={(flow) =>
+            navigate(generatePath(ROUTES.AGENT_EXPLORE, { id: flow.id }))
+          }
+          onViewLogs={(flow) =>
+            navigate(`/agents/log?canvas=${encodeURIComponent(flow.id)}`)
+          }
           onDelete={setFlowToDelete}
-          onExport={exportAgent}
+          onExport={(flow) => exportAgent(flow)}
           onRename={setFlowToRename}
           onDuplicate={setFlowToCopy}
           onEditTags={setFlowToEditTags}
-          onViewLogs={handleViewLogs}
           onCreate={() => setCreateOpen(true)}
         />
       </CollectionTemplate>
@@ -346,11 +250,12 @@ export default function AgentsPage() {
         onConfirm={handleCreate}
       />
 
-      <ImportAgentDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        onImport={handleImport}
-      />
+      {importOpen && (
+        <ImportAgentDialog
+          onClose={() => setImportOpen(false)}
+          onImport={handleImport}
+        />
+      )}
 
       {flowToCopy &&
         currentUserId &&

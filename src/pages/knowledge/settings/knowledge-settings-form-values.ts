@@ -85,7 +85,24 @@ export function buildKnowledgeSettingsParserConfig(
   }
 }
 
-/** The one request a save sends; fields of the other parsing mode are cleared. */
+/**
+ * What applies to the knowledge base whichever way it is parsed. A pipeline
+ * brings its own chunking, so that is left out and stays as it is stored.
+ */
+const sharedParserConfig = ({
+  graphrag,
+  raptor,
+  llm_id,
+  tag_kb_ids,
+}: NonNullable<KnowledgeSettingsFormData['parser_config']>) => ({
+  graphrag,
+  raptor: normalizeRaptorConfig(raptor),
+  llm_id,
+  // The service takes a list or nothing.
+  tag_kb_ids: tag_kb_ids ?? undefined,
+})
+
+/** The one request a save sends; the other parsing mode is cleared or left out. */
 export function buildKnowledgeSettingsUpdate(
   id: string,
   data: KnowledgeSettingsFormData,
@@ -94,16 +111,18 @@ export function buildKnowledgeSettingsUpdate(
   return {
     kb_id: id,
     name: data.name.trim(),
-    description: data.description?.trim() || null,
+    // Null is left out of the request, which would keep the old text.
+    description: data.description?.trim() ?? '',
     permission: data.permission || null,
     avatar: data.avatar || null,
     parser_id: builtin ? data.parser_id : null,
     embd_id: data.embd_id?.trim() || null,
     pagerank: data.pagerank || 0,
-    parser_config:
-      builtin && data.parser_config
-        ? buildKnowledgeSettingsParserConfig(data.parser_config)
-        : null,
+    parser_config: data.parser_config
+      ? (builtin ? buildKnowledgeSettingsParserConfig : sharedParserConfig)(
+          data.parser_config,
+        )
+      : null,
     pipeline_id: builtin ? '' : data.pipeline_id,
   }
 }
@@ -123,7 +142,10 @@ export const hasSettingsChanges = (
     buildKnowledgeSettingsUpdate('', parsed(saved)),
   )
 
-/** How new documents are cut up; the graph and summary index belong to the base. */
+/**
+ * How new documents are cut up. The graph, the summary index and the tag sets
+ * belong to the base: every document gets them the next time it is parsed.
+ */
 const chunkingOf = (values: KnowledgeSettingsFormData) => {
   const { parser_id, pipeline_id, parser_config } =
     buildKnowledgeSettingsUpdate('', parsed(values))
@@ -131,6 +153,7 @@ const chunkingOf = (values: KnowledgeSettingsFormData) => {
     graphrag: _graphrag,
     raptor: _raptor,
     llm_id: _model,
+    tag_kb_ids: _tagSets,
     ...config
   } = (parser_config ?? {}) as Record<string, unknown>
   return { parser_id, pipeline_id, config }

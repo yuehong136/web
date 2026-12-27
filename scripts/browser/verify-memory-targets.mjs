@@ -75,9 +75,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           ),
           'No horizontal viewport overflow',
         )
-      const request = () => button('Suggest targets explicitly', '显式推荐目标')
-      const apply = () =>
-        button('Use selected entries as targets', '将勾选条目用作目标')
+      const request = () => button('Suggest memories', '开始推荐')
+      const apply = () => button('Use the ticked memories', '使用勾选的记忆')
       const boxes = () =>
         page.getByRole('checkbox', {
           name: en
@@ -86,8 +85,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           exact: true,
         })
       await page.goto(`${baseURL}/memory/owned-memory/maintenance`)
-      await label('RAW source IDs', 'RAW 来源 ID').fill(fixture.input)
-      await label('Exact user subject ID', '精确用户主体 ID').fill(' alpha ')
+      await label('Conversation source IDs', '对话来源 ID').fill(fixture.input)
+      await label('User ID', '用户 ID').fill(' alpha ')
       assert.equal(fixture.calls.recommend.length, 0)
       await request().click()
       await boxes().first().waitFor()
@@ -99,7 +98,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         undefined,
       )
       await page
-        .getByText(en ? 'Source dependencies' : '来源依赖', { exact: true })
+        .getByText(en ? 'Sources' : '来源', { exact: true })
         .first()
         .click()
       await boxes().first().scrollIntoViewIfNeeded()
@@ -128,62 +127,59 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       )
       await boxes().first().click()
       await apply().click()
-      await button('Create input snapshot', '创建输入快照').click()
+      await button('Create task', '创建任务').click()
       await page.waitForURL(
         (url) => url.searchParams.get('job') === 'a'.repeat(32),
       )
       assert.equal(fixture.calls.create.length, 1)
       assert.equal(fixture.calls.recommend.length, 1)
       await page.reload()
-      await button('Submit background analysis', '提交后台分析').waitFor()
+      await button('Start analysis', '开始分析').waitFor()
       assert.equal(fixture.calls.recommend.length, 1)
       assert.equal(fixture.calls.run, 0)
       await page.goto(`${baseURL}/memory/owned-memory/maintenance/batches`)
-      await button('Preview sources and coverage', '预览来源与覆盖').waitFor()
+      await button('See what needs doing', '查看需要处理的对话').waitFor()
       assert.equal(await request().isDisabled(), true)
       for (const id of ['user', 'agent']) {
         await page.locator(`#incremental-scope-${id}-match`).click()
         await page
           .getByRole('option', {
-            name: en ? 'Exact value' : '精确值',
+            name: en ? 'Only this one' : '指定',
             exact: true,
           })
           .click()
       }
       await page.locator('#incremental-scope-user').fill(' alpha ')
       await label(
-        'RAW source IDs for this recommendation (up to 8)',
-        '本次推荐使用的 RAW 来源 ID（最多 8 个）',
+        'Conversation source IDs for this suggestion (up to 8)',
+        '用来推荐的对话来源 ID（最多 8 个）',
       ).fill(fixture.input)
       await request().click()
       await boxes().first().waitFor()
       await boxes().first().click()
       await apply().click()
-      await button('Preview sources and coverage', '预览来源与覆盖').click()
-      await button('Save batch plan', '保存批次计划').waitFor()
+      await button('See what needs doing', '查看需要处理的对话').click()
+      await button('Save plan', '保存计划').waitFor()
       assert.equal(fixture.calls.preview.at(-1).scope.session_id, null)
       assert.equal(
         fixture.calls.preview.at(-1).target_preconditions.targets.length,
         1,
       )
-      await button('Save batch plan', '保存批次计划').scrollIntoViewIfNeeded()
+      await button('Save plan', '保存计划').scrollIntoViewIfNeeded()
       await fit()
       await capture('bound-preview')
       fixture.makeStale()
-      await button('Preview sources and coverage', '预览来源与覆盖').click()
+      await button('See what needs doing', '查看需要处理的对话').click()
       await page
         .getByText(
           en
-            ? 'The sources, scope or target versions changed. Request new suggestions and preview again; the saved text is not silently replaced.'
-            : '来源、范围或目标版本已变更。请重新推荐并预览；不会静默换成新的正文。',
+            ? 'The conversations or memories changed. Ask for suggestions and look again.'
+            : '对话或记忆有变化，请重新推荐并查看。',
           { exact: true },
         )
         .waitFor()
       assert.equal(
-        await button(
-          'Preview sources and coverage',
-          '预览来源与覆盖',
-        ).isDisabled(),
+        await button('See what needs doing', '查看需要处理的对话').isDisabled(),
         true,
       )
       assert.equal(await boxes().first().isDisabled(), true)

@@ -44,6 +44,9 @@ import {
 import type { BeginQuery } from '../types'
 import type { AgentCanvasUploadResult } from '@/types/agent'
 
+/** The states without a chat paint their theme themselves. */
+const statePage = 'h-dvh bg-surface'
+
 const collectUploadedFiles = (values: ShareFormValues) =>
   Object.values(values).flatMap((value) =>
     Array.isArray(value) ? (value as AgentCanvasUploadResult[]) : [],
@@ -59,6 +62,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
   const shareQuery = useFetchExternalAgentInputs(
     access.agentId,
     access.betaToken,
+    access.release,
   )
   const { uploadCanvasFile, isLoading: uploading } = useUploadPublicCanvasFile(
     access.betaToken,
@@ -303,7 +307,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
 
   if (!access.agentId) {
     return (
-      <ScopedTheme theme={access.theme}>
+      <ScopedTheme theme={access.theme} className={statePage}>
         <PageEmptyState
           scene={AppScene.WORKSPACE}
           title={t('agent.share.missingAssetTitle')}
@@ -315,7 +319,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
 
   if (!access.betaToken) {
     return (
-      <ScopedTheme theme={access.theme}>
+      <ScopedTheme theme={access.theme} className={statePage}>
         <PageEmptyState
           scene={AppScene.WORKSPACE}
           title={t('agent.share.missingTokenTitle')}
@@ -327,7 +331,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
 
   if (shareQuery.isLoading || !localeReady) {
     return (
-      <ScopedTheme theme={access.theme}>
+      <ScopedTheme theme={access.theme} className={statePage}>
         <PageLoadingState
           scene={AppScene.WORKSPACE}
           title={t('agent.share.loadingTitle')}
@@ -339,7 +343,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
 
   if (shareQuery.isError) {
     return (
-      <ScopedTheme theme={access.theme}>
+      <ScopedTheme theme={access.theme} className={statePage}>
         <PageErrorState
           scene={AppScene.WORKSPACE}
           title={t('agent.share.loadFailedTitle')}
@@ -353,7 +357,7 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
 
   if (isWebhookMode) {
     return (
-      <ScopedTheme theme={access.theme}>
+      <ScopedTheme theme={access.theme} className={statePage}>
         <PageEmptyState
           scene={AppScene.WORKSPACE}
           title={shareQuery.data.title || t('agent.share.agentShare')}
@@ -402,27 +406,26 @@ function SharedSession({ access }: { access: AgentShareAccess }) {
                 {shareQuery.data.prologue || t('agent.share.pageDescription')}
               </span>
             }
-            actions={
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleCopyLink()}
-                >
-                  <Copy aria-hidden />
-                  {t('agent.share.copyLink')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleResetSession}
-                  disabled={runner.isRunning}
-                >
-                  <RotateCcw aria-hidden />
-                  {t('agent.share.resetSession')}
-                </Button>
-              </>
-            }
+            phoneTitle={shareQuery.data.title || t('agent.share.agentShare')}
+            actions={[
+              {
+                key: 'copy',
+                label: t('agent.share.copyLink'),
+                icon: <Copy aria-hidden />,
+                size: 'sm',
+                variant: 'outline',
+                onSelect: () => void handleCopyLink(),
+              },
+              {
+                key: 'reset',
+                label: t('agent.share.resetSession'),
+                icon: <RotateCcw aria-hidden />,
+                size: 'sm',
+                variant: 'outline',
+                disabled: runner.isRunning,
+                onSelect: handleResetSession,
+              },
+            ]}
           />
         }
       >

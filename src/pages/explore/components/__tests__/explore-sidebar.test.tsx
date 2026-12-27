@@ -41,10 +41,7 @@ const paging = {
   onLoadMore: () => undefined,
 }
 const handlers = {
-  onDiscoverClick: vi.fn(),
-  onAppSelect: vi.fn(),
   onCreateConversation: vi.fn(),
-  onConversationSelect: vi.fn(),
   onRenameConversation: vi.fn(),
   onDiscardConversationName: vi.fn(),
   onDeleteConversation: vi.fn(),
@@ -55,7 +52,6 @@ function Page({ tab = 'workspace' }: { tab?: ExploreTab }) {
   const [, renderAgain] = React.useReducer((count: number) => count + 1, 0)
   const [activeTab, setActiveTab] = React.useState<ExploreTab>(tab)
   const [apps, setApps] = React.useState([app])
-  const showTopics = React.useCallback(() => setActiveTab('topics'), [])
   return (
     <>
       <ExploreSidebar
@@ -72,7 +68,6 @@ function Page({ tab = 'workspace' }: { tab?: ExploreTab }) {
         failedConversationNames={failedNames}
         t={t}
         onTabChange={setActiveTab}
-        onTopicsClick={showTopics}
         {...handlers}
       />
       <button onClick={renderAgain}>Render the page again</button>
@@ -164,6 +159,24 @@ it('leaves the panel as drawn when the page renders again, and draws it for a ch
   expect(panelRenders()).toBe(settled + 2)
 })
 
+it('lists links, so that an app or a conversation opens in another tab too', async () => {
+  const links = () =>
+    [...panel().querySelectorAll('a')].map((link) => link.getAttribute('href'))
+  await render(<Page />)
+  expect(links()).toEqual(['/explore?view=market', '/explore/app-1'])
+  await click(tab('explore.tabs.topics'))
+  expect(links()).toEqual(['/explore/app-1/c-1'])
+})
+
+it('has no tab without anything behind it', async () => {
+  await render(<Page />)
+  expect(
+    [...panel().querySelectorAll('[role="tab"]')].map(
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual(['explore.tabs.workspace', 'explore.tabs.topics'])
+})
+
 it('leaves the panel as drawn while a name is typed in its row', async () => {
   await render(<Page tab="topics" />)
   expect(panel().textContent).toContain('First conversation')
@@ -193,7 +206,13 @@ it('leaves the panel as drawn while a name is typed in its row', async () => {
 })
 
 it('draws the panel in place, with the page, outside the shell', async () => {
-  await act(async () => root.render(<Page />))
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Page />
+      </MemoryRouter>,
+    ),
+  )
   const aside = container.querySelector('aside')!
   expect(aside.parentElement?.className).toBe('h-full w-72 shrink-0')
   expect(aside.textContent).toContain('Field notes')

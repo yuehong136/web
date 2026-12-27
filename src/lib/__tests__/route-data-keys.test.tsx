@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { workbenchData } from '@/components/layout/workbench-route-data'
 import {
+  agentDetailQueryOptions,
   useFetchAgent,
   useFetchAgentList,
   useFetchVersionList,
@@ -213,3 +214,19 @@ it.each(cases)(
     mounted.clear()
   },
 )
+
+it('reads an agent again each time its canvas is opened', async () => {
+  // The canvas saves all of what it was opened with, also over what somebody
+  // else has saved since this copy was read.
+  const client = createClient()
+  client.setDefaultOptions({ queries: { staleTime: 300_000 } })
+  const { queryKey } = agentDetailQueryOptions('agent-1')
+  client.setQueryData(queryKey, { id: 'agent-1' } as never)
+  agentCanvasData({
+    params: { id: 'agent-1' },
+    url: new URL('http://localhost/agent/agent-1'),
+    queryClient: client,
+  })
+  expect(client.getQueryState(queryKey)?.fetchStatus).toBe('fetching')
+  client.clear()
+})

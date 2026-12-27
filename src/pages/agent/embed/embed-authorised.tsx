@@ -1,28 +1,25 @@
-import { useCallback, useEffect, useState, type RefCallback } from 'react'
+import { useCallback, useEffect, useId, type RefCallback } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent'
+import { isPipelineFlow } from '@/lib/agent'
 import AgentCanvas from '../canvas'
 import { NODE_ORIGIN } from '../canvas/viewport'
-import {
-  AgentRuntimeStatus,
-  RuntimeWorkbenchView,
-  type RuntimeWorkbenchSummary,
-} from '../features/runtime-workbench/types'
-import {
-  PipelineWorkbenchView,
-  type PipelineWorkbenchSummary,
-} from '../features/pipeline-workbench/types'
+import { AgentEditorHeader } from '../components/agent-editor-header'
+import { EditorOverview } from '../components/editor-overview'
+import { SaveStatus } from '../components/save-status'
+import { trackDraft, useAgentDraft } from '../draft'
+import { useAgentTitle } from '../hooks/use-agent-title'
+import { useEditorOverview } from '../hooks/use-editor-overview'
+import { useEditorPanels } from '../hooks/use-editor-panels'
 import { useFetchDataOnMount } from '../hooks/use-fetch-data'
+import { useGraphIssues } from '../hooks/use-graph-issues'
+import { useRuntimePanel } from '../hooks/use-runtime-panel'
 import { useSaveGraph } from '../hooks/use-save-graph'
+import useGraphStore from '../store'
 import { EmbedShell, EmbedWaitingHost } from './embed-shell'
-import { EmbedToolbar } from './embed-toolbar'
-import { EmbedRuntimeRail } from './embed-runtime-rail'
-import { useEmbedEditorActions } from './use-embed-editor-actions'
 import type { EmbedAccess } from './use-embed-access'
 import type { useEmbedBridge } from './use-embed-bridge'
-import type { EmbedNavigateTarget } from './protocol'
 
 interface EmbedAuthorisedProps {
   access: EmbedAccess
@@ -33,12 +30,13 @@ interface EmbedAuthorisedProps {
 
 /**
  * Authorized view: JWT is in place via apiClient patch, so the canvas can
- * be mounted with the real data fetch and save chain. Editor actions open the
- * same local dialogs/sheets as the full editor; only true route exits are
- * bridged to the host.
+ * be mounted with the real data fetch and save chain. The header, the menu,
+ * the overview and the dialogs are those of the full editor, cut down to what
+ * the host allows in `show`; only true route exits are bridged to the host.
+ * Sharing is never offered: an embedded surface must not hand on links.
  */
 export function EmbedAuthorised({
-  access,
+  access: { show, hideRail, parentOrigin },
   containerRef,
   postToParent,
   triggerSaveRef,
@@ -47,101 +45,35 @@ export function EmbedAuthorised({
   const { id = '' } = useParams<{ id: string }>()
   const { flowDetail, loading } = useFetchDataOnMount()
   const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
+  const mode = isPipelineFlow(flowDetail) ? 'pipeline' : 'agent'
+  const agentMode = mode === 'agent'
+  const { title, savedTitle, setTitle } = useAgentTitle(flowDetail)
 
-  const editorMode: 'agent' | 'pipeline' = isPipelineFlow(flowDetail)
-    ? 'pipeline'
-    : 'agent'
+  const replaced = useAgentDraft((state) => state.replaced)
 
-  const defaultRuntimeView =
-    editorMode === 'pipeline'
-      ? PipelineWorkbenchView.RUN
-      : RuntimeWorkbenchView.RUN
+  // Nothing is saved by itself in here, so the header has to tell.
+  useEffect(
+    () =>
+      useGraphStore.subscribe((state, previous) => {
+        if (state.nodes !== previous.nodes || state.edges !== previous.edges)
+          trackDraft()
+      }),
+    [],
+  )
 
-  const [title, setTitle] = useState('')
-  const [titleDirty, setTitleDirty] = useState(false)
-  const [runtimeWorkbenchOpen, setRuntimeWorkbenchOpen] = useState(false)
-  const [runtimeWorkbenchView, setRuntimeWorkbenchView] =
-    useState<string>(defaultRuntimeView)
-  const buildIdleSummary = useCallback(():
-    RuntimeWorkbenchSummary | PipelineWorkbenchSummary => {
-    if (editorMode === 'pipeline') {
-      return {
-        status: AgentRuntimeStatus.IDLE,
-        currentView: PipelineWorkbenchView.RUN,
-        messageCount: 0,
-        hasLogs: false,
-        outputAvailable: false,
-      }
-    }
-    return {
-      status: AgentRuntimeStatus.IDLE,
-      currentView: RuntimeWorkbenchView.RUN,
-      messageCount: 0,
-      hasLogs: false,
-    }
-  }, [editorMode])
-  const [runtimeSummary, setRuntimeSummary] = useState<
-    RuntimeWorkbenchSummary | PipelineWorkbenchSummary
-  >(buildIdleSummary)
-
-  const resetInputs0 = [buildIdleSummary, defaultRuntimeView, editorMode]
-  const [previousInputs0, setPreviousInputs0] = useState<unknown[] | null>(null)
-  if (
-    previousInputs0 === null ||
-    resetInputs0.some(
-      (value, index) => !Object.is(value, previousInputs0[index]),
-    )
-  ) {
-    setPreviousInputs0(resetInputs0)
-
-    setRuntimeWorkbenchOpen(false)
-    setRuntimeWorkbenchView(defaultRuntimeView)
-    setRuntimeSummary(buildIdleSummary())
-  }
-
-  const resetInputs1 = [flowDetail?.title, t, titleDirty]
-  const [previousInputs1, setPreviousInputs1] = useState<unknown[] | null>(null)
-  if (
-    previousInputs1 === null ||
-    resetInputs1.some(
-      (value, index) => !Object.is(value, previousInputs1[index]),
-    )
-  ) {
-    setPreviousInputs1(resetInputs1)
-
-    if (!titleDirty && flowDetail?.title) {
-      setTitle(
-        resolveLocalizedText(
-          flowDetail.title,
-          t('agent.unnamedAsset', '未命名资产'),
-        ),
-      )
-    }
-  }
-
+  const nextTitle = title.trim() || savedTitle || t('agent.unnamedAsset')
+  const reportSave = useCallback(
+    (saved: boolean) =>
+      postToParent(
+        saved
+          ? { type: 'save-success', agentId: id, title: nextTitle }
+          : { type: 'save-error', error: t('common.saveFailed') },
+      ),
+    [id, nextTitle, postToParent, t],
+  )
   const handleSave = useCallback(async () => {
-    if (!id) return
-    const nextTitle =
-      title.trim() ||
-      resolveLocalizedText(
-        flowDetail?.title,
-        t('agent.unnamedAsset', '未命名资产'),
-      )
-    const result = await saveGraph(nextTitle)
-    if (result) {
-      setTitleDirty(false)
-      postToParent({
-        type: 'save-success',
-        agentId: id,
-        title: nextTitle,
-      })
-    } else {
-      postToParent({
-        type: 'save-error',
-        error: t('common.saveFailed'),
-      })
-    }
-  }, [id, title, flowDetail?.title, saveGraph, postToParent, t])
+    if (id) reportSave(!!(await saveGraph(nextTitle)))
+  }, [id, nextTitle, reportSave, saveGraph])
 
   useEffect(() => {
     triggerSaveRef.current = () => {
@@ -149,79 +81,92 @@ export function EmbedAuthorised({
     }
   }, [handleSave, triggerSaveRef])
 
-  const openRuntimeWorkbench = useCallback(
-    (view?: string) => {
-      setRuntimeWorkbenchView(view || defaultRuntimeView)
-      setRuntimeWorkbenchOpen(true)
-    },
-    [defaultRuntimeView],
+  const runtime = useRuntimePanel(mode)
+  const variables =
+    agentMode && show.has('variables') ? flowDetail?.dsl.variables : undefined
+  const issues = useGraphIssues(
+    !!flowDetail,
+    buildDslData,
+    flowDetail?.dsl.variables,
   )
-
-  const navRequest = useCallback(
-    (target: EmbedNavigateTarget) => {
-      postToParent({ type: 'navigate-request', target })
-    },
-    [postToParent],
-  )
-
-  const editorActions = useEmbedEditorActions({
+  const overviewId = useId()
+  const overview = useEditorOverview({
+    worthReading:
+      issues && (issues.length > 0 || Object.keys(variables ?? {}).length > 0),
+    ran: !!runtime.summary.lastRunAt,
+    closeRun: () => runtime.setOpen(false),
+  })
+  const openExplore = () =>
+    postToParent({ type: 'navigate-request', target: 'explore' })
+  const { panels, ...open } = useEditorPanels({
     id,
     flow: flowDetail,
-    editorMode,
+    mode,
     title,
     saving,
     buildDslData,
-    saveGraph,
-    onExplore: () => navRequest('explore'),
-    onTitleSaved: (nextTitle) => {
-      setTitle(nextTitle)
-      setTitleDirty(false)
-    },
+    onOpenExplore: openExplore,
+    onRestored: reportSave,
+    embedded: true,
   })
 
   if (loading || !flowDetail?.id) {
     return (
       <EmbedShell>
-        <EmbedWaitingHost parentOrigin={access.parentOrigin} />
+        <EmbedWaitingHost parentOrigin={parentOrigin} />
       </EmbedShell>
     )
   }
 
-  const toolbar = (
-    <EmbedToolbar
-      title={title}
-      onTitleChange={(next) => {
-        setTitleDirty(true)
-        setTitle(next)
-      }}
-      avatar={flowDetail.avatar}
-      avatarSeed={flowDetail.id}
-      kind={editorMode === 'pipeline' ? 'workflow' : 'agent'}
-      show={access.show}
-      onSave={() => void handleSave()}
-      saving={saving}
-      onRun={access.show.has('run') ? () => openRuntimeWorkbench() : undefined}
-      onNavigateRequest={navRequest}
-      onOpenVersions={editorActions.openVersions}
-      onOpenWebhook={editorActions.openWebhook}
-      onOpenVariables={editorActions.openVariables}
-      onOpenSettings={editorActions.openSettings}
-      description={`ID: ${flowDetail.id}`}
-    />
-  )
+  const allow = (allowed: boolean, action: () => void) =>
+    allowed ? action : undefined
+  const runs = show.has('run')
 
-  const rail = access.hideRail ? null : (
-    <EmbedRuntimeRail
+  const toolbar = (
+    <AgentEditorHeader
       flow={flowDetail}
-      editorMode={editorMode}
-      show={access.show}
-      runtimeSummary={runtimeSummary}
-      onOpenRuntime={openRuntimeWorkbench}
-      onNavigateRequest={navRequest}
-      onOpenVersions={editorActions.openVersions}
-      onOpenWebhook={editorActions.openWebhook}
-      onOpenVariables={editorActions.openVariables}
-      onOpenSettings={editorActions.openSettings}
+      kind={agentMode ? 'agent' : 'workflow'}
+      title={title}
+      onTitleChange={setTitle}
+      saveStatus={
+        <SaveStatus
+          updatedAt={flowDetail.update_time}
+          onRetry={() => void handleSave()}
+        />
+      }
+      runtimeStatus={runtime.summary.status}
+      saving={saving}
+      problems={issues?.length ?? 0}
+      onBack={allow(show.has('nav'), () =>
+        postToParent({ type: 'navigate-request', target: 'back' }),
+      )}
+      onSave={() => void handleSave()}
+      onRun={allow(runs, () => runtime.openRuntime())}
+      onPublish={allow(agentMode && show.has('publish'), open.openPublish)}
+      overview={
+        hideRail
+          ? undefined
+          : {
+              id: overviewId,
+              shown: overview.shown,
+              onToggle: overview.toggle,
+            }
+      }
+      menu={{
+        run: runtime.summary,
+        onOpenRuntime: runs ? runtime.openRuntime : undefined,
+        onOpenExplore: allow(agentMode && show.has('nav'), openExplore),
+        onOpenVariables: allow(
+          agentMode && show.has('variables'),
+          open.openVariables,
+        ),
+        onOpenSettings: allow(show.has('settings'), open.openSettings),
+        onOpenWebhook: allow(
+          agentMode && show.has('webhook'),
+          open.openWebhook,
+        ),
+        onOpenHistory: allow(show.has('publish'), open.openHistory),
+      }}
     />
   )
 
@@ -229,21 +174,38 @@ export function EmbedAuthorised({
     <>
       <div ref={containerRef} className="h-screen w-screen">
         <EmbedShell toolbar={toolbar}>
-          <ReactFlowProvider nodeOrigin={NODE_ORIGIN}>
-            <AgentCanvas
-              editorMode={editorMode}
-              rail={rail}
-              runtimeWorkbenchOpen={runtimeWorkbenchOpen}
-              runtimeWorkbenchView={runtimeWorkbenchView}
-              onRuntimeWorkbenchOpenChange={setRuntimeWorkbenchOpen}
-              onRuntimeWorkbenchViewChange={setRuntimeWorkbenchView}
-              onRuntimeSummaryChange={setRuntimeSummary}
-            />
-          </ReactFlowProvider>
+          {/* The graph fits itself into the room the overview leaves, once. */}
+          {issues && (
+            <ReactFlowProvider key={replaced} nodeOrigin={NODE_ORIGIN}>
+              <AgentCanvas
+                editorMode={mode}
+                rail={
+                  hideRail ? undefined : (
+                    <EditorOverview
+                      id={overviewId}
+                      issues={issues}
+                      run={runs ? runtime.summary : undefined}
+                      variables={variables}
+                      onOpenRuntime={runtime.openRuntime}
+                      onOpenVariables={open.openVariables}
+                      onClose={overview.close}
+                    />
+                  )
+                }
+                railOpen={overview.open}
+                onRailCovered={overview.setCovered}
+                runtimeWorkbenchOpen={runtime.open}
+                runtimeWorkbenchView={runtime.view}
+                onRuntimeWorkbenchOpenChange={runtime.setOpen}
+                onRuntimeWorkbenchViewChange={runtime.setView}
+                onRuntimeSummaryChange={runtime.setSummary}
+              />
+            </ReactFlowProvider>
+          )}
         </EmbedShell>
       </div>
 
-      {editorActions.panels}
+      {panels}
     </>
   )
 }

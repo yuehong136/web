@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import type { TFunction } from 'i18next'
+import type { UseFormReturn } from 'react-hook-form'
+import { rebaseEdits } from '@/lib/rebase-edits'
 import type { Memory } from '@/types/memory'
 
 export const getMemorySettingsSchema = (t: TFunction) =>
@@ -42,4 +44,17 @@ export function getMemorySettingsValues(config?: Memory): MemorySettingsValues {
     system_prompt: config?.system_prompt ?? '',
     user_prompt: config?.user_prompt ?? '',
   }
+}
+
+/** Takes over what is stored now, except where the form was edited since `base`. */
+export function followSavedSettings(
+  form: UseFormReturn<MemorySettingsValues>,
+  base: MemorySettingsValues,
+  saved: Memory,
+  keep?: Parameters<typeof form.reset>[1],
+) {
+  const next = getMemorySettingsValues(saved)
+  const latest = rebaseEdits(form.getValues(), base, next)
+  form.reset(next, keep)
+  form.reset(latest, { ...keep, keepDefaultValues: true })
 }

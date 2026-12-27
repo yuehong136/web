@@ -1,24 +1,38 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Clock, Compass, Copy, Link2, Rocket } from 'lucide-react'
+import {
+  CheckCircle2,
+  Clock,
+  Compass,
+  Copy,
+  Link2,
+  Rocket,
+  Share2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge, badgeLook } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/lib/toast'
 import { copyToClipboard } from '@/lib/utils'
+import { buildAgentShareUrl } from '../share/access'
 import { checkGraph } from '../validation/graph-checks'
 import { GraphIssues } from './graph-issues'
 import type { VersionDialogProps } from './index'
 
+/** Below the button and a list of hints, the news could go unseen. */
+const bringIntoView = (element: HTMLElement | null) =>
+  element?.scrollIntoView?.({ block: 'nearest' })
+
 export function Publication({
+  canvasId,
   title,
   isPublished,
   lastPublishedAt,
-  tokenReady,
   onPublish,
   publishLoading,
-  publishedShareUrl,
+  publishedToken,
+  onOpenShare,
   onOpenExplore,
   onOpenWebhook,
   timestamp,
@@ -28,14 +42,25 @@ export function Publication({
   const { t } = useTranslation()
   const field = useId()
   const lock = useRef(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const tried = useRef(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [published, setPublished] = useState(false)
   // Read once: the canvas cannot be edited behind this dialog.
   const [issues] = useState(() => (draft ? checkGraph(draft()) : []))
+  const working = busy || publishLoading
+  // At work the button is disabled, and a disabled button drops the focus.
+  useEffect(() => {
+    if (working || !tried.current) return
+    tried.current = false
+    if (document.activeElement === document.body)
+      button.current?.focus({ preventScroll: true })
+  }, [working])
   const publish = async () => {
     if (lock.current || publishLoading) return
     lock.current = true
+    tried.current = true
     setBusy(true)
     setPublished(false)
     try {
@@ -49,9 +74,15 @@ export function Publication({
     }
   }
   const copy = async () => {
-    if (!publishedShareUrl) return
+    if (!publishedToken) return
     try {
-      await copyToClipboard(publishedShareUrl)
+      await copyToClipboard(
+        buildAgentShareUrl({
+          agentId: canvasId,
+          betaToken: publishedToken,
+          release: true,
+        }),
+      )
       toast.success(t('agent.share.copied'))
     } catch {
       toast.error(t('agent.share.copyFailed'))
@@ -95,27 +126,26 @@ export function Publication({
         </p>
       </div>
       {issues.length > 0 && <GraphIssues issues={issues} onOpen={hideModal} />}
-      {!tokenReady && (
-        <p className="text-xs leading-relaxed text-fg-muted">
-          {t('agent.delivery.version.tokenMissing')}
-        </p>
-      )}
       <Button
+        ref={button}
         type="button"
-        loading={busy || publishLoading}
+        loading={working}
         onClick={() => void publish()}
       >
         <Rocket aria-hidden />
         {t(
-          busy || publishLoading
+          working
             ? 'agent.delivery.version.publishing'
             : issues.length
               ? 'agent.delivery.checks.publishAnyway'
               : 'agent.delivery.version.publish',
         )}
       </Button>
-      {published && publishedShareUrl && (
-        <div className="space-y-space-sm">
+      {published && (
+        <div
+          ref={bringIntoView}
+          className="scroll-mb-space-xl space-y-space-sm"
+        >
           <output className="flex items-center gap-space-xs text-sm font-medium">
             <CheckCircle2
               aria-hidden
@@ -124,10 +154,23 @@ export function Publication({
             {t('agent.delivery.checkpoint.releaseSuccess')}
           </output>
           <div className="flex flex-wrap gap-space-sm">
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-              <Copy aria-hidden />
-              {t('agent.delivery.version.copyShare')}
-            </Button>
+            {publishedToken ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void copy()}
+              >
+                <Copy aria-hidden />
+                {t('agent.delivery.version.copyShare')}
+              </Button>
+            ) : (
+              onOpenShare && (
+                <Button type="button" variant="outline" onClick={onOpenShare}>
+                  <Share2 aria-hidden />
+                  {t('agent.shareEmbed.title')}
+                </Button>
+              )
+            )}
             <Button type="button" variant="outline" onClick={onOpenWebhook}>
               <Link2 aria-hidden />
               {t('agent.delivery.version.webhook')}

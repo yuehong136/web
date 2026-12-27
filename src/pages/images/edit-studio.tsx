@@ -41,13 +41,14 @@ import {
   type Session,
 } from '@/pages/images/use-edit-session'
 import { ns, WorkError } from '@/pages/images/work-feedback'
+import { formatDate } from '@/lib/utils'
 import '@/pages/images/edit-studio.css'
 
 const draft = layoutNs + 'draft.'
 type History = NonNullable<ReturnType<typeof useEditList>['data']>
 
 function Sync({ d, history }: { d: Session; history: History }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [action, ask] = useState<'fork' | 'remove' | 'reload'>()
   const pending = d.blocked || d.save.isPending
   const error = d.save.error ?? d.current.error ?? d.remove.error
@@ -119,7 +120,7 @@ function Sync({ d, history }: { d: Session; history: History }) {
                 onSelect={() => d.s.leave.request(() => d.change(item.id))}
               >
                 {t(draft + 'switch', {
-                  time: new Date(item.updated_at).toLocaleString(i18n.language),
+                  time: formatDate(item.updated_at),
                   revision: item.revision,
                 })}
               </ActionMenuItem>

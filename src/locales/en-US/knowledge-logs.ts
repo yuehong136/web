@@ -1,7 +1,7 @@
 export default {
   loadError: 'Could not load this data. Try again.',
   title: 'Logs',
-  description: 'View file processing and dataset operation logs.',
+  description: 'View file processing and knowledge base logs.',
   stats: {
     label: 'Ingestion summary',
     totalFiles: 'Total files',
@@ -17,7 +17,7 @@ export default {
   tabs: {
     label: 'Log type',
     fileLogs: 'File logs',
-    datasetLogs: 'Dataset logs',
+    datasetLogs: 'Knowledge base logs',
   },
   filter: {
     button: 'Filter',
@@ -34,11 +34,15 @@ export default {
     unknown: 'Unknown',
   },
   processingType: {
+    parse: 'Parsing',
+    download: 'Download',
+    mindmap: 'Mind map',
+    wiki: 'Wiki',
+    skill: 'Skill',
     knowledgeGraph: 'Knowledge graph',
     raptor: 'RAPTOR',
   },
   table: {
-    id: 'ID',
     empty: 'No data',
     previous: 'Previous',
     next: 'Next',
@@ -55,9 +59,11 @@ export default {
   detail: {
     definition: 'Dataflow definition',
     fileTitle: 'File log details',
-    datasetTitle: 'Dataset log details',
+    datasetTitle: 'Knowledge base log details',
     fileName: 'File name',
     taskId: 'Task ID',
+    logId: 'Log ID',
+    copyLogId: 'Copy log ID',
     source: 'Source',
     localUpload: 'Local upload',
     taskType: 'Task type',

@@ -8,9 +8,9 @@ export default {
     createDialog: {
       title: 'Create a search app',
       description:
-        'Choose knowledge bases and retrieval settings to find information in your documents.',
+        'Name it and choose what it searches; it is ready right away.',
       name: 'Name',
-      namePlaceholder: 'Name this search app',
+      namePlaceholder: 'For example: Product manual search',
       descriptionLabel: 'Description',
       descriptionPlaceholder: 'Briefly describe what this search app is for',
       knowledge: 'Knowledge bases',
@@ -22,9 +22,7 @@ export default {
     feedback: {
       knowledgeRequired: 'Select at least one knowledge base.',
       nameRequired: 'Enter a search app name.',
-      createTitle: 'Created',
       createSuccess: 'Search app created.',
-      createFailedTitle: 'Create failed',
       createFailed: 'Could not create the search app. Try again.',
       saveTitle: 'Saved',
       saveSuccess: 'Search configuration updated.',

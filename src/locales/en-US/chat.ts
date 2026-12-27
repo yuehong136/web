@@ -216,6 +216,16 @@ export default {
       hint: 'Sending again replaces this question and its reply.',
     },
     transcript: { user: 'You', assistant: 'Assistant' },
+    conversation: {
+      loading: 'Opening the conversation…',
+      missingTitle: 'This conversation can’t be opened',
+      missingDescription:
+        'It or its app may have been deleted, or belong to another account.',
+      failedTitle: 'The conversation didn’t load',
+      failedDescription: 'Check your connection and try again.',
+      nothingSaved:
+        'No finished answer has been saved here yet. An answer is saved once it is complete, so if one is being written elsewhere, refresh in a moment.',
+    },
     thread: {
       thinking: 'Thinking…',
       thought: 'Thought',
@@ -284,10 +294,12 @@ export default {
       rateLimitedHint: 'Too many requests. Wait a moment, then try again.',
       signInAgain: 'Sign in again',
       failed: 'Generation failed. Please try again.',
-      interrupted:
-        'Generation did not finish. The content generated so far has been kept.',
-      locallyStopped:
-        'Stopped receiving the reply. What arrived is kept and may be incomplete.',
+      interrupted: 'Generation did not finish.',
+      locallyStopped: 'Stopped receiving the reply.',
+      unsaved:
+        'Unfinished replies aren’t saved. Copy what you need, or ask again.',
+      pageOnly:
+        'What arrived stays only while this page is open. Copy what you need, or ask again.',
       cancelRequested:
         'Cancellation requested. Waiting for the task to respond.',
       serverCancelled: 'The server confirmed that the task was cancelled.',
@@ -468,10 +480,15 @@ export default {
       customDescription: 'Adjust the parameters yourself',
     },
     llmParameters: {
+      temperature: 'Temperature',
       temperatureTip: 'Controls randomness; higher values are more creative',
+      topP: 'Top P',
       topPTip: 'Nucleus sampling; controls how diverse the output is',
+      presencePenalty: 'Presence penalty',
       presencePenaltyTip: 'Makes repeating topics less likely',
+      frequencyPenalty: 'Frequency penalty',
       frequencyPenaltyTip: 'Makes repeating words less likely',
+      maxTokens: 'Max tokens',
       maxTokensTip: 'Maximum number of tokens in a single reply',
     },
   },

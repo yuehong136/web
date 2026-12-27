@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
 import { ROUTES } from '@/constants'
@@ -11,7 +11,7 @@ import { editNote, resetCanvasState } from '../canvas/canvas-state'
 import { LeaveAgentDialog } from '../components/leave-agent-dialog'
 import { SaveStatus } from '../components/save-status'
 import { renameDraft, useAgentDraft } from '../draft'
-import { startHistory, undo } from '../history/graph-history'
+import { startHistory, undo, useHistoryState } from '../history/graph-history'
 import { useFetchDataOnMount } from '../hooks/use-fetch-data'
 import { useSaveGraph } from '../hooks/use-save-graph'
 import { useWatchAgentChange } from '../hooks/use-watch-agent-change'
@@ -401,4 +401,105 @@ it('treats a new name as a change, and a blank one as none', async () => {
   await wait(20_000)
   expect(setAgent.mock.calls[1][0].title).toBe('Help desk')
   expect(useAgentDraft.getState().title).toBeUndefined()
+})
+
+describe('when another tab put a different canvas in place', () => {
+  const variable = (value: string) => ({
+    region: { name: 'region', type: 'string', value },
+  })
+  const nodes = (text: string) => [
+    {
+      ...flow.dsl.graph.nodes[0],
+      data: { label: 'Message', name: 'm', form: { content: [text] } },
+    },
+  ]
+  const canvas = (text: string, region: string) => ({
+    ...flow,
+    dsl: {
+      graph: { nodes: nodes(text), edges: [] },
+      variables: variable(region),
+      globals: { 'env.region': region },
+    },
+  })
+  const read = async (next: unknown) => {
+    fetchAgent.mockResolvedValueOnce(next)
+    await act(async () => {
+      await client.refetchQueries({ queryKey: agentQueryKeys.detail('a1') })
+    })
+    await wait()
+  }
+
+  it('saves unsaved edits with the variables they were made with', async () => {
+    await read(canvas('mine', 'north'))
+    await edit('mine, edited')
+    await read(canvas('theirs', 'south'))
+    await wait(20_000)
+    expect(sentText(0)).toBe('mine, edited')
+    expect(setAgent.mock.calls[0][0].dsl).toMatchObject({
+      variables: variable('north'),
+      globals: { 'env.region': 'north' },
+    })
+  })
+
+  /** Changes whenever the open form of the node has to start over. */
+  const form = () => useHistoryState.getState().restored['Message:m']
+
+  it.each(['south', 'north'])(
+    'shows it, and neither a step back nor an open form returns to the one before: %s',
+    async (region) => {
+      await read(canvas('mine', 'north'))
+      const stop = startHistory()
+      window.dispatchEvent(new Event('pointerdown'))
+      await edit('mine, edited')
+      await wait(20_000)
+      const before = form()
+      await read(canvas('theirs', region))
+      const content = () =>
+        useGraphStore.getState().getNode('Message:m')?.data.form.content
+      expect(content()).toEqual(['theirs'])
+      expect(form()).not.toBe(before)
+      await act(async () => expect(undo()).toBe(false))
+      expect(content()).toEqual(['theirs'])
+      stop()
+    },
+  )
+
+  it('keeps the steps and the open form when what comes back is what was saved', async () => {
+    await read(canvas('mine', 'north'))
+    const stop = startHistory()
+    window.dispatchEvent(new Event('pointerdown'))
+    // The server knows nothing of a value that is not there, and an edge that
+    // was just drawn gets its type when it is read.
+    await act(async () => {
+      const { addEdge, updateNodeForm } = useGraphStore.getState()
+      updateNodeForm('Message:m', {
+        content: ['mine, edited'],
+        tone: undefined,
+      })
+      addEdge({
+        source: 'Message:m',
+        sourceHandle: 'start',
+        target: 'Message:m',
+        targetHandle: 'end',
+      })
+    })
+    const before = form()
+    await wait(20_000)
+    const { dsl } = setAgent.mock.lastCall![0]
+    await read(JSON.parse(JSON.stringify({ ...flow, dsl })))
+    expect(form()).toBe(before)
+    // Nor is it another canvas for what the page notes on a node while it is drawn.
+    const drawn = { selected: true, measured: { width: 200, height: 80 } }
+    const [message] = dsl.graph.nodes
+    await read({
+      ...flow,
+      dsl: {
+        ...dsl,
+        graph: { ...dsl.graph, nodes: [{ ...message, ...drawn }] },
+      },
+    })
+    expect(form()).toBe(before)
+    await act(async () => expect(undo()).toBe(true))
+    stop()
+  })
 })

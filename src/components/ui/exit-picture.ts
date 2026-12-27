@@ -9,6 +9,7 @@ const SURFACES = [
   '[data-slot="bulk-action-bar"]',
   '[data-slot="upload-dock"]',
   '[data-slot="chunk-edit-dock"]',
+  '[data-slot="save-dock"]',
   '[data-base-ui-portal] > [data-open]',
   '[data-base-ui-portal] > [data-open] > [data-open]',
 ].join()

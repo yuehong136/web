@@ -236,7 +236,8 @@ export const useSearchSettings = (searchApp: SearchApp | null) => {
       const response = await updateSearch({
         search_id: searchApp.id,
         name: trimmedName,
-        description: (basicInfo.description || '').trim() || undefined,
+        // Sent even when empty: the API keeps the text of a field left out.
+        description: (basicInfo.description || '').trim(),
         avatar: basicInfo.avatar || '',
         tenant_id: searchApp.tenant_id,
         search_config: {

@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
+import { cn } from '@/lib/utils'
 
 /** `title` replaces the section label; `actions` sits at the header's end. */
 export type WorkbenchHeaderPart = 'title' | 'actions'
@@ -29,14 +30,24 @@ export function useWorkbenchHeaderState() {
     return () =>
       setClaims((current) => ({ ...current, [part]: current[part] - 1 }))
   }, [])
+  const titleClaimed = claims.title > 0
+  const actionsClaimed = claims.actions > 0
+  // Until it is claimed a target is hidden, and what is put there could not
+  // measure itself: a bar that folds would show its wide form for a moment.
   const value = React.useMemo(
-    () => ({ targets: { title, actions }, claim }),
-    [title, actions, claim],
+    () => ({
+      targets: {
+        title: titleClaimed ? title : null,
+        actions: actionsClaimed ? actions : null,
+      },
+      claim,
+    }),
+    [title, actions, titleClaimed, actionsClaimed, claim],
   )
   return {
     value,
-    titleClaimed: claims.title > 0,
-    actionsClaimed: claims.actions > 0,
+    titleClaimed,
+    actionsClaimed,
     titleRef: setTitle,
     actionsRef: setActions,
   }
@@ -103,4 +114,44 @@ export function WorkbenchHeaderSlot({
 }) {
   if (placement === 'inline') return <>{inline}</>
   return target ? createPortal(children, target) : null
+}
+
+/**
+ * The bar of a page that draws its own, e.g. an editor or a conversation. In
+ * the shell it takes the place of the shell's bar; elsewhere it is a header
+ * row of its own. `ref` is the bar itself, set once it is in place.
+ */
+export function WorkbenchBar({
+  className,
+  children,
+  ...props
+}: React.ComponentPropsWithRef<'div'>) {
+  const { bindRoot, placement, target } = useWorkbenchHeader('title')
+  const bar = (
+    <div
+      className={cn('flex min-w-0 flex-1 items-center', className)}
+      {...props}
+    >
+      {children}
+    </div>
+  )
+  return placement === 'inline' ? (
+    <header
+      ref={bindRoot}
+      className="flex min-h-13 shrink-0 items-center border-b border-line bg-surface px-space-sm py-space-xs"
+    >
+      {bar}
+    </header>
+  ) : (
+    // The line under the bar; the desktop window's toolbar draws its own.
+    <div
+      ref={bindRoot}
+      data-slot="workbench-bar"
+      className="shrink-0 border-t border-line-subtle in-data-desktop-workbench:border-t-0"
+    >
+      <WorkbenchHeaderSlot placement={placement} target={target} inline={null}>
+        {bar}
+      </WorkbenchHeaderSlot>
+    </div>
+  )
 }

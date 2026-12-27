@@ -15,6 +15,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMemoryCapabilities } from '@/hooks/use-memory-revisions'
 import { useMemoryVerificationTodos } from '@/hooks/use-memory-verification'
+import { useMemoryPageHead } from './detail/memory-identity'
+import { MemoryPageNotes } from '@/components/memory/memory-page-notes'
+import { MemoryUnavailable } from '@/components/memory/memory-unavailable'
 import { MemoryVerificationPanel } from '@/components/memory/memory-verification-panel'
 export function MemoryVerificationPage() {
   const { id } = useParams<{ id: string }>()
@@ -22,6 +25,7 @@ export function MemoryVerificationPage() {
 }
 function MemoryVerificationQueue({ memoryId }: { memoryId: string }) {
   const { t } = useTranslation(),
+    head = useMemoryPageHead(memoryId),
     [params, setParams] = useSearchParams(),
     [draft, setDraft] = useState('')
   const cap = useMemoryCapabilities(memoryId),
@@ -36,24 +40,38 @@ function MemoryVerificationQueue({ memoryId }: { memoryId: string }) {
       return next
     })
   return (
-    <ConsolePageTemplate
-      header={
-        <PageHeader
-          title={t('memory.verification.title')}
-          description={t('memory.verification.description')}
-        />
-      }
-    >
+    <ConsolePageTemplate>
+      <PageHeader
+        {...head}
+        title={t('memory.verification.title')}
+        description={t('memory.verification.description')}
+        actions={[
+          {
+            key: 'notes',
+            label: t('memory.page.notes'),
+            // Beside the title on phones, too: it opens a note, not a page.
+            primary: true,
+            control: (
+              <MemoryPageNotes
+                notes={[
+                  'memory.verification.notes.judgement',
+                  'memory.verification.notes.guarantee',
+                  'memory.verification.notes.stale',
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
       <div className="min-w-0 space-y-space-lg p-space-lg">
-        <Alert variant="info">{t('memory.verification.boundary')}</Alert>
         {cap.isPending ? (
           <PageLoadingState />
         ) : cap.isError ? (
           <PageErrorState onRetry={() => cap.refetch()} />
         ) : !supported ? (
-          <Alert variant="warning">
+          <MemoryUnavailable memoryId={memoryId}>
             {t('memory.verification.unsupported')}
-          </Alert>
+          </MemoryUnavailable>
         ) : (
           <>
             <SectionCard title={t('memory.verification.filter')}>
@@ -115,43 +133,45 @@ function MemoryVerificationQueue({ memoryId }: { memoryId: string }) {
                       </article>
                     ))
                   )}
-                  <div className="flex flex-wrap gap-space-sm">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={!cursor}
-                      onClick={() =>
-                        setParams((old) => {
-                          const next = new URLSearchParams(old)
-                          next.delete('verification_cursor')
-                          return next
-                        })
-                      }
-                    >
-                      {t('memory.verification.first')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!todos.data?.next_cursor}
-                      onClick={() =>
-                        setParams((old) => {
-                          const next = new URLSearchParams(old)
-                          next.set(
-                            'verification_cursor',
-                            todos.data!.next_cursor!,
-                          )
-                          return next
-                        })
-                      }
-                    >
-                      {t('memory.verification.next')}
-                    </Button>
-                  </div>
+                  {(cursor || todos.data?.next_cursor) && (
+                    <div className="flex flex-wrap gap-space-sm">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!cursor}
+                        onClick={() =>
+                          setParams((old) => {
+                            const next = new URLSearchParams(old)
+                            next.delete('verification_cursor')
+                            return next
+                          })
+                        }
+                      >
+                        {t('memory.verification.first')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!todos.data?.next_cursor}
+                        onClick={() =>
+                          setParams((old) => {
+                            const next = new URLSearchParams(old)
+                            next.set(
+                              'verification_cursor',
+                              todos.data!.next_cursor!,
+                            )
+                            return next
+                          })
+                        }
+                      >
+                        {t('memory.verification.next')}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </SectionCard>
-            <SectionCard title={t('memory.verification.entryId')}>
+            <SectionCard title={t('memory.verification.find')}>
               <form
                 className="flex min-w-0 flex-wrap items-end gap-space-sm"
                 onSubmit={(event) => {

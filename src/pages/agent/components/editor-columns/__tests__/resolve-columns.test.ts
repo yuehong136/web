@@ -31,7 +31,15 @@ describe('the columns of the editor', () => {
   it('come back as they were when a panel closes', () => {
     expect(resolve(1100, {})).toMatchObject({ side: 320, covered: false })
     expect(resolve(1100, { form: true }).covered).toBe(true)
-    expect(resolve(1100, { rail: false }).side).toBe(0)
+  })
+
+  it('leave no room and nothing to reach where the rail is closed', () => {
+    for (const total of [600, 1100])
+      expect(resolve(total, { rail: false })).toMatchObject({
+        side: 0,
+        covered: true,
+      })
+    expect(resolve(600, {}).covered).toBe(false)
   })
 
   it('leave the canvas a usable width, whatever is open and wanted', () => {

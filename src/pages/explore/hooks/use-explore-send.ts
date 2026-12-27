@@ -7,7 +7,7 @@ import { conversationAPI } from '@/api/conversation'
 import type { ChatServiceRequest, UploadedFileInfo } from '@/config/chat'
 import { prepareAutoRead } from '@/lib/auto-read'
 import { splitQuote } from '@/lib/chat/quoted-question'
-import { withoutUnanswered } from '@/lib/chat/session-turn'
+import { savedAnswer, withoutUnanswered } from '@/lib/chat/session-turn'
 import type { ChatSettings } from '@/components/chat/ChatSettingsPanel'
 import type {
   ExploreConversation,
@@ -15,6 +15,7 @@ import type {
   ExploreRunOptions,
 } from '@/pages/explore/hooks/use-explore-conversation'
 import { consumeExploreResponse } from '@/pages/explore/hooks/explore-stream'
+import { isUnfinished } from '@/pages/explore/unfinished-threads'
 
 interface ExploreSendOptions {
   conversation: ExploreConversation
@@ -49,9 +50,6 @@ export type ExploreSend = (
 ) => Promise<void> | false
 
 const messageId = () => `msg-${uuidv4()}`
-
-const hasFailed = ({ runPhase }: ExploreMessage) =>
-  runPhase !== undefined && runPhase !== 'completed'
 
 /**
  * Domain send orchestration; session ownership guards every asynchronous
@@ -182,7 +180,7 @@ export function useExploreSend({
               },
             })
             const history = run.replacesHistory
-              ? withoutUnanswered(updated, hasFailed)
+              ? withoutUnanswered(updated, isUnfinished)
               : updated
             const params: Parameters<typeof conversationAPI.completion>[0] = {
               chat_id: selectedApp,
@@ -193,6 +191,7 @@ export function useExploreSend({
                 role: item.role,
                 content: item.content,
                 id: item.id,
+                ...savedAnswer(item.turn),
                 ...modelIdentityPayload(
                   index === history.length - 1
                     ? {

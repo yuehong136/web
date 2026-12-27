@@ -1,0 +1,41 @@
+/* A long form in titled parts: the title beside its fields where there is
+ * room for both, above them in a dialog or on a phone. */
+.form-sections {
+  container-type: inline-size;
+}
+.form-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-base) var(--space-xl);
+  border-top-width: 1px;
+  padding-block: var(--space-lg);
+  scroll-margin-top: var(--space-md);
+}
+.form-section:first-child {
+  border-top-width: 0;
+  padding-top: 0;
+}
+@container (width >= 40rem) {
+  .form-section {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+}
+
+/* A checkbox reads on one line with its label, which stays first in the DOM. */
+.form-check-row {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2xs) var(--space-sm);
+}
+.form-check-row > * {
+  margin-block: 0;
+}
+.form-check-row > p {
+  flex-basis: 100%;
+}
+
+.form-secret:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}

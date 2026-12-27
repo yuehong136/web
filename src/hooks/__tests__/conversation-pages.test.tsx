@@ -7,8 +7,6 @@ import {
   type DialogConversationSummary,
 } from '@/api/conversation'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
-import { useHomeStore } from '@/stores/home'
-import type { DialogApp } from '@/types/api'
 import {
   changeConversationLists,
   useFetchConversationsByDialog,
@@ -39,8 +37,8 @@ const settle = () =>
 const ids = () => list.conversations.map(({ id }) => id)
 const pagesAsked = () => requests.mock.calls.map(([, options]) => options?.page)
 
-function List() {
-  const value = useFetchConversationsByDialog('app')
+function List({ open }: { open?: string }) {
+  const value = useFetchConversationsByDialog('app', open)
   useEffect(() => {
     list = value
   })
@@ -65,12 +63,10 @@ beforeEach(() => {
     .mockImplementation(async (_app, { page, pageSize } = {}) =>
       cut(page, pageSize),
     )
-  useHomeStore.getState().reset()
 })
 afterEach(async () => {
   await cleanup()
   client.clear()
-  useHomeStore.getState().reset()
   vi.unstubAllGlobals()
 })
 
@@ -122,8 +118,7 @@ it('lists the open conversation before its page is loaded, once', async () => {
       messages: [],
       reference: [],
     }))
-  useHomeStore.getState().selectApp({ id: 'app' } as DialogApp, 'c-45')
-  await show(<List />)
+  await show(<List open="c-45" />)
   await settle()
   expect(detail).toHaveBeenCalledExactlyOnceWith('app', 'c-45')
   expect(ids()).toHaveLength(31)
@@ -139,7 +134,7 @@ it('lists the open conversation before its page is loaded, once', async () => {
   expect(ids()).toHaveLength(60)
 
   // One that is already listed is not read a second time.
-  await act(async () => useHomeStore.getState().selectConversation('c-2'))
+  await show(<List open="c-2" />)
   await settle()
   expect(detail).toHaveBeenCalledOnce()
 })

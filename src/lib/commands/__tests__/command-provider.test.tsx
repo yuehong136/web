@@ -91,6 +91,7 @@ const CommandProbe = () => {
         new
       </button>
       <output data-testid="location">{location.pathname}</output>
+      <output data-testid="state">{JSON.stringify(location.state)}</output>
     </div>
   )
 }
@@ -125,7 +126,6 @@ describe('ApplicationCommandProvider', () => {
       toggleDesktopSidebar: originalToggleDesktopSidebar,
       toggleSidebar: originalToggleSidebar,
     })
-    useHomeStore.setState({ selectedConversationId: 'conversation-1' })
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -137,11 +137,14 @@ describe('ApplicationCommandProvider', () => {
     vi.restoreAllMocks()
   })
 
-  async function renderCommands(source = createComposition()) {
+  async function renderCommands(
+    source = createComposition(),
+    place = '/search',
+  ) {
     await act(async () => {
       root.render(
         <PlatformProvider composition={source.composition}>
-          <MemoryRouter initialEntries={['/search']}>
+          <MemoryRouter initialEntries={[place]}>
             <ApplicationCommandProvider>
               <CommandProbe />
             </ApplicationCommandProvider>
@@ -293,16 +296,18 @@ describe('ApplicationCommandProvider', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('starts a real Conversation reset and navigates Home without creating a Run', async () => {
-    await renderCommands()
+  it('leaves the open conversation for a new one without creating a Run', async () => {
+    await renderCommands(undefined, '/home/app/conversation-1')
     await act(async () => {
       container.querySelector<HTMLButtonElement>('#new-conversation')?.click()
     })
 
-    expect(useHomeStore.getState().selectedConversationId).toBeNull()
     expect(
       container.querySelector('[data-testid="location"]')?.textContent,
     ).toBe(ROUTES.HOME)
+    expect(container.querySelector('[data-testid="state"]')?.textContent).toBe(
+      '{"newChat":true}',
+    )
     expect('runId' in useHomeStore.getState()).toBe(false)
   })
 })

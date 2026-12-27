@@ -1,14 +1,15 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useBuildDslData, type BuildDslDataOptions } from './use-build-dsl'
-import type { RAGFlowNodeType } from '../types'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useSetAgent } from '@/hooks/use-agent-mutation'
 import { saveDraft } from '../draft'
 
 export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
-  const { buildDslData } = useBuildDslData()
-  const { setAgent, isLoading } = useSetAgent({
+  const { buildDslData, nameInTurn } = useBuildDslData()
+  // From the press on, also while another save or a read goes first.
+  const [saves, setSaves] = useState(0)
+  const { setAgent } = useSetAgent({
     showToast: showMessage,
     errorFeedback: showMessage
       ? MutationErrorFeedback.Local
@@ -18,7 +19,6 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
   const saveGraph = useCallback(
     async (
       title: string,
-      currentNodes?: RAGFlowNodeType[],
       options?: {
         release?: boolean
       } & BuildDslDataOptions,
@@ -30,24 +30,23 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
         return null
       }
 
+      const name = nameInTurn(agentId, title)
+      setSaves((count) => count + 1)
       return saveDraft(
-        { id: agentId, title, nodes: currentNodes },
-        // Built when it is this save's turn, so it sends the graph of then.
-        async () =>
+        agentId,
+        () => ({ title: name(), dsl: buildDslData(options) }),
+        (built) =>
           setAgent({
             id: agentId,
-            title,
-            dsl: buildDslData(currentNodes, {
-              globalVariables: options?.globalVariables,
-            }),
+            ...built,
             ...(options?.release !== undefined
               ? { release: options.release }
               : {}),
           }),
-      )
+      ).finally(() => setSaves((count) => count - 1))
     },
-    [agentId, buildDslData, setAgent, showMessage],
+    [agentId, buildDslData, nameInTurn, setAgent, showMessage],
   )
 
-  return { saveGraph, buildDslData, loading: isLoading }
+  return { saveGraph, buildDslData, loading: saves > 0 }
 }

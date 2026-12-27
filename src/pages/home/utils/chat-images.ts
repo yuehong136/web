@@ -27,7 +27,7 @@ export function appendImageTurn(
     previous.some((message) => message.id === id)
   )
     return previous
-  const timestamp = new Date().toLocaleTimeString()
+  const timestamp = new Date().toISOString()
   return [
     ...previous,
     { role: 'user', content: result.prompt, id, timestamp },

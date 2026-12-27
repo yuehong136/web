@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Download, File, PanelLeft } from 'lucide-react'
 import XMarkdown, {
   type ComponentProps,
   type XMarkdownProps,
@@ -7,7 +8,7 @@ import XMarkdown, {
 import { Button } from '@/components/ui/button'
 import { PageLoadingState, PageEmptyState } from '@/components/patterns'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
-import { SkillError, saveSkillBlob } from './skill-shared'
+import { SkillErrorState, saveSkillBlob } from './skill-shared'
 import '@/styles/typography.css'
 
 const WEB_LINK = /^https?:\/\//
@@ -28,20 +29,76 @@ const SkillLink = ({
 
 // Skill files are untrusted: remote images are never fetched.
 const NoImage = () => null
-const COMPONENTS = { a: SkillLink, img: NoImage }
+/** The page has its own h1, so a file's headings start one level below it. */
+const heading = (Tag: 'h2' | 'h3' | 'h4' | 'h5' | 'h6') =>
+  function SkillHeading({ children }: ComponentProps) {
+    return <Tag>{children}</Tag>
+  }
+const COMPONENTS = {
+  a: SkillLink,
+  img: NoImage,
+  h1: heading('h2'),
+  h2: heading('h3'),
+  h3: heading('h4'),
+  h4: heading('h5'),
+  h5: heading('h6'),
+}
 const STATIC = { hasNextChunk: false }
 // Raw HTML is dropped, as before; `escapeRawHtml` keeps it inert regardless.
 const SKIP_HTML: XMarkdownProps['config'] = { renderer: { html: () => '' } }
+
+/** Pictures a browser only decodes; SVG can carry more and stays source. */
+const PICTURES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+}
+
+function SkillPicture({
+  blob,
+  type,
+  name,
+  onError,
+}: {
+  blob: Blob
+  type: string
+  name: string
+  onError: () => void
+}) {
+  const show = useCallback(
+    (image: HTMLImageElement) => {
+      const url = URL.createObjectURL(new Blob([blob], { type }))
+      image.src = url
+      return () => URL.revokeObjectURL(url)
+    },
+    [blob, type],
+  )
+  return (
+    <img
+      ref={show}
+      alt={name}
+      onError={onError}
+      className="h-auto rounded-radius-md border border-line-subtle"
+    />
+  )
+}
 
 /** Untrusted Markdown: no raw HTML, remote images, or executable links. */
 export function SkillDocument({
   path,
   blob,
   error,
+  onRetry,
+  onBrowse,
 }: {
   path: string
   blob?: Blob
   error?: unknown
+  onRetry?: () => void
+  /** Opens the file list where it does not stand beside the text. */
+  onBrowse?: () => void
 }) {
   const { t } = useTranslation()
   const [content, setContent] = useState<{
@@ -49,6 +106,7 @@ export function SkillDocument({
     text: string | null
   } | null>(null)
   const [source, setSource] = useState(false)
+  const [broken, setBroken] = useState<Blob>()
   useEffect(() => {
     let active = true
     if (blob)
@@ -66,52 +124,128 @@ export function SkillDocument({
       active = false
     }
   }, [blob])
-  if (!path) return <PageEmptyState title={t('skills.chooseFile')} />
-  if (error) return <SkillError error={error} />
-  if (!blob || content?.blob !== blob)
-    return (
-      <PageLoadingState compact title={t('skills.loading')} description="" />
-    )
   const markdown = /\.md$/i.test(path)
+  const text = blob && content?.blob === blob ? content.text : undefined
+  const name = path.split('/').pop() || 'file'
+  const picture = PICTURES[name.split('.').pop()?.toLowerCase() ?? '']
   return (
-    <div className="flex min-h-0 flex-col gap-space-base">
-      <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <span className="flex min-w-0 items-center gap-space-sm text-sm break-all text-fg-muted">
-          <FileKindTile name={path} size="sm" />
-          {path}
-        </span>
-        <div className="flex gap-space-sm">
-          {markdown && (
-            <Button variant="ghost" onClick={() => setSource(!source)}>
-              {t(source ? 'skills.preview' : 'skills.sourceText')}
-            </Button>
-          )}
+    <div className="skill-reader-main">
+      <div className="skill-reader-head">
+        {onBrowse ? (
           <Button
-            variant="outline"
-            onClick={() => saveSkillBlob(blob, path.split('/').pop() || 'file')}
+            variant="ghost"
+            aria-haspopup="dialog"
+            className="h-11 min-w-0 shrink px-space-sm font-normal"
+            onClick={onBrowse}
           >
-            {t('skills.downloadFile')}
+            <PanelLeft aria-hidden="true" className="size-icon-sm" />
+            <span className="sr-only">{t('skills.files')} </span>
+            {path ? (
+              <span className="truncate">{path}</span>
+            ) : (
+              <span aria-hidden="true">{t('skills.files')}</span>
+            )}
           </Button>
-        </div>
-      </div>
-      {content.text === null ? (
-        <p className="text-sm text-fg-muted">{t('skills.binary')}</p>
-      ) : markdown && !source ? (
-        <article className="prose max-w-none break-words text-fg">
-          <XMarkdown
-            components={COMPONENTS}
-            config={SKIP_HTML}
-            streaming={STATIC}
-            escapeRawHtml
+        ) : (
+          path && (
+            <span
+              title={path}
+              className="flex min-w-0 items-center gap-space-sm text-sm text-fg-muted"
+            >
+              <FileKindTile name={path} size="sm" />
+              <span className="truncate">{path}</span>
+            </span>
+          )
+        )}
+        <span className="flex-1" />
+        {markdown && typeof text === 'string' && (
+          <Button
+            variant="ghost"
+            className="text-fg-muted max-md:h-11"
+            onClick={() => setSource(!source)}
           >
-            {content.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')}
-          </XMarkdown>
-        </article>
-      ) : (
-        <pre className="scroll-area max-h-[60vh] overflow-auto rounded-radius-lg bg-sunken p-space-base font-mono text-sm break-words whitespace-pre-wrap">
-          {content.text}
-        </pre>
-      )}
+            {t(source ? 'skills.preview' : 'skills.sourceText')}
+          </Button>
+        )}
+        {blob && !error && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-fg-muted max-md:size-11"
+            aria-label={t('skills.downloadFile')}
+            title={t('skills.downloadFile')}
+            onClick={() => saveSkillBlob(blob, name)}
+          >
+            <Download aria-hidden="true" className="size-icon-sm" />
+          </Button>
+        )}
+      </div>
+      {/* Another file starts at its top. */}
+      <section
+        key={path}
+        aria-label={path || t('skills.preview')}
+        data-scroll-root="skill-document"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+        tabIndex={0}
+        className="skill-reader-body scroll-area focus-ring-inset"
+      >
+        {!path ? (
+          <PageEmptyState title={t('skills.chooseFile')} />
+        ) : error ? (
+          <SkillErrorState
+            title={t('skills.reader.fileFailed')}
+            error={error}
+            onRetry={onRetry}
+          />
+        ) : text === undefined ? (
+          <PageLoadingState
+            compact
+            title={t('skills.loading')}
+            description=""
+          />
+        ) : blob && picture && broken !== blob ? (
+          <SkillPicture
+            blob={blob}
+            type={picture}
+            name={name}
+            onError={() => setBroken(blob)}
+          />
+        ) : blob && text === null ? (
+          <PageEmptyState
+            icon={<File className="size-6" aria-hidden="true" />}
+            title={name}
+            description={t('skills.binary')}
+            action={
+              <Button
+                variant="outline"
+                onClick={() => saveSkillBlob(blob, name)}
+              >
+                {t('skills.downloadFile')}
+              </Button>
+            }
+          />
+        ) : !text ? (
+          <PageEmptyState
+            icon={<File className="size-6" aria-hidden="true" />}
+            title={t('skills.emptyFile')}
+          />
+        ) : markdown && !source ? (
+          <article className="prose break-words text-fg">
+            <XMarkdown
+              components={COMPONENTS}
+              config={SKIP_HTML}
+              streaming={STATIC}
+              escapeRawHtml
+            >
+              {text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')}
+            </XMarkdown>
+          </article>
+        ) : (
+          <pre className="font-mono text-sm break-words whitespace-pre-wrap">
+            {text}
+          </pre>
+        )}
+      </section>
     </div>
   )
 }

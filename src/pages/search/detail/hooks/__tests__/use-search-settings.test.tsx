@@ -181,6 +181,22 @@ it('applies only the acknowledged server configuration, including normalized bas
   expect(toast.success).toHaveBeenCalledTimes(1)
 })
 
+it('clears the description when the reader empties it', async () => {
+  const update = vi
+    .spyOn(searchAPI, 'update')
+    // The API keeps what a request leaves out.
+    .mockImplementation(async (request) => ({
+      ...acknowledge(request),
+      description: request.description ?? 'Saved description',
+    }))
+  await renderApp(makeApp())
+  await act(async () => current.updateBasicInfo({ description: ' ' }))
+  await act(async () => current.saveConfig())
+  expect(update.mock.calls[0][0].description).toBe('')
+  expect(current.basicInfo.description).toBe('')
+  expect(current.isDirty).toBe(false)
+})
+
 it('keeps edits made during a save as a dirty draft above the acknowledged baseline', async () => {
   const result = deferred<SearchApp>()
   const update = vi.spyOn(searchAPI, 'update').mockReturnValue(result.promise)

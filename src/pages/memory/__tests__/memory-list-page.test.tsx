@@ -101,6 +101,7 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
 })
 
 it('shows memory types as neutral badges on cards', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-26'), toFake: ['Date'] })
   list(memories, 1)
   await render()
   const card = container.querySelector('[data-slot="resource-card"]')!
@@ -112,16 +113,20 @@ it('shows memory types as neutral badges on cards', async () => {
     'Semantic',
   ])
   expect((badges[0] as HTMLElement).dataset.tone).toBe('neutral')
-  for (const locale of ['zh-CN', 'ko-KR', 'en-US'] as const) {
+  // How long ago in the language of the page, the exact time on hover.
+  for (const [locale, ago] of [
+    ['zh-CN', '3年前'],
+    ['ko-KR', '3년 전'],
+    ['en-US', '3 years ago'],
+  ] as const) {
     await act(async () => {
       await changeLanguage(locale)
     })
-    expect(card.querySelector('time')?.textContent).toBe(
-      new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-        memories[0].create_time,
-      ),
-    )
+    const time = card.querySelector('time')!
+    expect(time.textContent).toBe(ago)
+    expect(time.title).toContain('2023')
   }
+  vi.useRealTimers()
 })
 
 it('moves the create action into the empty state', async () => {

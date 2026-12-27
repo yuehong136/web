@@ -1,5 +1,6 @@
 import { APIError } from '@/api/client'
 import { checkDatasetEmbedding } from '@/api/knowledge-embedding'
+import { sameContent } from '@/lib/rebase-edits'
 import { toast } from '@/lib/toast'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
 
@@ -10,58 +11,33 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
 import {
-  SelectWithSearch,
-  type SelectOptionGroup,
-} from '@/components/ui/select-with-search'
-import { modelOptions } from '@/components/models/model-select-options'
-import {
   useFetchKnowledgeDetail,
   useUpdateKnowledge,
 } from '@/hooks/use-knowledge-request'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ROUTES } from '@/constants'
 import {
-  DocumentParserType,
-  DOCUMENT_PARSER_TYPE_LABELS,
-} from '@/types/document-parser'
-import {
   createKnowledgeSettingsFormSchema,
   getDefaultFormValues,
-  ParseTypeOptions,
   type KnowledgeSettingsFormData,
 } from '@/types/knowledge-form'
-import {
-  Form,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from '@/components/ui/form'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { GraphRagFormFields } from '@/components/forms/GraphRagFormFields'
-import { RaptorFormFields } from '@/components/forms/RaptorFormFields'
+import { Form } from '@/components/ui/form'
 import { GeneralForm } from './settings/GeneralForm'
-import { ChunkMethodForm } from './settings/ChunkMethodForm'
-import { DefaultTemplates } from './settings/default-templates'
-import { PipelineSelect } from './settings/PipelineSelect'
+import { ParsingForm } from './settings/parsing-form'
+import { RetrievalForm } from './settings/retrieval-form'
 import { LinkDataSource } from './settings/LinkDataSource'
 import {
   buildKnowledgeSettingsUpdate,
   hasChunkingChanges,
 } from './settings/knowledge-settings-form-values'
 import { useSettingsDraft } from './settings/use-settings-draft'
-import { SettingsSaveActions } from './settings/settings-save-actions'
+import { useSettingsSaveActions } from './settings/settings-save-actions'
 import { ChunkingScopeNote } from './settings/chunking-scope-note'
 import { MetadataManageType } from '@/types/api'
-import { PageEmptyState } from '@/components/patterns'
+import { PageEmptyState, PageLoadingState } from '@/components/patterns'
 import { KnowledgeSectionTemplate } from './components/knowledge-section-template'
-import { SettingsSection } from './settings/settings-section'
+import { SettingsLayout, SettingsSection } from './settings/settings-layout'
 
-const ParserVisualizationPanel = React.lazy(async () => ({
-  default: (await import('./settings/ParserVisualizationPanel'))
-    .ParserVisualizationPanel,
-}))
 const ManageMetadataModal = React.lazy(() =>
   import('./metadata/ManageMetadataModal').then((module) => ({
     default: module.ManageMetadataModal,
@@ -70,26 +46,15 @@ const ManageMetadataModal = React.lazy(() =>
 
 const KB_SETTINGS_FORM_ID = 'kb-settings-form'
 
-// 解析器类型选项
-const parserTypeOptions: SelectOptionGroup[] = Object.values(
-  DocumentParserType,
-).map((type) => ({
-  label: DOCUMENT_PARSER_TYPE_LABELS[type],
-  value: type,
-}))
-
 const KnowledgeSettingsPage: React.FC = () => {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { knowledgeBase: currentKnowledgeBase } = useFetchKnowledgeDetail(id)
+  const { knowledgeBase: currentKnowledgeBase, isError } =
+    useFetchKnowledgeDetail(id, 'always')
   const { updateKnowledge } = useUpdateKnowledge()
-  const {
-    myLLMs,
-    isLoading: isLoadingModels,
-    isError: modelsError,
-    refetch: retryModels,
-  } = useFetchMyLLMs()
+  // Asked for here, so that they load together with the knowledge base.
+  const models = useFetchMyLLMs()
 
   const [isLoading, setIsLoading] = React.useState(false)
 
@@ -98,8 +63,6 @@ const KnowledgeSettingsPage: React.FC = () => {
     'openMetadata',
     'true',
   )
-
-  // 检查 URL 参数，自动打开元数据设置弹窗
 
   // 初始化表单
   const form = useForm({
@@ -112,16 +75,11 @@ const KnowledgeSettingsPage: React.FC = () => {
     documents: number
   } | null>(null)
 
-  // 监听解析类型和解析器
+  // 监听解析类型
   const parseType = useWatch({
     control: form.control,
     name: 'parseType',
     defaultValue: 1,
-  })
-
-  const selectedParserId = useWatch({
-    control: form.control,
-    name: 'parser_id',
   })
 
   // 当解析类型变化时，清空相关字段
@@ -137,8 +95,6 @@ const KnowledgeSettingsPage: React.FC = () => {
     currentKnowledgeBase,
   )
 
-  const embeddingModels = modelOptions(myLLMs, ['embedding'])
-
   // 提交表单
   const handleSubmit = async (data: KnowledgeSettingsFormData) => {
     if (!id) return
@@ -146,13 +102,26 @@ const KnowledgeSettingsPage: React.FC = () => {
     try {
       setIsLoading(true)
 
-      if (
-        (currentKnowledgeBase?.chunk_num ?? 0) > 0 &&
-        data.embd_id?.trim() !== currentKnowledgeBase?.embd_id?.trim()
-      )
+      const update = buildKnowledgeSettingsUpdate(id, data)
+      if (data.embd_id?.trim() === currentKnowledgeBase?.embd_id?.trim())
+        // The backend refuses the whole save when a model it is sent is no
+        // longer available, so one that stays as it is goes unmentioned.
+        delete update.embd_id
+      else if ((currentKnowledgeBase?.chunk_num ?? 0) > 0)
         await checkDatasetEmbedding(id, data.embd_id.trim())
+      // Neither do the settings of a pipeline base while they stay as they are:
+      // stored under older rules, they could be refused as well.
+      if (
+        data.parseType === 2 &&
+        saved &&
+        sameContent(
+          update.parser_config,
+          buildKnowledgeSettingsUpdate(id, saved).parser_config,
+        )
+      )
+        delete update.parser_config
 
-      await updateKnowledge(buildKnowledgeSettingsUpdate(id, data))
+      await updateKnowledge(update)
       if (saved && hasChunkingChanges(data, saved))
         setUnchanged({
           datasetId: id,
@@ -176,12 +145,15 @@ const KnowledgeSettingsPage: React.FC = () => {
     }
   }
 
-  const parserDescription = selectedParserId
-    ? t(
-        `knowledge.settings.parserDescription.details.${selectedParserId}.description`,
-        { defaultValue: '' },
-      )
-    : ''
+  const save = useSettingsSaveActions({
+    formId: KB_SETTINGS_FORM_ID,
+    dirty,
+    saving: isLoading,
+    onDiscard: discard,
+  })
+
+  // Offline the request waits, and says so by neither loading nor failing.
+  if (!currentKnowledgeBase && !isError) return <PageLoadingState />
 
   if (!currentKnowledgeBase) {
     return (
@@ -206,14 +178,8 @@ const KnowledgeSettingsPage: React.FC = () => {
             {t('knowledge.settings.description')}
           </p>
         }
-        actions={
-          <SettingsSaveActions
-            formId={KB_SETTINGS_FORM_ID}
-            dirty={dirty}
-            saving={isLoading}
-            onDiscard={discard}
-          />
-        }
+        status={save.status}
+        actions={save.actions}
         bodyScroll="none"
       >
         {unchanged && unchanged.datasetId === id && unchanged.documents ? (
@@ -223,196 +189,29 @@ const KnowledgeSettingsPage: React.FC = () => {
             onDismiss={() => setUnchanged(null)}
           />
         ) : null}
-        <div className="flex min-h-0 flex-1">
-          <section
-            aria-label={t('knowledge.settings.formLabel')}
-            data-scroll-root="settings-body"
-            className="scroll-area min-h-0 min-w-0 flex-1 overflow-y-auto"
+        <SettingsLayout>
+          <form
+            id={KB_SETTINGS_FORM_ID}
+            onSubmit={form.handleSubmit(handleSubmit)}
           >
-            <form
-              id={KB_SETTINGS_FORM_ID}
-              onSubmit={form.handleSubmit(handleSubmit)}
-              className="mx-auto flex w-full max-w-[calc(45rem*var(--text-scale,1))] flex-col gap-space-lg px-space-md py-space-lg sm:px-space-xl"
-            >
-              <SettingsSection title={t('knowledge.settings.sections.basic')}>
-                <GeneralForm
-                  embeddingModelOptions={embeddingModels.options}
-                  embeddingKnownOptions={embeddingModels.knownOptions}
-                  embeddingModelError={modelsError}
-                  onRetryModels={retryModels}
-                  embeddingModelLoading={isLoadingModels}
-                  avatarSeed={id}
-                />
-              </SettingsSection>
-
-              <SettingsSection
-                title={t('knowledge.settings.sections.indexing')}
-              >
-                <div className="space-y-space-lg">
-                  <GraphRagFormFields />
-                  <div className="border-t border-line-subtle pt-space-md">
-                    <RaptorFormFields />
-                  </div>
-                </div>
-              </SettingsSection>
-
-              <SettingsSection
-                title={t('knowledge.settings.sections.pipeline')}
-              >
-                <div className="space-y-space-md">
-                  <FormField
-                    control={form.control}
-                    name="parseType"
-                    render={({ field }) => (
-                      <FormItem className="flex items-center gap-space-xs space-y-0">
-                        <FormLabel className="w-1/4 shrink-0 text-sm text-fg-muted">
-                          {t('knowledge.settings.fields.parseType')}
-                        </FormLabel>
-                        <div className="w-3/4">
-                          <FormControl>
-                            <RadioGroup
-                              value={String(field.value)}
-                              onValueChange={(val) =>
-                                field.onChange(Number(val))
-                              }
-                              className="flex gap-space-lg"
-                            >
-                              {ParseTypeOptions.map((opt) => (
-                                <label
-                                  key={opt.value}
-                                  className="flex cursor-pointer items-center gap-space-sm"
-                                >
-                                  <RadioGroupItem value={String(opt.value)} />
-                                  <span className="text-sm text-fg-muted">
-                                    {t(
-                                      opt.value === 1
-                                        ? 'knowledge.settings.options.parseType.builtin'
-                                        : 'knowledge.settings.options.parseType.manual',
-                                    )}
-                                  </span>
-                                </label>
-                              ))}
-                            </RadioGroup>
-                          </FormControl>
-                          <FormMessage className="mt-space-xs" />
-                        </div>
-                      </FormItem>
-                    )}
-                  />
-
-                  {parseType === 1 && (
-                    <>
-                      <FormField
-                        control={form.control}
-                        name="parser_id"
-                        render={({ field }) => (
-                          <FormItem className="flex items-center gap-space-xs space-y-0">
-                            <FormLabel
-                              required
-                              tooltip={t(
-                                'knowledge.settings.fields.chunkMethodTooltip',
-                              )}
-                              className="w-1/4 shrink-0 text-sm text-fg-muted"
-                            >
-                              {t('knowledge.settings.fields.chunkMethod')}
-                            </FormLabel>
-                            <div className="w-3/4">
-                              <FormControl>
-                                <SelectWithSearch
-                                  value={field.value}
-                                  onChange={field.onChange}
-                                  options={parserTypeOptions}
-                                  placeholder={t(
-                                    'knowledge.settings.fields.chunkMethodPlaceholder',
-                                  )}
-                                />
-                              </FormControl>
-                              <FormMessage className="mt-space-xs" />
-                            </div>
-                          </FormItem>
-                        )}
-                      />
-
-                      {parserDescription ? (
-                        <div className="flex items-start gap-space-xs">
-                          <div className="w-1/4" />
-                          <div className="w-3/4 rounded-radius-md border border-line-focus bg-info-soft px-space-base py-space-sm">
-                            <p className="text-sm text-accent-fg">
-                              {parserDescription}
-                            </p>
-                          </div>
-                        </div>
-                      ) : null}
-
-                      {selectedParserId ? (
-                        <div className="space-y-space-md border-t border-line-subtle pt-space-md">
-                          {selectedParserId === 'naive' && id && (
-                            <DefaultTemplates datasetId={id} />
-                          )}
-                          <ChunkMethodForm
-                            onMetadataSettingsClick={() =>
-                              setMetadataModalOpen(true)
-                            }
-                            metadataCount={
-                              currentKnowledgeBase?.metadata_settings?.length ??
-                              0
-                            }
-                          />
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-
-                  {parseType === 2 && (
-                    <PipelineSelect
-                      datasetId={id || ''}
-                      tenantId={currentKnowledgeBase?.tenant_id || ''}
-                      disabled={isLoading}
-                    />
-                  )}
-                </div>
-              </SettingsSection>
-
-              <SettingsSection
-                title={t('knowledge.settings.sections.datasource')}
-              >
-                <LinkDataSource kbId={id!} />
-              </SettingsSection>
-            </form>
-          </section>
-          <aside
-            aria-label={t('knowledge.settings.previewLabel')}
-            className="scroll-area hidden min-h-0 w-96 shrink-0 overflow-y-auto border-l border-line-subtle xl:block"
-          >
-            <section aria-label={t('knowledge.settings.previewLabel')}>
-              {parseType === 1 ? (
-                <React.Suspense
-                  fallback={
-                    <PageEmptyState
-                      compact
-                      title={t('knowledge.common.loading')}
-                      description={t('knowledge.common.preparing')}
-                    />
-                  }
-                >
-                  <ParserVisualizationPanel selectedParser={selectedParserId} />
-                </React.Suspense>
-              ) : (
-                <div className="space-y-space-sm p-space-lg">
-                  <h3 className="text-base font-medium text-fg">
-                    {t('knowledge.settings.pipelinePreview.title')}
-                  </h3>
-                  <p className="text-sm text-fg-subtle">
-                    {t('knowledge.settings.pipelinePreview.description')}
-                  </p>
-                  <p className="text-sm text-fg-subtle">
-                    {t('knowledge.settings.pipelinePreview.createTip')}
-                  </p>
-                </div>
-              )}
-            </section>
-          </aside>
-        </div>
+            <SettingsSection name="basic">
+              <GeneralForm avatarSeed={id} />
+              <LinkDataSource kbId={id!} />
+            </SettingsSection>
+            <SettingsSection name="parsing">
+              <ParsingForm
+                datasetId={id || ''}
+                tenantId={currentKnowledgeBase.tenant_id || ''}
+                saving={isLoading}
+                onMetadataSettingsClick={() => setMetadataModalOpen(true)}
+                metadataCount={currentKnowledgeBase.metadata_settings?.length}
+              />
+            </SettingsSection>
+            <SettingsSection name="retrieval">
+              <RetrievalForm models={models} />
+            </SettingsSection>
+          </form>
+        </SettingsLayout>
       </KnowledgeSectionTemplate>
 
       {id ? (
@@ -430,6 +229,7 @@ const KnowledgeSettingsPage: React.FC = () => {
           />
         </React.Suspense>
       ) : null}
+      {save.dialogs}
     </Form>
   )
 }

@@ -177,7 +177,7 @@ export function SkillStage({
         }
       : undefined
   return (
-    <main className="cs-direct-view sk-monitor" data-focus={focus}>
+    <div className="cs-direct-view sk-monitor" data-focus={focus}>
       <div className="cs-direct-stage">
         <div className="sk-canopy">
           <span>{source.name}</span>
@@ -275,6 +275,6 @@ export function SkillStage({
           onMarker={comparing ? undefined : editing?.select}
         />
       )}
-    </main>
+    </div>
   )
 }

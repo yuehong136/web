@@ -33,12 +33,12 @@ it('renders nothing for an answer that completed', async () => {
   expect(host.innerHTML).toBe('')
 })
 
-it('states the category in words and notes that received content was kept', async () => {
+it('states the category in words and what becomes of the part that arrived', async () => {
   await render({ kind: 'network', partial: true })
 
   expect(notice()?.dataset.answerStatus).toBe('network')
   expect(notice()?.textContent).toBe(
-    i18n.t('home.answerStatus.network') + i18n.t('home.answerStatus.partial'),
+    i18n.t('home.answerStatus.network') + i18n.t('chat.stream.pageOnly'),
   )
   // 图标只作装饰，状态由文字表达而不是颜色
   expect(notice()?.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
@@ -46,6 +46,28 @@ it('states the category in words and notes that received content was kept', asyn
   )
   // 它在对话的 polite log 区域里随消息播报，不另设 alert 打断朗读
   expect(notice()?.getAttribute('role')).toBeNull()
+})
+
+it('promises no more than each kind of conversation keeps', async () => {
+  const text = async (inApp: boolean) => {
+    await act(async () =>
+      root.render(
+        <AnswerStatusNotice
+          status={{ kind: 'stopped', partial: true }}
+          inApp={inApp}
+        />,
+      ),
+    )
+    return notice()?.textContent
+  }
+  // An app conversation is stored without its unfinished answers.
+  expect(await text(true)).toBe(
+    '已停止接收回答没说完的回答不会保存，需要的话先复制，或再问一次。',
+  )
+  // Without an app nothing is stored; the page holds what arrived.
+  expect(await text(false)).toBe(
+    '已停止接收回答收到的内容只在页面打开期间保留，需要的话先复制，或再问一次。',
+  )
 })
 
 it('leaves out the partial note when nothing had arrived', async () => {

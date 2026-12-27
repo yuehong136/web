@@ -1,7 +1,6 @@
+/** Ranges of the model parameters. Their names and hints are copy: `chat.llmParameters`. */
 export const SLIDER_PRESETS = {
   temperature: {
-    label: 'Temperature',
-    tooltip: '控制输出的随机性，值越高越有创意',
     min: 0,
     max: 2,
     step: 0.01,
@@ -9,8 +8,6 @@ export const SLIDER_PRESETS = {
     precision: 2,
   },
   topP: {
-    label: 'Top P',
-    tooltip: '核采样参数，控制输出的多样性',
     min: 0,
     max: 1,
     step: 0.01,
@@ -18,8 +15,6 @@ export const SLIDER_PRESETS = {
     precision: 2,
   },
   presencePenalty: {
-    label: 'Presence Penalty',
-    tooltip: '降低重复主题的可能性',
     min: 0,
     max: 2,
     step: 0.01,
@@ -27,8 +22,6 @@ export const SLIDER_PRESETS = {
     precision: 2,
   },
   frequencyPenalty: {
-    label: 'Frequency Penalty',
-    tooltip: '降低重复用词的可能性',
     min: 0,
     max: 2,
     step: 0.01,
@@ -36,8 +29,6 @@ export const SLIDER_PRESETS = {
     precision: 2,
   },
   maxTokens: {
-    label: 'Max Tokens',
-    tooltip: '限制单次回复的最大 token 数量',
     min: 1,
     max: 128000,
     step: 1,

@@ -23,6 +23,7 @@ export type RoutePrefetch = (context: RoutePrefetchContext) => void
 interface PrimedQuery {
   queryKey: QueryKey
   queryFn?: unknown
+  staleTime?: unknown
 }
 
 const noop = () => undefined

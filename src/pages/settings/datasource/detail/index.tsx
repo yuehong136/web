@@ -1,280 +1,182 @@
-'use client'
-
-import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { datasourceAPI, type DataSourceSetRequest } from '@/api/datasource'
-import { DynamicForm } from '@/components/dynamic-form'
+import { DetailTemplate } from '@/components/page-templates/detail-template'
 import {
   PageEmptyState,
-  PageHeader,
-  PageLoadingState,
-  SectionCard,
-} from '@/components/patterns'
+  PageErrorState,
+} from '@/components/patterns/page-states'
 import { Button } from '@/components/ui/button'
 import {
   datasourceKeys,
+  useChangeDataSourceSync,
   useDataSourceLogs,
-  useUpdateDataSourceStatus,
   useFetchDataSourceDetail,
-  useTestDataSource,
+  useLatestDataSourceLogs,
 } from '@/hooks/use-datasource-request'
-import { useDataSourceFormFields, useDataSourceInfo } from '../constants'
-import { boxAuthorizationField } from '../constants/form-fields'
-import { DataSourceKey, type FormFieldConfig } from '../types'
-import { DataSourceLogsTable } from './logs-table'
+import { useSettingsCrumbs } from '../../use-settings-crumbs'
 import { ConnectorLogo } from '../components/connector-logo'
-import { DataSourceStatusDot, isDataSourceActive } from './status-display'
-import { SyncOverview } from './sync-overview'
-import { DataSourceActions, getScheduleFields } from './schedule-controls'
-import {
-  getDataSourceDefaultValues,
-  prepareDataSourceValues,
-  validateDataSourceValues,
-} from '@/pages/settings/datasource/constants/form-values'
+import { useDataSourceInfo } from '../constants'
+import type { IDataSource } from '../types'
+import { isNoAccess } from '../access'
+import { ConfigForm } from './config-form'
+import { DetailSkeleton, SettingsSkeleton } from './detail-skeleton'
+import { DataSourceLogsTable } from './logs-table'
+import { openSection, SETTINGS_HEADING } from './section-id'
+import { SyncPanel } from './sync-panel'
+import { isDataSourceActive } from './sync-status'
+import '../datasource.css'
 
-/** Data source configuration and sync operations console. */
+const LIST_PATH = '/settings/datasource'
+
+/** One data source: how syncing goes, what it did, and its settings. */
 export default function DataSourceDetailPage() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const id = searchParams.get('id') || ''
-  const queryClient = useQueryClient()
+  return <DataSource key={id} id={id} />
+}
 
-  const { data: detail, isFetching } = useFetchDataSourceDetail(id)
-  const { updateStatus, isLoading: statusLoading } =
-    useUpdateDataSourceStatus(id)
-  const { dataSourceInfo } = useDataSourceInfo()
-  const { formFields, baseFields } = useDataSourceFormFields()
-  const [saveLoading, setSaveLoading] = useState(false)
-  const [savedForm, setSavedForm] = useState<{
-    id: string
-    values: Record<string, unknown>
-  }>()
-  const { handleTest, isTesting } = useTestDataSource(
-    id,
-    detail?.source === DataSourceKey.BIGQUERY
-      ? 'datasource.bigQuery.testFailed'
-      : detail?.source === DataSourceKey.OUTLOOK
-        ? 'datasource.microsoft.outlookTestFailed'
-        : undefined,
+function DataSource({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const {
+    data: detail,
+    error,
+    isFetching,
+    isCurrent,
+    hasFailed,
+    refetch,
+  } = useFetchDataSourceDetail(id)
+  // Saving sends every setting, credentials included. An older copy shows how
+  // the source is doing, but the form waits until it has been read again. A
+  // later request that fails takes nothing away from it.
+  const [isRead, setIsRead] = useState(false)
+  if (isCurrent && !isRead) setIsRead(true)
+  const failed = !isRead && hasFailed
+
+  if (detail && !failed)
+    return <DataSourceDetail detail={detail} isRead={isRead} />
+  if (id && !failed) return <DetailSkeleton />
+
+  const back = (
+    <Button asChild variant="outline">
+      <Link to={LIST_PATH}>{t('datasource.backToList')}</Link>
+    </Button>
   )
-
-  const isActive = isDataSourceActive(detail?.status)
-  const logsState = useDataSourceLogs(id, isActive)
-
-  const source = detail?.source
-  const fields = useMemo<FormFieldConfig[]>(() => {
-    if (!source) return []
-    const sourceFields = (formFields[source] || []).map((field) => {
-      if (
-        source === DataSourceKey.BIGQUERY &&
-        field.name === 'config.credentials.service_account_json'
-      )
-        return {
-          ...field,
-          required: false,
-          placeholder: t('datasource.bigQuery.saved'),
-        }
-      if (
-        source === DataSourceKey.BOX &&
-        field.name === 'config.credentials.box_tokens'
-      )
-        return boxAuthorizationField(t, true, saveLoading)
-      return field
-    })
-    const readOnlyBaseFields = baseFields.map((field) =>
-      field.name === 'name' ? { ...field, disabled: true } : field,
-    )
-    return [
-      ...readOnlyBaseFields,
-      ...sourceFields,
-      ...getScheduleFields(source, t),
-    ].map((field) => ({ ...field, disabled: field.disabled || saveLoading }))
-  }, [baseFields, source, formFields, t, saveLoading])
-
-  const handleSave = async (values: Record<string, unknown>) => {
-    if (!detail || saveLoading) return false
-
-    const errorKey = validateDataSourceValues(detail.source, values)
-    if (errorKey) {
-      toast.error(t(errorKey))
-      return false
-    }
-    try {
-      setSaveLoading(true)
-      const preparedValues = prepareDataSourceValues(
-        detail.source,
-        values,
-        detail.config,
-      )
-      const data: DataSourceSetRequest = {
-        ...preparedValues,
-        id: detail.id,
-        name: detail.name,
-        source: detail.source,
-        refresh_freq: Number(values.refresh_freq),
-        prune_freq: Number(values.prune_freq),
-        timeout_secs: Number(values.timeout_secs),
-        reschedule: true,
-        config:
-          (preparedValues.config as Record<string, unknown>) || detail.config,
-      }
-      const saved = await datasourceAPI.connector.set(data)
-      queryClient.setQueryData(datasourceKeys.detail(id), saved)
-      await queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
-      setSavedForm({
-        id: detail.id,
-        values:
-          detail.source === DataSourceKey.BIGQUERY ||
-          detail.source === DataSourceKey.BOX
-            ? getDataSourceDefaultValues(detail.source, saved)
-            : values,
-      })
-      toast.success(t('common.saved'))
-      return true
-    } catch {
-      toast.error(t('common.saveFailed'))
-      return false
-    } finally {
-      setSaveLoading(false)
-    }
-  }
-
-  if (isFetching && !detail) {
-    return (
-      <PageLoadingState
-        title={t('datasource.loadingDetail')}
-        description={t('datasource.loadingDetailDescription')}
-      />
-    )
-  }
-
-  if (!detail) {
-    return (
-      <PageEmptyState
-        title={t('datasource.notFound')}
-        description={t('datasource.notFoundDescription')}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => navigate('/settings/datasource')}
-          >
-            {t('datasource.backToList')}
+  return !id || isNoAccess(error) ? (
+    <PageEmptyState
+      icon={<Lock className="size-icon-lg" aria-hidden="true" />}
+      title={t('datasource.notFound')}
+      description={t('datasource.notFoundDescription')}
+      action={back}
+    />
+  ) : (
+    <PageErrorState
+      title={t('datasource.loadDetailFailed')}
+      description={t('datasource.loadFailedDescription')}
+      action={
+        <>
+          {back}
+          <Button loading={isFetching} onClick={() => void refetch()}>
+            {t('common.retry')}
           </Button>
-        }
-      />
-    )
-  }
+        </>
+      }
+    />
+  )
+}
 
-  const sourceInfo = dataSourceInfo[detail.source]
+function DataSourceDetail({
+  detail,
+  isRead,
+}: {
+  detail: IDataSource
+  /** The settings are those the source has now. */
+  isRead: boolean
+}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const { dataSourceInfo } = useDataSourceInfo()
+  const { id, status } = detail
+  const active = isDataSourceActive(status)
+  const latest = useLatestDataSourceLogs(id, active)
+  const history = useDataSourceLogs(id, active)
+  const { changeSync, pendingChange } = useChangeDataSourceSync(id)
+  const [dirty, setDirty] = useState(false)
+  const [dock, setDock] = useState<HTMLElement | null>(null)
+
+  // The run that ended a sync is newer than the runs fetched along with it.
+  const shownStatus = useRef(status)
+  useEffect(() => {
+    if (shownStatus.current === status) return
+    shownStatus.current = status
+    void queryClient.invalidateQueries({ queryKey: datasourceKeys.allLogs(id) })
+  }, [id, queryClient, status])
+
+  const type = dataSourceInfo[detail.source]
+  const crumbs = useSettingsCrumbs({
+    label: t('layout.pageTitles.datasource'),
+    to: LIST_PATH,
+  })
 
   return (
-    <div className="h-full overflow-y-auto bg-surface">
-      <PageHeader
-        compact
-        align="center"
-        titleSize="md"
-        title={detail.name}
-        description={sourceInfo?.name}
-        leading={
-          <>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-space-xs"
-              onClick={() => navigate('/settings/datasource')}
-            >
-              <ArrowLeft className="size-icon-sm" aria-hidden="true" />
-              {t('common.back')}
-            </Button>
-            {sourceInfo ? (
-              <ConnectorLogo icon={sourceInfo.icon} size="lg" />
-            ) : null}
-          </>
-        }
-        actions={<DataSourceStatusDot status={detail.status} />}
-      />
-
-      <main className="p-space-lg">
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-space-lg xl:grid-cols-3">
-          <SectionCard
-            title={t('datasource.configuration')}
-            className="xl:col-span-2"
-          >
-            <DynamicForm.Root
-              key={detail.id}
-              fields={fields}
-              onSubmit={handleSave}
-              defaultValues={{
-                refresh_freq: 5,
-                prune_freq: 5,
-                timeout_secs: 1740,
-                ...getDataSourceDefaultValues(detail.source, detail),
-              }}
-              labelClassName="font-normal"
-            >
-              <div className="mt-space-lg flex flex-wrap items-center justify-end gap-space-sm border-t border-line-subtle pt-space-base">
-                {source &&
-                  [
-                    DataSourceKey.BIGQUERY,
-                    DataSourceKey.REST_API,
-                    DataSourceKey.TEAMS,
-                    DataSourceKey.ONEDRIVE,
-                    DataSourceKey.OUTLOOK,
-                  ].includes(source) && (
-                    <>
-                      <p className="text-sm text-fg-muted">
-                        {t('datasource.restApi.testSavedConfig')}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={handleTest}
-                        disabled={saveLoading || isTesting}
-                        aria-busy={isTesting}
-                      >
-                        {t(
-                          isTesting
-                            ? 'datasource.restApi.testing'
-                            : 'datasource.restApi.testConnection',
-                        )}
-                      </Button>
-                    </>
-                  )}
-                <DataSourceActions
-                  status={detail.status}
-                  savedValues={
-                    savedForm?.id === detail.id ? savedForm.values : undefined
-                  }
-                  busy={saveLoading || isTesting || statusLoading}
-                  onSave={handleSave}
-                  onStatus={updateStatus}
-                />
-              </div>
-            </DynamicForm.Root>
-          </SectionCard>
-
-          <SyncOverview
-            status={detail.status}
-            logs={logsState.logs}
-            refreshFreq={detail.refresh_freq}
+    <DetailTemplate
+      title={detail.name}
+      crumbs={crumbs}
+      context={type?.name}
+      leading={type ? <ConnectorLogo icon={type.icon} size="md" /> : null}
+      subline={<p className="text-xs text-fg-subtle">{type?.name}</p>}
+      bodyScroll="none"
+    >
+      <div className="ds-scroll h-full overflow-y-auto bg-surface">
+        <div className="ds-detail mx-auto flex w-full flex-col gap-space-xl p-space-md sm:px-space-xl">
+          <SyncPanel
+            status={status}
+            history={latest.data}
+            historyLoading={latest.isPending}
+            dirty={dirty}
+            pending={pendingChange}
+            onChange={changeSync}
+            onFix={openSection}
           />
 
-          <SectionCard
-            title={t('datasource.syncHistory')}
-            padding="none"
-            className="xl:col-span-3"
-          >
-            <div className="p-space-lg">
-              <DataSourceLogsTable state={logsState} />
-            </div>
-          </SectionCard>
+          {latest.data?.total === 0 ? null : (
+            <section aria-labelledby="datasource-history">
+              <h2
+                id="datasource-history"
+                className="mb-space-sm text-base font-semibold text-fg"
+              >
+                {t('datasource.syncHistory')}
+              </h2>
+              <DataSourceLogsTable state={history} />
+            </section>
+          )}
+
+          <section aria-labelledby={SETTINGS_HEADING}>
+            <h2
+              id={SETTINGS_HEADING}
+              tabIndex={-1}
+              className="mb-space-base text-base font-semibold text-fg outline-hidden"
+            >
+              {t('datasource.configuration')}
+            </h2>
+            {isRead ? (
+              <ConfigForm
+                detail={detail}
+                linked={latest.data && latest.data.total > 0}
+                dock={dock}
+                dirty={dirty}
+                onDirtyChange={setDirty}
+              />
+            ) : (
+              <SettingsSkeleton />
+            )}
+          </section>
+
+          <div ref={setDock} className="ds-save-anchor" />
         </div>
-      </main>
-    </div>
+      </div>
+    </DetailTemplate>
   )
 }

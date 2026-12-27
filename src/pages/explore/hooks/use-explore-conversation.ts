@@ -8,6 +8,10 @@ import { conversationAPI } from '@/api/conversation'
 import type { UploadedFileInfo } from '@/config/chat'
 import { useChatAbortController } from '@/hooks/use-chat-abort-controller'
 import { chatKeys } from '@/hooks/use-chat-request'
+import {
+  conversationFailure,
+  type ConversationFailure,
+} from '@/lib/chat/conversation-failure'
 import { createMessageQueue } from '@/lib/chat/message-queue'
 import {
   createTranscriptStore,
@@ -20,6 +24,8 @@ import {
 } from '@/lib/streaming'
 import { useAuthStore } from '@/stores/auth'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
+import { leaveConversation, withUnfinished } from '../unfinished-threads'
+
 export interface ExploreMessage {
   turn?: SessionTurn
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
@@ -114,6 +120,12 @@ export function useExploreConversation() {
   const [activeConversationKey, setActiveConversationKey] = useState<string>()
   const [isStreaming, setIsStreaming] = useState(false)
   const [isLoadingConversation, setIsLoadingConversation] = useState(false)
+  const [failure, setFailure] = useState<ConversationFailure | null>(null)
+  /** The conversation on screen, once it is there. */
+  const openId = useRef<string>(undefined)
+  useEffect(() => {
+    openId.current = selectedConversationDetail?.id
+  }, [selectedConversationDetail])
   const generation = useRef(0)
   const [historyScope] = useState(() => uuidv4())
   const identityGeneration = useRef(0)
@@ -227,18 +239,36 @@ export function useExploreConversation() {
     [captureSession, createController, settleRun, transcript],
   )
 
-  const resetConversation = useCallback(
+  /** Keeps the turns only this page has. A running answer ends as stopped. */
+  const leave = useCallback(() => {
+    abortChat()
+    if (openId.current)
+      leaveConversation(openId.current, transcript.getMessages())
+    openId.current = undefined
+  }, [abortChat, transcript])
+
+  const clear = useCallback(
     (id?: string) => {
       abortChat()
+      openId.current = undefined
       setEnded(null)
       queue.clear()
       branched.current = false
       setIsLoadingConversation(false)
+      setFailure(null)
       setActiveConversationKey(id)
       setSelectedConversationDetail(null)
       transcript.setMessages([])
     },
     [abortChat, queue, transcript],
+  )
+
+  const resetConversation = useCallback(
+    (id?: string) => {
+      leave()
+      clear(id)
+    },
+    [leave, clear],
   )
 
   const fetchConversationDetail = useCallback(
@@ -256,8 +286,11 @@ export function useExploreConversation() {
           ],
           queryFn: () => conversationAPI.getConversationDetail(dialogId, id),
           staleTime: 0,
+          // The page says at once what is wrong and offers to try again.
+          retry: false,
         })
-        if (!isCurrent() || (detail.id && detail.id !== id)) return
+        if (!isCurrent()) return
+        if (detail.id && detail.id !== id) throw new Error('Another session')
         setSelectedConversationDetail({ ...detail, id })
         const identities = historyModelIdentities(detail.messages ?? [])
         const turns = storedTurns(detail.messages ?? [])
@@ -265,8 +298,8 @@ export function useExploreConversation() {
           detail.messages ?? [],
           detail.reference,
         )
-        transcript.setMessages(
-          (detail.messages ?? []).map((message, index) => ({
+        const saved = (detail.messages ?? []).map(
+          (message, index): ExploreMessage => ({
             modelIdentity: identities[index],
             role: message.role === 'user' ? 'user' : 'assistant',
             content: message.content ?? '',
@@ -274,11 +307,12 @@ export function useExploreConversation() {
             turn: turns[index],
             references: message.reference?.chunks ?? references[index] ?? [],
             files: Array.isArray(message.files) ? message.files : [],
-          })),
+          }),
         )
-      } catch {
+        transcript.setMessages(withUnfinished(id, saved))
+      } catch (error) {
         // A failed or stale history read must never clear another session.
-        if (isCurrent()) setSelectedConversationDetail(null)
+        if (isCurrent()) setFailure(conversationFailure(error))
       } finally {
         if (isCurrent()) setIsLoadingConversation(false)
       }
@@ -295,15 +329,16 @@ export function useExploreConversation() {
         current.tenant?.id !== previous.tenant?.id
       ) {
         identityGeneration.current++
-        resetConversation()
+        // Nothing is kept: it is not for the identity that comes.
+        clear()
       }
     })
     return () => {
       unsubscribe()
-      invalidateSession()
+      leave()
       transcript.dispose()
     }
-  }, [invalidateSession, resetConversation, transcript])
+  }, [clear, leave, transcript])
 
   return {
     transcript,
@@ -316,6 +351,7 @@ export function useExploreConversation() {
     ended,
     queue,
     isLoadingConversation,
+    failure,
     captureSession,
     resetConversation,
     fetchConversationDetail,

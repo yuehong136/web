@@ -1,13 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { conversationAPI, toConversationSummary } from '@/api/conversation'
 import { changeConversationLists, chatKeys } from '@/hooks/use-chat-request'
-import { toast } from '@/lib/toast'
+import { conversationFailure } from '@/lib/chat/conversation-failure'
+import { withUnfinishedTurns } from '@/lib/chat/unfinished-turns'
 import i18n from '@/locales/i18n'
 import type { ChatMessage } from '../types'
 import { toChatMessages } from '../utils/chat-history'
 import {
+  adoptDraft,
   currentHomeSession,
   isHomeOpen,
+  resetConversation,
   type HomeSession,
 } from './home-session'
 
@@ -19,7 +22,7 @@ import {
  */
 function begin(session: HomeSession) {
   session.generation += 1
-  session.state.setState({ isLoadingHistory: true })
+  session.state.setState({ isLoadingHistory: true, historyFailure: null })
   return session.generation
 }
 
@@ -29,10 +32,9 @@ function settle(session: HomeSession, generation: number) {
     session.state.setState({ isLoadingHistory: false })
 }
 
-function show(session: HomeSession, id: string, messages: ChatMessage[]) {
-  session.state.setState({ conversationId: id })
-  session.transcript.setMessages(messages)
-}
+/** What the service has of a conversation, and what only this visit has. */
+const merge = (saved: ChatMessage[], shown: readonly ChatMessage[] = []) =>
+  withUnfinishedTurns(saved, shown, ({ status }) => status !== undefined)
 
 /** Loads and shows a conversation unless a newer selection replaced it. */
 export async function loadConversation(
@@ -53,10 +55,13 @@ export async function loadConversation(
       )
     if (generation !== session.generation) return
     const messages = await toChatMessages(detail)
-    if (generation === session.generation) show(session, id, messages)
-  } catch {
     if (generation !== session.generation) return
-    if (isHomeOpen()) toast.error(i18n.t('home.history.loadFailed'))
+    session.state.setState({ conversationId: id })
+    session.transcript.setMessages(merge(messages, session.unfinished.get(id)))
+  } catch (error) {
+    if (generation !== session.generation) return
+    if (isHomeOpen())
+      session.state.setState({ historyFailure: conversationFailure(error) })
     // Nobody is there to read that: the next visit loads it again.
     else session.synced = null
   } finally {
@@ -64,13 +69,68 @@ export async function loadConversation(
   }
 }
 
+const countUnfinished = (messages: ChatMessage[]) =>
+  messages.filter(({ status }) => status).length
+
+/** The questions of a thread, and which of them still wait for an answer. */
+const outline = (messages: ChatMessage[]) =>
+  messages
+    .flatMap(({ role, id, status }) =>
+      role === 'user' ? [id] : status ? ['!'] : [],
+    )
+    .join()
+
+/**
+ * Reads the conversation on screen once more when the reader comes back to it:
+ * it may have gone on in Explore or in another tab. Asking again sends the
+ * shown turns as all there are, and the service would forget the others.
+ * Questions without a complete answer stay: only this page has them. Nothing
+ * blinks, and what the reader does in the meantime comes first.
+ */
+export async function refreshConversation(
+  session: HomeSession,
+  dialogId: string,
+  id: string,
+) {
+  const { generation, transcript } = session
+  const shown = transcript.getMessages()
+  const isUntouched = () =>
+    generation === session.generation && transcript.getMessages() === shown
+  try {
+    const messages = merge(
+      await toChatMessages(
+        await conversationAPI.getConversationDetail(dialogId, id),
+      ),
+      shown,
+    )
+    if (!isUntouched() || outline(messages) === outline(shown)) return
+    // An edited question stays in place of the turn it replaces, which the
+    // service gives up only when it stores the answer.
+    if (
+      session.branched &&
+      countUnfinished(messages) === countUnfinished(shown)
+    )
+      return
+    session.branched = false
+    transcript.setMessages(messages)
+  } catch (error) {
+    // One that could not be read this time stays as it is.
+    if (!isUntouched() || conversationFailure(error) !== 'missing') return
+    resetConversation(session)
+    session.state.setState({ historyFailure: 'missing' })
+  }
+}
+
 /**
  * Creates the server conversation for a first send and shows its opening
- * messages. Resolves null once a newer selection has replaced it.
+ * messages. The thread on screen becomes this conversation: it counts as the
+ * one that is open from the moment it has an id, and what is being written
+ * goes with it. Resolves null once a newer selection has replaced it.
  */
 export async function createConversation(
   session: HomeSession,
   queryClient: QueryClient,
+  scope: string,
   dialogId: string,
   name: string,
 ): Promise<{ id: string; messages: ChatMessage[] } | null> {
@@ -90,8 +150,15 @@ export async function createConversation(
     // 创建结果已带应用开场白，无需再读一次会话详情
     const opening = await toChatMessages(created)
     if (generation !== session.generation) return null
-    show(session, created.id, opening)
-    return { id: created.id, messages: opening }
+    const { id } = created
+    session.synced = { scope, target: id }
+    session.created.set(id, session.state.getState().threadId)
+    session.state.setState(({ drafts }) => ({
+      conversationId: id,
+      drafts: adoptDraft(drafts, id),
+    }))
+    session.transcript.setMessages(opening)
+    return { id, messages: opening }
   } finally {
     // 创建失败也要结束加载状态，界面不能停在"加载对话历史"
     settle(session, generation)

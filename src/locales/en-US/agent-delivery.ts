@@ -9,15 +9,13 @@ export const deliveryMessages = {
     releaseNote: 'Release notes',
     releaseNotePlaceholder: 'Describe what changed in this release',
     releaseHint:
-      'Publishing saves the current canvas and creates a released version. Runtimes can use it with release=true.',
-    tokenMissing:
-      'The first system API token has no beta value. Publishing does not create a token. Create or refresh a token in system token management to get a share link.',
+      'Publishing saves the current canvas as a new version for visitors and API calls.',
     publishing: 'Publishing...',
     publish: 'Publish',
     publishDone: 'Published successfully',
     copyShare: 'Copy share link',
     webhook: 'Webhook',
-    explore: 'Explore',
+    explore: 'Trial run',
     history: 'Version history',
     unnamed: 'Version {{number}}',
     historyEmpty: 'No versions yet',
@@ -68,8 +66,45 @@ export const deliveryMessages = {
     retryCopy: 'Checked list, try again',
     differentTitle: 'Use a different name from the original agent.',
     unsupported: 'This version cannot be safely copied as an agent.',
+    emptyBadge: 'Empty canvas',
+    foundLost:
+      'The current canvas is empty. This is the latest version with content.',
+    restore: 'Restore this version',
+    restoring: 'Restoring…',
+    restoreTitle: 'Restore this version?',
+    restoreHint: {
+      draft:
+        'Your current canvas is saved to the history first, so you can switch back. The name, tags and access stay as they are. Links shared to “Canvas as it is” use the restored canvas right away.',
+      published:
+        'Your current canvas is saved to the history first, so you can switch back. The published version, and everyone using it, stays unchanged until you publish again. Links shared to “Canvas as it is” use the restored canvas right away.',
+      webhook:
+        'Your current canvas is saved to the history first, so you can switch back. The published version stays unchanged, but webhooks and links shared to “Canvas as it is” use the restored canvas right away.',
+      pipeline:
+        'Your current canvas is saved to the history first, so you can switch back. Knowledge bases that use this pipeline will parse files with the restored version from now on.',
+    },
+    restoreGraphOnly:
+      'The server only kept the canvas of this version, not its run settings. Run it once after restoring.',
+    restoreKeepFailed:
+      'Your current canvas could not be saved to the history, so nothing was restored. Try again.',
+    restoreFailed:
+      'The version was not restored and your canvas is unchanged. Try again.',
+    restoreUnanswered:
+      'The server did not answer, so it is not clear whether the version was restored. You can safely try again.',
+    restored: 'Restored the version from {{version}}',
+    restoreKept: 'The canvas you had before is in the version history.',
+    restoreUndone: 'Your previous canvas is back',
+    restoreUndoFailed:
+      'Could not bring your previous canvas back. It is still in the version history.',
+    notRestorable: {
+      empty:
+        'This version only has the start node, so there is nothing to restore.',
+      same: 'This is what is on the canvas now.',
+      foreign: 'Only the owner can restore a version.',
+      locked: 'The canvas is locked. Unlock it to restore a version.',
+      running: 'A run is in progress. You can restore when it ends.',
+    },
     exportFailed: 'Could not export this version.',
-    releaseSuccess: 'Published. The share link is ready to copy.',
+    releaseSuccess: 'Published. Visitors can use this version now.',
     fields: {
       name: 'Name',
       kind: 'Node type',

@@ -4,11 +4,15 @@ import {
   normalizeSkillPath,
   prepareSkillDirectory,
   compareSkillPaths,
+  suggestSkillName,
 } from '../skill-upload-package'
 
 const file = (path: string, content = 'text') => {
   const value = new File([content], path.split('/').pop() || '')
-  Object.defineProperty(value, 'webkitRelativePath', { value: path })
+  Object.defineProperty(value, 'webkitRelativePath', {
+    configurable: true,
+    value: path,
+  })
   return value
 }
 test('directory manifest removes selected root once, preserves nested duplicates, hashes and sorts parts', async () => {
@@ -64,4 +68,25 @@ test('path limits count Unicode characters and reject oversized storage segments
   assert.throws(() =>
     normalizeSkillPath(`${'a'.repeat(255)}/${'b'.repeat(255)}/c`),
   )
+})
+
+test('a package suggests the name its document states, or that of its folder or archive', async () => {
+  const name = (...files: File[]) => suggestSkillName(files)
+  // What a browser says about a file that did not come with its folder.
+  const single = (title: string) =>
+    Object.defineProperty(file(title), 'webkitRelativePath', { value: '' })
+  assert.equal(
+    await name(
+      file('Folder/a.txt'),
+      file('Folder/SKILL.md', '---\r\nname: "release-notes"\r\n---\r\n# x'),
+    ),
+    'release-notes',
+  )
+  assert.equal(
+    await name(file('My Skill_v1/SKILL.md', '# name: x')),
+    'my-skill-v1',
+  )
+  assert.equal(await name(single('release-notes-1.2.0.zip')), 'release-notes')
+  assert.equal(await name(single('\u6280\u80fd.zip')), '')
+  assert.equal((await name(single(`${'a'.repeat(80)}.zip`))).length, 64)
 })

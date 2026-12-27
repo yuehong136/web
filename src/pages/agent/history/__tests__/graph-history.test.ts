@@ -286,15 +286,31 @@ it('folds what a form writes on opening into the state, keeping redo', () => {
 
 it('keeps its steps when the saved graph is read back, not for another graph', () => {
   type('Agent:a', 'edit')
-  hydrateHistory(() =>
-    graph().setNodes(structuredClone(graph().nodes) as RAGFlowNodeType[]),
+  hydrateHistory(
+    () => graph().setNodes(structuredClone(graph().nodes) as RAGFlowNodeType[]),
+    false,
   )
   undo()
   expect(text('Agent:a')).toBe('saved')
 
   type('Agent:a', 'edit')
-  hydrateHistory(() => graph().setNodes([node('Begin'), node('Message:new')]))
+  hydrateHistory(() => {
+    const other = { data: { ...node('Agent:a').data, name: 'other' } }
+    graph().setNodes([
+      node('Begin'),
+      node('Agent:a', other),
+      node('Tool:a'),
+      node('Message:new'),
+    ])
+  }, true)
   expect(buttons()).toEqual({ canUndo: false, canRedo: false })
+  // An open form would write its old values into the other graph. One that has
+  // the values of now stays, with the focus and what is being typed.
+  expect(useHistoryState.getState().restored).toEqual({
+    'Agent:a': 2,
+    'Tool:a': 2,
+    'Message:new': 1,
+  })
 })
 
 it('tells the open form to start over, and closes it with its node', () => {

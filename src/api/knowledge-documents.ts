@@ -183,6 +183,8 @@ export const knowledgeDocumentAPI = {
     size?: number
     keywords?: string
     id?: string
+    /** Only these chunks of the document; ids of other documents are ignored. */
+    chunk_ids?: readonly string[]
     available_int?: number
   }): Promise<LegacyChunkList> =>
     apiClient
@@ -195,6 +197,9 @@ export const knowledgeDocumentAPI = {
             page_size: params.size,
             keywords: params.keywords,
             ...(params.id ? { id: params.id } : {}),
+            ...(params.chunk_ids?.length
+              ? { chunk_ids: params.chunk_ids.join(',') }
+              : {}),
             available:
               params.available_int === undefined
                 ? undefined

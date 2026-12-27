@@ -48,7 +48,7 @@ VITE_ENABLE_AGENT_EMBED=false npm run build   # 关闭（路由不挂，摇树�
 - **禁止**调用 `apiClient.setAuthToken(...)` —— 会写 localStorage 污染主站登录态。必须用本目录 `apiclient-embed-patch.ts` 暴露的 `setEmbedJwt(...)`。
 - **禁止**恢复 `apiClient.clearAuthState` / `notifyUnauthorized` 的原实现。`installApiClientPatch` 把它们改成内存级、postMessage 级，刻意避开 `auth:logout` 派发与 `window.location.reload`。
 - **禁止**把 JWT 放进 URL / localStorage / sessionStorage / cookie。JWT 仅经 postMessage `embed-init` 注入，存放在 apiClient 内存字段。
-- 画布会在平台域名的 localStorage 里保存一项界面偏好 `agent-editor-view`（节点配置面板的宽度、是否显示小地图），与主站编辑器共用，不含流程、用户或令牌信息。浏览器禁止 iframe 使用存储时，偏好只在本次打开期间有效。
+- 画布会在平台域名的 localStorage 里保存一项界面偏好 `agent-editor-view`（节点配置面板的宽度、是否显示小地图、是否收起概览），与主站编辑器共用，不含流程、用户或令牌信息。浏览器禁止 iframe 使用存储时，偏好只在本次打开期间有效。
 - **禁止** dispatch 任何全局自定义事件（`auth:logout` 等）。
 - **禁止**直接 `navigate(...)` 跳到 `/agents`、`/auth/login`、`/agent/:id/explore` 等出站路径，统一改成 `postMessage({type:'navigate-request', target:...})` 让宿主决策。
 - Publish, Webhook, settings, and variables are editor-local panels; they must open inside the iframe and must not emit outbound navigation messages.
@@ -67,16 +67,16 @@ iframe 加载 URL：
   &show=save,run,nav,publish,webhook,settings,variables   # capability CSV; save is always included
   &theme=light|dark
   &locale=zh-CN|en-US
-  &hide_rail=1                                            # 隐藏右栏
+  &hide_rail=1                                            # 隐藏概览
 ```
 
-| 参数            | 必需 | 说明                                                                                               |
-| --------------- | ---- | -------------------------------------------------------------------------------------------------- |
-| `parent_origin` | ✅   | 宿主页 origin，严格校验所有 postMessage 来源；非法立即报错页                                       |
-| `show`          | ❌   | Capability allowlist for the toolbar and right rail. Default is `save`; `share` is never accepted. |
-| `theme`         | ❌   | 初始主题；可被运行时 `set-theme` 覆盖                                                              |
-| `locale`        | ❌   | 初始语言；可被运行时 `set-locale` 覆盖                                                             |
-| `hide_rail`     | ❌   | `1` / `true` / `yes` 隐藏右栏；默认显示。节点配置仍会停靠在画布右侧                                |
+| 参数            | 必需 | 说明                                                                                                          |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------- |
+| `parent_origin` | ✅   | 宿主页 origin，严格校验所有 postMessage 来源；非法立即报错页                                                  |
+| `show`          | ❌   | Capability allowlist for the header, its menu and the overview. Default is `save`; `share` is never accepted. |
+| `theme`         | ❌   | 初始主题；可被运行时 `set-theme` 覆盖                                                                         |
+| `locale`        | ❌   | 初始语言；可被运行时 `set-locale` 覆盖                                                                        |
+| `hide_rail`     | ❌   | `1` / `true` / `yes` 去掉画布右侧的概览；默认可用，有问题或变量时自动打开。节点配置仍会停靠在画布右侧         |
 
 **URL 永不携带 JWT 或 DSL 数据**。
 
@@ -99,6 +99,8 @@ iframe 加载 URL：
 | `navigate-request` | User clicks a true route-exit button | `target` ∈ {back, explore} |
 | `resize`           | Canvas size changes, throttled 100ms | `height`                   |
 | `error`            | Internal embed error                 | `code`, `message`          |
+
+版本历史随 `show` 中的 `publish` 开放，智能体和流水线都有。恢复历史版本、撤销恢复都会改写服务端画布，和保存一样各发一次 `save-success` 或 `save-error`。
 
 ### host → iframe
 
@@ -208,7 +210,7 @@ VITE_ENABLE_AGENT_EMBED=true npm run dev
 
 | 主仓库变更                                                           | 卫星影响                                           | 防护手段                                                     |
 | -------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
-| `EditorRuntimeRail` props 变化                                       | 编译期失败                                         | `npm run typecheck:agent-strict` 纳入卫星目录                |
+| `AgentEditorHeader`、`EditorOverview` props 变化                     | 编译期失败                                         | `npm run typecheck:agent-strict` 纳入卫星目录                |
 | `apiClient` 改了 `clearAuthState` / `notifyUnauthorized` 名称 / 签名 | monkey-patch 失效（运行时不报错但 401 副作用回归） | 卫星单测覆盖 patch 行为；改动主仓库 client.ts 时务必看本目录 |
 | 给共享组件加 `useAuthStore` 写入逻辑                                 | iframe 内会污染主站登录态                          | README 禁止条款 + 本卫星避免 import 该组件                   |
 | 画布 store（`pages/agent/store.ts`）启用 persist                     | iframe 状态会写主站 localStorage                   | 主仓库改动需评审；本卫星目录无可做防护                       |

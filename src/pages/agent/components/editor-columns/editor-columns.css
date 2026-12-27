@@ -54,7 +54,7 @@
 .editor-columns .editor-columns-side[data-resizing] .editor-columns-form {
   transition: none;
 }
-/* Covered: gone from sight as well once the panel over it has arrived. */
+/* Covered or closed: gone from sight as well once the column has arrived. */
 .editor-columns-rail[inert] {
   visibility: hidden;
   transition: visibility 0s var(--motion-panel);
@@ -68,7 +68,8 @@
   width: 100%;
   height: min(32%, 16rem);
 }
-.editor-columns[data-layout='stacked'] .editor-columns-side:not(:has(aside)) {
+.editor-columns[data-layout='stacked']
+  .editor-columns-side:not(:has(.editor-columns-rail:not([inert]))) {
   display: none;
 }
 .editor-columns[data-layout='stacked'] .editor-columns-rail {

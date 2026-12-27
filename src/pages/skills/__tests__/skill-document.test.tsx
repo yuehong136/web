@@ -52,7 +52,9 @@ it('renders skill Markdown with x-markdown and keeps it untrusted', async () => 
   )
 
   const article = container.querySelector('article')!
-  expect(article.querySelector('h1')?.textContent).toBe('Weather skill')
+  // The page title is the only h1, so a file starts one level below it.
+  expect(article.querySelector('h1')).toBeNull()
+  expect(article.querySelector('h2')?.textContent).toBe('Weather skill')
   expect(article.querySelectorAll('table')).toHaveLength(1)
   expect(article.textContent).not.toContain('secret-frontmatter')
   // Remote images are never fetched.
@@ -81,4 +83,47 @@ it('shows non-Markdown text as source', async () => {
   await show('scripts/run.py', 'print("<b>hi</b>")')
   expect(container.querySelector('article')).toBeNull()
   expect(container.querySelector('pre')?.textContent).toBe('print("<b>hi</b>")')
+})
+
+it('shows a picture from its own bytes and offers any other binary as a download', async () => {
+  const make = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:picture')
+  const release = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue()
+  const bytes = new Blob([new Uint8Array([0x89, 0x50, 0xff, 0])])
+  const open = (path: string) =>
+    act(async () => {
+      root.render(<SkillDocument path={path} blob={bytes} />)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  await open('assets/Cover.PNG')
+  const picture = container.querySelector('img')!
+  expect(picture.src).toBe('blob:picture')
+  expect(picture.alt).toBe('Cover.PNG')
+  // The extension decides, never the type the server or the file claims.
+  expect((make.mock.calls[0][0] as Blob).type).toBe('image/png')
+  // Bytes that are no picture after all.
+  await act(async () => picture.dispatchEvent(new Event('error')))
+  expect(release).toHaveBeenCalledWith('blob:picture')
+  expect(container.textContent).toContain('cannot be previewed here')
+
+  make.mockClear()
+  await open('assets/font.bin')
+  expect(make).not.toHaveBeenCalled()
+  expect(container.querySelector('h2')?.textContent).toBe('font.bin')
+  expect(
+    [...container.querySelectorAll('button')].map((item) => item.textContent),
+  ).toContain('Download file')
+  make.mockRestore()
+  release.mockRestore()
+})
+
+it('keeps SVG as source, says when a file is empty and scrolls by keyboard', async () => {
+  await show('logo.svg', '<svg onload="alert(1)"/>')
+  expect(container.querySelector('img, svg[onload]')).toBeNull()
+  expect(container.querySelector('pre')?.textContent).toContain('<svg onload')
+  expect(
+    container.querySelector<HTMLElement>('section[aria-label="logo.svg"]')
+      ?.tabIndex,
+  ).toBe(0)
+  await show('notes.txt', '')
+  expect(container.textContent).toContain('This file is empty')
 })

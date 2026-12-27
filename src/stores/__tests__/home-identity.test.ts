@@ -14,7 +14,6 @@ const choose = () =>
     selectedApps: [{ id: 'app' } as DialogApp],
     selectedMCPServers: [{ id: 'mcp' } as MCPServer],
     selectedModelId: 'model',
-    selectedConversationId: 'conversation',
     question: { id: 1, text: 'secret', identity: 'a:t' },
   })
 
@@ -28,18 +27,12 @@ afterEach(() => {
 })
 
 it('starts Home from scratch for the next person', () => {
-  useHomeStore.getState().startNewConversation()
-  choose()
-  const { newChatRequest } = useHomeStore.getState()
   useAuthStore.setState({ user: person('b') })
   expect(useHomeStore.getState()).toMatchObject({
     selectedApps: [],
     selectedMCPServers: [],
     selectedModelId: '',
-    selectedConversationId: null,
     question: null,
-    // A lower number would hide the next request for a new conversation.
-    newChatRequest,
   })
 })
 
@@ -47,6 +40,6 @@ it('keeps the choices when only the profile or the token changes', () => {
   useAuthStore.setState({ user: person('a', { nickname: 'New' }), token: 'b' })
   expect(useHomeStore.getState()).toMatchObject({
     selectedApps: [{ id: 'app' }],
-    selectedConversationId: 'conversation',
+    question: { text: 'secret' },
   })
 })

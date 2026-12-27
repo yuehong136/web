@@ -21,7 +21,8 @@ export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
-  timestamp: string
+  /** When it was written, in ISO form; missing where the server keeps no time. */
+  timestamp?: string
   parsedToolCalls?: ToolCallInfo[]
   timelineNodes?: AgentTimelineNode[]
   isStreaming?: boolean

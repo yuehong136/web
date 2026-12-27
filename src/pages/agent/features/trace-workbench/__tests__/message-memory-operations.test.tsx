@@ -152,7 +152,7 @@ it('opens and refreshes original handle using existing panel; reconciliation is 
   expect(reconcile).not.toHaveBeenCalled()
   await click(
     Array.from(host.querySelectorAll('button')).find(
-      (button) => button.textContent === 'Read latest status',
+      (button) => button.textContent === 'Refresh status',
     )!,
   )
   await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2))

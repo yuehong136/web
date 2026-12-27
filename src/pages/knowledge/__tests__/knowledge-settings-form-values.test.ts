@@ -6,6 +6,7 @@ import {
   knowledgeSettingsFormSchema,
   parserConfigSchema,
   graphragSchema,
+  DefaultRaptorPrompt,
 } from '@/types/knowledge-form'
 import {
   buildKnowledgeSettingsFormValues,
@@ -367,4 +368,22 @@ test('GraphRAG batch tokens default only when absent and reject malformed values
       false,
     )
   }
+})
+
+test('RAPTOR prompts use the one placeholder the service fills in', () => {
+  assert.match(DefaultRaptorPrompt, /\{cluster_content\}/)
+  const promptOf = (prompt?: string) => {
+    const stored = createKnowledgeBase({ raptor: { use_raptor: true, prompt } })
+    const values = buildKnowledgeSettingsFormValues(stored, (value) => value)
+    return values.parser_config?.raptor?.prompt
+  }
+  // Saved with the former default, which made every run fail.
+  assert.equal(
+    promptOf('Summarise:\n{content}\nEnd'),
+    'Summarise:\n{cluster_content}\nEnd',
+  )
+  assert.equal(
+    promptOf('{cluster_content} and {content}'),
+    '{cluster_content} and {content}',
+  )
 })

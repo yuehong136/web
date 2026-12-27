@@ -1,0 +1,53 @@
+/* The type column of the rows, over which the header's caption lines up. */
+.agent-type {
+  display: none;
+  width: 9rem;
+  flex-shrink: 0;
+}
+@media (width >= 64rem) {
+  .agent-type {
+    display: block;
+  }
+}
+
+/* What people do most, beside the menu that holds everything. It appears with
+   the pointer or the focus, over what is there, so nothing makes room for it.
+   A finger has the same entries in the menu. */
+.agent-quick {
+  display: none;
+}
+@media (pointer: fine) {
+  .agent-quick {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    padding-inline-start: var(--space-xl);
+    background: linear-gradient(to left, var(--color-surface) 70%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    translate: 0.25rem 0;
+    transition: var(--motion-fast) var(--ease-out);
+    transition-property: opacity, translate;
+  }
+  :where([data-slot='resource-card'], [data-slot='resource-row']):is(
+      :hover,
+      :focus-within,
+      :has([data-popup-open])
+    )
+    .agent-quick {
+    opacity: 1;
+    pointer-events: auto;
+    translate: none;
+  }
+  /* In a row they have a place of their own, left of the menu. */
+  .agent-edited {
+    min-width: 0;
+    padding-inline-end: calc(2 * var(--control-height-sm) + var(--space-xs));
+  }
+  [data-slot='resource-row'] .agent-quick {
+    background: none;
+  }
+}

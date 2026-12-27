@@ -137,9 +137,9 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       page.on('pageerror', (error) => errors.push(error.message))
       const button = (en, zh) =>
         page.getByRole('button', { name: english ? en : zh, exact: true })
-      const preview = button('Preview artifact cleanup', '预览产物清理范围')
-      const confirm = button('Confirm artifact cleanup', '确认清理此产物')
-      const recover = button('Read original cleanup receipt', '读取原清理回执')
+      const preview = button('Preview artifact cleanup', '查看清理内容')
+      const confirm = button('Confirm artifact cleanup', '确认清理')
+      const recover = button('Read original cleanup receipt', '查看清理结果')
       const summary = page.getByText('Owned summary', { exact: false })
       const capture = async (surface) => {
         const file = `retention-${surface}-${mode}-${locale}.png`
@@ -177,12 +177,14 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await capture('preview')
       await confirm.click()
       if (!english) {
-        await page.getByText('清理结果尚未确认', { exact: false }).waitFor()
+        await page.getByText('清理结果还没有确认', { exact: false }).waitFor()
         await recover.click()
       }
       await page
         .getByText(
-          english ? 'Artifact content has been cleared.' : '产物正文已清除。',
+          english
+            ? 'Artifact content has been cleared.'
+            : '内容已清除，只保留操作记录。',
           { exact: false },
         )
         .first()

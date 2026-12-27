@@ -13,14 +13,17 @@ const mock = vi.hoisted(() => ({
   update: vi.fn(),
   forget: vi.fn(),
   save: vi.fn(),
+  config: vi.fn(),
   capabilities: vi.fn(),
+  isRead: true,
   inspected: [] as unknown[],
 }))
 vi.mock('@/hooks/use-memory', () => ({
   useMemoryDetail: () => ({ data: memory }),
   useMemoryConfig: () => ({
-    data: memory,
+    data: mock.config(),
     isPending: false,
+    isFetchedAfterMount: mock.isRead,
     isError: false,
     refetch: vi.fn(),
   }),
@@ -133,6 +136,8 @@ beforeEach(async () => {
     data: { message_list: [], total_count: 3 },
     isPending: false,
   })
+  mock.config.mockReturnValue(memory)
+  mock.isRead = true
   mock.inspected.length = 0
   await changeLanguage('en-US')
   container = document.createElement('div')
@@ -308,4 +313,101 @@ it('unlocks empty memories even when their storage limit is positive', async () 
     container.querySelectorAll('[data-slot="memory-model-row"]'),
   ).toHaveLength(0)
   expect(byLabel('Embedding model')).toBeTruthy()
+})
+
+const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(field),
+      'value',
+    )!.set!.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+const nameField = () =>
+  container.querySelector<HTMLInputElement>('input[name="name"]')!
+
+it('asks before unsaved settings are left', async () => {
+  listMessages([])
+  const router = await render('/memory/m1/settings')
+  await act(async () => void (await router.navigate('/memory')))
+  expect(router.state.location.pathname).toBe('/memory')
+
+  await act(async () => void (await router.navigate('/memory/m1/settings')))
+  await type(nameField(), 'Renamed memory')
+  await act(async () => void (await router.navigate('/memory')))
+  expect(router.state.location.pathname).toBe('/memory/m1/settings')
+  const dialog = document.querySelector('[role="alertdialog"]')!
+  await act(async () => byText('Keep editing', dialog)!.click())
+  expect(nameField().value).toBe('Renamed memory')
+  await act(async () => void (await router.navigate('/memory')))
+  await act(async () => byText('Leave without saving', document.body)!.click())
+  expect(router.state.location.pathname).toBe('/memory')
+})
+
+it('opens no older copy of the settings while they are read again', async () => {
+  mock.isRead = false
+  await render('/memory/m1/settings')
+  expect(container.querySelector('form')).toBeNull()
+  expect(byText('Save')).toBeUndefined()
+  expect(container.querySelector('h1')).toBeTruthy()
+})
+
+it('keeps what is typed while the settings are being saved', async () => {
+  listMessages([])
+  const saved = Promise.withResolvers<Memory>()
+  mock.save.mockReturnValue(saved.promise)
+  await render('/memory/m1/settings')
+  await type(nameField(), 'Renamed memory')
+  await act(async () => byText('Save')!.click())
+  await vi.waitFor(() => expect(mock.save).toHaveBeenCalled())
+  await type(nameField(), 'Renamed memory again')
+  await act(async () => saved.resolve({ ...memory, name: 'Renamed memory' }))
+  expect(nameField().value).toBe('Renamed memory again')
+  expect(byText('Save')!.disabled).toBe(false)
+})
+
+it('follows the server in what was not touched when it is read again while typing', async () => {
+  listMessages([])
+  mock.save.mockResolvedValue({ ...memory, name: 'Renamed memory' })
+  const router = await render('/memory/m1/settings')
+  await type(nameField(), 'Renamed memory')
+  // The page opened from the cache; what is stored has moved on since.
+  mock.config.mockReturnValue({
+    ...memory,
+    name: 'Renamed elsewhere',
+    description: 'Written by a colleague',
+    system_prompt: 'Newer prompt',
+  })
+  await act(async () => void (await router.navigate('?again')))
+  const description = container.querySelector<HTMLTextAreaElement>(
+    'textarea[name="description"]',
+  )!
+  expect(description.value).toBe('Written by a colleague')
+  expect(nameField().value).toBe('Renamed memory')
+
+  await act(async () => byText('Save')!.click())
+  await vi.waitFor(() => expect(mock.save).toHaveBeenCalled())
+  expect(mock.save.mock.calls[0][0].data).toMatchObject({
+    name: 'Renamed memory',
+    description: 'Written by a colleague',
+    system_prompt: 'Newer prompt',
+  })
+})
+
+it('keeps a refused field and its message when the settings are read again', async () => {
+  listMessages([])
+  const router = await render('/memory/m1/settings')
+  await type(nameField(), ' ')
+  await act(async () => byText('Save')!.click())
+  await vi.waitFor(() =>
+    expect(nameField().getAttribute('aria-invalid')).toBe('true'),
+  )
+  mock.config.mockReturnValue({ ...memory, description: 'By a colleague' })
+  await act(async () => void (await router.navigate('?again')))
+  expect(nameField().value).toBe(' ')
+  expect(nameField().getAttribute('aria-invalid')).toBe('true')
+  // Set aside, the edit gives way to what is stored now.
+  await act(async () => byLabel('Discard unsaved changes')!.click())
+  expect(nameField().value).toBe('Support memory')
+  expect(byText('Save')!.disabled).toBe(true)
 })

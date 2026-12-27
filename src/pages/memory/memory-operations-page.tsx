@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { Brain, RefreshCw } from 'lucide-react'
 import { ConsolePageTemplate } from '@/components/page-templates/console-page-template'
 import { PageHeader } from '@/components/patterns/page-header'
 import {
@@ -10,14 +10,22 @@ import {
   PageErrorState,
   PageEmptyState,
 } from '@/components/patterns/page-states'
-import { SectionCard } from '@/components/patterns/section-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert } from '@/components/ui/alert'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { MemorySidebar } from '@/components/memory/MemorySidebar'
+import { MemoryPageNotes } from '@/components/memory/memory-page-notes'
+import { MemoryTime } from '@/components/memory/memory-time'
 import { MemoryOperationPanel } from '@/components/memory/memory-operation-panel'
 import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-navigation'
+import { memoryKeys } from '@/hooks/use-memory'
 import { useMemoryOperationInbox } from '@/hooks/use-memory-operation-inbox'
 import { useMemoryRecoverySelection } from '@/hooks/use-memory-recovery-selection'
 import { memoryRevisionKeys } from '@/hooks/memory-revision-keys'
@@ -26,11 +34,13 @@ import {
   clearUnavailableMemoryBodies,
   confirmedMemoryDeletion,
 } from '@/hooks/memory-deletion-cache'
+import type { Memory } from '@/types/memory'
 import type {
   MemoryOperation,
   MemoryOperationSummary,
 } from '@/types/memory-revisions'
 import { memoryOperationReady } from '@/lib/memory-operation'
+import { cn } from '@/lib/utils'
 
 function operationLabel(operation: MemoryOperationSummary): string {
   if (
@@ -58,7 +68,7 @@ export function MemoryOperationsPage() {
 }
 
 function MemoryOperations({ memoryId }: { memoryId: string }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const cache = useQueryClient()
   const [params, setParams] = useSearchParams()
   const { operationId, selectOperation } = useMemoryRecoverySelection()
@@ -71,17 +81,32 @@ function MemoryOperations({ memoryId }: { memoryId: string }) {
   const cursor = cursors.at(-1)
   const inbox = useMemoryOperationInbox(memoryId, view, cursor)
   const memoryState = inbox.data?.memory_state
-  const [manualId, setManualId] = useState('')
   const clearedDeletion = useRef('')
+  // This page also answers for a memory that is gone, so it reads neither the
+  // memory nor its capabilities: name and sections come from what was read
+  // before, or from the inbox reporting that the memory is still there.
+  const known = cache.getQueryData<Memory>(memoryKeys.detail(memoryId)) ?? null
+  const available = memoryState ? memoryState === 'active' : !!known
+  const sidebar = useMemo(
+    () => (
+      <MemorySidebar
+        memory={available ? known : null}
+        memoryId={memoryId}
+        recoveryOnly={!available}
+        cachedOnly
+      />
+    ),
+    [available, known, memoryId],
+  )
   const definition = useMemo(
     () => ({
       section: 'knowledge' as const,
       title: t('memory.recovery.title'),
       groups: [],
       contentOnly: true,
-      content: <MemorySidebar memory={null} memoryId={memoryId} recoveryOnly />,
+      content: sidebar,
     }),
-    [memoryId, t],
+    [sidebar, t],
   )
   const managed = useRegisterSecondaryNavigation(definition)
   useEffect(() => {
@@ -151,72 +176,83 @@ function MemoryOperations({ memoryId }: { memoryId: string }) {
       return next
     })
   }
-  const formatTime = (value: string) =>
-    Number.isNaN(Date.parse(value))
-      ? '—'
-      : new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-          dateStyle: 'short',
-          timeStyle: 'short',
-        }).format(new Date(value))
   return (
     <ConsolePageTemplate
       rail={
         managed ? undefined : (
-          <div className="hidden w-64 shrink-0 md:block">
-            <MemorySidebar memory={null} memoryId={memoryId} recoveryOnly />
-          </div>
+          <div className="hidden w-64 shrink-0 md:block">{sidebar}</div>
         )
       }
-      header={
-        <PageHeader
-          title={t('memory.recovery.title')}
-          description={t('memory.recovery.bankIdentifier', { id: memoryId })}
-          actions={
-            <Button asChild variant="ghost">
-              <Link to="/memory">
-                <ArrowLeft className="size-icon-sm" />
-                {t('memory.common.allMemories')}
-              </Link>
-            </Button>
-          }
-        />
-      }
     >
+      <PageHeader
+        title={t('memory.recovery.title')}
+        context={t('memory.common.allMemories')}
+        description={t('memory.recovery.description')}
+        actions={[
+          {
+            key: 'back',
+            label: t('memory.common.allMemories'),
+            to: '/memory',
+            back: true,
+          },
+          {
+            key: 'notes',
+            label: t('memory.page.notes'),
+            // Beside the title on phones, too: it opens a note, not a page.
+            primary: true,
+            control: (
+              <MemoryPageNotes
+                notes={[
+                  'memory.recovery.notes.read',
+                  'memory.recovery.notes.act',
+                ]}
+              />
+            ),
+          },
+          inbox.data?.memory_state === 'active' && {
+            key: 'open',
+            label: t('memory.recovery.openMemory'),
+            phoneIcon: <Brain aria-hidden="true" />,
+            to: `/memory/${encodeURIComponent(memoryId)}`,
+            variant: 'outline',
+          },
+        ]}
+      />
       <div className="space-y-space-lg p-space-lg">
-        <Alert variant="info">{t('memory.recovery.readOnlyBoundary')}</Alert>
         {inbox.data?.memory_state && inbox.data.memory_state !== 'active' && (
           <Alert variant="warning">
             {t(`memory.recovery.memoryStates.${inbox.data.memory_state}`)}
           </Alert>
         )}
-        {inbox.data?.memory_state === 'active' && (
-          <Button asChild variant="outline">
-            <Link to={`/memory/${encodeURIComponent(memoryId)}`}>
-              {t('memory.recovery.openMemory')}
-            </Link>
-          </Button>
-        )}
-        <SectionCard title={t('memory.recovery.inbox')}>
-          <div className="mb-space-base flex flex-wrap gap-space-sm">
+        <section aria-label={t('memory.recovery.inbox')}>
+          <div className="mb-space-base flex flex-wrap items-center gap-space-sm">
+            <SegmentedControl
+              aria-label={t('memory.recovery.inbox')}
+              value={view}
+              onValueChange={changeView}
+              options={[
+                { value: 'pending', label: t('memory.recovery.pendingView') },
+                { value: 'all', label: t('memory.recovery.allView') },
+              ]}
+            />
             <Button
-              variant={view === 'pending' ? 'secondary' : 'outline'}
-              onClick={() => changeView('pending')}
-            >
-              {t('memory.recovery.pendingView')}
-            </Button>
-            <Button
-              variant={view === 'all' ? 'secondary' : 'outline'}
-              onClick={() => changeView('all')}
-            >
-              {t('memory.recovery.allView')}
-            </Button>
-            <Button
-              variant="outline"
+              variant="ghost"
+              size="icon"
+              className="max-md:size-11"
+              aria-label={t('memory.revisions.refreshStatus')}
+              title={t('memory.revisions.refreshStatus')}
               disabled={inbox.isFetching}
               onClick={refresh}
             >
-              {t('memory.revisions.refreshStatus')}
+              <RefreshCw
+                aria-hidden="true"
+                className={cn(
+                  'size-icon-sm',
+                  inbox.isFetching && 'animate-spin motion-reduce:animate-none',
+                )}
+              />
             </Button>
+            <OperationLookup onOpen={selectOperation} />
           </div>
           {inbox.isPending ? (
             <PageLoadingState />
@@ -251,11 +287,11 @@ function MemoryOperations({ memoryId }: { memoryId: string }) {
                     <span className="block text-sm font-medium">
                       {t(operationLabel(operation))}
                     </span>
-                    <span className="block font-mono text-xs break-all">
-                      {operation.operation_id}
-                    </span>
                     <span className="block text-xs text-fg-muted">
-                      {operation.kind} · {formatTime(operation.updated_at)}
+                      {t(`memory.recovery.kinds.${operation.kind}`, {
+                        defaultValue: t('memory.recovery.kinds.other'),
+                      })}{' '}
+                      · <MemoryTime value={operation.updated_at} />
                     </span>
                   </button>
                   {operation.job_id && inbox.data.memory_state === 'active' && (
@@ -271,53 +307,32 @@ function MemoryOperations({ memoryId }: { memoryId: string }) {
               ))}
             </ul>
           )}
-          <div className="mt-space-base flex gap-space-sm">
-            <Button
-              variant="outline"
-              disabled={!cursors.length || inbox.isFetching}
-              onClick={() =>
-                setPagination({ view, cursors: cursors.slice(0, -1) })
-              }
-            >
-              {t('memory.recovery.previous')}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!inbox.data?.next_cursor || inbox.isFetching}
-              onClick={() =>
-                setPagination({
-                  view,
-                  cursors: [...cursors, inbox.data!.next_cursor!],
-                })
-              }
-            >
-              {t('memory.recovery.next')}
-            </Button>
-          </div>
-        </SectionCard>
-        <SectionCard title={t('memory.recovery.knownOperation')}>
-          <form
-            className="flex items-end gap-space-sm"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (manualId.trim()) selectOperation(manualId.trim())
-            }}
-          >
-            <div className="min-w-0 flex-1 space-y-space-xs">
-              <Label htmlFor="memory-known-operation">
-                {t('memory.revisions.operation')}
-              </Label>
-              <Input
-                id="memory-known-operation"
-                value={manualId}
-                onChange={(event) => setManualId(event.target.value)}
-              />
+          {(cursors.length > 0 || inbox.data?.next_cursor) && (
+            <div className="mt-space-base flex gap-space-sm">
+              <Button
+                variant="outline"
+                disabled={!cursors.length || inbox.isFetching}
+                onClick={() =>
+                  setPagination({ view, cursors: cursors.slice(0, -1) })
+                }
+              >
+                {t('memory.recovery.previous')}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!inbox.data?.next_cursor || inbox.isFetching}
+                onClick={() =>
+                  setPagination({
+                    view,
+                    cursors: [...cursors, inbox.data!.next_cursor!],
+                  })
+                }
+              >
+                {t('memory.recovery.next')}
+              </Button>
             </div>
-            <Button type="submit" variant="outline" disabled={!manualId.trim()}>
-              {t('memory.dreaming.open')}
-            </Button>
-          </form>
-        </SectionCard>
+          )}
+        </section>
         {operationId && (
           <MemoryOperationPanel
             key={operationId}
@@ -330,5 +345,55 @@ function MemoryOperations({ memoryId }: { memoryId: string }) {
         )}
       </div>
     </ConsolePageTemplate>
+  )
+}
+
+/** For somebody who was given a number, by a message or by support. */
+function OperationLookup({
+  onOpen,
+}: {
+  onOpen: (operationId: string) => void
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState('')
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" className="ml-auto text-fg-muted max-md:h-11">
+          {t('memory.recovery.knownOperation')}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label={t('memory.recovery.knownOperation')}
+        className="w-80"
+      >
+        <form
+          className="space-y-space-xs"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!value.trim()) return
+            onOpen(value.trim())
+            setOpen(false)
+          }}
+        >
+          <Label htmlFor="memory-known-operation">
+            {t('memory.recovery.operationId')}
+          </Label>
+          <div className="flex gap-space-sm">
+            <Input
+              id="memory-known-operation"
+              autoComplete="off"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+            <Button type="submit" variant="outline" disabled={!value.trim()}>
+              {t('memory.dreaming.open')}
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   )
 }

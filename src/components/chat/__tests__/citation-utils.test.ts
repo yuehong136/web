@@ -7,6 +7,7 @@ import {
   parseCitationIds,
 } from '../citation-utils'
 import { prepareAnswer } from '@/utils/message-utils'
+import { withoutPartialCitation } from '@/utils/reference-utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 
 const chunk = (id: string, extra: Partial<ReferenceChunk> = {}) =>
@@ -68,6 +69,62 @@ test('back-to-back citations become one marker; code and spaced citations stay a
   // A superscript that is not a citation list is left to render as written
   assert.equal(parseCitationIds('2nd'), null)
   assert.equal(parseCitationIds(''), null)
+})
+
+test('the space before a marker goes when punctuation closes the claim', () => {
+  const text = (content: string) =>
+    prepareAnswer(content, []).parts[0].replace(
+      /<inline-citation>([\d,]+)<\/inline-citation>/g,
+      '($1)',
+    )
+  for (const [content, shown] of [
+    ['It takes 17 days [ID:0].', 'It takes 17 days.(0)'],
+    [
+      'It takes **17 days** [ID:0][ID:1], then',
+      'It takes **17 days**,(0,1) then',
+    ],
+    ['one  [ID:0]; two\t[ID:1]?', 'one;(0) two?(1)'],
+    // Chips side by side follow one claim, and so does its full stop.
+    ['days [ID:0] [ID:1] [ID:2]. Next', 'days.(0) (1) (2) Next'],
+    ['days [ID:0]. Next [ID:1].', 'days.(0) Next.(1)'],
+    ['共 17 天 [ID:0]。', '共 17 天。(0)'],
+    ['共 17 天[ID:0]。然后 [ID:1] 继续', '共 17 天。(0)然后 (1) 继续'],
+    // Nothing closes the claim: the words keep their space.
+    ['17 days [ID:0] and more', '17 days (0) and more'],
+    ['17 days [ID:0]', '17 days (0)'],
+    // Line breaks, bullets, headings and code are Markdown, not a gap.
+    ['one  \n[ID:0].', 'one  \n.(0)'],
+    ['one [ID:0].  \ntwo', 'one.(0)  \ntwo'],
+    ['one\n  [ID:0].', 'one\n  .(0)'],
+    ['- [ID:0].\n1. [ID:1].', '- .(0)\n1. .(1)'],
+    ['## [ID:0]: more', '## :(0) more'],
+    ['见 https://a.cn/b [ID:0]。', '见 https://a.cn/b 。(0)'],
+    ['See [b](https://a.cn/b) [ID:0].', 'See [b](https://a.cn/b).(0)'],
+    ['`a [ID:0].` b [ID:1].', '`a [ID:0].` b.(1)'],
+    ['```\na [ID:0].\n```\nb [ID:1].', '```\na [ID:0].\n```\nb.(1)'],
+  ])
+    assert.equal(text(content), shown, content)
+})
+
+test('a streaming answer never leaves a gap before its punctuation', () => {
+  const answer = 'It takes 17 days [ID:0] [ID:1]. Then **nine** [ID:2], more.'
+  for (let end = 0; end <= answer.length; end++) {
+    const shown = prepareAnswer(
+      withoutPartialCitation(answer.slice(0, end)),
+      [],
+    ).parts[0]
+    assert.doesNotMatch(shown, /[ \t][.,]/, answer.slice(0, end))
+  }
+})
+
+test('pictures shown in the text come after the full stop of their claim', () => {
+  const picture = (id: string) =>
+    chunk(id, { doc_type: 'image', image_id: `kb-${id}` })
+  assert.deepEqual(
+    prepareAnswer('See both [ID:0][ID:1]. Next', [picture('a'), picture('b')])
+      .parts,
+    ['See both.', ' Next'],
+  )
 })
 
 test('chips show the document name without its extension', () => {

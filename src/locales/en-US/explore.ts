@@ -14,7 +14,6 @@ export default {
     tabs: {
       workspace: 'Workspace',
       topics: 'Topics',
-      settings: 'Settings',
     },
     sidebar: {
       navigation: 'Explore navigation',
@@ -23,7 +22,6 @@ export default {
       loadFailed: 'Failed to load',
       noApps: 'No apps',
       selectAppFirst: 'Select an app first',
-      settingsComingSoon: 'Settings are under development...',
     },
     conversations: {
       actions: 'Actions for {{name}}',

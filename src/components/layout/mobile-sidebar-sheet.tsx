@@ -23,6 +23,8 @@ import type { SecondaryNavigation } from '@/components/layout/workbench-navigati
 import { getWorkbenchSection } from '@/components/layout/workbench-section'
 import { useRouteMeta } from '@/components/layout/route-meta'
 import { ROUTES } from '@/constants'
+import { usePageHref } from '@/hooks/use-page-href'
+import { useHomePlace } from '@/lib/chat-runs/home-activity'
 import { cn } from '@/lib/utils'
 
 interface MobileSidebarSheetProps {
@@ -52,15 +54,18 @@ export const MobileSidebarSheet = ({
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { section } = useRouteMeta()
+  const homePlace = useHomePlace()
+  const pageHref = usePageHref()
   const homeActivity = useHomeActivityLabel()
   const inMore = (item: NavItem) =>
     pathname === item.href || pathname.startsWith(`${item.href}/`)
   const renderItem = (item: NavItem, active: boolean) => {
     const Icon = item.icon
+    const isHome = item.href === ROUTES.HOME
     return (
       <li key={item.href} className="min-w-0">
         <Link
-          to={item.href}
+          to={pageHref(item.href)}
           onClick={() => onOpenChange(false)}
           aria-current={active ? 'page' : undefined}
           className={cn(
@@ -72,7 +77,7 @@ export const MobileSidebarSheet = ({
         >
           <Icon className="size-icon-sm shrink-0" aria-hidden="true" />
           <span className="min-w-0 wrap-anywhere">{t(item.titleKey)}</span>
-          {item.href === ROUTES.HOME && homeActivity && (
+          {isHome && homeActivity && (
             <>
               <HomeActivityMark className="ms-auto" />
               <span className="sr-only">{homeActivity}</span>
@@ -176,7 +181,9 @@ export const MobileSidebarSheet = ({
             <Link
               to="/settings"
               state={{
-                returnTo: pathname.startsWith('/settings') ? '/home' : pathname,
+                returnTo: pathname.startsWith('/settings')
+                  ? homePlace
+                  : pathname,
               }}
               onClick={() => onOpenChange(false)}
               aria-label={t('layout.sidebar.settings')}

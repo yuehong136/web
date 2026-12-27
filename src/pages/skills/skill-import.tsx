@@ -25,6 +25,7 @@ import { Choices, SourceFields } from './import-source'
 import {
   defaults,
   issue,
+  issueField,
   prepare,
   useImports,
   type Fields,
@@ -107,6 +108,16 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
   const busy = action.isPending || lookup.isPending
   const problem = action.error || lookup.error
   const reason = issue(problem, fields.kind)
+  // Said next to the field that puts it right, while that field is there.
+  const field = result ? undefined : issueField(problem, fields.kind)
+  useEffect(() => {
+    if (field)
+      scroll.current
+        ?.querySelector<HTMLElement>(
+          'form [aria-invalid="true"], form [data-invalid="true"] [data-slot="dropzone"] > :not([inert]) button:enabled',
+        )
+        ?.focus()
+  }, [field, problem])
   const canInstall =
     review && review.inspection.decision !== 'blocked' && !review.conflict
   const close = () => {
@@ -210,6 +221,9 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
                 change={edit}
                 focus={focus}
                 versionFocus={versionFocus}
+                problem={
+                  field && reason ? { field, text: tx(reason) } : undefined
+                }
               />
             </fieldset>
           </form>
@@ -235,7 +249,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
           )}
         </div>
         <footer className="si-controls">
-          {problem ? (
+          {problem && !field ? (
             reason ? (
               <p className="si-error" role="alert">
                 {tx(reason)}
@@ -291,12 +305,7 @@ export function SkillImport({ space, spaceName, onClose, onAccepted }: Props) {
                 type="submit"
                 form={scope + '-source'}
                 loading={lookup.isPending}
-                disabled={
-                  busy ||
-                  !(fields.kind === 'github' || fields.kind === 'clawhub'
-                    ? fields.locator.trim()
-                    : fields.files.length)
-                }
+                disabled={busy}
               >
                 {tx('preview')}
                 <ArrowRight aria-hidden />

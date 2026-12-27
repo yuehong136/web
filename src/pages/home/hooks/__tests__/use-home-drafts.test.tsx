@@ -2,6 +2,7 @@ import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
+  adoptDraft,
   currentHomeSession,
   NEW_CONVERSATION_DRAFT,
   resetHomeSession,
@@ -68,11 +69,16 @@ it('clears a draft only while it still holds the submitted text', async () => {
   expect(drafts.draft).toBe('')
 })
 
+const receiveId = (id: string) =>
+  act(async () =>
+    currentHomeSession().state.setState((state) => ({
+      drafts: adoptDraft(state.drafts, id),
+    })),
+  )
+
 it('moves the next draft along when a new conversation receives its id', async () => {
   await act(async () => drafts.setDraft('typed while the answer streams'))
-  await act(async () =>
-    drafts.moveDraft(NEW_CONVERSATION_DRAFT, 'conversation-new'),
-  )
+  await receiveId('conversation-new')
 
   expect(drafts.draft).toBe('')
 
@@ -86,9 +92,7 @@ it('keeps the quote with the draft it belongs to, and moves it along', async () 
   await render('user-a:tenant-a', 'conversation-b')
   expect(drafts.quote).toBe('')
 
-  await act(async () =>
-    drafts.moveDraft(NEW_CONVERSATION_DRAFT, 'conversation-b'),
-  )
+  await receiveId('conversation-b')
   expect(drafts.quote).toBe('A passage')
 
   await act(async () => drafts.clearQuote('conversation-b', 'A passage'))
@@ -98,7 +102,7 @@ it('keeps the quote with the draft it belongs to, and moves it along', async () 
 it('drops the quote with the conversation it is from, and keeps the text', async () => {
   await act(async () => drafts.setDraft('Why?'))
   await act(async () => drafts.setQuote('A passage'))
-  await act(async () => startNewThread(currentHomeSession(), true))
+  await act(async () => startNewThread(currentHomeSession()))
   expect(drafts.quote).toBe('')
   expect(drafts.draft).toBe('Why?')
 })

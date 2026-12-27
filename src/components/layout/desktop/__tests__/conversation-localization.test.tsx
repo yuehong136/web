@@ -1,5 +1,6 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SidebarConversations } from '../../SidebarConversations'
 import i18n, { setProductLanguage } from '@/locales/i18n'
@@ -33,14 +34,15 @@ describe('Desktop conversation localization', () => {
   it('renders the shared recent-conversation panel fully in English', async () => {
     await setProductLanguage('en-US')
     const markup = renderToStaticMarkup(
-      <SidebarConversations
-        appId="app-1"
-        appName="Research"
-        currentConversationId={null}
-        onSelectConversation={vi.fn()}
-        onCreateNew={vi.fn()}
-        isCollapsed={false}
-      />,
+      <MemoryRouter>
+        <SidebarConversations
+          appId="app-1"
+          app={{ name: 'Research', icon: '' }}
+          currentConversationId={null}
+          onCreateNew={vi.fn()}
+          isCollapsed={false}
+        />
+      </MemoryRouter>,
     )
 
     expect(i18n.resolvedLanguage).toBe('en-US')

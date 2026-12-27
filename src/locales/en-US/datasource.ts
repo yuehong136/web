@@ -202,17 +202,16 @@ export default {
     },
     stop: 'Stop',
     refreshMinutes: 'Sync interval (minutes)',
-    pruneMinutes: 'Prune interval (minutes; 0 disables pruning)',
-    timeoutSeconds: 'Task timeout (seconds)',
+    pruneMinutes: 'Check for source deletions every (minutes; 0 for never)',
+    timeoutSeconds: 'Longest time for one sync (seconds)',
     scheduleInteger: 'Enter a whole number of at least {{minimum}}.',
     logTask: 'Task',
     logStartedAt: 'Started at',
     taskSync: 'Sync',
     taskPrune: 'Prune',
-    pruneInProgress: 'Pruning source deletions',
+    pruneInProgress: 'Removing documents deleted at the source',
     pruneCompleted: 'Removed {{removed}} documents · {{errors}} errors',
-    startsInSeconds: 'Starts in {{seconds}}s',
-    readyToRun: 'Ready to run',
+    readyToRun: 'Starting soon',
 
     restApi: {
       nextCursorField: 'Next cursor field',
@@ -318,10 +317,8 @@ export default {
     // Data source list
     addedSources: 'Added Data Sources',
     availableSources: 'Available Data Sources',
-    availableSourcesDescription:
-      'Select a data source type to create a new connection',
-    emptyTip:
-      'No data sources added yet. Click a data source type below to start adding.',
+    availableSourcesDescription: 'Pick a type to add a new source',
+    emptyTip: 'What you add syncs into the knowledge bases you link it to',
     emptyStart: {
       title: 'Connect your first data source',
       connect: 'Connect',
@@ -348,22 +345,19 @@ export default {
       'Are you sure you want to delete data source "{{name}}"? This action cannot be undone and linked knowledge bases will no longer sync data.',
 
     // Detail page
-    configuration: 'Configuration',
+    configuration: 'Settings',
     syncLogs: 'Sync Logs',
-    syncOverview: 'Sync overview',
     syncHistory: 'Sync history',
-    notFound: 'Data source not found',
+    notFound: 'This data source can’t be found',
     notFoundDescription:
-      'This data source may have been deleted or is not accessible to this account.',
-    backToList: 'Back to list',
+      'It may have been deleted, or you may not have access to it.',
+    backToList: 'Back to data sources',
     loadingDetail: 'Loading data source',
-    loadingDetailDescription: 'Fetching configuration and recent sync state.',
 
     // Status
-    statusPending: 'Pending',
+    statusPending: 'Waiting',
     statusRunning: 'Running',
     statusScheduled: 'Scheduled',
-    statusPaused: 'Paused',
     statusCompleted: 'Completed',
     statusFailed: 'Failed',
 
@@ -377,43 +371,197 @@ export default {
     // Log table
     logKnowledgeBase: 'Knowledge Base',
     logStatus: 'Status',
-    logDocsIndexed: 'Docs Indexed',
+    logDocsIndexed: 'Total documents synced',
     logErrors: 'Errors',
-    logTime: 'Time Range',
-    noLogs: 'No sync logs yet',
-    noLogsDescription: 'Task results will appear here after the first sync.',
-    logUpdatedAt: 'Updated at',
-    logSummary: 'Task summary',
-    logCursor: 'Synced through',
+    logTime: 'Time',
+    logSummary: 'Result',
+    logCursor: 'Changes up to',
     logSummaryScheduled: 'Waiting for the next automatic sync',
-    logSummaryRunning:
-      'Fetching the data source and updating the knowledge base',
-    logSummaryPaused: 'Task paused',
-    logSummaryFailed: 'Sync task failed',
-    logSummaryCompleted:
-      'Added {{added}} · Total {{total}} · Errors {{errors}}',
-    currentState: 'Current state',
-    lastSuccessfulSync: 'Last successful sync',
-    nextEstimatedSync: 'Estimated next sync',
-    waitingForSchedule: 'Waiting for schedule details',
-    syncEveryMinutes: 'Checks every {{count}} minutes',
-    lastSyncSummary: 'Added {{added}} this run, {{total}} total',
-    zeroChangesExplanation:
-      '“Added 0” means no upstream changes were found and the task still succeeded. Scheduled means automatic sync is enabled, not that the first run is pending.',
-    notAvailable: 'Not available',
+    logSummaryRunning: 'Reading the source',
+    logSummaryPaused: 'Stopped before anything was synced',
+
+    statusCancelled: 'Cancelled',
+    logFinishedAt: 'Finished at',
+    loadingList: 'Loading data sources',
+    failedCount_one: '{{count}} failed to sync',
+    failedCount_other: '{{count}} failed to sync',
+    loadListFailed: 'Your data sources couldn’t be loaded',
+    loadDetailFailed: 'This data source couldn’t be loaded',
+    loadFailedDescription: 'Check your connection and try again.',
+    noAccess: 'You don’t have access to data sources',
+    noAccessDescription: 'Ask your administrator for access.',
+    historyError: 'The sync history couldn’t be loaded.',
+
+    // Settings groups
+    sections: {
+      connection: {
+        title: 'Connection',
+        description: 'Where the source is and who signs in.',
+      },
+      scope: {
+        title: 'What to sync',
+        description: 'Which content is read, and how.',
+      },
+      schedule: {
+        title: 'Schedule',
+        description: 'How often it syncs, and whether deletions follow.',
+      },
+    },
+
+    // Sync state and actions
+    sync: {
+      label: 'Sync status',
+      now: 'Sync now',
+      retry: 'Try again',
+      restart: 'Start over',
+      restartTitle: 'Start the sync over?',
+      restartDescription:
+        'The sync in progress is cancelled and queued again. Documents that are already synced stay.',
+      started: 'The sync is about to start',
+      stopped: 'Automatic syncing stopped',
+      phase: {
+        notStarted: 'Not syncing yet',
+        unlinked: 'Not linked to a knowledge base',
+        first: 'Waiting for the first sync',
+        running: 'Syncing now',
+        pruning: 'Removing documents deleted at the source',
+        queued: 'About to sync',
+        waiting: 'Syncing automatically',
+        paused: 'Automatic syncing is stopped',
+        failed: 'Sync failed, so automatic syncing stopped',
+      },
+      status: {
+        pending: 'Not syncing yet',
+        running: 'Syncing now',
+        scheduled: 'Automatic syncing on',
+        paused: 'Stopped',
+        completed: 'Completed',
+        failed: 'Last sync failed',
+      },
+      unlinkedHint:
+        'Link it in the settings of a knowledge base and syncing starts by itself.',
+      notStartedHint: 'Check the settings below and save to start syncing.',
+      openKnowledge: 'Open knowledge bases',
+      startedAt: 'Started',
+      lastSync: 'Last synced',
+      lastFailed: 'Failed',
+      lastSuccess: 'Last success',
+      next: 'Next sync {{time}}',
+      startsIn: 'Starts {{time}}',
+      into: 'Syncs into',
+      moreKnowledgeBases_one: 'and {{count}} more',
+      moreKnowledgeBases_other: 'and {{count}} more',
+      documents_one: '{{count}} new or changed document',
+      documents_other: '{{count}} new or changed documents',
+      documentsSoFar_one: '{{count}} document so far',
+      documentsSoFar_other: '{{count}} documents so far',
+      documentErrors_one: '{{count}} failed',
+      documentErrors_other: '{{count}} failed',
+      stoppedAfter_one: 'Stopped after {{count}} document',
+      stoppedAfter_other: 'Stopped after {{count}} documents',
+      noChanges: 'Nothing new',
+      heldReason:
+        'You have unsaved changes. Save or discard them to control syncing.',
+      technicalDetails: 'Technical details',
+      details: 'Details',
+      detailsFor: 'Sync details for {{name}}',
+      fixConnection: 'Check the connection',
+      fixScope: 'Check what to sync',
+      fixSchedule: 'Adjust the schedule',
+      unsaved: 'Unsaved changes',
+      notStartedSave: 'Confirm the settings',
+      saveNote: {
+        first: 'Saving starts the sync.',
+        unlinked:
+          'The sync uses these settings once a knowledge base is linked.',
+        running: 'Saving restarts the sync with the new settings.',
+        paused: 'Saving turns automatic syncing back on.',
+        other: 'Saving starts a sync right away.',
+      },
+      discard: 'Discard',
+      discardTitle: 'Discard unsaved changes?',
+      discardDescription: 'The settings you changed won’t be saved.',
+      keepEditing: 'Keep editing',
+      leaveTitle: 'Leave this page?',
+      leave: 'Leave',
+    },
+
+    // Why a sync failed and what to do
+    syncError: {
+      documents: {
+        reason_one: '{{count}} document couldn’t be synced',
+        reason_other: '{{count}} documents couldn’t be synced',
+        next: 'Trying again goes through these documents once more.',
+      },
+      timeout: {
+        reason: 'The sync took too long and was stopped',
+        next: 'Trying again continues where it stopped. With a lot of content, allow more time for one sync.',
+      },
+      rateLimit: {
+        reason: 'The source limits how often it can be read',
+        next: 'Wait a while and try again. If this keeps happening, sync less often.',
+      },
+      credentials: {
+        reason: 'The credentials are missing, invalid or expired',
+        next: 'Update them under Connection. Saving starts the sync again.',
+      },
+      permission: {
+        reason: 'The account isn’t allowed to read this content',
+        next: 'Give it access at the source and try again, or use another account under Connection.',
+      },
+      notFound: {
+        reason:
+          'The content couldn’t be found. It may have been moved, renamed or deleted',
+        next: 'Check the names and paths under What to sync. Saving starts the sync again.',
+      },
+      network: {
+        reason: 'The source couldn’t be reached',
+        next: 'Make sure the address is right and the service is up, then try again.',
+      },
+      deletion: {
+        reason: 'Checking for deleted documents failed',
+        next: 'Try again. If it keeps failing, turn off Sync source deletions for now.',
+      },
+      unknown: {
+        reason: 'Something went wrong during the sync',
+        next: 'Try again. If it keeps failing, contact your administrator.',
+      },
+    },
+
+    // The last sync, from a card in the list
+    lastSync: {
+      label: 'Last sync',
+      why: 'See why',
+      labelNamed: 'Last sync of {{name}}',
+      whyNamed: 'See why {{name}} failed to sync',
+      none: 'No sync has finished yet.',
+      open: 'Open history and settings',
+    },
+
+    catalog: {
+      search: 'Search source types',
+      found_one: '{{count}} source type found',
+      found_other: '{{count}} source types found',
+      inUse_one: '{{count}} added',
+      inUse_other: '{{count}} added',
+      noMatch: 'Nothing found for “{{query}}”',
+      noMatchHint:
+        'If it offers an HTTP API, you can connect it with REST API.',
+      clear: 'Clear search',
+    },
 
     // Link data source
     dataSources: 'Data Sources',
-    manageLinkedSources: 'Manage data sources linked to this knowledge base',
+    manageLinkedSources:
+      'Files from these sources are synced automatically. Changes here apply at once, without saving.',
     linkDataSource: 'Link Data Source',
     linkDataSourceDescription:
       'Select a data source to link to this knowledge base. Files will sync automatically.',
     confirmLink: 'Confirm Link',
     noAvailableSources: 'No available data sources',
     configureSourcesFirst: 'Please configure data sources in settings first',
-    noLinkedSources: 'No linked data sources',
     linkSourcesTip:
-      'Link data sources to automatically sync files to the knowledge base',
+      'Link a data source to sync its files into this knowledge base automatically.',
 
     // OAuth authentication
     pasteOAuthTokenPlaceholder:

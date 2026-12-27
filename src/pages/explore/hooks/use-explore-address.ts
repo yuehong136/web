@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
+import {
+  useLocation,
+  useNavigate,
+  type NavigateOptions,
+} from 'react-router-dom'
+import { ROUTES } from '@/constants'
+import { useIsLeaving } from '@/hooks/use-is-leaving'
+import {
+  conversationPath,
+  useConversationAddress,
+} from '@/lib/conversation-address'
+import { hasUnsaved, leaveUnsaved, takeUnsaved } from '../unfinished-threads'
+import type { ExploreConversation } from './use-explore-conversation'
+
+/** The apps to add, instead of a conversation with one. */
+export const EXPLORE_MARKET = `${ROUTES.EXPLORE}?view=market`
+
+/** What a link to an app asks for, as `location.state`: a conversation from its start. */
+export interface ExploreVisitRequest {
+  newChat?: boolean
+}
+export const NEW_CHAT: ExploreVisitRequest = { newChat: true }
+
+/**
+ * Shows the conversation the address names: after a reload, a link, Back and
+ * Forward. One that is created here gets its address, in the same history
+ * entry, while its answer goes on.
+ */
+export function useExploreAddress({
+  conversation,
+  selectedApp,
+  onLeave,
+}: {
+  conversation: ExploreConversation
+  selectedApp: string
+  /** Another conversation is about to be shown. */
+  onLeave: () => void
+}) {
+  const navigate = useNavigate()
+  const { key: entry, search, state } = useLocation()
+  const { appId, conversationId: target } = useConversationAddress(
+    ROUTES.EXPLORE,
+  )
+  const isLeaving = useIsLeaving()
+  const {
+    transcript,
+    abortChat,
+    activeConversationKey: shown = null,
+    fetchConversationDetail,
+    resetConversation,
+  } = conversation
+  const last = useRef<{ entry: string; scope: string; app: string } | null>(
+    null,
+  )
+  const scope = appId ?? search
+  const isNewChat = Boolean((state as ExploreVisitRequest | null)?.newChat)
+
+  /** A chat that has no address yet is found again where it was left. */
+  const leaveChat = useEffectEvent((before = last.current, isOver = false) => {
+    if (!before || shown) return
+    abortChat()
+    leaveUnsaved({
+      entry: before.entry,
+      app: isOver ? undefined : before.app,
+      messages: transcript.getMessages(),
+    })
+  })
+  useEffect(() => () => leaveChat(), [])
+
+  useEffect(() => {
+    const before = last.current
+    last.current = { entry, scope, app: selectedApp }
+    const isSameEntry = before?.entry === entry
+    if (isSameEntry && shown && !target) {
+      if (!isLeaving)
+        navigate(conversationPath(ROUTES.EXPLORE, selectedApp, shown), {
+          replace: true,
+        })
+      return
+    }
+    const isShown =
+      shown === target &&
+      (Boolean(target) ||
+        isSameEntry ||
+        (!isNewChat &&
+          !hasUnsaved(entry) &&
+          (!before || before.scope === scope)))
+    if (!isShown) {
+      leaveChat(before, isNewChat)
+      onLeave()
+      if (appId && target) void fetchConversationDetail(appId, target)
+      else resetConversation()
+    }
+    if (target || transcript.getMessages().length) return
+    const left = takeUnsaved(entry, isNewChat ? undefined : selectedApp)
+    if (left) transcript.setMessages(left)
+  }, [
+    entry,
+    scope,
+    appId,
+    target,
+    shown,
+    isNewChat,
+    isLeaving,
+    selectedApp,
+    navigate,
+    onLeave,
+    transcript,
+    fetchConversationDetail,
+    resetConversation,
+  ])
+
+  /** Opens a conversation of the app, or a new chat without one. */
+  const openConversation = useCallback(
+    (id?: string, options?: NavigateOptions) => {
+      void navigate(conversationPath(ROUTES.EXPLORE, selectedApp, id), options)
+    },
+    [navigate, selectedApp],
+  )
+  return openConversation
+}

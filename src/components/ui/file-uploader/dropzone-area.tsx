@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import Dropzone, {
+  type DropEvent,
   type DropzoneProps,
   type FileRejection,
 } from 'react-dropzone'
@@ -13,8 +14,14 @@ import './dropzone.css'
 
 interface DropzoneAreaProps {
   mode: UploadMode
-  onDrop: (accepted: File[], rejected: FileRejection[]) => void
+  onDrop: (
+    accepted: File[],
+    rejected: FileRejection[],
+    event: DropEvent,
+  ) => void
   onFolderClick?: () => void
+  /** In folder mode: take dropped folders too, not only a chosen one. */
+  folderDrop?: boolean
   accept?: DropzoneProps['accept']
   maxSize: number
   maxFiles: number
@@ -22,12 +29,24 @@ interface DropzoneAreaProps {
   isDisabled: boolean
   /** There is a list to lead with: fold into a row that adds more. */
   folded: boolean
+  /** The row's words where another file takes the place of the first. */
+  foldedTitle?: React.ReactNode
+  foldedHint?: React.ReactNode
   dropzoneHeight: string
   title?: React.ReactNode
   description?: React.ReactNode
   className?: string
   maxFileCount: number
-  texts: FileUploaderTexts
+  texts: Pick<
+    FileUploaderTexts,
+    | 'dropActiveTitle'
+    | 'fileDropTitle'
+    | 'folderDropTitle'
+    | 'fileDropDescription'
+    | 'folderDropDescription'
+    | 'selectFile'
+    | 'selectFolder'
+  >
 }
 
 const areaTone: Record<DropzoneState, string> = {
@@ -46,12 +65,15 @@ export const DropzoneArea = memo(function DropzoneArea({
   mode,
   onDrop,
   onFolderClick,
+  folderDrop = false,
   accept,
   maxSize,
   maxFiles,
   multiple,
   isDisabled,
   folded,
+  foldedTitle,
+  foldedHint,
   dropzoneHeight,
   title,
   description,
@@ -61,6 +83,7 @@ export const DropzoneArea = memo(function DropzoneArea({
 }: DropzoneAreaProps) {
   const { t } = useTranslation()
   const isFolderMode = mode === 'folder'
+  const noDrag = isFolderMode && !folderDrop
   const [dragged, setDragged] = useState(0)
   const areaRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLButtonElement>(null)
@@ -88,7 +111,7 @@ export const DropzoneArea = memo(function DropzoneArea({
       multiple={multiple}
       disabled={isDisabled}
       noClick={isFolderMode}
-      noDrag={isFolderMode}
+      noDrag={noDrag}
       // The button inside is the keyboard's way in.
       noKeyboard
     >
@@ -104,7 +127,7 @@ export const DropzoneArea = memo(function DropzoneArea({
         const refused = dragFileRejections.length
         const count = Math.max(dragged - refused, 0)
         const state: DropzoneState =
-          isFolderMode || isDisabled
+          noDrag || isDisabled
             ? 'idle'
             : isDragActive && refused > 0 && count === 0
               ? 'rejected'
@@ -209,15 +232,16 @@ export const DropzoneArea = memo(function DropzoneArea({
                     className="size-icon-sm shrink-0 text-fg-muted transition-colors group-hover:text-accent-fg"
                   />
                   <span className="shrink-0 font-medium text-fg">
-                    {t(
-                      isFolderMode
-                        ? 'common.fileUploader.addFolder'
-                        : 'common.fileUploader.addMore',
-                    )}
+                    {foldedTitle ??
+                      t(
+                        isFolderMode
+                          ? 'common.fileUploader.addFolder'
+                          : 'common.fileUploader.addMore',
+                      )}
                   </span>
-                  {!isFolderMode && (
+                  {!noDrag && (
                     <span className="hidden min-w-0 truncate text-fg-subtle sm:inline">
-                      {t('common.fileUploader.addMoreHint')}
+                      {foldedHint ?? t('common.fileUploader.addMoreHint')}
                     </span>
                   )}
                 </button>

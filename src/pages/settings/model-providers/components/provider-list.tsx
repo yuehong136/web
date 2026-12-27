@@ -51,7 +51,7 @@ function ListItem({
         {leading}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium text-fg">{title}</span>
-          <span className="truncate text-xs text-fg-subtle tabular-nums">
+          <span className="truncate text-xs text-fg-muted tabular-nums">
             {subtitle}
           </span>
         </span>

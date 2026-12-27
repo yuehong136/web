@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/patterns/page-header'
 import {
   PageTitleBar,
+  type PageTitleBarProps,
   type PageTitleCrumb,
 } from '@/components/patterns/page-title-bar'
 import {
@@ -24,13 +25,18 @@ export interface CollectionTemplateProps {
   /** Screen-reader wording for the count, e.g. "Apps: 20". */
   countLabel?: string
   crumbs?: PageTitleCrumb[]
+  /** The way up on phones; defaults to the nearest crumb with a route. */
+  back?: PageTitleBarProps['back']
   leading?: ReactNode
   /** `InlineStats` under the title (whole-collection figures only). */
   stats?: ReactNode
   /** Short description; shown on the title's second line when no stats. */
   description?: ReactNode
-  /** Header actions, primary last. Hide the primary one in the empty state. */
-  actions?: ReactNode
+  /**
+   * Header actions, primary last. A declared `HeaderAction` list folds on
+   * phones. Hide the primary one in the empty state.
+   */
+  actions?: PageTitleBarProps['actions']
   hideHeader?: boolean
   /** Usually a `FilterBar`. */
   filterBar?: ReactNode
@@ -75,6 +81,7 @@ export function CollectionTemplate({
   count,
   countLabel,
   crumbs,
+  back,
   leading,
   stats,
   description,
@@ -185,6 +192,7 @@ export function CollectionTemplate({
     count,
     countLabel,
     crumbs,
+    back,
     leading,
     subline: stats ?? description,
     actions,

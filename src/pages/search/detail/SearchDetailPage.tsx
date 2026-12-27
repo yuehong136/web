@@ -28,13 +28,18 @@ import {
   useTranscriptIds,
 } from '@/lib/chat/transcript-store'
 import type { SearchShareDialog } from '../share/search-share-dialog'
+import { prefersLessData, whenSettled } from '@/lib/idle'
+import { isOutage } from '@/lib/is-outage'
 import { formatDate } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import SearchDetailHeader from './components/search-detail-header'
 import { SearchDraftComposer } from './components/search-draft-composer'
 import SearchStarterView from './components/search-starter-view'
-import { SearchTurnList } from './components/search-turn-list'
-import { SearchSettingsDrawer } from './components/search-settings-drawer'
+import { SearchTurnList } from './components/search-turns'
+import {
+  SearchSettingsDrawer,
+  type UnreadSettings,
+} from './components/search-settings-drawer'
 import SearchMindmapDrawer from './mindmap/mindmap-drawer'
 import { forgetSearchApp } from './hooks/search-session'
 import {
@@ -53,6 +58,7 @@ const prepareExport = () => void loadExport().catch(() => undefined)
 
 export const SearchDetailPage: FC = () => {
   const { search } = useLocation()
+  const { id } = useParams()
   const params = new URLSearchParams(search)
   const { t } = useTranslation()
   if (params.has('shared_id') || params.has('auth'))
@@ -62,7 +68,7 @@ export const SearchDetailPage: FC = () => {
         description={t('searchPage.sharing.requestNew')}
       />
     )
-  return <PrivateSearchDetail />
+  return <PrivateSearchDetail key={id} />
 }
 
 function PrivateSearchDetail() {
@@ -70,16 +76,15 @@ function PrivateSearchDetail() {
   const location = useLocation()
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { searchApp, isLoading, isError, error, refetch } =
+  const { searchApp, isCurrent, isLoading, isError, error, refetch } =
     useFetchSearchAppDetail()
+  // Once read, the settings stay open for editing: a later request that fails
+  // takes nothing away from them.
+  const [isRead, setIsRead] = useState(false)
+  if (isCurrent && !isRead) setIsRead(true)
   // A background fetch must not discard the draft on a temporary outage.
   // An inaccessible app must also release its evidence, even with cached data.
-  const transient =
-    error instanceof APIError &&
-    (error.status === 0 ||
-      error.status === 408 ||
-      error.status === 429 ||
-      error.status >= 500)
+  const transient = isOutage(error)
   const unavailable = isError && (!searchApp || !transient)
   const { id: routeId } = useParams()
   const appId = searchApp?.id ?? routeId
@@ -129,6 +134,14 @@ function PrivateSearchDetail() {
       <SearchSession
         key={identity}
         searchApp={searchApp}
+        unreadSettings={
+          isRead
+            ? undefined
+            : {
+                failed: isError && !isLoading,
+                onRetry: () => void refetch(),
+              }
+        }
         onClearEvidence={resetEvidence}
       />
     </ChatWorkspace>
@@ -137,9 +150,11 @@ function PrivateSearchDetail() {
 
 function SearchSession({
   searchApp,
+  unreadSettings,
   onClearEvidence,
 }: {
   searchApp: SearchApp
+  unreadSettings?: UnreadSettings
   onClearEvidence: () => void
 }) {
   const { t } = useTranslation()
@@ -204,6 +219,16 @@ function SearchSession({
   const workspace = useChatWorkspace()!
   // Only the composer follows the text: a key press renders nothing else.
   const { draft } = session
+  // Whoever writes a question is about to read its answer. On a slow
+  // connection that can be long before the page has settled.
+  useEffect(() => draft.subscribe(() => void SearchTurnList.preload()), [draft])
+  useEffect(
+    () =>
+      prefersLessData()
+        ? undefined
+        : whenSettled(() => void SearchTurnList.preload()),
+    [],
+  )
   const [prefillVersion, setPrefillVersion] = useState(0)
   const [mindmapOpen, setMindmapOpen] = useState(false)
   const executionMode = SearchExecutionMode.DEEP_RESEARCH
@@ -381,7 +406,7 @@ function SearchSession({
 
       <div className="flex min-h-0 flex-1 bg-surface">
         <div className="flex min-w-0 flex-1 flex-col">
-          <main
+          <div
             ref={scroller}
             className="relative min-h-0 flex-1 overflow-y-auto bg-surface px-space-base py-space-lg"
           >
@@ -447,7 +472,7 @@ function SearchSession({
                 />
               </div>
             )}
-          </main>
+          </div>
 
           {hasTurns ? (
             <footer className="shrink-0 bg-surface px-space-base py-space-sm">
@@ -476,6 +501,7 @@ function SearchSession({
         />
 
         <SearchSettingsDrawer
+          unread={unreadSettings}
           knowledgeBases={knowledgeBases}
           open={settingsOpen}
           onOpenChange={setSettingsOpen}

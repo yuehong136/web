@@ -1,7 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { RefreshCw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Pager } from '@/components/patterns'
 import { cn } from '@/lib/utils'
 import { KnowledgeSectionTemplate } from '../components/knowledge-section-template'
@@ -41,22 +40,21 @@ function KnowledgeLogsContent() {
           <LogStatsCards summary={stats.data} isLoading={stats.isLoading} />
         )
       }
-      actions={
-        <Button
-          variant="ghost"
-          onClick={handleRefresh}
-          disabled={currentLogs.isLoading}
-        >
-          <RefreshCw
-            className={cn(
-              'size-icon-sm',
-              currentLogs.isLoading && 'animate-spin',
-            )}
-            aria-hidden="true"
-          />
-          {t('knowledge.common.refresh')}
-        </Button>
-      }
+      actions={[
+        {
+          key: 'refresh',
+          label: t('knowledge.common.refresh'),
+          icon: (
+            <RefreshCw
+              className={cn(currentLogs.isLoading && 'animate-spin')}
+              aria-hidden="true"
+            />
+          ),
+          variant: 'ghost',
+          disabled: currentLogs.isLoading,
+          onSelect: handleRefresh,
+        },
+      ]}
       toolbar={
         <LogTabFilter
           activeTab={activeTab}

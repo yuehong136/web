@@ -209,13 +209,13 @@ export function Designer({
                   onAddSection={handleAddSection}
                 />
               </aside>
-              <main className="min-w-0 flex-1 bg-sunken">
+              <div className="min-w-0 flex-1 bg-sunken">
                 <Canvas
                   sections={state.present.sections}
                   selection={state.selection}
                   dispatch={dispatch}
                 />
-              </main>
+              </div>
               <aside className="flex w-96 shrink-0 flex-col border-l border-line">
                 <div className="border-b border-line px-space-base py-space-sm">
                   <span className="text-sm font-medium text-fg">

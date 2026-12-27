@@ -148,3 +148,33 @@ export function issue(
       return error.status === 413 ? 'large' : undefined
   }
 }
+
+/** The part of the form a problem is about. */
+export type SourceField = 'locator' | 'pin' | 'files' | 'version'
+
+/** The field that puts a problem right, when there is one. */
+export function issueField(
+  error: unknown,
+  kind: Fields['kind'],
+): SourceField | undefined {
+  if (!(error instanceof APIError)) return
+  const local = kind !== 'github' && kind !== 'clawhub'
+  switch (error.code) {
+    case 'INVALID_VERSION':
+      return 'version'
+    case 'INVALID_RELEASE':
+    case 'INVALID_COMMIT':
+      return 'pin'
+    case 'INVALID_CLAWHUB_SOURCE':
+    case 'INVALID_IMPORT_SOURCE':
+    case 'IMPORT_NOT_FOUND':
+    case 'IMPORT_PATH_MISSING':
+      return local ? 'files' : 'locator'
+    case 'IMPORT_NO_SKILL':
+    case 'IMPORT_PRIVATE_FILE':
+    case 'INVALID_PACKAGE':
+      return local ? 'files' : undefined
+    default:
+      return local && error.status === 413 ? 'files' : undefined
+  }
+}

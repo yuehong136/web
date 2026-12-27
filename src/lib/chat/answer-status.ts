@@ -30,6 +30,13 @@ export interface AnswerStatus {
   partial: boolean
 }
 
+/**
+ * What becomes of the part that did arrive. An app conversation stores finished
+ * answers only; without an app nothing is stored and the page holds it all.
+ */
+export const unfinishedAnswerKey = (inApp: boolean) =>
+  inApp ? 'chat.stream.unsaved' : 'chat.stream.pageOnly'
+
 /** 流里已得出的结论；得出后停止、断开与晚到的帧都不再改判 */
 export type AnswerVerdict = 'completed' | 'business' | null
 

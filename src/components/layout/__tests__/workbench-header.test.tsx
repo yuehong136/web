@@ -4,12 +4,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppShell } from '../app-shell'
+import { WorkbenchBar } from '../workbench-header'
 import { useRegisterSecondaryNavigation } from '../workbench-navigation'
 import {
   CollectionTemplate,
   DetailTemplate,
   SettingsTemplate,
 } from '@/components/page-templates'
+import { PageHeader } from '@/components/patterns/page-header'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useUIStore } from '@/stores'
 import { changeLanguage } from '@/locales/i18n'
@@ -22,6 +25,9 @@ vi.mock('../SidebarConversations', () => ({ SidebarConversations: () => null }))
 let width = 1280
 let container: HTMLDivElement
 let root: Root
+let placed: HTMLElement | null
+let hiddenWhenPlaced: boolean
+const leave = vi.fn()
 
 const Knowledge = () => (
   <CollectionTemplate
@@ -29,7 +35,7 @@ const Knowledge = () => (
     count={6}
     countLabel="Knowledge bases: 6"
     stats={<span>2 parsing</span>}
-    actions={<button type="button">New knowledge base</button>}
+    actions={<Button>New knowledge base</Button>}
     filterBar={<div>filters</div>}
   >
     <ul aria-label="Rows">
@@ -42,7 +48,7 @@ const Documents = () => (
   <DetailTemplate
     title="Documents"
     crumbs={[{ label: 'Handbook', to: '/knowledge' }]}
-    actions={<button type="button">Add documents</button>}
+    actions={<Button>Add documents</Button>}
   >
     <CollectionTemplate title="Chunks" actions={<button>Filter</button>}>
       <p>Chunk rows</p>
@@ -108,6 +114,60 @@ async function render(path: string) {
           },
           { path: 'knowledge/docs', element: <Documents /> },
           { path: 'agents', element: <p>Agents page</p> },
+          {
+            path: 'share',
+            element: (
+              <PageHeader
+                title="Share agent"
+                context="Agents"
+                description="Anyone with the link can chat."
+                actions={[
+                  {
+                    key: 'back',
+                    label: 'Back to agents',
+                    back: true,
+                    to: '/agents',
+                  },
+                  { key: 'copy', label: 'Copy link', primary: true },
+                ]}
+              />
+            ),
+          },
+          {
+            path: 'builder',
+            element: (
+              <PageHeader
+                title={<button>Rename</button>}
+                back={{ label: 'Back', onSelect: leave }}
+                actions={<span>Free-form</span>}
+              />
+            ),
+          },
+          {
+            path: 'nested',
+            element: (
+              <DetailTemplate title="Outer">
+                <PageHeader title="Inner" />
+              </DetailTemplate>
+            ),
+          },
+          {
+            path: 'editor',
+            element: (
+              <>
+                <WorkbenchBar
+                  data-canvas-keys=""
+                  ref={(bar) => {
+                    placed = bar
+                    if (bar) hiddenWhenPlaced = !!bar.closest('.hidden')
+                  }}
+                >
+                  <h1>Flow</h1>
+                </WorkbenchBar>
+                <p>Canvas</p>
+              </>
+            ),
+          },
           { path: 'settings/models', element: <RouteHeader /> },
           { path: 'tools', element: <DialogTemplate /> },
         ],
@@ -119,6 +179,10 @@ async function render(path: string) {
   return router
 }
 
+const names = (element: Element) =>
+  [...element.querySelectorAll('button')]
+    .filter((button) => !button.className.includes('md:hidden'))
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent)
 const header = () =>
   container.querySelector<HTMLElement>('[data-main-task-area]')!
     .previousElementSibling as HTMLElement
@@ -133,7 +197,7 @@ beforeEach(async () => {
           ? width >= 768
           : query === '(min-width: 64rem)'
             ? width >= 1024
-            : false,
+            : query === '(width < 48rem)' && width < 768,
     }),
   )
   useUIStore.setState({ sidebarCollapsed: false })
@@ -232,9 +296,77 @@ it('shows the menu button and the page title in the mobile header', async () => 
     bar.querySelector('button[aria-label="Open navigation"]'),
   ).not.toBeNull()
   expect(bar.querySelector('h1')?.textContent).toBe('Knowledge bases')
+  expect(bar.querySelector('[data-slot="page-title-subline"]')).toBeNull()
+})
+
+it('gives a phone header the way up instead of the breadcrumb', async () => {
+  width = 390
+  await render('/knowledge/docs')
+  const bar = header()
+  const back = bar.querySelector('a[aria-label="Back to Handbook"]')!
+  expect(back.getAttribute('href')).toBe('/knowledge')
+  expect(bar.querySelector('h1')?.textContent).toBe('Documents')
+})
+
+it('makes the head of a page without a template the bar itself, at every width', async () => {
+  await render('/share')
+  const bar = header()
+  expect(bar.querySelector('h1')?.textContent).toBe('Share agent')
+  expect(bar.querySelector('nav a[href="/agents"]')?.textContent).toBe('Agents')
+  // The crumb is the way up, so no action says it again.
+  expect(names(bar)).toEqual(['Collapse secondary navigation', 'Copy link'])
+  expect(container.querySelectorAll('h1')).toHaveLength(1)
+  const page = container.querySelector('[data-main-task-area]')!
+  expect(page.textContent).toBe('Anyone with the link can chat.')
+
+  await act(async () => root.unmount())
+  width = 390
+  root = createRoot(container)
+  await render('/share')
+  await act(() => vi.dynamicImportSettled())
+  expect(header().querySelector('h1')?.textContent).toBe('Share agent')
   expect(
-    bar
-      .querySelector('[data-slot="page-title-subline"]')
-      ?.classList.contains('md:block'),
-  ).toBe(true)
+    header().querySelector('a[aria-label="Back to agents"]')?.className,
+  ).toContain('phone-head-back')
+  expect(header().textContent).toContain('Copy link')
+  expect(container.querySelectorAll('h1')).toHaveLength(1)
+  expect(container.querySelector('[data-main-task-area]')?.textContent).toBe(
+    'Anyone with the link can chat.',
+  )
+})
+
+it('puts an arrow before the title where nothing says what a page belongs to', async () => {
+  await render('/builder')
+  const bar = header()
+  const [back] = bar.querySelectorAll<HTMLElement>('[aria-label="Back"]')
+  await act(async () => back.click())
+  expect(leave).toHaveBeenCalledOnce()
+  // Controls inside a title are not cut off with it.
+  expect(bar.querySelector('h1 button')?.textContent).toBe('Rename')
+  expect(bar.querySelector('h1')!.classList.contains('truncate')).toBe(false)
+  expect(bar.textContent).toContain('Free-form')
+})
+
+it('keeps a page head in the page inside a template or a dialog', async () => {
+  await render('/nested')
+  expect(header().querySelector('h1')?.textContent).toBe('Outer')
+  expect(
+    container.querySelector('[data-main-task-area] header h1')?.textContent,
+  ).toBe('Inner')
+})
+
+it('gives an editor the whole bar, and takes it back when the editor leaves', async () => {
+  const router = await render('/editor')
+  const bar = header()
+  expect(bar.contains(placed)).toBe(true)
+  // It measures itself when it is placed, so it must have its width by then.
+  expect(hiddenWhenPlaced).toBe(false)
+  expect(bar.querySelector('[data-canvas-keys] h1')?.textContent).toBe('Flow')
+  expect(container.querySelector('[data-main-task-area]')?.textContent).toBe(
+    'Canvas',
+  )
+  expect(container.querySelector('[data-main-task-area] header')).toBeNull()
+  await act(async () => router.navigate('/agents'))
+  expect(placed).toBeNull()
+  expect(header().querySelector('p')?.textContent).toBe('Agents')
 })

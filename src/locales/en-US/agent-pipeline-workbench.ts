@@ -4,13 +4,13 @@ export const pipelineWorkbenchMessages = {
     idleHint:
       'Upload a document to trigger dataflow processing, then review the results in the timeline and output views.',
     lastRunAt: 'Last run {{time}}',
-    reset: 'Clear the current Pipeline run history',
-    close: 'Close the Pipeline workbench',
+    reset: 'Clear this pipeline’s run history',
+    close: 'Close the pipeline workbench',
   },
   workbench: {
     refresh: 'Refresh logs',
     description:
-      'Upload a document or fill in the Begin inputs to start the Pipeline dataflow, then review the node timeline and final output',
+      'Upload a document or fill in the start inputs to run the pipeline, then follow each step to the final output',
     tabs: {
       run: 'Run',
       log: 'Logs',
@@ -22,32 +22,31 @@ export const pipelineWorkbenchMessages = {
   },
   runPanel: {
     uploadDocument: 'Upload document',
-    beginInputsTitle: 'Begin inputs',
+    beginInputsTitle: 'Start inputs',
     beginInputsHint:
-      'Upload a document or fill in the fields defined by the Begin node. "Start Pipeline" saves the current canvas and triggers dataflow processing.',
-    start: 'Start Pipeline',
+      'Upload a document or fill in the fields of the start node. “Start pipeline” saves the canvas, then runs it.',
+    start: 'Start pipeline',
     running: 'Running…',
     startFailed: 'Failed to start',
     quickRunTitle: 'Quick run',
     quickRunHint:
-      'The Begin node defines no input fields. Upload a sample document to start the Pipeline dataflow.',
+      'The start node has no input fields. Upload a sample document to begin.',
     selectSamples: 'Select sample documents',
   },
   outputPanel: {
-    title: 'END node output',
+    title: 'Final output',
     viewResult: 'View result',
     downloadJson: 'Download JSON',
     resultReady: 'The result page is ready for this run.',
     resultMissingDocId:
-      'The file for this run is recorded. Without a doc_id, the END output can only be viewed in this panel.',
+      'This file was not saved as a document, so its final output can only be viewed here.',
     empty:
-      'No END output to download yet. The final dataflow result appears here once the run completes.',
+      'Nothing to download yet. The final result appears here once the run completes.',
     errorTitle: 'Run error',
   },
   timeline: {
     waiting: 'Submitted. Waiting for run logs.',
-    empty:
-      'The Pipeline has not started or has no logs yet. Fill in the start inputs on the Run tab to start it.',
+    empty: 'No run logs yet. Fill in the start inputs on the Run tab to begin.',
     node: 'Node',
     toolNode: 'Tool node',
     progress: 'Progress',
@@ -58,13 +57,14 @@ export const pipelineWorkbenchMessages = {
     unconfirmed:
       'The run result is unconfirmed. Refreshing logs will not start another run.',
     missingCanvasForSave:
-      'Canvas ID is missing, so the current Pipeline context cannot be saved',
-    saveFailed: 'Save failed, so the Pipeline cannot start',
-    missingCanvasForRun: 'Canvas ID is missing, so the Pipeline cannot run',
-    tokenizerRequired: 'Add a Tokenizer node before starting the Pipeline',
-    noDownloadableOutput: 'This Pipeline has no output to download yet',
-    noResult: 'This Pipeline has no result to view yet',
+      'This pipeline could not be found, so it was not saved. Open it again from the list.',
+    saveFailed: 'Save failed, so the pipeline cannot start',
+    missingCanvasForRun:
+      'This pipeline could not be found, so it cannot run. Open it again from the list.',
+    tokenizerRequired: 'Add a tokenizer node before starting the pipeline',
+    noDownloadableOutput: 'This pipeline has no output to download yet',
+    noResult: 'This pipeline has no result to view yet',
     resultMissingDocId:
-      'END output is ready, but the file doc_id is missing, so the result page cannot open yet',
+      'The final output is ready, but the file was not saved as a document, so the result page cannot open yet',
   },
 }

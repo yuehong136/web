@@ -65,7 +65,11 @@ export function VersionEntry(props: VersionDialogProps) {
               className="size-icon-md shrink-0 text-fg-muted"
             />
             <span className="shrink-0">
-              {t('agent.delivery.checkpoint.title')}
+              {t(
+                props.pipeline
+                  ? 'agent.delivery.version.history'
+                  : 'agent.delivery.checkpoint.title',
+              )}
             </span>
             <span
               className="truncate border-s border-line ps-space-sm text-sm font-normal text-fg-muted"

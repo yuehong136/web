@@ -16,6 +16,8 @@ import type { Memory } from '@/types/memory'
 export interface MemoryDetailOutletContext {
   /** True when the shell's secondary panel lists the sections and the way back. */
   navigationManaged: boolean
+  /** The bank's name, once loaded. */
+  name?: string
 }
 
 /**
@@ -36,6 +38,21 @@ export function useMemoryCrumbs(
   return context?.navigationManaged
     ? [name]
     : [{ label: t('memory.common.allMemories'), to: ROUTES.MEMORY }, name]
+}
+
+/** Where the operation pages of a bank say they belong. */
+export function useMemoryPageHead(memoryId: string | undefined) {
+  const { t } = useTranslation()
+  const name =
+    useOutletContext<MemoryDetailOutletContext | undefined>()?.name ||
+    t('memory.workspace.title')
+  return {
+    context: name,
+    back: {
+      label: t('common.patterns.header.backTo', { name }),
+      to: `${ROUTES.MEMORY}/${encodeURIComponent(memoryId ?? '')}`,
+    },
+  }
 }
 
 /** A memory bank's uploaded avatar, otherwise the memory glyph on its tint. */

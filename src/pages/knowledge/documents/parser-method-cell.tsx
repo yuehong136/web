@@ -4,27 +4,25 @@
 
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { Document } from '@/types/api'
-import {
-  DocumentParserType,
-  DOCUMENT_PARSER_TYPE_LABELS,
-} from '@/types/document-parser'
+import { DocumentParserType } from '@/types/document-parser'
+import { preloadDocumentSettings } from './load'
 
-/** Friendly parser name; the built-in `naive` parser reads as General. */
-export function getParserLabel(
-  parserId: string | undefined,
-  defaultLabel: string,
-): string {
-  if (!parserId) return defaultLabel
-  if (parserId === 'naive') return 'General'
-  return DOCUMENT_PARSER_TYPE_LABELS[parserId as DocumentParserType] || parserId
+const PARSERS = Object.values(DocumentParserType)
+
+/** The chunk method's name; one this version does not know keeps its own. */
+export function getParserLabel(t: TFunction, parserId?: string): string {
+  if (!parserId) return t('knowledge.documents.defaultParser')
+  const parser = PARSERS.find((known) => known === parserId)
+  return parser ? t(`knowledge.documents.parserNames.${parser}`) : parserId
 }
 
 export function useDocumentParserLabel(document: Document) {
   const { t } = useTranslation()
   return document.pipeline_id
     ? t('knowledge.documents.chunkMethodModal.pipelineLabel')
-    : getParserLabel(document.parser_id, t('knowledge.documents.defaultParser'))
+    : getParserLabel(t, document.parser_id)
 }
 
 interface ParserMethodCellProps {
@@ -47,6 +45,8 @@ export const ParserMethodCell: FC<ParserMethodCellProps> = ({
         name: document.name,
         parser: parserLabel,
       })}
+      onPointerEnter={preloadDocumentSettings}
+      onFocus={preloadDocumentSettings}
       onClick={() => onShowChunkMethodModal(document)}
       className="max-w-full truncate rounded-radius-sm text-left text-sm text-fg-muted outline-hidden hover:text-fg hover:underline focus-visible:ring-2 focus-visible:ring-line-focus"
     >

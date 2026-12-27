@@ -47,8 +47,9 @@ export function InputToolbar({
   const dismissedOutside = useRef(false)
   const title = t('home.input.selectSkills', '选择连接器或应用')
 
+  // Its buttons are items of the composer's own toolbar row.
   return (
-    <div className="flex items-center gap-space-xs">
+    <>
       <Popover
         triggerId={id}
         open={isSkillPanelOpen && !disabled}
@@ -120,6 +121,6 @@ export function InputToolbar({
           <Lightbulb aria-hidden />
         </button>
       )}
-    </div>
+    </>
   )
 }

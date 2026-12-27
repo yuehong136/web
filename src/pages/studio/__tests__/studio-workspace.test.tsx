@@ -351,9 +351,9 @@ it('sorts current-page results and changes their time format through the shared 
   await click(menuItem('Oldest first'))
   expect(titles()).toEqual(['Alpha', 'Beta'])
   await openMenu(sortMenu())
-  expect(menuItem('Detailed time').getAttribute('aria-checked')).toBe('true')
-  await click(menuItem('Relative time'))
-  expect(useStudioStore.getState().timeFormat).toBe('relative')
+  expect(menuItem('Relative time').getAttribute('aria-checked')).toBe('true')
+  await click(menuItem('Detailed time'))
+  expect(useStudioStore.getState().timeFormat).toBe('detailed')
 })
 it('opens an app from its name and keeps per-row actions in the menu', async () => {
   const router = await render()
@@ -459,6 +459,14 @@ it('opens a small studio as chat-app cards with identity chips, a create card an
   expect(row.textContent).toContain('4 templates')
   expect(row.querySelector('a')?.getAttribute('href')).toBe('/agent-templates')
   await click(suggestions[0])
+  // The preview is read on first use.
+  await vi.waitFor(
+    async () => {
+      await act(async () => {})
+      expect(document.querySelector('dialog #template-name')).not.toBeNull()
+    },
+    { timeout: 5000 },
+  )
   expect(document.body.textContent).toContain('Create from template')
   expect(
     document.querySelector<HTMLInputElement>('dialog input[id$="-name"]')

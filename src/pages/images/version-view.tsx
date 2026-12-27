@@ -16,6 +16,7 @@ import { useDocumentImage } from '@/hooks/use-document-image'
 import { useImageBatch } from '@/hooks/use-image-generation-request'
 import { Attribution } from '@/pages/images/artwork'
 import { ns } from '@/pages/images/work-feedback'
+import { formatDate } from '@/lib/utils'
 
 export type Handoff = 'base' | 'mask' | 'reference' | 'split' | 'root'
 
@@ -74,7 +75,7 @@ export function VersionView({
   handoff,
   busy,
 }: ViewProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { output } = version
   const [index, setIndex] = useState(0)
   const file =
@@ -132,7 +133,7 @@ export function VersionView({
               className="text-xs text-fg-muted"
               dateTime={version.created_at}
             >
-              {new Date(version.created_at).toLocaleString(i18n.language)}
+              {formatDate(version.created_at)}
             </time>
           </div>
           {output.kind === 'files' && (

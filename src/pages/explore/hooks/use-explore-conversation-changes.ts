@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { NavigateOptions } from 'react-router-dom'
 import { conversationAPI } from '@/api/conversation'
 import type { DialogConversationSummary } from '@/api/conversation'
 import { changeConversationLists } from '@/hooks/use-chat-request'
@@ -28,25 +29,29 @@ export function useExploreConversationChanges({
   conversation,
   conversations: listed,
   selectedApp,
+  conversationId,
   openConversation,
 }: {
   conversation: ExploreConversation
   /** The topic list as the server knows it. */
   conversations: DialogConversationSummary[]
   selectedApp: string
+  /** The conversation that is open. */
+  conversationId?: string
   /** Opens a conversation of the app, or a new chat without one. */
-  openConversation: (id?: string) => void
+  openConversation: (id?: string, options?: NavigateOptions) => void
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const {
-    activeConversationKey,
     captureSession,
     selectedConversationDetail,
     setSelectedConversationDetail,
   } = conversation
   const [names, setNames] = useState<Names>({})
   const [failedNames, setFailedNames] = useState<Names>({})
+  /** Created empty, from the list: that nothing is saved in one is no news. */
+  const [created, setCreated] = useState<ReadonlySet<string>>(new Set())
   /** Being deleted, or deleted: an id never comes back. */
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
 
@@ -74,7 +79,9 @@ export function useExploreConversationChanges({
         type: 'created',
         session,
       })
-      if (isCurrent()) openConversation(session.id)
+      const { id } = session
+      setCreated((ids) => new Set(ids).add(id))
+      if (isCurrent()) openConversation(id)
     } catch (error) {
       console.error('Failed to create conversation:', error)
     }
@@ -112,7 +119,8 @@ export function useExploreConversationChanges({
   const remove = useCallback(
     async (id: string, name: string, neighbour?: string) => {
       setRemoved((ids) => new Set(ids).add(id))
-      if (activeConversationKey === id) openConversation(neighbour)
+      // Back does not lead to it either.
+      if (conversationId === id) openConversation(neighbour, { replace: true })
       try {
         await conversationAPI.removeConversations(selectedApp, [id])
         changeConversationLists(queryClient, selectedApp, {
@@ -125,14 +133,21 @@ export function useExploreConversationChanges({
         toast.error(t('explore.conversations.deleteFailed', { name }))
       }
     },
-    [activeConversationKey, openConversation, queryClient, selectedApp, t],
+    [conversationId, openConversation, queryClient, selectedApp, t],
   )
 
-  const open = selectedConversationDetail
+  const detail = selectedConversationDetail
+  const title = !conversationId
+    ? undefined
+    : names[conversationId] ||
+      (detail?.id === conversationId
+        ? detail.name
+        : listed.find(({ id }) => id === conversationId)?.name)
   return {
     conversations,
     /** The open conversation's name, as the list shows it. */
-    title: (open?.id && names[open.id]) || open?.name,
+    title,
+    isBlank: conversationId !== undefined && created.has(conversationId),
     failedNames,
     create,
     rename,

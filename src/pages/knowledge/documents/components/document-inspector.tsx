@@ -199,7 +199,7 @@ function DocumentDetails({
             {uploader || t('knowledge.documents.unknown')}
           </Property>
           <Property label={t('knowledge.documents.processLog.uploadDate')}>
-            {formatDocumentDate(document.create_date)}
+            {formatDocumentDate(document.create_time)}
           </Property>
           {document.process_begin_at ? (
             <Property
@@ -279,7 +279,7 @@ export function useDocumentInspectorPanel({
     title: document?.name ?? t('knowledge.documents.inspector.title'),
     description: document
       ? t('knowledge.documents.inspector.uploadedOn', {
-          date: formatDocumentDate(document.create_date),
+          date: formatDocumentDate(document.create_time),
         })
       : undefined,
     actions: document ? (

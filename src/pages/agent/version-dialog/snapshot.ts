@@ -121,14 +121,21 @@ export function readSnapshot(raw: unknown): Snapshot | null {
   }
 }
 
-export function readVersion(raw: unknown, canvasId: string, versionId: string) {
+export function readVersion(
+  raw: unknown,
+  canvasId: string,
+  versionId: string,
+  pipeline = false,
+) {
+  const category = pipeline
+    ? AgentCanvasCategory.INGESTION
+    : AgentCanvasCategory.AGENT
   if (
     !record(raw) ||
     raw.id !== versionId ||
     raw.user_canvas_id !== canvasId ||
-    (raw.canvas_category != null &&
-      raw.canvas_category !== AgentCanvasCategory.AGENT) ||
-    raw.canvas_type === AgentCanvasType.PIPELINE
+    (raw.canvas_category != null && raw.canvas_category !== category) ||
+    (raw.canvas_type === AgentCanvasType.PIPELINE && !pipeline)
   )
     return null
   return readSnapshot(raw.dsl)

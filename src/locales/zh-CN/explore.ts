@@ -13,7 +13,6 @@ export default {
     tabs: {
       workspace: '工作区',
       topics: '话题',
-      settings: '设置',
     },
     sidebar: {
       navigation: '探索导航',
@@ -22,7 +21,6 @@ export default {
       loadFailed: '加载失败',
       noApps: '暂无应用',
       selectAppFirst: '请先选择一个应用',
-      settingsComingSoon: '设置功能开发中...',
     },
     conversations: {
       actions: '{{name}} 的操作',

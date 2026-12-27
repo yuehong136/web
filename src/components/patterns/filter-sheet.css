@@ -1,0 +1,40 @@
+.filter-sheet {
+  display: flex;
+  max-height: min(85dvh, 44rem);
+  flex-direction: column;
+  gap: 0;
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: var(--radius-xl);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.filter-pill {
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+.filter-pill > span {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding-inline: var(--space-base);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-fg-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  transition: var(--motion-fast) var(--ease-out);
+  transition-property: background-color, border-color, color, scale;
+}
+.filter-pill:active > span {
+  scale: 0.97;
+}
+.filter-pill > input:checked + span {
+  border-color: var(--color-accent-line);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-fg);
+}
+.filter-pill > input:focus-visible + span {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: 2px;
+}

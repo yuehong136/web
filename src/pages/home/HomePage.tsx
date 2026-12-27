@@ -5,16 +5,28 @@
  * - 欢迎界面：问候语、输入框、起步卡片、继续工作
  * - 对话界面：消息列表、输入框、工具栏；首条消息发出后输入框从居中滑到底部
  * - 支持 @技能 和 @应用
- * - 应用历史对话选择（加载历史消息并继续对话）
+ * - 应用历史对话：打开哪一个看地址，刷新、前进和后退都回到原处
  * - 模型/MCP 对话：附件、MCP 调用选项、本次访问内的对话列表
  */
 
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import {
+  ConversationSkeleton,
+  ConversationUnavailable,
+} from '@/components/patterns/chat/conversation-states'
 import { lazyPanel } from '@/components/ui/lazy-panel'
+import { ROUTES } from '@/constants'
+import { useNewChat } from '@/hooks/use-home-conversation'
+import { useIsLeaving } from '@/hooks/use-is-leaving'
+import {
+  rememberHomeApp,
+  rememberHomePlace,
+} from '@/lib/chat-runs/home-activity'
+import { conversationPath } from '@/lib/conversation-address'
 import { whenSettled } from '@/lib/idle'
 import { useAuthStore } from '@/stores/auth'
-import { useHomeStore } from '@/stores/home'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { WelcomeSection } from './components/WelcomeSection'
@@ -31,16 +43,21 @@ import {
 import { HomeDropOverlay } from './components/home-drop-overlay'
 import { useHomeDrafts } from './hooks/use-home-drafts'
 import { useHomeQuestion } from './hooks/use-home-question'
+import { createdConversation } from './hooks/use-home-scope'
+import { useHomeSelection } from './hooks/use-home-selection'
 import { NEW_CONVERSATION_DRAFT, useHomeSession } from './session/home-session'
-import { answerNewChat } from './session/threads'
 
 // The conversation view (answer rendering, citations, the workspace panels)
 // is the larger half of Home, and the welcome screen needs none of it. It is
 // fetched as soon as the welcome screen is idle, so a first message finds it
 // ready and the composer starts moving at once, with no placeholder between.
-const ChatSection = lazyPanel(async () => ({
-  default: (await import('./components/ChatSection')).ChatSection,
-}))
+// A conversation opened by its address shows its outline until then.
+const ChatSection = lazyPanel(
+  async () => ({
+    default: (await import('./components/ChatSection')).ChatSection,
+  }),
+  <ConversationSkeleton />,
+)
 
 const HomeMethodPanel = lazyPanel(async () => ({
   default: (await import('./components/home-methods')).HomeMethodPanel,
@@ -48,6 +65,13 @@ const HomeMethodPanel = lazyPanel(async () => ({
 const ImageComposer = lazyPanel(async () => ({
   default: (await import('./components/chat-image-composer')).ChatImageComposer,
 }))
+
+const focusWelcomeComposer = () =>
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>('[data-home-composer] textarea')
+      ?.focus(),
+  )
 
 export const HomePage = () => {
   useEffect(
@@ -61,23 +85,23 @@ export const HomePage = () => {
 
   const user = useAuthStore((state) => state.user)
 
-  // 从 store 获取状态
-  const {
-    selectedMCPIds,
-    selectedMCPServers,
-    selectedModelId,
-    selectedApps,
-    selectedConversationId,
-    selectConversation,
-    newChatRequest,
-  } = useHomeStore()
+  const navigate = useNavigate()
+  const goToNewChat = useNewChat()
+  const visit = useLocation()
+  const isLeaving = useIsLeaving()
 
-  // 当前选中的应用（单选）
-  const selectedApp = selectedApps.length > 0 ? selectedApps[0] : null
+  // 打开的会话由地址决定；新会话用什么来回答，由输入框里的选择决定
+  const selection = useHomeSelection()
+  const { appId, mcpIds: selectedMCPIds, modelId: selectedModelId } = selection
 
   // 草稿与请求都按身份隔离；草稿另按会话区分，只留在内存中
   const identity = `${user?.id ?? ''}:${user?.tenant_id ?? ''}`
-  const draftKey = selectedConversationId ?? NEW_CONVERSATION_DRAFT
+  const session = useHomeSession(identity)
+  const created = selection.conversationId
+    ? null
+    : createdConversation(session, visit, identity, appId)
+  const conversationId = selection.conversationId ?? created
+  const draftKey = conversationId ?? NEW_CONVERSATION_DRAFT
   const {
     draft: inputValue,
     setDraft: setInputValue,
@@ -86,7 +110,6 @@ export const HomePage = () => {
     setQuote,
     clearQuote,
     reopenMessage,
-    moveDraft,
   } = useHomeDrafts(identity, draftKey)
 
   // Someone who starts typing is about to need the conversation view. On a
@@ -96,18 +119,27 @@ export const HomePage = () => {
     if (drafting) void ChatSection.preload()
   }, [drafting])
 
-  // 新会话拿到服务端 id 时迁移草稿，生成期间写下的下一条不会丢失
-  const handleConversationIdChange = useCallback(
-    (conversationId: string | null) => {
-      if (conversationId) moveDraft(NEW_CONVERSATION_DRAFT, conversationId)
-      selectConversation(conversationId)
+  // 新会话拿到服务端 id 后换成自己的地址，页面不重新挂载，回答不中断
+  useEffect(() => {
+    if (created && appId && !isLeaving)
+      navigate(conversationPath(ROUTES.HOME, appId, created), {
+        replace: true,
+      })
+  }, [created, appId, isLeaving, navigate])
+  // 这时页面可能已经离开，导航里的首页入口要能回到它
+  const rememberCreated = useCallback(
+    (id: string) => {
+      if (appId) rememberHomePlace(conversationPath(ROUTES.HOME, appId, id))
     },
-    [moveDraft, selectConversation],
+    [appId],
   )
 
   // 对话逻辑
   const {
     transcript,
+    threadId,
+    historyFailure,
+    retryHistory,
     isStreaming,
     isLoadingHistory,
     isSendPending,
@@ -122,44 +154,50 @@ export const HomePage = () => {
     stopStreaming,
     localThreads,
     startNewChat,
-    openLocalThread,
     queue,
     scrollMemory,
   } = useHomeChat({
     selectedMCPIds,
-    selectedMCPServers,
+    selectedMCPServers: selection.mcpServers,
     selectedModelId,
-    selectedApp,
-    selectedConversationId,
+    selectedApp: selection.app,
+    appId,
+    selectedConversationId: conversationId,
+    visit,
     identity,
-    onConversationIdChange: handleConversationIdChange,
+    onNewChat: focusWelcomeComposer,
+    onConversationIdChange: rememberCreated,
   })
-
-  // "New chat" from the shortcut, palette, rail or panel: a model or MCP chat
-  // is set aside like the thread header's button does, and the composer takes
-  // focus. An app conversation usually went with its id; one that is only being
-  // created has none yet. The session counts the requests, so one made on
-  // another page is answered on arrival.
-  const session = useHomeSession(identity)
-  useEffect(() => {
-    if (!answerNewChat(session, newChatRequest)) return
-    startNewChat()
-    const frame = requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>('[data-home-composer] textarea')
-        ?.focus(),
-    )
-    return () => cancelAnimationFrame(frame)
-  }, [session, newChatRequest, startNewChat])
+  // A conversation of this visit has no address of its own. Its history entry
+  // stands for it, so Back leaves it for what was open before.
+  const openLocalThread = useCallback(
+    (thread: string) => navigate(ROUTES.HOME, { state: { thread } }),
+    [navigate],
+  )
 
   // 模型/MCP 回合的附件；应用对话没有附件合同
   // 拖入文件的范围是整个首页；元素放在 state 里，监听随它挂载
   const [dropTarget, setDropTarget] = useState<HTMLDivElement | null>(null)
-  const attachments = useHomeAttachments(!selectedApp, dropTarget)
+  const attachments = useHomeAttachments(!appId, dropTarget)
 
-  // 是否显示欢迎界面（加载历史对话时显示对话界面）
+  // 打不开的会话只说明原因，并给出下一步
+  const failure = selection.isBroken
+    ? 'missing'
+    : (historyFailure ?? (isLoadingHistory ? null : selection.appFailure))
+  const { pathname } = visit
+  const place = failure === 'missing' ? ROUTES.HOME : pathname
+  useEffect(() => rememberHomePlace(place), [place])
+  useEffect(() => rememberHomeApp(selection.app), [selection.app])
+
+  // 地址先变，内容后到：这之间不把上一个会话显示在新地址下
+  const isOpening =
+    isLoadingHistory ||
+    (!!conversationId && conversationId !== currentConversationId)
+
+  // 是否显示欢迎界面；地址指向一个会话时从不显示
   const isEmpty = useTranscript(transcript, (state) => state.ids.length === 0)
-  const showWelcome = isEmpty && !isStreaming && !isLoadingHistory
+  const showWelcome =
+    isEmpty && !isStreaming && !isLoadingHistory && !conversationId
 
   // 首条消息从欢迎页发出时记下输入框位置，对话界面的输入框从这里滑到底部
   const welcomeComposer = useRef<HTMLDivElement>(null)
@@ -190,6 +228,8 @@ export const HomePage = () => {
   // would drop the messages still queued in this one.
   useHomeQuestion({
     identity,
+    conversationId,
+    app: selection.app,
     busy: isStreaming || isSendPending || queue.items.length > 0,
     isEmpty,
     draft: inputValue,
@@ -206,11 +246,11 @@ export const HomePage = () => {
     goal: inputValue,
     model: selectedModelId,
     blocked:
-      !!selectedApp ||
+      !!appId ||
       !!selectedMCPIds.length ||
       !!attachments.files.length ||
       isSendPending ||
-      isLoadingHistory,
+      isOpening,
   })
   const submit = () => {
     if (attachments.enabled && (attachments.uploading || attachments.hasError))
@@ -249,13 +289,22 @@ export const HomePage = () => {
 
   return (
     <OpenImageComposer.Provider
-      value={isSendPending || isLoadingHistory ? null : setImageDraft}
+      value={isSendPending || isOpening ? null : setImageDraft}
     >
       <HomeMethodsContext.Provider value={methods}>
         <HomeAttachmentsContext.Provider value={attachments}>
           <div ref={setDropTarget} className="flex h-full flex-col bg-surface">
             {attachments.dragging && <HomeDropOverlay />}
-            {showWelcome ? (
+            {failure ? (
+              <ConversationUnavailable
+                failure={failure}
+                onRetry={() => {
+                  retryHistory()
+                  if (selection.appFailure) void selection.readApp()
+                }}
+                onNewChat={() => goToNewChat()}
+              />
+            ) : showWelcome ? (
               <WelcomeSection
                 composerRef={welcomeComposer}
                 inputValue={inputValue}
@@ -264,11 +313,13 @@ export const HomePage = () => {
                 onQuoteChange={setQuote}
                 onSend={handleSend}
                 isSendPending={isSendPending}
-                localThreads={selectedApp ? [] : localThreads}
+                localThreads={appId ? [] : localThreads}
                 onOpenLocalThread={openLocalThread}
               />
             ) : (
               <ChatSection
+                threadId={threadId}
+                onReload={retryHistory}
                 currentConversationId={currentConversationId}
                 runSend={runSend}
                 updateMessages={updateMessages}
@@ -280,12 +331,12 @@ export const HomePage = () => {
                 onSend={handleSend}
                 onStop={stopStreaming}
                 isStreaming={isStreaming}
-                isLoadingHistory={isLoadingHistory}
+                isLoadingHistory={isOpening}
                 isSendPending={isSendPending}
                 composerOrigin={dockFrom}
-                localThreads={selectedApp ? [] : localThreads}
+                localThreads={appId ? [] : localThreads}
                 onOpenLocalThread={openLocalThread}
-                onNewChat={selectedApp ? undefined : startNewChat}
+                onNewChat={appId ? undefined : () => goToNewChat()}
                 onRetry={retryAnswer}
                 queue={queue}
                 onQueue={queueDraft}

@@ -30,7 +30,7 @@ import {
 /** 接纳闸门保证同一时间只有一次发送；新请求接管前先收回残留的旧归属 */
 export function claimRequest(
   session: HomeSession,
-  options: Pick<HomeRequest, 'restore' | 'endsWithPage'> = {},
+  options: Pick<HomeRequest, 'restore' | 'question' | 'endsWithPage'> = {},
 ): HomeRequest {
   detachRequest(session)
   const request: HomeRequest = {

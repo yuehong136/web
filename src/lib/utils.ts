@@ -142,28 +142,31 @@ export function formatRelativeTime(timestamp: number): string {
   }
 
   const now = Date.now()
-  const diff = now - timestamp
-  const minutes = Math.floor(diff / 60000)
-  const hours = Math.floor(diff / 3600000)
-  const days = Math.floor(diff / 86400000)
+  // Clocks differ by a little; a time that is plainly ahead is shown as it is.
+  if (timestamp - now > 60 * 60000) return formatTimestampCompact(timestamp)
+  const minutes = Math.floor((now - timestamp) / 60000)
+  if (minutes < 1) return i18n.t('common.justNow', '刚刚')
+  const hours = Math.floor(minutes / 60)
+  // Counts midnights: 40 hours can reach back past yesterday. Rounded, because
+  // a day with a clock change is not 24 hours long.
+  const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0)
+  const days = Math.round((midnight(now) - midnight(timestamp)) / 86400000)
+  const ago = (
+    count: number,
+    unit: Intl.RelativeTimeFormatUnit,
+    numeric: 'auto' | 'always' = 'auto',
+  ) =>
+    new Intl.RelativeTimeFormat(getCurrentLanguage(), { numeric }).format(
+      -count,
+      unit,
+    )
 
-  if (minutes < 1) {
-    return i18n.t('common.justNow', '刚刚')
-  } else if (minutes < 60) {
-    return new Intl.RelativeTimeFormat(getCurrentLanguage(), {
-      numeric: 'auto',
-    }).format(-minutes, 'minute')
-  } else if (hours < 24) {
-    return new Intl.RelativeTimeFormat(getCurrentLanguage(), {
-      numeric: 'auto',
-    }).format(-hours, 'hour')
-  } else if (days < 30) {
-    return new Intl.RelativeTimeFormat(getCurrentLanguage(), {
-      numeric: 'auto',
-    }).format(-days, 'day')
-  } else {
-    return formatTimestamp(timestamp)
-  }
+  if (minutes < 60) return ago(minutes, 'minute')
+  if (hours < 24) return ago(hours, 'hour')
+  if (days < 30) return ago(days, 'day')
+  // "1 month ago", not "last month": 30 days are no calendar month.
+  if (days < 365) return ago(Math.floor(days / 30), 'month', 'always')
+  return ago(Math.floor(days / 365), 'year', 'always')
 }
 
 export function formatBytes(bytes: number, decimals = 2): string {

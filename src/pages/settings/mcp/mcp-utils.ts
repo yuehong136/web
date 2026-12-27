@@ -1,3 +1,4 @@
+import { parseServerDate } from '@/lib/server-date'
 import type { MCPServer } from '@/types/mcp'
 
 export const MCP_TABS = ['tools', 'batch', 'test'] as const
@@ -16,8 +17,14 @@ export function parseServerTime(raw?: string): number {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-export const serverSortTime = (server: MCPServer) =>
-  parseServerTime(server.update_time || server.create_time)
+/** The list only sends `update_date`. */
+export function serverUpdatedAt(server: MCPServer): number {
+  return (
+    parseServerTime(server.update_time) ||
+    parseServerDate(server.update_date) ||
+    parseServerTime(server.create_time)
+  )
+}
 
 export const protocolLabel = (type: string) =>
   type === 'streamable-http' ? 'HTTP' : type.toUpperCase()

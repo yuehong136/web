@@ -332,6 +332,18 @@ const buttonByName = (name: string) =>
     (button) => button.textContent === name,
   )
 
+/** Seldom used actions of the page, by name. */
+async function openMenu() {
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!
+      .click(),
+  )
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return (name: string) =>
+    items.find((item) => item.textContent?.startsWith(name))
+}
+
 async function flushChanges(update: () => void) {
   await act(async () => {
     update()
@@ -458,8 +470,11 @@ async function openVersion() {
       </QueryClientProvider>,
     ),
   )
-  expect(buttonByName('Clear active version')?.disabled).toBe(true)
-  await act(async () => buttonByName('Delete version')!.click())
+  const action = await openMenu()
+  // Another version is the active one: this one can only be made active.
+  expect(action('Clear active version')).toBeUndefined()
+  expect(buttonByName('Set active')?.disabled).toBe(false)
+  await act(async () => action('Delete version')!.click())
   expect(document.body.textContent).toContain('Delete version 1.0.0 of “hero”?')
   return {
     files,
@@ -479,8 +494,9 @@ it('invalidates an open confirmation on removal and never falls back to the acti
   expect(confirm.isConnected).toBe(false)
   await act(async () => confirm.click())
   expect(container.textContent).toContain('The linked version is unavailable')
-  expect(buttonByName('Delete version')).toBeUndefined()
-  expect(buttonByName('Uninstall skill')?.disabled).toBe(true)
+  const action = await openMenu()
+  expect(action('Delete version')).toBeUndefined()
+  expect(action('Uninstall skill')?.hasAttribute('data-disabled')).toBe(true)
   expect(files).not.toHaveBeenCalledWith(
     id,
     otherVersion,

@@ -8,6 +8,8 @@ import {
 } from '@/components/patterns/conversation-list'
 import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ROUTES } from '@/constants'
+import { conversationPath } from '@/lib/conversation-address'
 import type { ListPaging } from '@/hooks/use-chat-request'
 import {
   ConversationDateGroup,
@@ -20,6 +22,7 @@ const toMilliseconds = (time: number) =>
   time > 1_000_000_000_000 ? time : time * 1000
 
 export interface ExploreTopicsProps {
+  appId: string
   conversations: DialogConversationSummary[]
   paging: ListPaging
   activeKey?: string
@@ -27,7 +30,6 @@ export interface ExploreTopicsProps {
   failedNames: Readonly<Record<string, string>>
   t: TFunction
   onCreate: () => void
-  onSelect: (key?: string) => void
   onRename: (id: string, name: string, previous: string) => void
   onDiscardRename: (id: string) => void
   /** `neighbour` is the conversation listed next to it, if there is one. */
@@ -36,13 +38,13 @@ export interface ExploreTopicsProps {
 
 /** The app's conversations, newest first, renamed in place and deleted here. */
 export function ExploreTopics({
+  appId,
   conversations,
   paging,
   activeKey,
   failedNames,
   t,
   onCreate,
-  onSelect,
   onRename,
   onDiscardRename,
   onDelete,
@@ -62,6 +64,7 @@ export function ExploreTopics({
       key: conversation.id,
       label: conversation.name || t('explore.conversations.fallbackName'),
       group: getConversationDateGroup(conversation.update_time),
+      href: conversationPath(ROUTES.EXPLORE, appId, conversation.id),
     }))
 
   const confirmDelete = () => {
@@ -74,10 +77,14 @@ export function ExploreTopics({
     // The row leaves with the menu button that asked. Its neighbour, or the
     // new-conversation button above the list, takes the keyboard.
     requestAnimationFrame(() => {
-      const buttons = [...(root.current?.querySelectorAll('button') ?? [])]
+      const rows = [
+        ...(root.current?.querySelectorAll<HTMLElement>(
+          '[data-conversation]',
+        ) ?? []),
+      ]
       const next =
-        buttons.find(({ dataset }) => dataset.conversation === neighbour) ??
-        buttons[0]
+        rows.find(({ dataset }) => dataset.conversation === neighbour) ??
+        root.current?.querySelector('button')
       next?.focus()
     })
   }
@@ -86,7 +93,6 @@ export function ExploreTopics({
     <div ref={root}>
       <ConversationList
         activeKey={activeKey}
-        onSelect={onSelect}
         creation={{
           icon: <Plus aria-hidden="true" />,
           label: t('explore.conversations.new'),

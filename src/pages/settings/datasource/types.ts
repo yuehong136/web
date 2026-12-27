@@ -184,6 +184,8 @@ export interface FormFieldConfig {
   required?: boolean
   hidden?: boolean
   disabled?: boolean
+  /** Text that must not be readable at a glance; passwords always are hidden. */
+  secret?: boolean
   placeholder?: string
   tooltip?: string
   defaultValue?: any

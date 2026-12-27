@@ -3,6 +3,10 @@ import {
   WorkbenchHeaderSlot,
   useWorkbenchHeader,
 } from '@/components/layout/workbench-header'
+import {
+  HeaderActions,
+  type HeaderActionsValue,
+} from '@/components/patterns/header-actions'
 import { cn } from '@/lib/utils'
 
 export interface SettingsTemplateProps {
@@ -10,7 +14,8 @@ export interface SettingsTemplateProps {
   title?: ReactNode
   /** One-sentence lead under the title: what changes and when it applies. */
   description?: ReactNode
-  actions?: ReactNode
+  /** Primary last. A declared `HeaderAction` list folds on phones. */
+  actions?: HeaderActionsValue
   /** Tab strip above the column, e.g. `RouteTabs` for provider/gateway tabs. */
   tabs?: ReactNode
   /**
@@ -59,7 +64,10 @@ export function SettingsTemplate({
           target={target}
           inline={null}
         >
-          {actions}
+          <HeaderActions
+            actions={actions}
+            className="flex items-center gap-space-sm"
+          />
         </WorkbenchHeaderSlot>
       ) : null}
       {tabs ? (
@@ -85,9 +93,10 @@ export function SettingsTemplate({
                 ) : null}
               </div>
               {inlineActions ? (
-                <div className="flex shrink-0 items-center gap-space-sm">
-                  {inlineActions}
-                </div>
+                <HeaderActions
+                  actions={inlineActions}
+                  className="flex shrink-0 items-center gap-space-sm"
+                />
               ) : null}
             </div>
           ) : null}

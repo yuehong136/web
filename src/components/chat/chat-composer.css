@@ -14,10 +14,12 @@
 }
 
 /* "Queue" opens beside the stop button once there is a draft to queue. The
- * button keeps its size, so the slot itself gives up the room while closed. */
+ * button keeps its size, so the slot itself gives up the room while closed,
+ * and the toolbar's gap after it as well. */
 .composer-queue-slot {
   display: flex;
   width: 0;
+  margin-inline-end: calc(-1 * var(--space-xs));
   opacity: 0;
   transition:
     width var(--motion-menu) var(--ease-out),

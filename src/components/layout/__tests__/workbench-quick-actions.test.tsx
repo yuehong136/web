@@ -58,7 +58,7 @@ async function render(path: string) {
           </ApplicationCommandProvider>
         ),
         children: [
-          { path: 'home', element: <p>Home task</p> },
+          { path: 'home/:appId?/:conversationId?', element: <p>Home task</p> },
           { path: 'knowledge', element: <p>Knowledge task</p> },
         ],
       },
@@ -148,12 +148,12 @@ it('puts New chat and Search at the top of a chat panel; Search opens the palett
   await settle()
   expect(palette()).toBeNull()
   expect(document.activeElement).toBe(search)
-  useHomeStore.setState({ selectedConversationId: 'thread' })
-  await act(async () => router.navigate('/knowledge'))
-  await act(async () => router.navigate('/home'))
+  await act(async () => router.navigate('/home/app/thread'))
   await act(async () => button(actions(panel)!, 'New chat').click())
-  expect(useHomeStore.getState().selectedConversationId).toBeNull()
-  expect(router.state.location.pathname).toBe('/home')
+  expect(router.state.location).toMatchObject({
+    pathname: '/home',
+    state: { newChat: true },
+  })
 })
 
 it('offers only Search outside chat sections', async () => {

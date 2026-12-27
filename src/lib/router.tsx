@@ -14,6 +14,7 @@ import {
 import { RoutePreloader } from '@/components/layout/route-preloader'
 import { routeMeta } from '@/components/layout/route-meta'
 import { ROUTES } from '@/constants'
+import { conversationRoute } from '@/lib/conversation-address'
 import { useAuthStore } from '@/stores/auth'
 import { ErrorFallback, NotFoundPage, PageErrorFallback } from '@/pages/error'
 import { skillRoutes } from '@/pages/skills/skill-routes'
@@ -157,7 +158,7 @@ function workbenchRoutes(): RouteObject[] {
       element: <Navigate to={ROUTES.HOME} replace />,
     },
     {
-      path: ROUTES.HOME,
+      path: conversationRoute(ROUTES.HOME),
       handle: routeMeta('home', 'home'),
       ...lazyPage(
         () => import('@/pages/home'),
@@ -167,6 +168,9 @@ function workbenchRoutes(): RouteObject[] {
             (module) => module.homeData,
           ),
       ),
+      // Its lists are the same in every conversation.
+      shouldRevalidate: ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
+        defaultShouldRevalidate && currentUrl.pathname === nextUrl.pathname,
     },
     {
       path: '/mcp-chat',
@@ -187,7 +191,7 @@ function workbenchRoutes(): RouteObject[] {
     ...skillRoutes,
     ...memoryRoutes,
     {
-      path: ROUTES.EXPLORE,
+      path: conversationRoute(ROUTES.EXPLORE),
       handle: routeMeta('explore', 'explore'),
       ...lazyPage(() => import('@/pages/explore'), 'ExplorePage'),
     },

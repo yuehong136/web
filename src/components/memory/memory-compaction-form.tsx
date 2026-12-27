@@ -161,9 +161,18 @@ export function MemoryCompactionForm({
       {error && (
         <Alert variant="warning">{t('memory.compaction.invalidRequest')}</Alert>
       )}
-      <Button type="submit" disabled={locked || !enabled}>
-        {t('memory.compaction.generate')}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-space-base gap-y-space-xs">
+        <Button
+          type="submit"
+          disabled={locked || !enabled}
+          aria-describedby="compaction-cost"
+        >
+          {t('memory.compaction.generate')}
+        </Button>
+        <p id="compaction-cost" className="text-xs text-fg-muted">
+          {t('memory.compaction.notes.cost')}
+        </p>
+      </div>
     </form>
   )
 }

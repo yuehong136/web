@@ -5,8 +5,10 @@ import {
   ResourceList,
   ResourceRow,
 } from '@/components/patterns'
+import { ListTime } from '@/components/patterns/list-time'
 import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent'
 import type { AgentFlow } from '@/types/agent'
+import { flowTypeName } from '../../agent-identity'
 
 interface LogEmptyStateProps {
   recentAgents: AgentFlow[]
@@ -20,7 +22,7 @@ export function LogEmptyState({
 }: LogEmptyStateProps) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-col items-center gap-space-md pb-space-xl">
+    <div className="flex flex-col items-center gap-space-md px-space-md pb-space-xl">
       <PageEmptyState
         compact
         className="h-auto min-h-0"
@@ -50,7 +52,15 @@ export function LogEmptyState({
                   agent.title,
                   t('agents.unnamedAgent'),
                 )}
-                description={<span className="font-mono">{agent.id}</span>}
+                description={flowTypeName(t, agent)}
+                meta={<ListTime value={agent.update_time} />}
+                caption={
+                  <>
+                    <span className="truncate">{flowTypeName(t, agent)}</span>
+                    <span aria-hidden="true">·</span>
+                    <ListTime value={agent.update_time} className="shrink-0" />
+                  </>
+                }
                 avatar={{
                   src: agent.avatar,
                   seed: agent.id,

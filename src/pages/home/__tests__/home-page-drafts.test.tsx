@@ -1,15 +1,14 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
-import type { UserInfo } from '@/types/api'
+import type { DialogApp, UserInfo } from '@/types/api'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { setProductLanguage } from '@/locales/i18n'
 import type { useHomeChat } from '../hooks'
 import type { ChatMessage } from '../types'
-import { HomePage } from '../HomePage'
+import { createHomeRouter, HomeApp } from './home-router'
 
 interface SectionProps {
   inputValue: string
@@ -21,10 +20,8 @@ interface SectionProps {
 
 const transcript = createTranscriptStore<ChatMessage>()
 let section: SectionProps
-let chatOptions: Parameters<typeof useHomeChat>[0]
 const sendMessage =
   vi.fn<(input: string, files?: string[]) => Promise<void> | false>()
-const startNewChat = vi.fn()
 const retryAnswer = vi.fn()
 const caughtError = vi.fn()
 let preload: () => void
@@ -37,20 +34,20 @@ vi.mock('@/lib/idle', () => ({
 }))
 
 vi.mock('../hooks', () => ({
-  useHomeChat: (options: Parameters<typeof useHomeChat>[0]) => {
-    chatOptions = options
-    return {
-      transcript,
-      isStreaming: false,
-      isLoadingHistory: false,
-      isSendPending: false,
-      sendMessage,
-      retryAnswer,
-      stopStreaming: () => undefined,
-      startNewChat,
-      queue: { items: [] },
-    }
-  },
+  useHomeChat: ({
+    selectedConversationId,
+  }: Parameters<typeof useHomeChat>[0]) => ({
+    transcript,
+    currentConversationId: selectedConversationId,
+    isStreaming: false,
+    isLoadingHistory: false,
+    isSendPending: false,
+    sendMessage,
+    retryAnswer,
+    stopStreaming: () => undefined,
+    startNewChat: () => undefined,
+    queue: { items: [] },
+  }),
 }))
 
 vi.mock('../hooks/use-starting-model', () => ({
@@ -65,6 +62,7 @@ vi.mock('../components/WelcomeSection', () => ({
 
 let root: Root
 let host: HTMLDivElement
+let router: ReturnType<typeof createHomeRouter>
 
 const settled = (change: () => unknown) =>
   act(async () => {
@@ -78,7 +76,6 @@ beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   await setProductLanguage('zh-CN')
   sendMessage.mockReset()
-  startNewChat.mockReset()
   retryAnswer.mockReset()
   caughtError.mockReset()
   transcript.setMessages([])
@@ -88,13 +85,8 @@ beforeEach(async () => {
   })
   host = document.createElement('div')
   root = createRoot(host, { onCaughtError: caughtError })
-  await act(async () =>
-    root.render(
-      <MemoryRouter>
-        <HomePage />
-      </MemoryRouter>,
-    ),
-  )
+  router = createHomeRouter()
+  await act(async () => root.render(<HomeApp router={router} />))
 })
 
 afterEach(async () => {
@@ -192,37 +184,20 @@ it('sends the quote in front of the question, and only then lets go of it', asyn
   expect(sendMessage).toHaveBeenLastCalledWith('下一条', [])
 })
 
-it('carries the next draft over when the new conversation gets its id', async () => {
-  sendMessage.mockReturnValue(Promise.resolve())
-  await type('新会话第一条')
-  await send()
-  await type('准备期间写下的下一条')
-
-  await act(async () => chatOptions.onConversationIdChange?.('conversation-1'))
-
-  expect(useHomeStore.getState().selectedConversationId).toBe('conversation-1')
-  expect(section.inputValue).toBe('准备期间写下的下一条')
-})
-
 it('shows each conversation its own draft', async () => {
+  vi.doMock('../components/ChatSection', () => ({
+    ChatSection: (props: SectionProps) => {
+      section = props
+      return null
+    },
+  }))
+  useHomeStore.getState().selectApp({ id: 'app', name: 'App' } as DialogApp)
   await type('写给新会话')
-  await settled(() =>
-    useHomeStore.getState().selectConversation('conversation-b'),
-  )
+  await settled(() => router.navigate('/home/app/conversation-b'))
 
   expect(section.inputValue).toBe('')
 
-  await act(async () => useHomeStore.getState().selectConversation(null))
+  await settled(() => router.navigate('/home'))
 
   expect(section.inputValue).toBe('写给新会话')
-})
-
-it('starts a new model chat on every "new chat" request, not on mount', async () => {
-  // A model chat has no conversation id to clear, so the request count is
-  // what reaches Home (shortcut, palette, rail and panel button alike).
-  expect(startNewChat).not.toHaveBeenCalled()
-  await act(async () => useHomeStore.getState().startNewConversation())
-  expect(startNewChat).toHaveBeenCalledOnce()
-  await act(async () => useHomeStore.getState().startNewConversation())
-  expect(startNewChat).toHaveBeenCalledTimes(2)
 })

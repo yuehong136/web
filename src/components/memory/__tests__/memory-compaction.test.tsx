@@ -136,6 +136,18 @@ async function fill(selector: string, value: string) {
 }
 const bodyText = 'Owned summary <script>window.__unsafe=1</script>'
 
+it('says beside the button that generating costs money and waits for a click', async () => {
+  await render()
+  const generate = find('Generate compression (model cost)')!
+  const note = host.ownerDocument.getElementById(
+    generate.getAttribute('aria-describedby')!,
+  )
+  expect(note?.textContent).toBe(
+    'Generating calls a paid model and starts only when you click.',
+  )
+  expect(note?.parentElement).toBe(generate.parentElement)
+})
+
 it('no automatic generation; explicit paid command preserves order and original URL; refresh only reads', async () => {
   await render()
   await vi.waitFor(() =>

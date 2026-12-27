@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp, KnowledgeBase } from '@/types/api'
@@ -31,7 +30,6 @@ export function HomeRecentWork({
   loading: boolean
 }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const relativeTime = useRelativeTime()
   const selectApp = useHomeStore((state) => state.selectApp)
   if (loading) return null
@@ -68,7 +66,7 @@ export function HomeRecentWork({
               meta={
                 app.llm_id ? <ModelChip reference={app.llm_id} /> : undefined
               }
-              onOpen={() => selectApp(app, null)}
+              onOpen={() => selectApp(app)}
             />
           )
         }
@@ -101,7 +99,7 @@ export function HomeRecentWork({
                 </span>
               </>
             }
-            onOpen={() => navigate(`${ROUTES.KNOWLEDGE}/${knowledge.id}`)}
+            href={`${ROUTES.KNOWLEDGE}/${knowledge.id}`}
           />
         )
       })}

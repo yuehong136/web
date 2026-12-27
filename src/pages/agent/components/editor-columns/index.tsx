@@ -6,7 +6,8 @@ import type { EditorColumnsState } from './use-editor-columns'
  * The canvas with what stands beside it. A single column on the right holds
  * the rail, or the form of the open node, or room for the run panel, which
  * comes in from the edge of the window; it changes its width, and the canvas
- * takes the rest. The rail stays mounted and keeps its scroll position.
+ * takes the rest. The rail stays mounted, also while it is closed: it keeps its
+ * scroll position and is still there while the column closes over it.
  */
 export function EditorColumns({
   columns,
@@ -41,9 +42,9 @@ export function EditorColumns({
       >
         <div className="editor-columns-clip">
           {rail && (
-            <aside className="editor-columns-rail" inert={covered}>
+            <div className="editor-columns-rail" inert={covered}>
               {rail}
-            </aside>
+            </div>
           )}
           <div ref={setSlot} className="editor-columns-form" />
         </div>

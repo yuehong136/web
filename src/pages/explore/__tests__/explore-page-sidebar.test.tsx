@@ -41,6 +41,10 @@ vi.mock('@/hooks/use-model-selector-request', () => ({
 }))
 vi.mock('@/hooks/use-dialog-apps', () => ({
   useDialogApps: () => stable.apps,
+  useDialogAppById: (id: string | null) => ({
+    app: (stable.apps.data as DialogApp[]).find((item) => item.id === id),
+    error: null,
+  }),
 }))
 vi.mock('@/hooks/use-chat-settings', () => ({
   useChatSettings: () => stable.settings,
@@ -163,7 +167,7 @@ it('still follows the tabs and the conversations, and stays as drawn between the
     'app-1',
     expect.objectContaining({ page: 1 }),
   )
-  const row = Array.from(panel().querySelectorAll('button')).find(
+  const row = Array.from(panel().querySelectorAll('a')).find(
     (element) => element.textContent === 'First conversation',
   )!
   expect(row).toBeTruthy()

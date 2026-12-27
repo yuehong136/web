@@ -1,8 +1,20 @@
 import { act, useState, type PropsWithChildren } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
+import {
+  ActionMenu,
+  ActionMenuContent,
+  ActionMenuCheckboxItem,
+  ActionMenuTrigger,
+} from '@/components/ui/action-menu'
 import { Inspector } from '../inspector'
-import { click, mount, press } from './collection-test-utils'
+import {
+  click,
+  menuItem,
+  mount,
+  openMenu,
+  press,
+} from './collection-test-utils'
 
 vi.mock('react-resizable-panels', () => ({
   Group: ({ children }: PropsWithChildren) => <div>{children}</div>,
@@ -56,6 +68,18 @@ function Page({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
       <button type="button" onClick={() => change(true)}>
         Open report.pdf
       </button>
+      <ActionMenu>
+        <ActionMenuTrigger>More</ActionMenuTrigger>
+        <ActionMenuContent>
+          <ActionMenuCheckboxItem
+            closeOnClick
+            checked={open}
+            onClick={() => change(true)}
+          >
+            Details
+          </ActionMenuCheckboxItem>
+        </ActionMenuContent>
+      </ActionMenu>
     </Inspector>
   )
 }
@@ -130,5 +154,25 @@ it('uses a Sheet on narrow screens and keeps the main area mounted', async () =>
     )
   })
   expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(button)
+})
+
+it('returns to the menu button when a menu item opened it', async () => {
+  width = 700
+  await view.render(<Page />)
+  const button = [...view.container.querySelectorAll('button')].find(
+    (item) => item.textContent === 'More',
+  )!
+  button.focus()
+  await openMenu(button)
+  const item = menuItem('Details')!
+  item.focus()
+  await click(item)
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+  })
   expect(document.activeElement).toBe(button)
 })

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { getSafeLoginRedirect } from '@/pages/auth/login-redirect'
 
 // The pages themselves are not under test; their real modules are large.
 vi.mock('@/pages/auth/LoginPage', () => ({ LoginPage: () => null }))
@@ -37,6 +38,15 @@ it('treats the root and unknown addresses as the workbench too', async () => {
     state: { from: '/no/such/page' },
   })
 })
+
+it.each(['/home/app-1/one', '/explore/app-1/one'])(
+  'leads back to the conversation at %s',
+  async (address) => {
+    const { state } = await openAt(address, false)
+    expect(getSafeLoginRedirect(state.from)).toBe(address)
+    expect((await openAt(address, true)).address).toBe(address)
+  },
+)
 
 it('keeps the session-expired notice', async () => {
   const opened = await openAt('/home?expired=true', false)

@@ -6,8 +6,10 @@ import {
   PageLoadingState,
   PageErrorState,
 } from '@/components/patterns/page-states'
-import { Alert } from '@/components/ui/alert'
 import { useMemoryCapabilities } from '@/hooks/use-memory-revisions'
+import { useMemoryPageHead } from './detail/memory-identity'
+import { MemoryPageNotes } from '@/components/memory/memory-page-notes'
+import { MemoryUnavailable } from '@/components/memory/memory-unavailable'
 import { MemoryStartupWorkspace } from '@/components/memory/memory-startup-workspace'
 export function MemoryStartupPage() {
   const { id } = useParams<{ id: string }>()
@@ -15,24 +17,34 @@ export function MemoryStartupPage() {
 }
 function StartupPage({ memoryId }: { memoryId: string }) {
   const { t } = useTranslation(),
+    head = useMemoryPageHead(memoryId),
     cap = useMemoryCapabilities(memoryId),
     startup = cap.data?.startup_context
   return (
-    <ConsolePageTemplate
-      header={
-        <PageHeader
-          wrapActions
-          title={t('memory.startup.title')}
-          description={t('memory.startup.description')}
-        />
-      }
-    >
+    <ConsolePageTemplate>
+      <PageHeader
+        {...head}
+        title={t('memory.startup.title')}
+        description={t('memory.startup.description')}
+        actions={[
+          {
+            key: 'notes',
+            label: t('memory.page.notes'),
+            // Beside the title on phones, too: it opens a note, not a page.
+            primary: true,
+            control: (
+              <MemoryPageNotes
+                notes={[
+                  'memory.startup.notes.click',
+                  'memory.startup.notes.confirmed',
+                  'memory.startup.notes.copy',
+                ]}
+              />
+            ),
+          },
+        ]}
+      />
       <div className="min-w-0 space-y-space-lg p-space-lg">
-        <Alert variant="info">{t('memory.startup.boundary')}</Alert>
-        <p className="text-sm text-fg-muted">{t('memory.startup.stable')}</p>
-        <p className="text-xs text-fg-muted">
-          {t('memory.startup.noAutomatic')}
-        </p>
         {cap.isPending ? (
           <PageLoadingState />
         ) : cap.isError ? (
@@ -40,7 +52,9 @@ function StartupPage({ memoryId }: { memoryId: string }) {
         ) : startup?.supported ? (
           <MemoryStartupWorkspace memoryId={memoryId} capability={startup} />
         ) : (
-          <Alert variant="warning">{t('memory.startup.unsupported')}</Alert>
+          <MemoryUnavailable memoryId={memoryId}>
+            {t('memory.startup.unsupported')}
+          </MemoryUnavailable>
         )}
       </div>
     </ConsolePageTemplate>

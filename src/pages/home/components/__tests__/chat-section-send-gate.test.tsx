@@ -1,7 +1,9 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { dialogAPI } from '@/api/dialog'
 import { chatKeys } from '@/hooks/use-chat-request'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { setProductLanguage } from '@/locales/i18n'
@@ -58,23 +60,24 @@ let client: QueryClient
 
 const transcript = createTranscriptStore<ChatMessage>()
 
-const render = (props: {
-  isLoadingHistory?: boolean
-  isStreaming?: boolean
-  isSendPending?: boolean
-}) =>
+const render = (
+  props: Partial<Parameters<typeof ChatSection>[0]>,
+  address = '/home',
+) =>
   act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <ChatSection
-          transcript={transcript}
-          inputValue="下一条草稿"
-          onInputChange={() => undefined}
-          onSend={() => undefined}
-          onStop={() => undefined}
-          isStreaming={false}
-          {...props}
-        />
+        <MemoryRouter key={address} initialEntries={[address]}>
+          <ChatSection
+            transcript={transcript}
+            inputValue="下一条草稿"
+            onInputChange={() => undefined}
+            onSend={() => undefined}
+            onStop={() => undefined}
+            isStreaming={false}
+            {...props}
+          />
+        </MemoryRouter>
       </QueryClientProvider>,
     ),
   )
@@ -128,17 +131,20 @@ it('uses the selected app history title even before a user has spoken', async ()
     chatKeys.conversationsByDialog('app-b'),
     loaded([{ id: 'saved', title: '另一个应用的会话' }]),
   )
-  useHomeStore.getState().selectApp(app, 'saved')
+  useHomeStore.getState().selectApp(app)
   transcript.setMessages([
     { id: 'opening', role: 'assistant', content: '你好', timestamp: '' },
   ])
   const title = () => container.querySelector('h1')?.textContent
-  await render({ isLoadingHistory: true })
+  await render({ isLoadingHistory: true }, '/home/app-a/saved')
   expect(title()).toBe('继续研究')
-  await render({})
+  await render({}, '/home/app-a/saved')
   expect(title()).toBe('继续研究')
 
-  await act(async () => useHomeStore.getState().selectConversation('unnamed'))
+  // Its name is not known yet: neither the page title nor "untitled" is.
+  await render({ isLoadingHistory: true }, '/home/app-a/unnamed')
+  expect(title()).toBe('正在打开对话…')
+  await render({}, '/home/app-a/unnamed')
   expect(title()).toBe('未命名对话')
   await act(async () =>
     transcript.setMessages([
@@ -147,11 +153,44 @@ it('uses the selected app history title even before a user has spoken', async ()
   )
   expect(title()).toBe('第一个问题')
   await act(async () =>
-    useHomeStore.getState().selectApp({ ...app, id: 'app-b' }, 'saved'),
+    useHomeStore.getState().selectApp({ ...app, id: 'app-b' }),
   )
+  await render({}, '/home/app-b/saved')
   expect(title()).toBe('另一个应用的会话')
-  await act(async () => useHomeStore.getState().reset())
+  await render({}, '/home')
   expect(title()).toBe('第一个问题')
+})
+
+it('says that no answer has been saved yet, and reads again on request', async () => {
+  useHomeStore.getState().selectApp({ id: 'app-a', name: 'A' } as DialogApp)
+  client.setQueryData(chatKeys.conversationsByDialog('app-a'), {
+    pages: [{ sessions: [{ id: 'saved', name: 'A' }], hasMore: false }],
+    pageParams: [1],
+  })
+  const onReload = vi.fn()
+  const opened = { currentConversationId: 'saved', onReload }
+  const note = () => container.querySelector('[data-conversation-unsaved]')
+  await render({ ...opened, isLoadingHistory: true }, '/home/app-a/saved')
+  expect(note()).toBeNull()
+  // The first question is on its way.
+  await render({ ...opened, isSendPending: true }, '/home/app-a/saved')
+  expect(note()).toBeNull()
+  await render(opened, '/home/app-a/saved')
+  await act(async () => note()!.querySelector('button')!.click())
+  expect(onReload).toHaveBeenCalledOnce()
+
+  await act(async () =>
+    transcript.setMessages([
+      { id: 'user', role: 'user', content: '第一个问题', timestamp: '' },
+    ]),
+  )
+  expect(note()).toBeNull()
+})
+
+it('waits for the app of the address before it sends', async () => {
+  vi.spyOn(dialogAPI, 'list').mockReturnValue(new Promise(() => undefined))
+  await render({}, '/home/app-c/saved')
+  expect(inputBox).toMatchObject({ sendBlocked: true, scopeLocked: false })
 })
 
 it('blocks send without locking the scope while history loads', async () => {

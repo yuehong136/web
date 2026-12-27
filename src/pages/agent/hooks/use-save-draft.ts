@@ -4,6 +4,7 @@ import {
   isDraftDirty,
   pendingSaves,
   savedGraph,
+  trackDraft,
   type HydratedGraph,
 } from '../draft'
 import { useFetchAgent } from './use-fetch-data'
@@ -23,7 +24,12 @@ export const useSaveDraft = (saved: HydratedGraph = savedGraph) => {
     // The save under way may already hold everything.
     await pendingSaves()
     const baseline = saved.current
-    if (!id || baseline?.id !== id || !isDraftDirty(baseline)) return true
+    if (!id || baseline?.id !== id) return true
+    if (!isDraftDirty(baseline)) {
+      // A failed save that had nothing new to send leaves nothing to repeat.
+      trackDraft(baseline)
+      return true
+    }
     if (flowDetail?.id !== id || !flowDetail.title) return false
 
     const savedTitle =

@@ -51,5 +51,17 @@ export function KnowledgeSectionTemplate(props: KnowledgeSectionTemplateProps) {
         }))}
       />
     )
-  return <DetailTemplate {...props} crumbs={crumbs} tabs={tabs} />
+  return (
+    <DetailTemplate
+      back={{
+        label: t('common.patterns.header.backTo', {
+          name: t('knowledge.nav.knowledge'),
+        }),
+        to: ROUTES.KNOWLEDGE,
+      }}
+      {...props}
+      crumbs={crumbs}
+      tabs={tabs}
+    />
+  )
 }

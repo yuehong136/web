@@ -1,21 +1,27 @@
 import type { FC } from 'react'
-import { MessageSquare, Search, Settings2 } from 'lucide-react'
+import { MessageSquare, Search } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { Link } from 'react-router-dom'
 import { PageEmptyState } from '@/components/patterns/page-states'
 import { ManagedSecondaryNavigation } from '@/components/layout/workbench-navigation'
+import { ROUTES } from '@/constants'
 import type { ListPaging } from '@/hooks/use-chat-request'
+import { conversationPath } from '@/lib/conversation-address'
 import { cn } from '@/lib/utils'
 import type { DialogApp } from '@/types/api'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { EXPLORE_MARKET, NEW_CHAT } from '../hooks/use-explore-address'
 import { ExploreTopics, type ExploreTopicsProps } from './explore-topics'
 
-export type ExploreTab = 'workspace' | 'topics' | 'settings'
+export type ExploreTab = 'workspace' | 'topics'
 export type ExploreMode = 'chat' | 'market'
 
 interface ExploreSidebarProps {
   activeTab: ExploreTab
   mode: ExploreMode
   selectedApp: string
+  /** The selected app, as far as it is known. */
+  app?: DialogApp
   dialogApps: DialogApp[]
   dialogAppsLoading: boolean
   dialogAppsError: unknown
@@ -28,28 +34,22 @@ interface ExploreSidebarProps {
   failedConversationNames: ExploreTopicsProps['failedNames']
   t: TFunction
   onTabChange: (tab: ExploreTab) => void
-  onTopicsClick: () => void
-  onDiscoverClick: () => void
-  onAppSelect: (appId: string) => void
   onCreateConversation: () => void
-  onConversationSelect: (key?: string) => void
   onRenameConversation: ExploreTopicsProps['onRename']
   onDiscardConversationName: ExploreTopicsProps['onDiscardRename']
   onDeleteConversation: ExploreTopicsProps['onDelete']
 }
 
-const TAB_ITEMS: ExploreTab[] = ['workspace', 'topics', 'settings']
+const TAB_ITEMS: ExploreTab[] = ['workspace', 'topics']
 
-const getTabLabel = (tab: ExploreTab, t: TFunction) => {
-  if (tab === 'workspace') return t('explore.tabs.workspace')
-  if (tab === 'topics') return t('explore.tabs.topics')
-  return t('explore.tabs.settings')
-}
+const getTabLabel = (tab: ExploreTab, t: TFunction) =>
+  tab === 'workspace' ? t('explore.tabs.workspace') : t('explore.tabs.topics')
 
 const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
   activeTab,
   mode,
   selectedApp,
+  app: currentApp,
   dialogApps,
   dialogAppsLoading,
   dialogAppsError,
@@ -61,22 +61,16 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
   failedConversationNames,
   t,
   onTabChange,
-  onTopicsClick,
-  onDiscoverClick,
-  onAppSelect,
   onCreateConversation,
-  onConversationSelect,
   onRenameConversation,
   onDiscardConversationName,
   onDeleteConversation,
 }) => {
-  const currentApp = dialogApps.find((app) => app.id === selectedApp)
-
   return (
     <aside className="flex h-full w-full min-w-0 flex-col bg-canvas">
       <div className="border-b border-line-subtle p-space-sm">
         <div
-          className="grid grid-cols-3 gap-space-2xs rounded-radius-lg bg-sunken p-space-2xs"
+          className="grid grid-cols-2 gap-space-2xs rounded-radius-lg bg-sunken p-space-2xs"
           role="tablist"
           aria-label={t('explore.sidebar.navigation')}
         >
@@ -91,9 +85,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
                 aria-selected={selected}
                 disabled={disabled}
                 title={getTabLabel(tab, t)}
-                onClick={() =>
-                  tab === 'topics' ? onTopicsClick() : onTabChange(tab)
-                }
+                onClick={() => onTabChange(tab)}
                 className={cn(
                   'min-w-0 rounded-radius-md px-space-xs py-space-xs text-center text-sm font-medium text-fg-muted transition-colors',
                   'focus-ring-inset hover:bg-fill-hover hover:text-fg',
@@ -112,9 +104,9 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
         {activeTab === 'workspace' ? (
           <>
             <div className="p-space-sm">
-              <button
-                type="button"
-                onClick={onDiscoverClick}
+              <Link
+                to={EXPLORE_MARKET}
+                aria-current={mode === 'market' ? 'true' : undefined}
                 className={cn(
                   'flex min-h-[var(--control-height-sm)] w-full items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-left text-sm font-medium text-fg-muted transition-colors',
                   'focus-ring-inset hover:bg-fill-hover hover:text-fg',
@@ -125,7 +117,7 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
                 <span className="truncate">
                   {t('explore.sidebar.discover')}
                 </span>
-              </button>
+              </Link>
             </div>
 
             <div className="mx-space-sm border-t border-line-subtle" />
@@ -149,10 +141,11 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
                   .map((app) => {
                     const selected = selectedApp === app.id && mode === 'chat'
                     return (
-                      <button
+                      <Link
                         key={app.id}
-                        type="button"
-                        onClick={() => onAppSelect(app.id)}
+                        to={conversationPath(ROUTES.EXPLORE, app.id)}
+                        state={NEW_CHAT}
+                        aria-current={selected ? 'true' : undefined}
                         title={app.name}
                         className={cn(
                           'flex min-h-[var(--control-height-sm)] w-full items-center gap-space-sm rounded-radius-md px-space-sm py-space-xs text-left text-sm text-fg-muted transition-colors',
@@ -167,13 +160,13 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
                           size="xs"
                         />
                         <span className="truncate">{app.name}</span>
-                      </button>
+                      </Link>
                     )
                   })
               )}
             </div>
           </>
-        ) : activeTab === 'topics' ? (
+        ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {!selectedApp ? (
               <PageEmptyState
@@ -211,13 +204,13 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
                   ) : (
                     <ExploreTopics
                       key={selectedApp}
+                      appId={selectedApp}
                       conversations={dialogConversations}
                       paging={dialogConversationsPaging}
                       activeKey={activeConversationKey}
                       failedNames={failedConversationNames}
                       t={t}
                       onCreate={onCreateConversation}
-                      onSelect={onConversationSelect}
                       onRename={onRenameConversation}
                       onDiscardRename={onDiscardConversationName}
                       onDelete={onDeleteConversation}
@@ -227,12 +220,6 @@ const ExploreSidebarPanel: FC<ExploreSidebarProps> = ({
               </>
             )}
           </div>
-        ) : (
-          <PageEmptyState
-            compact
-            icon={<Settings2 className="h-6 w-6" />}
-            title={t('explore.sidebar.settingsComingSoon')}
-          />
         )}
       </div>
     </aside>

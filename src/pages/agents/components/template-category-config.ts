@@ -75,14 +75,22 @@ const CATEGORY_LOOKUP: Record<string, TemplateCategory> = Object.fromEntries(
   CATEGORY_ORDER.map((item) => [item.key, item]),
 )
 
-export function normalizeCategoryKey(canvasType: unknown): string {
-  if (canvasType == null) return OTHER_KEY
-  const raw = String(canvasType)
+/** Names the served templates use for a category that has another key here. */
+const ALIASES: Record<string, string> = { ingestionpipeline: 'pipeline' }
+
+const categoryKeyOf = (canvasType: unknown) => {
+  const raw = String(canvasType ?? '')
     .toLowerCase()
     .replace(/[_\s-]/g, '')
-  if (!raw) return OTHER_KEY
-  if (CATEGORY_LOOKUP[raw]) return raw
-  return OTHER_KEY
+  return ALIASES[raw] ?? raw
+}
+
+/** A label that has a category of its own, not one filed under "other". */
+export const isKnownCategory = (canvasType: unknown) =>
+  Object.hasOwn(CATEGORY_LOOKUP, categoryKeyOf(canvasType))
+
+export function normalizeCategoryKey(canvasType: unknown): string {
+  return isKnownCategory(canvasType) ? categoryKeyOf(canvasType) : OTHER_KEY
 }
 
 export function getCategory(key: string): TemplateCategory {

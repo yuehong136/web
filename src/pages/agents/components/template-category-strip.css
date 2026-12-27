@@ -1,0 +1,47 @@
+.template-strip {
+  display: none;
+  gap: var(--space-xs);
+  /* Room for the focus ring, which the scrolling box would cut off. */
+  margin: calc(-1 * var(--space-2xs));
+  margin-block-start: var(--space-sm);
+  padding: var(--space-2xs);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+[data-secondary-panel][data-collapsed='true'] ~ * .template-strip {
+  display: flex;
+}
+
+.template-strip button {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-sm);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-fg-muted);
+  font-size: 0.8125rem;
+  transition: var(--motion-fast) var(--ease-out);
+  transition-property: background-color, border-color, color;
+}
+.template-strip button:hover {
+  background-color: var(--color-fill-hover);
+  color: var(--color-fg);
+}
+.template-strip button[aria-pressed='true'] {
+  border-color: var(--color-line-focus);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-fg);
+  font-weight: 500;
+}
+.template-strip button:focus-visible {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: 1px;
+}
+.template-strip span {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}

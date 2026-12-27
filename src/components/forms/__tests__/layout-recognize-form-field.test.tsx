@@ -21,7 +21,7 @@ let code: number
 let hold: Promise<void> | undefined
 let models: Record<string, unknown>
 
-function Harness({ value }: { value: string }) {
+function Harness({ value, agent }: { value: string; agent: boolean }) {
   const form = useForm({
     defaultValues: { parser_config: { layout_recognize: value } },
   })
@@ -31,17 +31,17 @@ function Harness({ value }: { value: string }) {
   })
   return (
     <Form {...form}>
-      <LayoutRecognizeFormField />
+      <LayoutRecognizeFormField horizontal={agent ? false : undefined} />
       <output>{current}</output>
     </Form>
   )
 }
 
-async function render(value = 'DeepDOC') {
+async function render(value = 'DeepDOC', agent = false) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <Harness value={value} />
+        <Harness value={value} agent={agent} />
       </QueryClientProvider>,
     ),
   )
@@ -149,6 +149,14 @@ afterEach(async () => {
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
 })
 
+// Beside the field stands one short line; the rest opens under it.
+const learnMore = () =>
+  act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label^="Learn more"]')!
+      .click(),
+  )
+
 it('keeps paused offline inventory pending without calling it empty or marking a saved value unavailable', async () => {
   onlineManager.setOnline(false)
   await render('offline-model@Provider')
@@ -230,7 +238,10 @@ it('groups configured models and changes only the selected exact value, with tra
   expect(
     document.querySelector('[aria-label="PDF parser"] img[alt="LocalAI"]'),
   ).not.toBeNull()
+  // What a model costs is said at once when one is chosen.
   expect(document.body.textContent).toContain('charge for each page/image')
+  expect(document.querySelector('a')).toBeNull()
+  await learnMore()
   const link = document.querySelector<HTMLAnchorElement>('a')!
   expect(link.getAttribute('href')).toBe('/settings/model-providers')
   expect(link.target).toBe('_blank')
@@ -264,6 +275,7 @@ it('shows loading and then the empty state while core parsers remain usable', as
   ).toBe('Plain Text')
   await act(async () => release())
   await ready()
+  await learnMore()
   expect(document.body.textContent).toContain('No enabled OCR or vision models')
   expect(
     document.querySelector('output:not([aria-live=polite])')?.textContent,
@@ -305,6 +317,7 @@ it('fails closed on HTTP 200 business errors, keeps a disabled saved value, and 
       .click(),
   )
   await ready()
+  await learnMore()
   expect(document.body.textContent).toContain('No enabled OCR or vision models')
   expect(document.body.textContent).toContain('saved parser is unavailable')
   expect(
@@ -316,4 +329,15 @@ it('fails closed on HTTP 200 business errors, keeps a disabled saved value, and 
     document.querySelector('output:not([aria-live=polite])')?.textContent,
   ).toBe('DeepDOC')
   expect(document.body.textContent).not.toContain('saved parser is unavailable')
+})
+
+it('keeps its help in full view in the agent panels', async () => {
+  await render('DeepDOC', true)
+  await ready()
+  expect(document.querySelector('[aria-label^="Learn more"]')).toBeNull()
+  expect(document.body.textContent).toContain('No enabled OCR or vision models')
+  expect(document.body.textContent).toContain('charge for each page/image')
+  expect(document.querySelector('a')?.getAttribute('href')).toBe(
+    '/settings/model-providers',
+  )
 })

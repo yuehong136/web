@@ -52,7 +52,7 @@ export function SkillSearchForm({
         if (!submitDisabled) onSubmit()
       }}
     >
-      <div className="w-full sm:w-72">
+      <div className="min-w-0 flex-1 md:w-72 md:flex-none">
         <Input
           type="search"
           inputSize="sm"

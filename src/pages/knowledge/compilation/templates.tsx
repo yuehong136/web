@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
+import { CollapsibleSection } from '@/components/ui/collapsible-section'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROUTES } from '@/constants'
 import { useFetchDocumentList, TaskStatus } from '@/hooks/use-document-request'
@@ -57,10 +58,10 @@ function GroupEditor({
         )}
       </div>
       {groups.length > 0 && (
-        <details>
-          <summary className="cursor-pointer">
-            {t('knowledge.compilation.manage')}
-          </summary>
+        <CollapsibleSection
+          title={t('knowledge.compilation.manage')}
+          contentClassName="pt-space-xs"
+        >
           {groups.map((group) => (
             <div
               key={group.id}
@@ -88,7 +89,7 @@ function GroupEditor({
               </Button>
             </div>
           ))}
-        </details>
+        </CollapsibleSection>
       )}
       <ConfirmDialog
         open={!!deleting}
@@ -300,7 +301,9 @@ export function Templates({ id }: { id: string }) {
       />
       <Button
         type="button"
-        variant="outline"
+        variant={aggregate ? 'secondary' : 'outline'}
+        size="sm"
+        className="self-start"
         aria-pressed={aggregate}
         onClick={() => choose(aggregate ? '' : RAPTOR_DATASET_DOC)}
       >

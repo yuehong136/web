@@ -4,13 +4,10 @@ import {
   useFetchDocumentFilter,
   useFetchDocumentList,
 } from '@/hooks/use-document-request'
+import { useSearchDraft } from '@/hooks/use-search-draft'
 import type { DocumentFilter } from '@/types/api'
 import type { DocumentListState, FilterValue } from '../types'
-import {
-  EMPTY_METADATA_FIELD,
-  SEARCH_DEBOUNCE_MS,
-  TaskStatus,
-} from '../constants'
+import { EMPTY_METADATA_FIELD, TaskStatus } from '../constants'
 import {
   DOCUMENT_SORTS,
   readDocumentListParams,
@@ -72,32 +69,9 @@ export function useDocumentListState(): DocumentListState {
     [location.state, metadata, params, searchParams, setSearchParams],
   )
 
-  // The search box runs ahead of the address. `sent` is the text this page
-  // wrote itself: when it arrives, what has been typed since stays; any other
-  // change of the address (back, forward, a link) replaces the text.
-  const [draft, setDraft] = useState<{
-    text: string
-    seen: string
-    sent?: string
-  }>({ text: params.keywords, seen: params.keywords })
-  if (draft.seen !== params.keywords) {
-    setDraft({
-      text: draft.sent === params.keywords ? draft.text : params.keywords,
-      seen: params.keywords,
-    })
-  }
-  const [composing, setComposing] = useState(false)
-  const keywords = draft.text.trim()
-  // Half-composed text is not a search yet, so it does not put the rows aside.
-  const typing = !composing && keywords !== params.keywords
-  useEffect(() => {
-    if (!typing) return
-    const timer = setTimeout(() => {
-      setDraft((current) => ({ ...current, sent: keywords }))
-      update({ keywords, page: 1 }, true)
-    }, SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [typing, keywords, update])
+  const search = useSearchDraft(params.keywords, (keywords) =>
+    update({ keywords, page: 1 }, true),
+  )
 
   const {
     filterOptions,
@@ -215,7 +189,7 @@ export function useDocumentListState(): DocumentListState {
   )
 
   // These rows answer an earlier question: still readable, never usable.
-  const isStale = !isLoading && (isPrevious || typing)
+  const isStale = !isLoading && (isPrevious || search.pending)
   const filtered = filterCount > 0 || params.keywords !== ''
   const [settledFiltered, setSettledFiltered] = useState(filtered)
   if (!isStale && !isLoading && settledFiltered !== filtered)
@@ -273,13 +247,10 @@ export function useDocumentListState(): DocumentListState {
     [],
   )
 
-  const setSearchKeywords = useCallback(
-    (text: string) => {
-      setDraft((current) => ({ ...current, text }))
-      clearSelection()
-    },
-    [clearSelection],
-  )
+  const setSearchKeywords = (text: string) => {
+    search.setText(text)
+    clearSelection()
+  }
   const setFilterValue = useCallback(
     (value: FilterValue) =>
       update({
@@ -290,10 +261,10 @@ export function useDocumentListState(): DocumentListState {
       }),
     [update],
   )
-  const clearAllFilters = useCallback(() => {
-    setDraft((current) => ({ text: '', seen: current.seen }))
+  const clearAllFilters = () => {
+    search.reset()
     update({ ...NO_FILTERS, keywords: '', page: 1 })
-  }, [update])
+  }
 
   return {
     documents,
@@ -305,7 +276,7 @@ export function useDocumentListState(): DocumentListState {
     filterOptions,
     filterCollections,
     filterOptionsLoading,
-    searchKeywords: draft.text,
+    searchKeywords: search.text,
     filterValue,
     sort: params.sort,
     selectedDocs,
@@ -315,7 +286,7 @@ export function useDocumentListState(): DocumentListState {
     settledFiltered,
     selectedDocuments,
     setSearchKeywords,
-    setSearchComposing: setComposing,
+    setSearchComposing: search.setComposing,
     setFilterValue,
     setSort: (sort) => update({ sort, page: 1 }),
     setPage: (next) => update({ page: next }),

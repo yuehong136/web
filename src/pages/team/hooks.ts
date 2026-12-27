@@ -25,6 +25,7 @@ import {
   type TeamStats,
 } from '@/types/team'
 import { toast } from '@/lib/toast'
+import { teamTime } from './utils'
 
 /** 页面数据和权限计算 */
 export const useTeamPageData = () => {
@@ -270,8 +271,8 @@ export const useFilteredMembers = (
       : members
 
     return [...list].sort((a, b) => {
-      const timeA = new Date(a.update_date).getTime() || 0
-      const timeB = new Date(b.update_date).getTime() || 0
+      const timeA = teamTime(a) || 0
+      const timeB = teamTime(b) || 0
       return sortDesc ? timeB - timeA : timeA - timeB
     })
   }, [members, searchQuery, sortDesc])
@@ -294,8 +295,8 @@ export const useFilteredJoinedTeams = (
       : joinedTeams
 
     return [...list].sort((a, b) => {
-      const timeA = new Date(a.update_date).getTime() || 0
-      const timeB = new Date(b.update_date).getTime() || 0
+      const timeA = teamTime(a) || 0
+      const timeB = teamTime(b) || 0
       return sortDesc ? timeB - timeA : timeA - timeB
     })
   }, [joinedTeams, searchQuery, sortDesc])

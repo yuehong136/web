@@ -93,9 +93,9 @@ export default {
         'Channel information is temporarily unavailable. Try again shortly.',
       empty: 'No channels yet',
       emptyDescription:
-        'Choose an available platform and bind a MultiRAG Agent or dialog app.',
+        'Choose an available platform and bind an agent or chat app.',
       providersUnavailable:
-        'Channel type metadata is temporarily unavailable, so channels cannot be created or edited. Enabling, disabling and deleting existing channels still work.',
+        'The list of platforms is temporarily unavailable, so channels cannot be created or edited. Enabling, disabling and deleting existing channels still work.',
     },
     form: {
       createTitle: 'New channel',
@@ -112,7 +112,7 @@ export default {
       title: 'Saved channels ({{count}})',
     },
     filter: {
-      placeholder: 'Search channels or platforms…',
+      placeholder: 'Search channels…',
       matched: '{{count}} matching',
       noMatch: 'No channels match this filter.',
       noMatchProvider: 'No platforms match this filter.',
@@ -233,8 +233,8 @@ export default {
       versionLabel: 'Version {{number}}',
       notConfigured: 'Not bound',
       types: {
-        canvasAgent: 'MultiRAG Agent',
-        dialog: 'MultiRAG dialog app',
+        canvasAgent: 'Agent',
+        dialog: 'Chat app',
       },
     },
     policy: {

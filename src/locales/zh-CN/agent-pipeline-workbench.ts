@@ -1,15 +1,15 @@
 export const pipelineWorkbenchMessages = {
   header: {
-    title: 'Pipeline 运行与日志工作台',
+    title: '流水线运行与日志',
     idleHint: '上传文档触发数据流处理，并在右侧时间线和输出视图查看结果。',
     lastRunAt: '最近一次运行 {{time}}',
-    reset: '清空当前 Pipeline 运行记录',
-    close: '关闭 Pipeline 工作台',
+    reset: '清空当前流水线的运行记录',
+    close: '关闭流水线工作台',
   },
   workbench: {
     refresh: '刷新日志',
     description:
-      '上传文档或填写 Begin 输入，启动 Pipeline 数据流，查看节点时间线与最终输出',
+      '上传文档或填写开始输入，启动流水线，查看每个节点的进度与最终输出',
     tabs: {
       run: '运行',
       log: '日志',
@@ -21,31 +21,28 @@ export const pipelineWorkbenchMessages = {
   },
   runPanel: {
     uploadDocument: '上传文档',
-    beginInputsTitle: 'Begin 输入',
+    beginInputsTitle: '开始输入',
     beginInputsHint:
-      '上传文档或填写 Begin 节点定义的字段，点击"启动 Pipeline"会保存当前画布并触发数据流处理。',
-    start: '启动 Pipeline',
+      '上传文档或填写开始节点定义的字段。点击“启动流水线”会先保存当前画布，再开始处理。',
+    start: '启动流水线',
     running: '运行中…',
     startFailed: '启动失败',
     quickRunTitle: '快速运行',
-    quickRunHint:
-      '当前 Begin 节点没有定义输入字段。直接上传样本文档即可启动 Pipeline 数据流。',
+    quickRunHint: '开始节点没有定义输入字段，直接上传样本文档即可启动。',
     selectSamples: '选择样本文档',
   },
   outputPanel: {
-    title: 'END 节点输出',
+    title: '最终输出',
     viewResult: '查看结果',
     downloadJson: '下载 JSON',
-    resultReady: '已准备结果页上下文，可跳转查看本次运行结果。',
-    resultMissingDocId:
-      '已记录本次文件；缺少 doc_id 时只能在当前面板查看 END 输出。',
-    empty:
-      'Pipeline 暂无可下载的 END 输出。运行完成后此处会展示数据流的最终结果。',
+    resultReady: '结果已经准备好，可以打开查看。',
+    resultMissingDocId: '本次文件没有保存为文档，只能在这里查看最终输出。',
+    empty: '还没有可下载的输出。运行完成后，最终结果会显示在这里。',
     errorTitle: '运行异常',
   },
   timeline: {
     waiting: '已提交，正在等待运行日志。',
-    empty: 'Pipeline 暂未启动或还没有日志，可在运行页填写开始输入并启动。',
+    empty: '还没有运行日志。可以在“运行”页填写开始输入并启动。',
     node: '节点',
     toolNode: '工具节点',
     progress: '进度',
@@ -54,13 +51,13 @@ export const pipelineWorkbenchMessages = {
   },
   notices: {
     unconfirmed: '暂时无法确认运行结果。刷新日志不会再次执行。',
-    missingCanvasForSave: '缺少画布 ID，无法保存当前 Pipeline 上下文',
-    saveFailed: '保存失败，无法启动 Pipeline',
-    missingCanvasForRun: '缺少画布 ID，无法运行 Pipeline',
-    tokenizerRequired: '请先添加 Tokenizer 节点，再启动 Pipeline',
-    noDownloadableOutput: '当前 Pipeline 暂无可下载的输出',
-    noResult: '当前 Pipeline 还没有可查看的结果',
+    missingCanvasForSave: '没有找到这条流水线，无法保存。请从列表重新打开。',
+    saveFailed: '保存失败，无法启动流水线',
+    missingCanvasForRun: '没有找到这条流水线，无法运行。请从列表重新打开。',
+    tokenizerRequired: '请先添加分词器节点，再启动流水线',
+    noDownloadableOutput: '这条流水线还没有可下载的输出',
+    noResult: '这条流水线还没有可查看的结果',
     resultMissingDocId:
-      '已生成 END 输出，但缺少文件 doc_id，暂不能打开结果落地页',
+      '已经有最终输出，但文件没有保存为文档，暂时不能打开结果页',
   },
 }

@@ -78,9 +78,16 @@
 - **在原位置核对**。[行内引用](../../src/components/patterns/chat/inline-citation.tsx) 的鼠标预览使用 HoverCard。点击、键盘和触屏共享同一个触发按钮，通过 [Popover](../../src/components/ui/popover.tsx) 固定可操作的详情。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
 - **进入一段独立操作**。独立编辑使用 [ModalContent](../../src/components/ui/modal-primitives.tsx)，侧边编辑使用 [Sheet](../../src/components/ui/sheet.tsx)。需要先确认后继续的操作使用 [ConfirmDialog](../../src/components/ui/confirm-dialog.tsx)。在上层菜单和下层表单之间切换时保留草稿。若触发点随删除消失，把焦点移到下一可操作行或添加入口。
 
+### 页头、列表和筛选
+
+- 页头由页面声明，由外壳画。页面把标题、上级位置和操作交给[页面模板](../../src/components/page-templates/)或 [PageHeader](../../src/components/patterns/page-header.tsx)，它们在外壳里占用外壳的顶栏，在分享页、嵌入页、弹窗和嵌套模板里显示在页面内。编辑器、对话这类自带整条工具栏的页面用 [WorkbenchBar](../../src/components/layout/workbench-header.tsx)，栏宽随导航展开和收起变化，内容的取舍用容器查询，不用视口断点。页面不再另画一条栏。外壳已经是 `main` 地标，页面里也不再加。
+- `actions` 传 [HeaderAction](../../src/components/patterns/header-action-row.tsx) 列表，宽屏和手机的样子由页头决定。`primary` 标出一个主操作，手机上只有它留在栏里，其余收进“更多操作”菜单。`back` 标出返回上级的动作，手机上是标题前的箭头。按钮以外的控件放进 `control`，有多个选项时再用 `menu` 写出它在手机菜单里的内容。
+- 手机上放不下的表格改成列表，不要藏列或横向裁切。[DataTable](../../src/components/patterns/data-table.tsx) 传 `record`，每行就变成一条记录，标题和状态在前。手写的表格用 `useIsPhone` 在同一断点换成 [RecordList](../../src/components/patterns/record-list.tsx)。
+- 筛选项少、每项的当前值写在自己的按钮上就够时，用 [FilterBar](../../src/components/patterns/filter-bar.tsx)，手机上按钮排成一行横向滚动。筛选项多或常常多选时，用 [FilterToolbar](../../src/components/patterns/filter-toolbar.tsx)，已选的值逐个列在下方，可以单独去掉，手机上除搜索外都收进一个弹层。调整控件在手机上的先后要改文档顺序，不用 CSS `order`，否则 Tab 的顺序和看到的不一致。
+
 ### 布局、视觉与可访问性
 
-- 页面模板提供起点。管理任务可用 Console 或 List，需要并读时可用 SplitDetail，复杂编排按任务选择 Studio 或独立画布。工作区标题与操作接入 `useWorkbenchHeader`，二级导航复用壳层的注册机制。确需新布局时说明哪些状态应该在导航、收起和窄屏转换中留存。
+- 页面模板提供起点。管理任务可用 Console 或 List，需要并读时可用 SplitDetail，复杂编排按任务选择 Studio 或独立画布。标题与操作的写法见[页头](#页头列表和筛选)，二级导航复用壳层的注册机制。确需新布局时说明哪些状态应该在导航、收起和窄屏转换中留存。
 - 首次没有内容、筛选无结果、无权限、请求失败、正在加载分别给出有效动作。参考 [EmptyStart](../../src/components/patterns/empty-start.tsx) 和 [页面状态](../../src/components/patterns/page-states.tsx)。局部失败尽量在原位置恢复。
 - 每个操作有可读名称、可见焦点和键盘路径。选中、错误、进行中同时有文字或图形信号。流式期间保持焦点，使用适量的 `aria-live` 与 `aria-busy`，避免多个区域重复宣布同一段内容。
 - 以语义令牌表达颜色、层级、字号、间距和动效。用 `EntityAvatar`、`ProviderLogo`、`FileKindTile` 区分实体、供应商与文件。画布和图表从同一方案读色，嵌入根使用 `ScopedTheme`。细节见 [视觉设计](../../src/themes/design-system.md) 和 [主题工程](../../src/themes/development-guide.md)。

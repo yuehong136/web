@@ -14,6 +14,8 @@ export interface MCPServer {
   tenant_id?: string
   create_time?: string
   update_time?: string
+  /** All the list has: UTC, without saying so. */
+  update_date?: string
 }
 
 export interface MCPTool {

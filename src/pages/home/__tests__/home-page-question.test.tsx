@@ -1,11 +1,5 @@
-import { act, useEffect, type Ref } from 'react'
+import { act, type Ref } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import {
-  MemoryRouter,
-  useNavigate,
-  type NavigateFunction,
-} from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { conversationAPI } from '@/api/conversation'
 import { Textarea } from '@/components/ui/textarea'
@@ -13,7 +7,7 @@ import { setProductLanguage } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
-import { HomePage } from '../HomePage'
+import { createHomeRouter, HomeApp } from './home-router'
 import { currentHomeSession, resetHomeSession } from '../session/home-session'
 import { openAnswers, person, settled } from '../session/__tests__/home-visit'
 import { streamMCPAgentChat } from '../utils/mcp-agent-stream'
@@ -61,34 +55,14 @@ vi.mock('../components/ChatSection', () => ({
 
 let answers: ReturnType<typeof openAnswers>
 let host: HTMLDivElement
-let root: Root | null = null
+let root: Root
+let router: ReturnType<typeof createHomeRouter>
 /** What the visit to Home brings along, as the palette navigates there. */
 let visit: { question: number } | undefined
-const router: { navigate?: NavigateFunction } = {}
-const Router = () => {
-  const navigate = useNavigate()
-  useEffect(() => {
-    router.navigate = navigate
-  }, [navigate])
-  return null
-}
-const open = () => {
-  root = createRoot(host)
-  return settled(() =>
-    root!.render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={[{ pathname: '/home', state: visit }]}>
-          <Router />
-          <HomePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    ),
-  )
-}
-const leave = async () => {
-  await act(async () => root?.unmount())
-  root = null
-}
+const isHome = () => router.state.location.pathname.startsWith('/home')
+const open = (path = '/home') =>
+  settled(() => router.navigate(path, { state: visit }))
+const leave = () => settled(() => router.navigate('/knowledge'))
 const type = (text: string) => settled(() => section.onInputChange(text))
 const send = () => settled(() => section.onSend())
 const ask = (text: string, identity = 'a:tenant-a') =>
@@ -96,7 +70,8 @@ const ask = (text: string, identity = 'a:tenant-a') =>
     const id = (visit?.question ?? 0) + 1
     visit = { question: id }
     useHomeStore.getState().askQuestion({ id, text, identity })
-    if (root) void router.navigate?.('/home', { state: visit })
+    if (isHome())
+      void router.navigate(router.state.location.pathname, { state: visit })
   })
 const questions = () => answers.map(({ question }) => question)
 const app = { id: 'app', name: 'App' } as DialogApp
@@ -114,9 +89,12 @@ beforeEach(async () => {
   resetHomeSession()
   host = document.createElement('div')
   document.body.append(host)
+  root = createRoot(host)
+  router = createHomeRouter('/knowledge')
+  await settled(() => root.render(<HomeApp router={router} />))
 })
 afterEach(async () => {
-  await leave()
+  await act(async () => root.unmount())
   resetHomeSession()
   host.remove()
   useAuthStore.setState({ user: null, token: null })
@@ -137,7 +115,7 @@ it('is sent once on arrival, as a new conversation', async () => {
 
   await answers[0].complete()
   await leave()
-  await open()
+  await settled(() => router.navigate(-1))
   expect(questions()).toEqual(['What is new?'])
 })
 
@@ -163,10 +141,10 @@ it('leaves the open conversation of an app and asks that app', async () => {
   vi.spyOn(conversationAPI, 'getConversationDetail').mockReturnValue(
     new Promise(() => undefined),
   )
-  useHomeStore.getState().selectApp(app, 'saved')
-  await open()
+  useHomeStore.getState().selectApp(app)
+  await open('/home/app/saved')
   await ask('two')
-  expect(useHomeStore.getState().selectedConversationId).toBeNull()
+  expect(router.state.location.pathname).toBe('/home')
   expect(create).toHaveBeenCalledExactlyOnceWith('app', expect.anything())
 })
 

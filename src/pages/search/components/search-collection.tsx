@@ -22,6 +22,7 @@ import {
   type FilterDefinition,
   type ResourceItemProps,
 } from '@/components/patterns'
+import { ListTime } from '@/components/patterns/list-time'
 import {
   ResourceChip,
   ResourceCreateCard,
@@ -37,7 +38,6 @@ import {
 import { Button } from '@/components/ui/button'
 import type { SearchAppListItem } from '@/types/search'
 import {
-  formatSearchTime,
   resolveKbCount,
   resolveRelatedEnabled,
   resolveSummaryEnabled,
@@ -224,9 +224,7 @@ function SearchUpdated({
   return (
     <span className="inline-flex min-w-0 items-center gap-space-xs">
       <Clock className="size-icon-xs shrink-0" aria-hidden="true" />
-      <time className="truncate">
-        {formatSearchTime(app.update_time, timeFormat)}
-      </time>
+      <ListTime value={app.update_time} format={timeFormat} />
     </span>
   )
 }

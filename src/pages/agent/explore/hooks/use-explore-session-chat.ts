@@ -409,6 +409,7 @@ export function useExploreSessionChat({
       transcript.updateMessage(request.assistantId, (row) => ({
         ...row,
         isStreaming: false,
+        locallyStopped: true,
       }))
     updateRequest(request, (previous) => ({
       ...previous,

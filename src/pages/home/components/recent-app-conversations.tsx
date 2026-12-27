@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
+import { ROUTES } from '@/constants'
+import { conversationPath } from '@/lib/conversation-address'
 import { useHomeStore } from '@/stores/home'
 import {
   ContinueRow,
@@ -13,7 +15,6 @@ export function RecentAppConversations() {
   const { t } = useTranslation()
   const relativeTime = useRelativeTime()
   const app = useHomeStore((state) => state.selectedApps[0])
-  const selectConversation = useHomeStore((state) => state.selectConversation)
   const { conversations, isLoading, isError } = useFetchConversationsByDialog(
     app?.id,
   )
@@ -58,7 +59,7 @@ export function RecentAppConversations() {
                   })
                 : undefined
             }
-            onOpen={() => selectConversation(conversation.id)}
+            href={conversationPath(ROUTES.HOME, app.id, conversation.id)}
           />
         ))}
     </ContinueSection>

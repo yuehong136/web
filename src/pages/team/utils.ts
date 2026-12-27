@@ -1,29 +1,27 @@
 /**
  * 团队模块共享工具函数
  */
+import { parseServerDate } from '@/lib/server-date'
 
-import {
-  formatRelativeTime,
-  formatTimestampCompact,
-  formatTimestampDetailed,
-} from '@/lib/utils'
-import type { TimeFormat } from '@/stores/team'
+/** How far the reader's clock and the server's may lie apart. */
+const CLOCK_SKEW = 5 * 60_000
 
 /**
- * Formats a member or team update time in the current product language.
- * Returns null when the server sent no usable time.
+ * When a member or team last changed. The seconds are counted from the date to
+ * the server's own clock, but nearly every date is in UTC. The few written by
+ * that clock, after a password change for one, lie ahead when read as UTC:
+ * only for those are the seconds right.
  */
-export const formatTeamTime = (
-  updateDate: string | undefined,
-  deltaSeconds: number | undefined,
-  format: TimeFormat,
-): string | null => {
-  if (format === 'relative' && deltaSeconds !== undefined)
-    return formatRelativeTime(Date.now() - deltaSeconds * 1000)
-  if (!updateDate) return null
-  const time = new Date(updateDate).getTime()
-  if (Number.isNaN(time)) return updateDate
-  if (format === 'compact') return formatTimestampCompact(time)
-  if (format === 'relative') return formatRelativeTime(time)
-  return formatTimestampDetailed(time)
+export function teamTime({
+  update_date: date,
+  delta_seconds: seconds,
+}: {
+  update_date?: string
+  delta_seconds?: number
+}): number {
+  const at = parseServerDate(date)
+  const now = Date.now()
+  return at - now < CLOCK_SKEW || seconds === undefined
+    ? at
+    : now - seconds * 1000
 }

@@ -18,13 +18,37 @@ export const skillsResource = {
       'API keys and MCP cannot access this space. You can’t change this setting later.',
     readOnly:
       'This library is available for reading and download. Changes are disabled on this service.',
+    reader: {
+      title: 'Skill',
+      openFailed: 'This skill could not be opened',
+      fileFailed: 'This file could not be opened',
+      nothing: 'Nothing to read here',
+      details: 'Details',
+      choose: 'Choose a version',
+      staging:
+        'This version is still uploading. You can read it once it is done.',
+      notInstalled:
+        'This version was not installed and cannot be read. Delete it, then import it again.',
+      noVersions: 'This skill has no versions yet. Import one to read it here.',
+      noActive:
+        'No version is active, so agents can neither find nor use this skill.',
+      indexFailed:
+        'The search index could not be built, so this skill cannot be found by search.',
+      afterInstall: 'Available once it is installed',
+      keepActive: 'Clear the active version or switch to another one first',
+      readOnly: 'This service does not allow changes',
+      otherService: 'Change it on the service that owns it',
+      index: 'Search index',
+      files_one: '{{count}} file, {{size}}',
+      files_other: '{{count}} files, {{size}}',
+      imported: 'Imported',
+      render: 'Trial render',
+    },
     advanced: 'Advanced settings',
     import: 'Import skill',
     close: 'Close',
     space: 'Space',
-    history: 'Version history',
     sourceText: 'View source',
-    localSource: 'Local package',
     retryIndex: 'Retry indexing',
     taskDetails: 'Task details',
     filesStored:
@@ -56,9 +80,8 @@ export const skillsResource = {
       emptySpace:
         'Import a skill directory to start. Browsing files does not require a search index.',
       readDescription: 'Open the skill to read its instructions and files.',
-      versionDescription:
-        'Read instructions and browse the files stored in this skill.',
       defaultVersion: 'Default version: {{version}}',
+      default: 'Default',
       legacyVersion: 'Skill folder',
       removeIndex: 'Remove from search',
       indexRemoved: 'Search entry removed. Files remain available.',
@@ -74,8 +97,6 @@ export const skillsResource = {
       delete_spaces: 'Delete spaces',
     },
     title: 'Skill library',
-    subtitle:
-      'Versioned skill assets. Stored here, never executed automatically.',
     createUnknown:
       'The result is uncertain. Close this dialog and check the refreshed space list before creating another space.',
     spaceResults: 'Spaces: {{count}}',
@@ -83,7 +104,6 @@ export const skillsResource = {
     spaces: 'Skill spaces',
     skillList: 'Skills',
     actionsFor: 'Actions for {{name}}',
-    access: 'Access',
     selectPage: 'Select all on this page',
     noSpaceMatches: 'No matching spaces',
     noSpaceMatchesDescription: 'Try another name or clear the filter.',
@@ -99,8 +119,8 @@ export const skillsResource = {
     save: 'Save',
     cancel: 'Cancel',
     back: 'Back',
-    loading: 'Loading skill assets',
-    empty: 'No assets yet',
+    loading: 'Loading skills',
+    empty: 'No skills here yet',
     emptyDescription:
       'Create a space and install a local skill package to begin.',
     error: 'The request could not be completed.',
@@ -110,7 +130,7 @@ export const skillsResource = {
     selected: '{{count}} selected',
     delete: 'Delete',
     deleteSelected: 'Delete selected',
-    deleteConfirm: 'Delete these assets?',
+    deleteConfirm: 'Delete the selection?',
     deleteDescription:
       'Files and search indexes will be removed. This cannot be undone.',
     search: 'Search',
@@ -118,10 +138,13 @@ export const skillsResource = {
     upload: 'Install package',
     uploadDescription:
       'Upload a ZIP with SKILL.md at its root, or choose a directory. Published versions are immutable.',
-    zip: 'ZIP archive',
-    directory: 'Directory',
     files: 'Files',
     version: 'Version',
+    badName:
+      'Use lowercase letters, digits and hyphens only, such as release-notes.',
+    nameHint: 'Lowercase letters, digits and hyphens',
+    nameRequired: 'Enter a name.',
+    fieldRequired: 'Fill this in.',
     activateOnInstall: 'Set as active when ready',
     install: 'Install',
     packageRules:
@@ -143,8 +166,8 @@ export const skillsResource = {
     content: 'Content',
     reindex: 'Rebuild index',
     requiresReindex: 'Configuration saved. Rebuild the index to apply it.',
-    browse: 'Browse assets',
-    retrieve: 'Search active versions',
+    browse: 'Browse skills',
+    retrieve: 'Test search',
     keyword: 'Keyword',
     vector: 'Vector',
     hybrid: 'Hybrid',
@@ -163,7 +186,8 @@ export const skillsResource = {
     downloadFile: 'Download file',
     preview: 'Preview',
     chooseFile: 'Select a file to preview.',
-    binary: 'This file is not UTF-8 text. Download it to view it.',
+    binary: 'This file cannot be previewed here. Download it to view it.',
+    emptyFile: 'This file is empty',
     immutable:
       'Published versions are read-only. Install a new version to change content.',
     size: '{{count}} files · {{bytes}} bytes',
@@ -198,7 +222,7 @@ export const skillsResource = {
       MODEL_DRIVER_UNAVAILABLE:
         'This model provider is not supported by the backend.',
       SOURCE_CHANGED:
-        'The assets changed during indexing. Retry to include the current versions.',
+        'Skills changed during indexing. Retry to include the current versions.',
       RESOURCE_BUSY:
         'Another operation is changing this resource. Wait for it to finish.',
       INVALID_SKILL:

@@ -21,13 +21,50 @@ interface TeamSelectorProps {
   onSelectTenant: (tenantId: string) => void
 }
 
-/** Switches the managed team; hidden when the user manages only their own. */
-export function TeamSelector({
+/** The teams to pick from; a menu's content. */
+export function TeamChoices({
   ownTenant,
   manageableTeams,
   selectedTenantId,
   onSelectTenant,
 }: TeamSelectorProps) {
+  const { t } = useTranslation()
+  const ownName = ownTenant?.name || t('settings.team.selector.own')
+  return (
+    <ActionMenuRadioGroup
+      value={selectedTenantId ?? ownTenant?.tenant_id ?? ''}
+      onValueChange={onSelectTenant}
+    >
+      {ownTenant ? (
+        <>
+          <ActionMenuLabel className="px-space-sm py-space-xs text-xs text-fg-subtle">
+            {t('settings.team.selector.own')}
+          </ActionMenuLabel>
+          <ActionMenuRadioItem value={ownTenant.tenant_id}>
+            <span className="min-w-0 flex-1 truncate">{ownName}</span>
+            <RoleBadge role={TenantRole.Owner} />
+          </ActionMenuRadioItem>
+          <ActionMenuSeparator />
+        </>
+      ) : null}
+      <ActionMenuLabel className="px-space-sm py-space-xs text-xs text-fg-subtle">
+        {t('settings.team.selector.managed')}
+      </ActionMenuLabel>
+      {manageableTeams.map((team) => (
+        <ActionMenuRadioItem key={team.tenant_id} value={team.tenant_id}>
+          <span className="min-w-0 flex-1 truncate">
+            {team.nickname || t('settings.team.unnamedTeam')}
+          </span>
+          <RoleBadge role={team.role} />
+        </ActionMenuRadioItem>
+      ))}
+    </ActionMenuRadioGroup>
+  )
+}
+
+/** Switches the managed team; hidden when the user manages only their own. */
+export function TeamSelector(props: TeamSelectorProps) {
+  const { ownTenant, manageableTeams, selectedTenantId } = props
   const { t } = useTranslation()
   if (manageableTeams.length === 0) return null
   const ownName = ownTenant?.name || t('settings.team.selector.own')
@@ -73,34 +110,7 @@ export function TeamSelector({
         </Button>
       </ActionMenuTrigger>
       <ActionMenuContent align="end" className="min-w-64">
-        <ActionMenuRadioGroup
-          value={selectedTenantId ?? ownTenant?.tenant_id ?? ''}
-          onValueChange={onSelectTenant}
-        >
-          {ownTenant ? (
-            <>
-              <ActionMenuLabel className="px-space-sm py-space-xs text-xs text-fg-subtle">
-                {t('settings.team.selector.own')}
-              </ActionMenuLabel>
-              <ActionMenuRadioItem value={ownTenant.tenant_id}>
-                <span className="min-w-0 flex-1 truncate">{ownName}</span>
-                <RoleBadge role={TenantRole.Owner} />
-              </ActionMenuRadioItem>
-              <ActionMenuSeparator />
-            </>
-          ) : null}
-          <ActionMenuLabel className="px-space-sm py-space-xs text-xs text-fg-subtle">
-            {t('settings.team.selector.managed')}
-          </ActionMenuLabel>
-          {manageableTeams.map((team) => (
-            <ActionMenuRadioItem key={team.tenant_id} value={team.tenant_id}>
-              <span className="min-w-0 flex-1 truncate">
-                {team.nickname || t('settings.team.unnamedTeam')}
-              </span>
-              <RoleBadge role={team.role} />
-            </ActionMenuRadioItem>
-          ))}
-        </ActionMenuRadioGroup>
+        <TeamChoices {...props} />
       </ActionMenuContent>
     </ActionMenu>
   )

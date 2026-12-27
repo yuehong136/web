@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link2, Link2Off, Copy } from 'lucide-react'
+import { Link2, Link2Off } from 'lucide-react'
 import { searchAPI } from '@/api/search'
+import { LinkField } from '@/components/patterns/link-field'
 import { Button } from '@/components/ui/button'
 import {
   ModalRoot,
@@ -12,7 +13,6 @@ import {
 } from '@/components/ui/modal-primitives'
 import { ROUTES } from '@/constants'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { copyToClipboard } from '@/lib/utils'
 import type { SearchApp } from '@/types/search'
 
 export function SearchShareDialog({
@@ -33,13 +33,8 @@ export function SearchShareDialog({
   const action = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     retry: false,
-    mutationFn: async (operation: 'create' | 'revoke' | 'copy') => {
+    mutationFn: async (operation: 'create' | 'revoke') => {
       setStatus('')
-      if (operation === 'copy') {
-        await copyToClipboard(link)
-        setStatus(t('searchPage.workspace.shared'))
-        return
-      }
       setLink('')
       if (operation === 'revoke') {
         await searchAPI.revokeShare(app.id)
@@ -78,13 +73,19 @@ export function SearchShareDialog({
           }
         >
           {action.isError
-            ? action.variables === 'copy'
-              ? t('searchPage.workspace.copyFailed')
-              : t('searchPage.sharing.failed')
+            ? t('searchPage.sharing.failed')
             : busy
               ? t('common.loading')
               : status}
         </p>
+        {link && (
+          <LinkField
+            label={t('searchPage.workspace.share')}
+            value={link}
+            copyLabel={t('searchPage.sharing.copy')}
+            onCopied={() => setStatus(t('searchPage.workspace.shared'))}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-end gap-space-sm">
           <Button variant="ghost" disabled={busy} onClick={onClose}>
             {t('common.close')}
@@ -97,12 +98,7 @@ export function SearchShareDialog({
             <Link2Off aria-hidden="true" className="size-icon-sm" />
             {t('searchPage.sharing.revoke')}
           </Button>
-          {link ? (
-            <Button disabled={busy} onClick={() => action.mutate('copy')}>
-              <Copy aria-hidden="true" className="size-icon-sm" />
-              {t('searchPage.sharing.copy')}
-            </Button>
-          ) : (
+          {!link && (
             <Button disabled={busy} onClick={() => action.mutate('create')}>
               <Link2 aria-hidden="true" className="size-icon-sm" />
               {t('searchPage.sharing.create')}

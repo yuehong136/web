@@ -1,5 +1,6 @@
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
@@ -12,9 +13,20 @@ import { ExploreThread } from '../explore-thread'
 /** Every answer body that rendered, by its text. */
 const drawn = vi.hoisted(() => [] as string[])
 vi.mock('../explore-chat-answer', () => ({
-  ExploreChatAnswer: ({ content }: { content: string }) => {
+  ExploreChatAnswer: ({
+    content,
+    notice,
+  }: {
+    content: string
+    notice: ReactNode
+  }) => {
     drawn.push(content)
-    return <p>{content}</p>
+    return (
+      <>
+        <p>{content}</p>
+        {notice}
+      </>
+    )
   },
 }))
 
@@ -76,6 +88,48 @@ it('offers copy, read aloud and regenerate, and no feedback that is never saved'
   ]
   await act(async () => regenerateButtons[1].click())
   expect(regenerate).toHaveBeenCalledWith(3)
+})
+
+it('says what becomes of an unfinished answer, and nothing where none arrived', async () => {
+  const notice = async (answer: Partial<ExploreMessage>) => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <ExploreThread
+            transcript={createExploreTranscript([
+              { id: 'q', role: 'user', content: 'Question' },
+              {
+                id: 'a',
+                role: 'assistant',
+                content: 'Half an',
+                runPhase: 'locallyStopped',
+                ...answer,
+              },
+            ])}
+            isStreaming={false}
+            onCopy={() => {}}
+            onRegenerate={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    )
+    return host.querySelector('[data-run-notice]')?.textContent
+  }
+  const unsaved =
+    'Unfinished replies aren’t saved. Copy what you need, or ask again.'
+  expect(await notice({ turn: { id: 'q' } })).toBe(
+    `Stopped receiving the reply.${unsaved}Retry`,
+  )
+  expect(await notice({ turn: { id: 'q' }, runPhase: 'interrupted' })).toBe(
+    `Generation did not finish.${unsaved}Retry`,
+  )
+  // Without an app not even a finished reply is stored.
+  expect(await notice({})).toBe(
+    'Stopped receiving the reply.What arrived stays only while this page is open. Copy what you need, or ask again.Retry',
+  )
+  expect(await notice({ turn: { id: 'q' }, content: '' })).toBe(
+    'Stopped receiving the reply.Retry',
+  )
 })
 
 it('keeps only the latest answer’s actions visible and marks each question as a turn', async () => {

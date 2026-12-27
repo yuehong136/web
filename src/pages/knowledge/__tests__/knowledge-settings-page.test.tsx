@@ -1,7 +1,11 @@
 import { llmAPI } from '@/api/llm'
 import { act, Profiler } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError, apiClient } from '@/api/client'
@@ -10,6 +14,7 @@ import { llmKeys } from '@/hooks/use-llm-request'
 import { setProductLanguage } from '@/locales/i18n'
 import type { MyLLMProvider } from '@/stores/model'
 import type { DatasetDTO } from '@/types/api'
+import { KnowledgeDetailLayout } from '../KnowledgeDetailLayout'
 import { KnowledgeSettingsPage } from '../KnowledgeSettingsPage'
 
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -150,20 +155,23 @@ async function save() {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   })
 }
+/** The chunk methods are cards, each with the method's name on it. */
+const parserCards = () => [
+  ...document.querySelectorAll<HTMLLabelElement>('label.parser-card'),
+]
+const methodOf = (card: Element | undefined) =>
+  card?.querySelector('[data-method]')?.textContent
 function selectedParser() {
-  return field('Chunk method').querySelector('[role=combobox]')?.textContent
+  return methodOf(
+    parserCards().find((card) => card.querySelector('[aria-checked=true]')),
+  )
 }
 async function chooseParser(label: string) {
+  const card = parserCards().find((item) => methodOf(item) === label)
+  expect(card, label).toBeDefined()
   await act(async () =>
-    field('Chunk method')
-      .querySelector<HTMLButtonElement>('[role=combobox]')!
-      .click(),
+    card!.querySelector<HTMLButtonElement>('[role=radio]')!.click(),
   )
-  const option = [
-    ...document.querySelectorAll<HTMLElement>('[role=option]'),
-  ].find((el) => el.textContent === label)
-  expect(option, label).toBeDefined()
-  await act(async () => option!.click())
 }
 function mockModels(load: () => Promise<unknown>) {
   vi.mocked(llmAPI.getMyLLMs).mockImplementation(
@@ -387,9 +395,9 @@ it('retains an edited parser draft when delayed model loading and refresh update
   ).toContain('Plain text')
   await save()
   expect(writes[0]).toMatchObject({
-    embedding_model: 'late-embedding',
     parser_config: { layout_recognize: 'Plain Text', chunk_token_num: 321 },
   })
+  expect(writes[0]).not.toHaveProperty('embedding_model')
   await reload()
   expect(
     field('PDF parser').querySelector('[role=combobox]')?.textContent,
@@ -521,7 +529,7 @@ it('saves distinct OCR models and a full vision deployment ID, reads them back, 
 })
 
 it('does not expose PDF layout models for the Picture chunk method', async () => {
-  await selectOption('Chunk method', 'picture')
+  await chooseParser('Picture')
   expect(document.querySelector('[aria-label="PDF parser"]')).toBeNull()
   expect(document.body.textContent).toContain(
     'The PDF parser selection does not affect images.',
@@ -558,7 +566,6 @@ it('reads canonical dataset fields and saves editable general options, then rest
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({
     chunk_method: 'naive',
-    embedding_model: 'embedding@Builtin',
     permission: 'team',
     parser_config: {
       chunk_token_num: 321,
@@ -680,6 +687,43 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
   ).toBe('true')
 })
 
+it('saves the graph, RAPTOR and its model for a base that parses with a pipeline', async () => {
+  stored.pipeline_id = 'a'.repeat(32)
+  stored.parser_config = { ...stored.parser_config, llm_id: 'glm@ZHIPU-AI' }
+  await reload()
+  await waitForQuiet()
+  const toggle = (label: string) =>
+    field(label).querySelector<HTMLButtonElement>('[role="switch"]')!
+  await act(async () => toggle('Extract knowledge graph').click())
+  await waitForQuiet()
+  expect(isUnsaved()).toBe(true)
+  expect(button('Save').disabled).toBe(false)
+  await act(async () => toggle('Improve retrieval with RAPTOR').click())
+  await save()
+  await waitForQuiet()
+  expect(writes).toHaveLength(1)
+  expect(writes[0].parser_config).toMatchObject({
+    graphrag: { use_graphrag: true, method: 'light' },
+    raptor: { use_raptor: true },
+    llm_id: 'glm@ZHIPU-AI',
+  })
+  // The pipeline cuts the documents up, so what is stored for that stays.
+  for (const key of ['chunk_token_num', 'parent_child', 'metadata'])
+    expect(writes[0].parser_config).not.toHaveProperty(key)
+  expect(document.body.textContent).not.toContain('documents added from now on')
+
+  await reload()
+  await waitForQuiet()
+  expect(toggle('Extract knowledge graph').getAttribute('aria-checked')).toBe(
+    'true',
+  )
+  expect(
+    toggle('Improve retrieval with RAPTOR').getAttribute('aria-checked'),
+  ).toBe('true')
+  expect(isUnsaved()).toBe(false)
+  expect(stored.parser_config).toMatchObject({ chunk_token_num: 256 })
+})
+
 it('rejects over-budget names and an empty pipeline mode before making a request', async () => {
   await input('Knowledge base name', '中'.repeat(43))
   await save()
@@ -730,14 +774,11 @@ it.each([
     await waitForQuiet()
     expect(selectedParser()).toBe('Q&A')
     await save()
-    expect(writes[0]).toMatchObject({
-      chunk_method: 'qa',
-      embedding_model: 'embedding@Builtin',
-    })
+    expect(writes[0]).toMatchObject({ chunk_method: 'qa' })
   },
 )
 
-it('keeps edits made before the models arrive and preserves an untouched legacy embedding value', async () => {
+it('keeps edits made before the models arrive and leaves an untouched embedding model out of the save', async () => {
   let resolveModels!: (models: unknown) => void
   mockModels(() => new Promise((resolve) => (resolveModels = resolve)))
   stored.embedding_model = 'text-embedding-v3'
@@ -761,8 +802,10 @@ it('keeps edits made before the models arrive and preserves an untouched legacy 
   expect(writes[0]).toMatchObject({
     name: 'Draft name',
     chunk_method: 'qa',
-    embedding_model: 'text-embedding-v3',
   })
+  // A model that is gone would make the backend refuse the other changes too.
+  expect(writes[0]).not.toHaveProperty('embedding_model')
+  expect(stored.embedding_model).toBe('text-embedding-v3')
 })
 
 it.each([true, false])(
@@ -807,6 +850,8 @@ it.each([true, false])(
     await save()
     expect(check).toHaveBeenCalledOnce()
     expect(writes).toHaveLength(compatible ? 1 : 0)
+    if (compatible)
+      expect(writes[0]).toHaveProperty('embedding_model', 'candidate@Builtin')
     expect(field('Embedding model').textContent).toContain('candidate')
   },
 )
@@ -1145,4 +1190,85 @@ it('says that changed chunking leaves existing documents alone', async () => {
       .click(),
   )
   expect(note()).not.toContain('documents added from now on')
+})
+
+it('saves over what the knowledge base is now, not over an earlier copy', async () => {
+  // The whole form is sent, so an old copy would undo what others changed.
+  await act(async () => router.navigate('/elsewhere'))
+  stored.description = 'Written by a colleague'
+  await act(async () => router.navigate('/knowledge/kb-1/settings'))
+  await waitForQuiet()
+  await input('Knowledge base name', 'Renamed docs')
+  await save()
+  expect(writes[0]).toMatchObject({
+    name: 'Renamed docs',
+    description: 'Written by a colleague',
+  })
+})
+
+/** The page as the app shows it, inside the layout that reports failures. */
+const renderInLayout = async () => {
+  await act(async () => root.unmount())
+  root = createRoot(container)
+  const layout = createMemoryRouter(
+    [
+      {
+        path: '/knowledge/:id',
+        element: <KnowledgeDetailLayout />,
+        children: [{ path: 'settings', element: <KnowledgeSettingsPage /> }],
+      },
+    ],
+    { initialEntries: ['/knowledge/kb-1/settings'] },
+  )
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={layout} />
+      </QueryClientProvider>,
+    ),
+  )
+}
+
+it('is loading, not missing, until the knowledge base has been read', async () => {
+  client.clear()
+  const answer = Promise.withResolvers<unknown>()
+  vi.mocked(apiClient.get).mockReturnValue(answer.promise as never)
+  await renderInLayout()
+  const page = () => document.body.textContent
+  expect(page()).toBe('Loading...')
+  expect(document.querySelector('[role="status"][aria-busy="true"]')).not.toBe(
+    null,
+  )
+  await act(async () => answer.reject(new APIError(404, 'x', 'x')))
+  await waitForPage(() => expect(page()).not.toBe('Loading...'))
+  expect(page()).toContain('Retry')
+})
+
+it('is loading, not missing, while there is no connection to ask over', async () => {
+  client.clear()
+  onlineManager.setOnline(false)
+  try {
+    await renderInLayout()
+    expect(document.body.textContent).toBe('Loading...')
+  } finally {
+    onlineManager.setOnline(true)
+  }
+})
+
+it.each([
+  ['keeps what is typed when the service cannot be reached', 503, true],
+  ['closes a knowledge base that is no longer there', 404, false],
+])('%s', async (_name, status, kept) => {
+  await renderInLayout()
+  const name = () =>
+    document.querySelector<HTMLInputElement>('form input[name=name]')
+  await waitForPage(() => expect(name()?.value).toBe('Docs'))
+  await input('Knowledge base name', 'Half typed')
+  vi.mocked(apiClient.get).mockRejectedValue(new APIError(status, 'x', 'x'))
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['knowledge'] })
+  })
+  await waitForPage(() =>
+    expect(name()?.value).toBe(kept ? 'Half typed' : undefined),
+  )
 })

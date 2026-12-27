@@ -1,0 +1,21 @@
+.record-list-framed li:last-child {
+  border-bottom: 0;
+}
+/* The title's button reaches over the whole row, and so does its focus ring. */
+.record-open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.record-open:focus-visible::after {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: -2px;
+}
+.record-open:active::after {
+  background: var(--color-fill-hover);
+}
+/* What unfolds has the full width: the arrow beside it takes the first line. */
+.record-detail {
+  margin-inline-end: calc(-1 * (1rem + var(--space-sm)));
+}

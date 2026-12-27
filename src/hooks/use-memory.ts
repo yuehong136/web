@@ -45,6 +45,8 @@ export function useMemoryConfig(id: string | undefined) {
       return memoryAPI.memory.getConfig(id)
     },
     enabled: !!id,
+    // The page saves all of them, over whatever is stored now.
+    refetchOnMount: 'always',
   })
 }
 

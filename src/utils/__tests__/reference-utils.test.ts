@@ -44,6 +44,10 @@ test('plain preview hides only the citations shown in the full answer', () => {
     withoutCitationMarkers('a[ID:0][ID:1] `[ID:2]` b[ID:3].'),
     'a `[ID:2]` b.',
   )
+  assert.equal(
+    withoutCitationMarkers('17 days [ID:0] [ID:1]. Then [ID:2] nine [ID:3], x'),
+    '17 days. Then  nine, x',
+  )
 })
 
 test('only claims outside HTML code and indented Markdown can cite a passage', () => {

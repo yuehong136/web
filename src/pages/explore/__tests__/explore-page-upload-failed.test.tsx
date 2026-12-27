@@ -51,7 +51,10 @@ page.apps.data = [app]
 vi.mock('@/hooks/use-model-selector-request', () => ({
   useModelSelectorRequest: () => page.models,
 }))
-vi.mock('@/hooks/use-dialog-apps', () => ({ useDialogApps: () => page.apps }))
+vi.mock('@/hooks/use-dialog-apps', () => ({
+  useDialogApps: () => page.apps,
+  useDialogAppById: () => ({ app: undefined, error: null }),
+}))
 vi.mock('@/hooks/use-chat-settings', () => ({
   useChatSettings: () => page.settings,
   useKnowledgeBases: () => page.knowledge,

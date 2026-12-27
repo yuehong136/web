@@ -49,6 +49,10 @@ vi.mock('@/hooks/use-model-selector-request', () => ({
 }))
 vi.mock('@/hooks/use-dialog-apps', () => ({
   useDialogApps: () => stable.apps,
+  useDialogAppById: (id: string | null) => ({
+    app: (stable.apps.data as DialogApp[]).find((item) => item.id === id),
+    error: null,
+  }),
 }))
 vi.mock('@/hooks/use-chat-settings', () => ({
   useChatSettings: () => stable.settings,
@@ -76,6 +80,7 @@ vi.mock('@/components/layout/SidebarConversations', () => ({
 }))
 
 const { ExplorePage } = await import('../ExplorePage')
+const { forgetThreads } = await import('../unfinished-threads')
 
 /** One request to the service, answered as the test goes. */
 interface Request {
@@ -245,6 +250,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  forgetThreads()
   host.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

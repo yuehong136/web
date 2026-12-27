@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/action-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { parseServerDate } from '@/lib/server-date'
 import { cn } from '@/lib/utils'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { AdminUser } from '../types'
@@ -31,9 +32,8 @@ export interface UserActions {
 }
 
 const formatDate = (value?: string | null) => {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
+  const date = parseServerDate(value)
+  return Number.isNaN(date)
     ? null
     : new Intl.DateTimeFormat(getCurrentLanguage(), {
         dateStyle: 'medium',

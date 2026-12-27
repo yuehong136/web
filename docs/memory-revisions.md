@@ -2,9 +2,11 @@
 
 The memory workspace inspector supports managed corrections when the backend advertises the capability. Opening a record, reading its mapping or viewing history does not adopt it.
 
-Before the first adoption, the inspector explains that managed mode applies to the entire memory bank. When the server advertises writer capabilities, the workspace shows append, automatic extraction and FIFO support separately. Accepted work can still be waiting for publication. Deployment requires operators to drain legacy writers and verify untracked tasks. Servers without these capability fields retain the older restricted-mode explanation. Existing unadopted records remain readable. Coordinated enable, disable and forget actions remain available where the backend supports them; permanent source tombstones cannot be re-enabled.
+Before the first adoption, the inspector explains that managed mode applies to the entire memory bank. When the server advertises writer capabilities, the status button beside the workspace title lists append, automatic extraction and FIFO support separately, and a warning appears on the page only while one of them is missing. Accepted work can still be waiting for publication. Deployment requires operators to drain legacy writers and verify untracked tasks. Servers without these capability fields retain the older restricted-mode explanation. Existing unadopted records remain readable. Coordinated enable, disable and forget actions remain available where the backend supports them; permanent source tombstones cannot be re-enabled.
 
-Corrections target the current revision. Replace its content or supply a single exact text patch, enter a reason (at most 1,024 characters) and preview the result before submitting. Changing the draft invalidates the preview. A conflict requires a refresh and a new preview. Historical content remains read-only, and a manual correction is labelled as a user assertion rather than a verified fact.
+The text of an active managed entry is edited where it is read. Saving sends a `dry_run` revision and then the commit, both against the `expected_revision` that was read; nothing is sent before Save. A conflict keeps the draft, shows the latest text and needs another Save. A commit whose answer is lost locks the text and follows its original operation. Undo and "Restore this version" write the earlier text as a new revision through the same command, so history only grows. Closing with an unsaved draft asks first. The logic is in `src/hooks/use-memory-edit.ts`.
+
+The step-by-step form stays under "Compare before changing" for an exact text patch, a written reason or a separate preview. It targets the current revision. Replace its content or supply a single exact text patch, enter a reason (at most 1,024 characters) and preview the result before submitting. Changing the draft invalidates the preview. A conflict requires a refresh and a new preview. Historical content remains read-only, and a manual correction is labelled as a user assertion rather than a verified fact.
 
 A submitted operation may still be pending. The inspector reads publication and index synchronization separately; reading status never advances work. An explicit reconciliation action can resume pending work using its original operation. When a request times out or its commit is unconfirmed, retain that operation ID and inspect it instead of resending the command.
 
@@ -17,6 +19,14 @@ A confirmed permanent source state immediately removes its normal-supply bodies 
 Legacy numeric IDs that have lost integer precision are never used to select a server write. Local cache eviction may conservatively clear bodies in the same rounded numeric bucket while keeping source metadata; this cannot recover the exact original ID or certify physical erasure. Tracked index cleanup and untracked-copy or backup erasure remain separate statuses.
 
 New managed API physical IDs are decimal strings. Unsafe numeric identifiers received from older endpoints cannot be edited, so the browser never rounds an ID to select a different record. Unsupported storage backends retain their existing controls and do not expose managed correction actions.
+
+## Navigation, search and times
+
+The sidebar leaves out maintenance, verification, startup context and compaction once the capabilities say the bank does not offer them. Until the capabilities are known, or when they cannot be read, every section stays listed. A page opened by an old link explains in one sentence that the function is not available.
+
+The search box above the entries opens the recall panel with the typed question. Recall is semantic and bounded, so it is not a literal text filter; the session filter remains a separate field.
+
+Entry rows carry `YYYY-MM-DD HH:MM:SS` in the server's clock without a zone. No endpoint reports that zone, so `parseMemoryTime` in `src/components/memory/memory-time.tsx` reads them as UTC+8, the shipped deployment default (`TZ=Asia/Shanghai`). Times with an offset are read as they are. The interface shows both in the reader's own zone.
 
 ## Whole-bank deletion
 

@@ -371,7 +371,9 @@ export function useAgentRuntimeWorkbench({
     setLastError(t('agent.runtime.listeningStopped'))
     transcript.setMessages((previous) =>
       previous.map((message) =>
-        message.isStreaming ? { ...message, isStreaming: false } : message,
+        message.isStreaming
+          ? { ...message, isStreaming: false, locallyStopped: true }
+          : message,
       ),
     )
     try {

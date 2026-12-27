@@ -8,6 +8,7 @@ import {
   documentOverlapFraction,
   useDocumentParserFields,
 } from './parser-field-scope'
+import { stackedLabelClass } from './stacked-field'
 import {
   FormField,
   FormItem,
@@ -16,12 +17,15 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 
-export type FormLayoutType = 'horizontal' | 'vertical'
+/** `stacked` is a field of a settings column, with its help below. */
+export type FormLayoutType = 'horizontal' | 'vertical' | 'stacked'
 
 interface SliderInputFormFieldProps {
   name: string
   label: string
   tooltip?: React.ReactNode
+  /** Shown under the control. */
+  help?: React.ReactNode
   min?: number
   max?: number
   step?: number
@@ -64,6 +68,7 @@ function SliderInputControl({
   name,
   label,
   tooltip,
+  help,
   min = 0,
   max = 100,
   step = 1,
@@ -83,6 +88,7 @@ function SliderInputControl({
   if (documentScope && name === 'parser_config.auto_keywords') max = 32
   if (dualOverlap) max = 0.9
   const isHorizontal = layout === 'horizontal'
+  const isStacked = layout === 'stacked'
 
   // 百分比模式下的转换系数
   const multiplier = percentage ? 100 : 1
@@ -219,16 +225,21 @@ function SliderInputControl({
     <FormItem
       className={cn(
         isHorizontal && 'flex items-start gap-3 space-y-0',
+        isStacked && 'space-y-space-xs',
         className,
       )}
     >
       <FormLabel
         id={labelId}
         tooltip={tooltip}
-        className={cn(
-          'pt-1.5 text-sm text-fg-muted',
-          isHorizontal && 'w-[140px] shrink-0',
-        )}
+        className={
+          isStacked
+            ? stackedLabelClass
+            : cn(
+                'pt-1.5 text-sm text-fg-muted',
+                isHorizontal && 'w-[140px] shrink-0',
+              )
+        }
         {...(disabled ? undefined : scrubHandlers)}
       >
         <span
@@ -292,6 +303,7 @@ function SliderInputControl({
           )}
         </div>
       </div>
+      {help}
       <FormMessage />
     </FormItem>
   )

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { DynamicForm } from '@/components/dynamic-form'
 import { useDataSourceFormFields } from '../constants'
+import { groupFields } from '../constants/field-groups'
 import { type IDataSourceInfo, DataSourceKey } from '../types'
 import type { DataSourceSetRequest } from '@/api/datasource'
 import { toast } from 'sonner'
@@ -102,7 +103,10 @@ export function AddDataSourceModal({
         <div className="scroll-area min-h-0 flex-1 overflow-y-auto">
           <div className="px-space-lg pt-space-base">
             <DynamicForm.Root
-              fields={fields}
+              sections={groupFields(fields).map((group) => ({
+                ...group,
+                title: t(`datasource.sections.${group.key}.title`),
+              }))}
               onSubmit={handleOk}
               defaultValues={defaultValues}
               labelClassName="text-sm font-medium text-fg-muted"

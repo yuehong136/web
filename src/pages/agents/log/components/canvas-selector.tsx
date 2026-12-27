@@ -9,9 +9,11 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { ListTime } from '@/components/patterns/list-time'
 import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent'
 import { cn } from '@/lib/utils'
 import type { AgentFlow } from '@/types/agent'
+import { flowTypeName } from '../../agent-identity'
 import { useCanvasPicker } from '../hooks/use-canvas-picker'
 
 interface CanvasSelectorProps {
@@ -113,8 +115,13 @@ export function CanvasSelector({
                     <span className="block truncate font-medium">
                       {agentTitle}
                     </span>
-                    <span className="block truncate font-mono text-xs text-fg-subtle">
-                      {agent.id}
+                    <span className="flex min-w-0 gap-space-xs text-xs text-fg-subtle">
+                      <span className="truncate">{flowTypeName(t, agent)}</span>
+                      <span aria-hidden="true">·</span>
+                      <ListTime
+                        value={agent.update_time}
+                        className="shrink-0"
+                      />
                     </span>
                   </span>
                   {active ? (

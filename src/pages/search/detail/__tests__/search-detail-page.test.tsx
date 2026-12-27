@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { knowledgeAPI } from '@/api/knowledge'
 import { searchAPI } from '@/api/search'
@@ -12,6 +12,7 @@ import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
+import { SearchTurnList } from '../components/search-turns'
 import { SearchDetailPage } from '../SearchDetailPage'
 
 /**
@@ -51,6 +52,7 @@ const page = vi.hoisted(() => {
         update_time: 0,
         search_config: config,
       },
+      isCurrent: true,
       isLoading: false,
       isError: false,
       error: null as Error | null,
@@ -202,6 +204,8 @@ const owner = {
 let client: QueryClient
 let root: Root
 let host: HTMLDivElement
+// The page fetches the rounds' view once it has settled.
+beforeAll(() => SearchTurnList.preload())
 beforeEach(async () => {
   stubChatDOM()
   client = new QueryClient()
@@ -487,7 +491,7 @@ it.each([
 
 it('renders only the composer for a key press, and only the summary being written for a chunk', async () => {
   await renderPage()
-  expect(host.querySelector('h1')?.textContent).toBe(
+  expect(host.querySelector('h2')?.textContent).toBe(
     'What would you like to find?',
   )
   const idle = page.renders
@@ -629,7 +633,7 @@ it('opens a new round alone, keeps the reader’s choices while a summary stream
   expect(rounds()).toEqual([])
   expect(input().value).toBe('Fourth question')
   expect(page.scopeKey).not.toBe(previousScope)
-  expect(host.querySelector('h1')?.textContent).toBe(
+  expect(host.querySelector('h2')?.textContent).toBe(
     'What would you like to find?',
   )
 })
@@ -766,36 +770,58 @@ it('retains drafts and active rounds across refetches and shares only the issued
   expect(streams).toHaveLength(1)
 })
 
-it('keeps unsent work on a network outage and releases the session if access is revoked', async () => {
-  await renderPage()
-  await ask('Original question')
-  streams[0].finish('Published answer')
-  await settle()
-  await type('Unsent')
-  page.detail.isError = true
-  page.detail.error = new APIError(
-    0,
-    'NETWORK_ERROR',
-    'private transport failure',
-  )
-  await renderPage()
-  expect(input().value).toBe('Unsent')
-  expect(rounds()[0].summary).toBe('Published answer')
-  page.detail.error = new APIError(403, 'FORBIDDEN', 'private access details')
-  await renderPage()
-  expect(host.querySelector('textarea')).toBeNull()
-  expect(host.textContent).toContain(
-    'You do not have permission to access this resource.',
-  )
-  expect(host.textContent).not.toMatch(
-    /Published answer|private access details|Research desk/,
-  )
-  page.detail.isError = false
-  page.detail.error = null
-  await renderPage()
-  expect(input().value).toBe('')
-  expect(rounds()).toEqual([])
-})
+it.each([
+  ['a network outage', 0, 'NETWORK_ERROR', 'private transport failure'],
+  // The service gives it the code of a missing app, and HTTP 200.
+  ['a breakdown of the service', 200, '102', 'Internal server error'],
+])(
+  'keeps unsent work on %s and releases the session if access is revoked',
+  async (_what, status, code, message) => {
+    await renderPage()
+    await ask('Original question')
+    streams[0].finish('Published answer')
+    await settle()
+    await type('Unsent')
+    page.detail.isError = true
+    page.detail.error = new APIError(status, code, message)
+    await renderPage()
+    expect(input().value).toBe('Unsent')
+    expect(rounds()[0].summary).toBe('Published answer')
+    page.detail.error = new APIError(403, 'FORBIDDEN', 'private access details')
+    await renderPage()
+    expect(host.querySelector('textarea')).toBeNull()
+    expect(host.textContent).toContain(
+      'You do not have permission to access this resource.',
+    )
+    expect(host.textContent).not.toMatch(
+      /Published answer|private access details|Research desk/,
+    )
+    page.detail.isError = false
+    page.detail.error = null
+    await renderPage()
+    expect(input().value).toBe('')
+    expect(rounds()).toEqual([])
+  },
+)
+
+it.each([
+  [102, "Can't find this Search App!"],
+  [103, 'Has no permission for this operation.'],
+])(
+  'releases the session when the service answers %i: %s',
+  async (code, message) => {
+    await renderPage()
+    await type('Unsent')
+    page.detail.isError = true
+    page.detail.error = new APIError(200, String(code), message)
+    await renderPage()
+    expect(input()).toBeNull()
+    page.detail.isError = false
+    page.detail.error = null
+    await renderPage()
+    expect(input().value).toBe('')
+  },
+)
 
 it.each([
   '?auth=test-entry#hidden',

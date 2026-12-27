@@ -58,4 +58,23 @@ describe('Studio editor capability actions', () => {
     await act(async () => saveButton?.click())
     expect(handleSave).toHaveBeenCalledOnce()
   })
+
+  it('says nothing about an app that has not loaded', async () => {
+    await act(async () => {
+      root.render(
+        <EditorHeader
+          config={{ name: '新建应用', icon: '' }}
+          saving={false}
+          status="unsaved"
+          disabled
+          onSave={vi.fn()}
+          onEdit={vi.fn()}
+          onBack={vi.fn()}
+        />,
+      )
+    })
+    expect(container.querySelector('h1')?.textContent).toContain('应用编排')
+    expect(container.textContent).not.toContain('新建应用')
+    expect(container.textContent).not.toContain('未保存')
+  })
 })

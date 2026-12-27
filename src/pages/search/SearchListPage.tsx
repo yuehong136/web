@@ -49,7 +49,7 @@ export const SearchListPage: FC = () => {
   const [pageSize, setPageSize] = useState(12)
   const [sortBy, setSortBy] = useState<SearchSortBy>('update_time')
   const [sortDesc, setSortDesc] = useState(true)
-  const [timeFormat, setTimeFormat] = useState<SearchTimeFormat>('detailed')
+  const [timeFormat, setTimeFormat] = useState<SearchTimeFormat>('relative')
   const [filters, setFilters] = useState<SearchFeatureFilters>({
     owner: [],
     summary: [],

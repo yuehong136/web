@@ -1,0 +1,97 @@
+/** The dialog that shares an agent or embeds it in a website. */
+export const shareEmbedMessages = {
+  title: 'Share and embed',
+  description: 'Send the agent to somebody, or put it on your website.',
+  noToken: 'An access token is needed first',
+  noTokenDescription:
+    'Share links are opened with an access token. Once it is created you can copy the link. The token is listed under “RAG API keys” in the settings, where you can delete it at any time.',
+  createToken: 'Create access token',
+  createTokenFailed: 'The access token was not created. Try again.',
+  tokenName: 'Share links',
+  tokenDescription: 'Used by share links and embedded agents',
+  tokenUnread: 'The access token cannot be read right now',
+  tokenUnreadDescription:
+    'No link can be made without it. Check your connection and try again.',
+  notOwner: 'Only the owner can share this agent',
+  notOwnerDescription:
+    'It belongs to somebody else in your team. Ask them for a link: one made with your account would not open it.',
+  link: 'Share link',
+  copyLink: 'Copy link',
+  whoCanOpen:
+    'Anyone with the link can open it and chat, without signing in. Conversations use the models and knowledge bases of your account.',
+  withdraw:
+    'To take the link back, delete the access token “{{token}}”. Every link, embedded agent and API call made with it stops working.',
+  tokenPlace: 'Go to “{{page}}”',
+  visitorsSee: 'Visitors use',
+  publishedVersion: 'Published version',
+  draftVersion: 'Canvas as it is',
+  visitorsSeeLatest: 'Later changes reach visitors once you publish again.',
+  visitorsSeeOlder:
+    'Visitors use the version published {{time}}. The canvas has changed since; publish it to update them.',
+  neverPublished:
+    'This agent has never been published, so visitors cannot open it yet.',
+  visitorsSeeDraft:
+    'Every save of the canvas reaches visitors at once, half-finished changes included.',
+  visitorsSeeDraftUnpublished:
+    'Every save of the canvas reaches visitors at once, half-finished changes included. Publish once to give them a stable version.',
+  goPublish: 'Publish',
+  embed: 'Embed in a website',
+  embedHint:
+    'Choose a style, then paste the code into your site. The look you set here also applies to the share link.',
+  embedType: 'How it is embedded',
+  inPage: 'In the page',
+  inPageDescription: 'A block of your page',
+  widget: 'Floating button',
+  widgetDescription: 'A button in the corner that opens a chat',
+  wholePage: 'Whole page',
+  wholePageDescription: 'The page is the agent',
+  preview: 'Preview of the embedded agent',
+  previewHint: 'The preview shows sample content and does not run the agent.',
+  previewHintWidget:
+    'Visitors open the chat with the button. Try it in the preview.',
+  previewHintStartsOpen: 'The chat is open when visitors arrive.',
+  yourSite: 'Your website',
+  tryIt: 'Try in a new tab',
+  theme: 'Theme',
+  light: 'Light',
+  dark: 'Dark',
+  darkSurface: 'Dark chat background',
+  language: 'Language',
+  showAvatar: 'Show the agent’s avatar',
+  startOpen: 'Open when the page loads',
+  streaming: 'Show answers as they are written',
+  streamingDescription: 'When off, an answer appears once it is complete.',
+  customization: 'More appearance options',
+  widgetTitle: 'Title',
+  widgetSubtitle: 'Subtitle',
+  widgetFooterText: 'Footer text',
+  widgetFooterLink: 'Footer link',
+  widgetAccentColor: 'Accent',
+  widgetBackgroundColor: 'Background',
+  widgetTextColor: 'Text',
+  widgetHeaderTextColor: 'Title text',
+  widgetFooterTextColor: 'Footer text color',
+  pickColor: 'Pick a color: {{name}}',
+  muteWidget: 'Mute sounds',
+  muteWidgetDescription: 'No sound when the chat opens or an answer arrives.',
+  copyCode: 'Copy code',
+  codeHint: {
+    fullscreen: 'Paste it where the agent should appear',
+    page: 'Paste it into <body>; it covers the whole page',
+    widget: 'Paste it just before </body>',
+  },
+  forDevelopers: 'For developers',
+  agentId: 'Agent ID',
+  copyAgentId: 'Copy agent ID',
+  externalUserId: 'External user ID',
+  externalUserIdHint:
+    'Optional. It becomes the userId parameter of the link and the code, and conversations are filed under that user.',
+  refreshToken: 'Read token again',
+  refreshTokenHint:
+    'Use this for an up-to-date link after a token was replaced or deleted elsewhere.',
+  saveSettings: 'Save these options',
+  saveHint:
+    'The link and the code work as soon as they are copied. Saving keeps the options for next time, together with the current canvas.',
+  settingsSaved: 'Options saved',
+  settingsSaveFailed: 'The options were not saved. Try again.',
+}

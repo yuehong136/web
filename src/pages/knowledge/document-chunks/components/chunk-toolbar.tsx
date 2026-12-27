@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ToolbarRow } from '@/components/patterns/toolbar-row'
 import { Button, Checkbox, Input } from '@/components/ui'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ChunkTagsPopover } from './chunk-tags-popover'
@@ -91,7 +92,7 @@ export const ChunkToolbar = ({
         disabled={disabled || total === 0}
         aria-label={t('knowledge.chunks.toolbar.selectPage')}
       />
-      <div className="relative w-full max-w-72 min-w-40 flex-1">
+      <div className="relative w-full min-w-40 flex-1 md:max-w-72">
         <Input
           type="search"
           aria-label={t('knowledge.chunks.toolbar.search')}
@@ -118,30 +119,32 @@ export const ChunkToolbar = ({
           </Button>
         )}
       </div>
-      <SegmentedControl
-        size="sm"
-        aria-label={t('knowledge.chunks.toolbar.statusFilter')}
-        value={filterStatus}
-        onValueChange={onFilterStatusChange}
-        options={statusOptions}
-      />
-      {knowledgeIds && <ChunkTagsPopover knowledgeIds={knowledgeIds} />}
-      {isRefreshing ? (
-        <output className="text-xs text-fg-subtle">
-          {t('knowledge.chunks.toolbar.updating')}
-        </output>
-      ) : null}
-      <span className="flex-1" aria-hidden="true" />
-      <SegmentedControl
-        size="sm"
-        aria-label={t('knowledge.chunks.toolbar.displayMode')}
-        value={textMode}
-        onValueChange={onTextModeChange}
-        options={[
-          { value: 'full', label: t('knowledge.chunks.toolbar.fullText') },
-          { value: 'ellipse', label: t('knowledge.chunks.toolbar.ellipsis') },
-        ]}
-      />
+      <ToolbarRow>
+        <SegmentedControl
+          size="sm"
+          aria-label={t('knowledge.chunks.toolbar.statusFilter')}
+          value={filterStatus}
+          onValueChange={onFilterStatusChange}
+          options={statusOptions}
+        />
+        {knowledgeIds && <ChunkTagsPopover knowledgeIds={knowledgeIds} />}
+        {isRefreshing ? (
+          <output className="text-xs text-fg-subtle">
+            {t('knowledge.chunks.toolbar.updating')}
+          </output>
+        ) : null}
+        <span className="flex-1" aria-hidden="true" />
+        <SegmentedControl
+          size="sm"
+          aria-label={t('knowledge.chunks.toolbar.displayMode')}
+          value={textMode}
+          onValueChange={onTextModeChange}
+          options={[
+            { value: 'full', label: t('knowledge.chunks.toolbar.fullText') },
+            { value: 'ellipse', label: t('knowledge.chunks.toolbar.ellipsis') },
+          ]}
+        />
+      </ToolbarRow>
     </div>
   )
 }

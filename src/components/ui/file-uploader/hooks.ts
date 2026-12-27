@@ -1,13 +1,18 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import type { FileRejection, FileWithPath } from 'react-dropzone'
-import type { FileUploaderTexts, UploadFile, FileUploadStatus } from './types'
+import type { DropEvent, FileRejection, FileWithPath } from 'react-dropzone'
+import type {
+  FileUploaderProps,
+  FileUploaderTexts,
+  UploadFile,
+  FileUploadStatus,
+} from './types'
 
 interface UseFileUploaderOptions {
   value?: UploadFile[]
   onValueChange?: (files: UploadFile[]) => void
   maxFileCount: number
   onFilesRejected?: (rejected: FileRejection[]) => void
-  checkFiles?: (files: File[], listed: UploadFile[]) => File[]
+  checkFiles?: FileUploaderProps['checkFiles']
   onRetry?: (file: UploadFile, index: number) => void
   texts: FileUploaderTexts
 }
@@ -74,17 +79,25 @@ export function useFileUploader({
   )
 
   const addChecked = useCallback(
-    (chosen: File[]) => {
-      const added = checkFiles?.(chosen, files) ?? []
+    (chosen: File[], event?: DropEvent) => {
+      const added = checkFiles?.(chosen, files, event) ?? []
       if (added.length) setFiles([...files, ...added.map(toUploadFile)])
     },
     [checkFiles, files, setFiles, toUploadFile],
   )
 
   const onDrop = useCallback(
-    (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
+    (
+      acceptedFiles: File[],
+      rejectedFiles: FileRejection[],
+      event?: DropEvent,
+    ) => {
       if (checkFiles) {
-        addChecked([...acceptedFiles, ...rejectedFiles.map(({ file }) => file)])
+        const chosen = [
+          ...acceptedFiles,
+          ...rejectedFiles.map(({ file }) => file),
+        ]
+        addChecked(chosen, event)
         return
       }
       const availableSlots = maxFileCount - files.length

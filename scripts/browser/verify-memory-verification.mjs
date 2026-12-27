@@ -78,29 +78,23 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page.goto(
         `${baseURL}/memory/owned-memory/verification?verification_entry=${fixture.eid}`,
       )
-      await button(
-        'Read snapshot for explicit review',
-        '读取快照以显式核验',
-      ).waitFor()
+      await button('Start verifying', '开始核验').waitFor()
       assert.equal(fixture.calls.snapshot, 0)
       assert.equal(fixture.calls.record.length, 0)
       await page
         .getByText(
           en
-            ? 'The bounded scan reached its limit. More items may remain; an empty page does not establish that there are no disputes or reviews.'
-            : '有界扫描已达到上限，后面可能还有条目；当前页为空不代表没有争议或待复核内容。',
+            ? 'There are many records and only some were checked. An empty list does not mean nothing is disputed or due for review.'
+            : '记录较多，这里只检查了一部分。列表为空不代表没有争议或待复核的内容。',
           { exact: true },
         )
         .waitFor()
       await fit()
       await capture('queue')
-      await button(
-        'Read snapshot for explicit review',
-        '读取快照以显式核验',
-      ).click()
+      await button('Start verifying', '开始核验').click()
       await page
         .getByRole('region', {
-          name: en ? 'Snapshot under review' : '本次核验快照',
+          name: en ? 'What you are checking' : '要核对的内容',
           exact: true,
         })
         .waitFor()
@@ -112,37 +106,37 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await page
           .getByRole('link', {
             name: en
-              ? 'Open memory workspace to inspect RAW sources'
-              : '打开记忆工作区核对 RAW 来源',
+              ? 'Read the conversations in the memory workspace'
+              : '到记忆工作台查看原对话',
             exact: true,
           })
           .getAttribute('target'),
         '_blank',
       )
-      await label('Applicable scope and conditions', '适用范围与条件').fill(
+      await label('Where and when it applies', '适用范围和条件').fill(
         'Only the displayed controlled entry/source versions. 仅适用当前受控版本。',
       )
-      await label('Evidence and checks performed', '依据及已执行的检查').fill(
+      await label('Evidence and what you checked', '依据和核对过程').fill(
         'Human compared the controlled source. This is a limited human statement. 人工对照来源，不是自动事实保证。',
       )
       await label('Conclusion', '结论').click()
       await page
         .getByRole('option', {
-          name: en ? 'Human confirmed (this version)' : '人工确认（本版本）',
+          name: en ? 'Confirmed (this version only)' : '确认属实（仅限本版本）',
           exact: true,
         })
         .click()
       await page
         .getByRole('checkbox', {
           name: en
-            ? 'I reviewed the displayed entry and source versions and understand the limited scope of my assessment.'
-            : '我已阅读展示的条目与来源版本，并理解本次人工判断的适用范围。',
+            ? 'I have read the memory and its sources, and understand that this judgment only covers the current version.'
+            : '我已读过这条记忆和它的来源，并理解这次判断只适用于当前版本。',
           exact: true,
         })
         .click()
       await page
         .getByRole('region', {
-          name: en ? 'Snapshot under review' : '本次核验快照',
+          name: en ? 'What you are checking' : '要核对的内容',
           exact: true,
         })
         .scrollIntoViewIfNeeded()
@@ -164,19 +158,19 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         continue
       }
       fixture.failNextRecord()
-      await button('Record human assessment', '记录人工判断').click()
+      await button('Save judgment', '保存判断').click()
       await page
         .getByText(
-          en
-            ? 'This operation has not been read successfully.'
-            : '尚未成功读取此操作',
+          en ? 'This operation has not been found yet.' : '还没有查到这项操作',
           { exact: false },
         )
         .waitFor()
         .catch(async () => {
           await page
             .getByText(
-              en ? 'The recording result is unconfirmed.' : '记录结果尚未确认',
+              en
+                ? 'Whether it was saved is not known yet.'
+                : '还不清楚是否已经保存',
               { exact: false },
             )
             .waitFor()
@@ -187,27 +181,24 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       assert.ok(original)
       assert.equal(fixture.calls.record.length, 1)
       await page.reload()
-      await button('Read status', '读取状态').waitFor()
+      await button('Check result', '查看保存结果').waitFor()
       assert.equal(fixture.calls.record.length, 1)
-      assert.equal(
-        await button('Retry original recording', '重试原记录命令').count(),
-        0,
-      )
+      assert.equal(await button('Retry saving', '重试保存').count(), 0)
       fixture.releaseReceipt()
-      await button('Read status', '读取状态').click()
+      await button('Check result', '查看保存结果').click()
       await page
         .getByText(
           en
-            ? 'The human record was saved in SQL. Its current applicability is shown below; this is separate from memory publication or factual certainty.'
-            : '人工判断已记录到 SQL。下方另外展示它是否仍适用于当前版本；这不同于记忆发布或事实保证。',
+            ? 'Your judgment is saved. Below you see whether it still applies to the current version.'
+            : '判断已保存。下方显示它是否仍适用于当前版本。',
           { exact: true },
         )
         .waitFor()
       await page
         .getByText(
           en
-            ? 'No separate human check time was reported. This default is the submission time; it does not mean the server performed a factual check.'
-            : '未单独报告人工检查时刻，此处默认使用提交时刻；不表示服务端执行了事实核验。',
+            ? 'No time was given, so the time of submission is used. It does not mean the server performed a check.'
+            : '没有填写核对时间，将记为提交时间；不表示服务端执行了核实。',
           { exact: true },
         )
         .first()
@@ -218,17 +209,15 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       )
       assert.equal(fixture.calls.record.length, 1)
       await button(
-        'Close this receipt and prepare another review',
-        '关闭此回执并准备另一次核验',
+        'Done, verify again',
+        '完成，再核验一次',
       ).scrollIntoViewIfNeeded()
       await fit()
       await capture('confirmed')
       assert.ok(
         await page
           .getByRole('button', {
-            name: en
-              ? 'Close this receipt and prepare another review'
-              : '关闭此回执并准备另一次核验',
+            name: en ? 'Done, verify again' : '完成，再核验一次',
             exact: true,
           })
           .evaluate((button) => {
@@ -238,25 +227,19 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           }),
         'Long receipt action stays inside its card',
       )
-      await button(
-        'Close this receipt and prepare another review',
-        '关闭此回执并准备另一次核验',
-      ).click()
+      await button('Done, verify again', '完成，再核验一次').click()
       fixture.changeSource()
-      await button('Read latest review state', '读取最新核验状态').click()
+      await button('Refresh records', '刷新核验').click()
       await page
-        .getByText(
-          en ? 'Outdated binding — needs review' : '版本绑定已过期 — 待复核',
-          { exact: true },
-        )
+        .getByText(en ? 'Changed since, to review' : '内容有变化，待复核', {
+          exact: true,
+        })
         .first()
         .waitFor()
       assert.equal(
         await page
           .getByText(
-            en
-              ? 'Human confirmed — valid for this current binding'
-              : '人工确认 — 仍适用于当前绑定',
+            en ? 'Confirmed for the current version' : '已确认，适用于当前版本',
             { exact: true },
           )
           .count(),
@@ -272,8 +255,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page
         .getByText(
           en
-            ? 'Related content was permanently withdrawn. Human notes, references and applicability have been removed from this view.'
-            : '关联内容已永久撤回，此视图不再提供人工备注、参考出处和适用范围。',
+            ? 'The related content was permanently withdrawn. Notes, references and where it applied are no longer shown.'
+            : '相关内容已永久撤回，备注、参考出处和适用范围不再显示。',
           { exact: true },
         )
         .first()

@@ -9,7 +9,6 @@ import {
   PageLoadingState,
 } from '@/components/patterns'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { AdminGate } from '../admin/components/admin-gate'
 import {
@@ -82,22 +81,25 @@ const LoginSignupPanel = ({ onLogout }: { onLogout: () => void }) => {
       description={t('settings.loginSignup.description', {
         brand: t('layout.brandName'),
       })}
-      actions={
-        <>
-          <Button variant="ghost" size="sm" onClick={onLogout}>
-            <LogOut aria-hidden="true" />
-            {t('settings.loginSignup.adminLogout')}
-          </Button>
-          <Button
-            size="sm"
-            disabled={!dirty || problem !== null}
-            loading={save.isPending}
-            onClick={submit}
-          >
-            {t('settings.loginSignup.save')}
-          </Button>
-        </>
-      }
+      actions={[
+        {
+          key: 'logout',
+          label: t('settings.loginSignup.adminLogout'),
+          icon: <LogOut aria-hidden="true" />,
+          variant: 'ghost',
+          size: 'sm',
+          onSelect: onLogout,
+        },
+        {
+          key: 'save',
+          label: t('settings.loginSignup.save'),
+          size: 'sm',
+          primary: true,
+          disabled: !dirty || problem !== null,
+          pending: save.isPending,
+          onSelect: submit,
+        },
+      ]}
     >
       {problem ? (
         <Alert role="alert" variant="warning" className="mb-space-base text-sm">

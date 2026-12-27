@@ -1,0 +1,20 @@
+/* Most conversations are here before this starts to show. */
+.conversation-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-block: var(--space-lg);
+  animation: conversation-skeleton-in var(--motion-panel) var(--ease-out)
+    var(--motion-panel) both;
+}
+.conversation-skeleton > :first-child {
+  align-self: flex-end;
+  width: 45%;
+  height: calc(var(--control-height) + var(--space-xs));
+  border-radius: var(--radius-xl);
+}
+@keyframes conversation-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}

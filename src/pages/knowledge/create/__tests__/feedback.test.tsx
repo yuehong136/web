@@ -6,9 +6,10 @@ import { Toaster } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { toast } from '@/lib/toast'
 import { useCreateKnowledge } from '@/pages/knowledge/create/use-create-knowledge'
-import i18n from '@/locales/i18n'
+import i18n, { setProductLanguage } from '@/locales/i18n'
 import { useQuickEdit } from '@/pages/knowledge/list/use-quick-edit'
 import type { KnowledgeBase } from '@/types/api'
+import { APIError } from '@/api/client'
 
 const createKnowledge = vi.hoisted(() => vi.fn())
 const defaults = vi.hoisted(() => ({
@@ -22,12 +23,18 @@ vi.mock('@/hooks/use-knowledge-request', () => ({
   useCreateKnowledge: () => ({ createKnowledge }),
   useUpdateKnowledge: () => ({ updateKnowledge }),
 }))
+const startUploads = vi.hoisted(() => vi.fn())
+vi.mock('@/pages/knowledge/uploads/upload-store', () => ({ startUploads }))
+const nameRefused = vi.fn()
 let root: Root
 let container: HTMLDivElement
 let form: ReturnType<typeof useCreateKnowledge>
 const created = vi.fn()
 const Probe = () => {
-  const current = useCreateKnowledge({ onCreated: created })
+  const current = useCreateKnowledge({
+    onCreated: created,
+    onNameRefused: nameRefused,
+  })
   React.useEffect(() => {
     form = current
   }, [current])
@@ -46,6 +53,8 @@ beforeEach(async () => {
   defaults.tenantInfo = null
   createKnowledge.mockReset()
   created.mockReset()
+  startUploads.mockReset()
+  nameRefused.mockReset()
   await i18n.changeLanguage('en-US')
   container = document.createElement('div')
   document.body.append(container)
@@ -134,6 +143,98 @@ it('submits Chinese and spaced names, and refuses names beyond the UTF-8 byte bu
   expect(container.querySelector('p')?.textContent).toContain('128 UTF-8 bytes')
 })
 
+const file = (name: string) => new File(['text'], name)
+const addFiles = (...names: string[]) =>
+  act(async () => form.handleFilesChange([...form.files, ...names.map(file)]))
+
+it('names a knowledge base after its first file, within the byte budget', async () => {
+  await addFiles(`${'手册'.repeat(30)}.pdf`)
+  // 128 bytes hold 42 characters of three bytes each, and no part of another.
+  expect(form.formData.name).toBe('手册'.repeat(21))
+  expect(form.namedByFile).toBe(true)
+  expect(form.nameError).toBeNull()
+
+  await act(async () => form.handleNameChange('Manuals'))
+  expect(form.namedByFile).toBe(false)
+  await addFiles('b.pdf')
+  expect(form.formData.name).toBe('Manuals')
+})
+
+it('leaves a typed name alone when files are added', async () => {
+  await act(async () => form.handleNameChange('Manuals'))
+  await addFiles('Guide v1.2.pdf')
+  expect(form.formData.name).toBe('Manuals')
+  await act(async () => form.resetForm())
+  await addFiles('Guide v1.2.pdf')
+  expect(form.formData.name).toBe('Guide v1.2')
+})
+
+it('uploads the files once the knowledge base exists, and only then', async () => {
+  createKnowledge.mockRejectedValueOnce(new Error('offline'))
+  await act(async () => form.handleModelSelect('embedding-model'))
+  await addFiles('a.pdf', 'b.md')
+  const files = form.files
+  await act(async () => {
+    await form.submit()
+  })
+  expect(startUploads).not.toHaveBeenCalled()
+  expect(form.files).toEqual(files)
+  expect(form.formData.name).toBe('a')
+
+  createKnowledge.mockResolvedValue({ kb_id: 'created-id' })
+  await act(async () => {
+    await form.submit()
+  })
+  expect(startUploads).toHaveBeenCalledExactlyOnceWith(
+    'created-id',
+    files.map((item) => ({ file: item })),
+    { rejected: [] },
+  )
+  expect(startUploads.mock.invocationCallOrder[0]).toBeLessThan(
+    created.mock.invocationCallOrder[0],
+  )
+  expect(form.files).toEqual([])
+})
+
+it('creates an empty knowledge base without an upload', async () => {
+  createKnowledge.mockResolvedValue({ kb_id: 'created-id' })
+  await fill()
+  await act(async () => {
+    await form.submit()
+  })
+  expect(created).toHaveBeenCalledExactlyOnceWith('created-id')
+  expect(startUploads).not.toHaveBeenCalled()
+})
+
+it('says at the name that it is taken, in fixed words, and keeps the rest', async () => {
+  createKnowledge.mockRejectedValue(
+    new APIError(200, '102', "Dataset name 'private' already exists"),
+  )
+  await act(async () => form.handleModelSelect('embedding-model'))
+  await addFiles('a.pdf')
+  await act(async () => {
+    await form.submit()
+    await flush()
+  })
+  expect(form.nameError).toBe(i18n.t('knowledge.create.errors.nameExists'))
+  expect(document.body.textContent).not.toContain('private')
+  expect(nameRefused).toHaveBeenCalledOnce()
+  expect(form.files).toHaveLength(1)
+  await act(async () => form.handleNameChange('a 2'))
+  expect(form.nameError).toBeNull()
+})
+
+it('drops the files with the rest of the draft when the workspace changes', async () => {
+  defaults.tenantInfo = { tenant_id: 'first', embd_id: 'first@Provider' }
+  await act(async () => root.render(<Probe />))
+  await addFiles('secret.pdf')
+  defaults.tenantInfo = { tenant_id: 'second', embd_id: 'second@Provider' }
+  await act(async () => root.render(<Probe />))
+  expect(form.files).toEqual([])
+  expect(form.formData.name).toBe('')
+  expect(form.namedByFile).toBe(false)
+})
+
 it('quick edit uses the same byte budget and preserves pipeline ownership', async () => {
   let quick: ReturnType<typeof useQuickEdit>
   const onUpdated = vi.fn()
@@ -216,3 +317,26 @@ it('clears a previous tenant draft and resets the model on reset or reopening', 
   expect(form.formData.name).toBe('')
   expect(form.formData.embd_id).toBe('second@Provider')
 })
+
+it.each([
+  ['zh-CN', 'Chinese'],
+  ['en-US', 'English'],
+  ['ko-KR', 'Korean'],
+] as const)(
+  'expects documents in the language of the product: %s',
+  async (locale, language) => {
+    await act(async () => {
+      await setProductLanguage(locale)
+      root.render(null)
+    })
+    await act(async () => root.render(<Probe />))
+    expect(form.formData.language).toBe(language)
+    await act(async () => {
+      form.updateField('language', 'Dutch')
+    })
+    expect(form.formData.language).toBe('Dutch')
+    await act(async () => {
+      await setProductLanguage('en-US')
+    })
+  },
+)

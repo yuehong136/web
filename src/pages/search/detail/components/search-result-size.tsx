@@ -10,18 +10,21 @@ import {
 export function SearchResultSize({
   size,
   total,
+  fromAnswer = 0,
   onChange,
   disabled,
 }: {
   size: number
   /** Everything the search matched, when known. */
   total?: number
+  /** Listed passages this search did not return: only the answer drew on them. */
+  fromAnswer?: number
   onChange: (value: number) => void
   disabled: boolean
 }) {
   const { t } = useTranslation()
   return (
-    <div className="flex items-center gap-space-xs">
+    <div className="flex flex-wrap items-center gap-space-xs">
       <span className="text-xs text-fg-muted">
         {t('searchPage.workspace.topResults')}
       </span>
@@ -47,6 +50,8 @@ export function SearchResultSize({
       {total !== undefined && (
         <span className="text-xs text-fg-muted">
           {t('searchPage.workspace.matchTotal', { count: total })}
+          {fromAnswer > 0 &&
+            ` · ${t('searchPage.workspace.fromAnswer', { count: fromAnswer })}`}
         </span>
       )}
     </div>

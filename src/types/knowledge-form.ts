@@ -174,7 +174,7 @@ export const DefaultEntityTypes = [
 // 默认 RAPTOR 提示词
 export const DefaultRaptorPrompt = `请总结以下内容的核心要点。保持简洁、准确，突出关键信息。
 
-{content}
+{cluster_content}
 
 总结：`
 

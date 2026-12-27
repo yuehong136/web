@@ -31,7 +31,7 @@ export function AppHistoryPanel({
   const { t } = useTranslation()
   const relativeTime = useRelativeTime()
   const { conversations, isLoading, isError, refetch, paging } =
-    useFetchConversationsByDialog(app.id)
+    useFetchConversationsByDialog(app.id, currentId)
   const searching = searchTerm.trim().length > 0
   const titles = useConversationTitles(
     searching && paging.hasMore ? [app.id] : [],

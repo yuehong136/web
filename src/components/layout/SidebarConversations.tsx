@@ -1,25 +1,27 @@
 import React from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { ScrollLoadMore } from '@/components/patterns/scroll-load-more'
 import { cn } from '@/lib/utils'
+import { ROUTES } from '@/constants'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
+import { conversationPath } from '@/lib/conversation-address'
 import { getCurrentLanguage } from '@/locales/i18n'
+import type { DialogApp } from '@/types/api'
 import {
   groupConversationsByDate,
   formatRelativeTime,
 } from '@/utils/conversation-utils'
 
 interface SidebarConversationsProps {
-  appId: string | undefined
-  appName: string | undefined
-  /** App icon for the group row; falls back to the name's initial. */
-  appIcon?: string | null
+  appId: string
+  /** Missing until it has been read. */
+  app?: Pick<DialogApp, 'name' | 'icon'>
   currentConversationId: string | null
-  onSelectConversation: (conversationId: string) => void
   onCreateNew: () => void
   isCollapsed: boolean
   /** The web panel puts "New chat" at its top; Desktop keeps this button. */
@@ -34,7 +36,6 @@ interface ConversationRowProps {
   appId: string
   appName: string
   appIcon?: string | null
-  onSelect: (conversationId: string) => void
 }
 
 /** Memoized: a long list must not draw every row again to mark another one. */
@@ -46,14 +47,12 @@ const ConversationRow = React.memo(function ConversationRow({
   appId,
   appName,
   appIcon,
-  onSelect,
 }: ConversationRowProps) {
   return (
     <li>
-      <button
-        type="button"
+      <Link
+        to={conversationPath(ROUTES.HOME, appId, id)}
         data-nav-row
-        onClick={() => onSelect(id)}
         aria-current={active ? 'page' : undefined}
         className={cn(
           'flex min-h-[var(--control-height-sm)] w-full items-center gap-space-sm rounded-radius-md px-space-sm text-left text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
@@ -68,7 +67,7 @@ const ConversationRow = React.memo(function ConversationRow({
         <span className="shrink-0 text-xs font-normal text-fg-subtle tabular-nums">
           {time}
         </span>
-      </button>
+      </Link>
     </li>
   )
 })
@@ -80,24 +79,25 @@ const ConversationRow = React.memo(function ConversationRow({
  */
 export const SidebarConversations: React.FC<SidebarConversationsProps> = ({
   appId,
-  appName,
-  appIcon,
+  app,
   currentConversationId,
-  onSelectConversation,
   onCreateNew,
   isCollapsed,
   showCreate = true,
 }) => {
   const { t } = useTranslation()
-  const { conversations, isLoading, paging } =
-    useFetchConversationsByDialog(appId)
+  const { conversations, isLoading, paging } = useFetchConversationsByDialog(
+    appId,
+    currentConversationId,
+  )
+  const appIcon = app?.icon
 
   // The panel is narrow, so "yesterday" folds into the last seven days.
   const groupedConversations = React.useMemo(() => {
     return groupConversationsByDate(conversations, { includeYesterday: false })
   }, [conversations])
 
-  const name = appName || t('desktop.conversations.appFallback')
+  const name = app?.name || t('desktop.conversations.appFallback')
   const list = React.useMemo(
     () =>
       groupedConversations.map(({ group, conversations: groupConvs }) => (
@@ -125,27 +125,18 @@ export const SidebarConversations: React.FC<SidebarConversationsProps> = ({
                     t(`desktop.conversations.time.${key}`, { count }),
                 })}
                 active={currentConversationId === conv.id}
-                appId={appId ?? ''}
+                appId={appId}
                 appName={name}
                 appIcon={appIcon}
-                onSelect={onSelectConversation}
               />
             ))}
           </ul>
         </section>
       )),
-    [
-      appIcon,
-      appId,
-      currentConversationId,
-      groupedConversations,
-      name,
-      onSelectConversation,
-      t,
-    ],
+    [appIcon, appId, currentConversationId, groupedConversations, name, t],
   )
 
-  if (!appId || isCollapsed) return null
+  if (isCollapsed) return null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

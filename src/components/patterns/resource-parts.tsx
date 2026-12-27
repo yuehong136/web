@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link } from 'react-router-dom'
 import {
   TooltipContent,
   TooltipRoot,
@@ -52,6 +53,8 @@ export interface ResourceItemProps {
   actions?: ReactNode
   /** Primary action; makes the name a button. */
   onOpen?: () => void
+  /** The item's own address; makes the name a link instead. */
+  href?: string
   selection?: ResourceSelection
   /** Highlights the item as the one shown in an open Inspector. */
   current?: boolean
@@ -82,16 +85,18 @@ function clipped(element: HTMLElement | null) {
 /** A stretched card action covers the description as well as the title. */
 export function ResourceName({
   name,
+  href,
   onOpen,
   className,
 }: {
   name: string
+  href?: string
   onOpen?: () => void
   className?: string
 }) {
-  const title = useRef<HTMLButtonElement>(null)
+  const title = useRef<HTMLElement>(null)
   const [hint, setHint] = useState('')
-  if (!onOpen)
+  if (!onOpen && !href)
     return (
       <ResourceText className={cn('truncate', className)} slot="resource-name">
         {name}
@@ -110,21 +115,30 @@ export function ResourceName({
     setHint(parts.join('\n'))
     return parts.length > 0
   }
+  const action = {
+    'data-slot': 'resource-name',
+    onClick: onOpen,
+    className: cn(
+      'max-w-full truncate rounded-radius-sm text-left text-inherit outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus',
+      className,
+    ),
+  }
   return (
     <TooltipRoot canOpen={measure}>
       <TooltipTrigger asChild>
-        <button
-          ref={title}
-          type="button"
-          data-slot="resource-name"
-          onClick={onOpen}
-          className={cn(
-            'max-w-full truncate rounded-radius-sm text-left outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-line-focus',
-            className,
-          )}
-        >
-          {name}
-        </button>
+        {href ? (
+          <Link ref={title as Ref<HTMLAnchorElement>} to={href} {...action}>
+            {name}
+          </Link>
+        ) : (
+          <button
+            ref={title as Ref<HTMLButtonElement>}
+            type="button"
+            {...action}
+          >
+            {name}
+          </button>
+        )}
       </TooltipTrigger>
       <TooltipContent className="wrap-anywhere">{hint}</TooltipContent>
     </TooltipRoot>

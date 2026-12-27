@@ -19,49 +19,83 @@ import {
   AutoKeywordsFormField,
   AutoQuestionsFormField,
   ExcelToHtmlFormField,
+  showEscapes,
 } from '@/components/forms/KnowledgeFormFields'
-import {
-  ConfigurationFormContainer,
-  MainContainer,
-} from '../configuration-form-container'
+import { AdvancedOptions } from '../advanced-options'
+import { useEnhancements } from './enhancement'
 
-interface NaiveConfigurationProps {
-  /** 点击自动元数据设置按钮的回调 */
+export interface NaiveConfigurationProps {
   onMetadataSettingsClick?: () => void
-  /** 已配置的元数据数量 */
+  /** How many metadata fields are set up. */
   metadataCount?: number
 }
 
 export function NaiveConfiguration({
   onMetadataSettingsClick,
   metadataCount,
-}: NaiveConfigurationProps = {}) {
+}: NaiveConfigurationProps) {
+  const { t } = useTranslation()
+  const label = (field: string) => t(`knowledge.settings.fields.${field}`)
   return (
-    <MainContainer>
-      {/* 第一组：基础分块配置 - 与 RAGFlow 保持一致 */}
-      <ConfigurationFormContainer>
-        <LayoutRecognizeFormField />
-        <MinerUOptionsFormField />
-        <MaxTokenNumberFormField initialValue={512} max={2048} />
-        <DelimiterFormField />
+    <div className="space-y-space-lg">
+      <LayoutRecognizeFormField />
+      <MinerUOptionsFormField />
+      <MaxTokenNumberFormField />
+      <DelimiterFormField />
+      <AdvancedOptions
+        options={[
+          {
+            name: 'parser_config.enable_children',
+            label: label('childrenChunks'),
+          },
+          {
+            name: 'parser_config.children_delimiter',
+            label: label('childDelimiter'),
+            when: 'parser_config.enable_children',
+            show: (value) => showEscapes(String(value)),
+          },
+          {
+            name: 'parser_config.overlapped_percent',
+            label: label('overlappedPercent'),
+            show: (value) => `${Math.round(Number(value) * 100)}%`,
+          },
+          {
+            name: 'parser_config.image_table_context_window',
+            label: label('imageTableContext'),
+          },
+          { name: 'parser_config.html4excel', label: label('html4excel') },
+          {
+            name: 'parser_config.toc_extraction',
+            label: label('tocExtraction'),
+          },
+          {
+            name: 'parser_config.enable_metadata',
+            label: label('autoMetadata'),
+          },
+          {
+            name: 'parser_config.built_in_metadata',
+            label: label('builtInMetadata'),
+            when: 'parser_config.enable_metadata',
+          },
+          ...useEnhancements(),
+        ]}
+      >
         <ChildrenDelimiterFormField />
-      </ConfigurationFormContainer>
-
-      {/* 第二组：增强配置 */}
-      <ConfigurationFormContainer>
-        <TocExtractionFormField />
-        <ImageTableContextWindowFormField />
-        <AutoMetadataFormField
-          onSettingsClick={onMetadataSettingsClick}
-          metadataCount={metadataCount}
-        />
-        <BuiltInMetadataFields />
         <OverlappedPercentFormField />
+        <ImageTableContextWindowFormField />
+        <ExcelToHtmlFormField />
+        <TocExtractionFormField />
+        <div className="space-y-space-md">
+          <AutoMetadataFormField
+            onSettingsClick={onMetadataSettingsClick}
+            metadataCount={metadataCount}
+          />
+          <BuiltInMetadataFields />
+        </div>
         <AutoKeywordsFormField />
         <AutoQuestionsFormField />
-        <ExcelToHtmlFormField />
-      </ConfigurationFormContainer>
-    </MainContainer>
+      </AdvancedOptions>
+    </div>
   )
 }
 

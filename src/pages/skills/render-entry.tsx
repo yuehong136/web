@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Clapperboard, FileImage, ImagePlay, ShieldCheck } from 'lucide-react'
+import { Clapperboard, ShieldCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth'
 import { renders, type RenderTool } from '@/api/creative-renders'
 import { ensureLocaleLoaded, getCurrentLanguage } from '@/locales/i18n'
 import { useSkillText } from '@/components/skill-use/model'
+import { HeaderActionButton } from '@/components/patterns/header-action-row'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -17,22 +18,21 @@ import {
 import { useText } from '@/pages/creative/common'
 import { ProjectChoices } from '@/pages/creative/project-choices'
 import { projectLink } from '@/pages/creative/recent'
+import { useIsPhone } from '@/hooks/use-media-query'
+import { SkillNotice } from './skill-reader'
 import './render-entry.css'
 
-export function RenderEntry({
-  active,
-  pin,
-}: {
+interface RenderTarget {
+  /** Only the version in use may be rendered. */
   active: boolean
   pin: RenderTool['pin']
-}) {
-  const tx = useText()
-  const labels = useSkillText()
-  const navigate = useNavigate()
+}
+
+/** Whether this version may render, asked once for every place that shows it. */
+function useRenderAvailability({ active, pin }: RenderTarget, open = false) {
   const owner = useAuthStore((s) =>
     [s.tenant?.id ?? s.user?.tenant_id, s.user?.id].join('/'),
   )
-  const [open, setOpen] = useState(false)
   const locale = getCurrentLanguage()
   const words = useQuery({
     queryKey: ['trial-locale', locale],
@@ -51,63 +51,117 @@ export function RenderEntry({
     refetchOnWindowFocus: 'always',
     refetchInterval: open ? 15000 : false,
   })
-  if (words.isError) return <output>{labels('failed')}</output>
-  if (!words.data || (active && result.isPending))
-    return <output>{labels('busy')}</output>
   const state = !active
     ? 'inactive'
     : result.isError
       ? 'failed'
       : result.data?.state
+  return { owner, words, result, state }
+}
+
+const STATUS = {
+  inactive: 'xrInactive',
+  failed: 'xrUnknown',
+  offline: 'render_offline',
+  off: 'skill_render_disabled',
+} as const
+
+function CheckAgain({ result }: ReturnType<typeof useRenderAvailability>) {
+  const tx = useText()
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={result.isFetching}
+      onClick={() => void result.refetch()}
+    >
+      {tx('xrAgain')}
+    </Button>
+  )
+}
+
+/** Says so when a version that could render cannot be checked or reached. */
+export function RenderNotice(target: RenderTarget) {
+  const tx = useText()
+  const check = useRenderAvailability(target)
+  const { state, words } = check
+  if (!words.data || (state !== 'failed' && state !== 'offline')) return null
+  return (
+    <SkillNotice action={<CheckAgain {...check} />}>
+      {tx(STATUS[state])}
+    </SkillNotice>
+  )
+}
+
+/** What the check found, for the details of the skill. */
+export function RenderStatus(target: RenderTarget) {
+  const tx = useText()
+  const labels = useSkillText()
+  const check = useRenderAvailability(target)
+  const { result, state, words } = check
+  if (words.isError) return <output>{labels('failed')}</output>
+  if (!words.data || (target.active && result.isPending))
+    return <output>{labels('busy')}</output>
+  if (state === 'available' && result.data?.state === 'available')
+    return (
+      <>
+        <p>
+          <ToolSummary tool={result.data.tool} />
+        </p>
+        <p className="text-fg-muted">{tx('xrPrivacy')}</p>
+      </>
+    )
+  const known = state && state in STATUS ? (state as keyof typeof STATUS) : null
+  return (
+    <>
+      <output>{tx(known ? STATUS[known] : 'xrReadOnly')}</output>
+      {target.active && <CheckAgain {...check} />}
+    </>
+  )
+}
+
+function ToolSummary({ tool }: { tool: RenderTool }) {
+  const tx = useText()
+  const movie = tool.profile === 'remotion'
+  return (
+    <>
+      {tx(movie ? 'xrOrrery' : 'xrRegistration')} ·{' '}
+      {tx(movie ? 'xrMovie' : 'xrImage', {
+        width: tool.output.width,
+        height: tool.output.height,
+      })}
+    </>
+  )
+}
+
+/** Tries the skill on a board, where this version may render. */
+export function RenderAction(target: RenderTarget) {
+  const tx = useText()
+  const phone = useIsPhone()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const { owner, words, result, state } = useRenderAvailability(target, open)
+  const { pin } = target
   // If access changes while choosing a project, do not silently reopen on reconnect.
   if (open && state !== 'available') setOpen(false)
-  const status =
-    state === 'inactive'
-      ? 'xrInactive'
-      : state === 'failed'
-        ? 'xrUnknown'
-        : state === 'offline'
-          ? 'render_offline'
-          : state === 'off'
-            ? 'skill_render_disabled'
-            : 'xrReadOnly'
-  if (state !== 'available' || result.data?.state !== 'available')
-    return (
-      <div className="si-render">
-        <output>{tx(status)}</output>
-        {active && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={result.isFetching}
-            onClick={() => void result.refetch()}
-          >
-            {tx('xrAgain')}
-          </Button>
-        )}
-      </div>
-    )
-  const item = result.data.tool
-  const movie = item.profile === 'remotion'
-  const Icon = movie ? ImagePlay : FileImage
-  const label = tx(movie ? 'xrOrrery' : 'xrRegistration')
-  const summary = tx(movie ? 'xrMovie' : 'xrImage', {
-    width: item.output.width,
-    height: item.output.height,
-  })
+  if (
+    !words.data ||
+    state !== 'available' ||
+    result.data?.state !== 'available'
+  )
+    return null
+  const { tool } = result.data
   return (
-    <div className="si-render" data-ready>
-      <Icon aria-hidden />
-      <div>
-        <strong>
-          {label} · {summary}
-        </strong>
-        <p>{tx('xrPrivacy')}</p>
-      </div>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <Clapperboard aria-hidden />
-        {tx('xrChooseBoard')}
-      </Button>
+    <>
+      <HeaderActionButton
+        phone={phone}
+        action={{
+          key: 'render',
+          label: tx('xrChooseBoard'),
+          icon: <Clapperboard aria-hidden="true" />,
+          onSelect: () => setOpen(true),
+        }}
+      />
       {open && (
         <Dialog open onOpenChange={setOpen}>
           <DialogContent modal size="lg" className="mu-quick">
@@ -125,14 +179,14 @@ export function RenderEntry({
                 )
               }}
             >
-              <div className="si-render" data-ready>
+              <div className="si-render">
                 <ShieldCheck aria-hidden />
                 <div>
                   <strong>
-                    {label} · {summary}
+                    <ToolSummary tool={tool} />
                   </strong>
                   <p dir="auto">
-                    {item.name} · {pin.version} ·{' '}
+                    {tool.name} · {pin.version} ·{' '}
                     <code>{pin.digest.slice(0, 12)}</code>
                   </p>
                 </div>
@@ -141,6 +195,6 @@ export function RenderEntry({
           </DialogContent>
         </Dialog>
       )}
-    </div>
+    </>
   )
 }

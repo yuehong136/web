@@ -2,8 +2,11 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AgentsPage from '../index'
+import { APIError } from '@/api/client-types'
+import '../components/import-agent-dialog'
 import { changeLanguage } from '@/locales/i18n'
 import { useCollectionViewStore } from '@/stores/collection-view'
 import { DEFAULT_APPEARANCE, setAppearance } from '@/themes/appearance'
@@ -38,7 +41,6 @@ vi.mock('@/hooks/use-agent-request', () => ({
 vi.mock('../hooks/use-rename-agent', () => ({
   useRenameAgent: () => ({ rename: vi.fn(), isLoading: false }),
 }))
-vi.mock('../hooks/use-export-agent', () => ({ useExportAgent: () => vi.fn() }))
 // It asks for reliable runs by itself and has tests of its own.
 vi.mock('../components/run-history-note', () => ({ default: () => null }))
 vi.mock('@/lib/toast', () => ({ toast }))
@@ -69,10 +71,12 @@ const button = (text: string, scope: ParentNode = document) =>
   [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
     (element) => element.textContent === text,
   )!
-const settle = () =>
+const settle = (ms = 20) =>
   act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, ms))
   })
+/** Typing in the search box runs once it pauses. */
+const typingPause = () => settle(350)
 const type = (input: HTMLInputElement, value: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(
@@ -81,15 +85,21 @@ const type = (input: HTMLInputElement, value: string) =>
     )!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-async function render() {
+async function render(address = '/agents') {
   const router = createMemoryRouter(
     [
       { path: '/agents', element: <AgentsPage /> },
       { path: '*', element: <h1>Editor</h1> },
     ],
-    { initialEntries: ['/agents'] },
+    { initialEntries: [address] },
   )
-  await act(async () => root.render(<RouterProvider router={router} />))
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+  )
   await settle()
   return router
 }
@@ -143,12 +153,17 @@ it('shows real totals without page-derived KPI cards and retries a true load fai
   expect(mock.refetch).toHaveBeenCalledOnce()
 })
 it('retains search and list preferences across theme and locale updates without unmounting the search input', async () => {
-  await render()
+  const router = await render('/agents?time=detailed')
   expect(container.textContent).toContain('Projects: 7')
   expect(container.textContent).not.toContain('Extended nodes')
   const search =
     container.querySelector<HTMLInputElement>('input[type=search]')!
   await type(search, 'Research')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ keywords: '' }),
+  )
+  await typingPause()
+  expect(router.state.location.search).toBe('?q=Research&time=detailed')
   await click(
     container.querySelector<HTMLButtonElement>(
       'button[aria-label="List view"]',
@@ -182,12 +197,27 @@ it('retains search and list preferences across theme and locale updates without 
 it('keeps a failed create draft and its type while theme and locale change, with one inline error owner', async () => {
   mock.setAgent.mockRejectedValue(new Error('private-model-secret'))
   await render()
-  await click(button('New asset'))
+  await click(button('New agent'))
   const name = document.querySelector<HTMLInputElement>('input[id$="-name"]')!
+  await click(button('Create and open'))
+  expect(mock.setAgent).not.toHaveBeenCalled()
+  expect(document.body.textContent).toContain('Enter a name.')
+  expect(document.activeElement).toBe(name)
   await type(name, 'Draft workflow')
-  await click(button('Continue'))
+  expect(document.body.textContent).not.toContain('Enter a name.')
+  const pipeline = document.querySelector<HTMLInputElement>(
+    'input[type=radio][value=pipeline]',
+  )!
+  await click(pipeline)
+  await click(button('Create and open'))
   await settle()
-  expect(document.body.textContent).toContain('Your name and type are kept')
+  expect(mock.setAgent.mock.lastCall?.[0]).toMatchObject({
+    title: 'Draft workflow',
+    canvas_type: 'pipeline',
+    canvas_category: 'dataflow_canvas',
+  })
+  expect(document.body.textContent).toContain('what you filled in is kept')
+  expect(pipeline.checked).toBe(true)
   expect(document.body.textContent).not.toContain('private-model-secret')
   expect(name.value).toBe('Draft workflow')
   expect(mock.setOptions).toHaveBeenCalledWith({
@@ -200,9 +230,29 @@ it('keeps a failed create draft and its type while theme and locale change, with
   expect(document.querySelector('input[id$="-name"]')).toBe(name)
   expect(name.value).toBe('Draft workflow')
 })
+it('says at the name field that another agent has the name already', async () => {
+  mock.setAgent.mockRejectedValue(
+    new APIError(200, 'ERR_102', 'Draft workflow already exists.'),
+  )
+  await render()
+  await click(button('New agent'))
+  const name = document.querySelector<HTMLInputElement>('input[id$="-name"]')!
+  await type(name, 'Draft workflow')
+  await act(async () =>
+    name.form!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    ),
+  )
+  await settle()
+  expect(name.getAttribute('aria-invalid')).toBe('true')
+  expect(document.body.textContent).toContain('This name is already in use.')
+  expect(document.querySelector('[data-slot="create-error"]')).toBeNull()
+  expect(document.activeElement).toBe(name)
+})
 it('rejects unrecognized JSON without creating a blank asset, and accepts a valid empty graph', async () => {
   const router = await render()
-  await click(button('Import JSON'))
+  await click(button('Import'))
+  await settle()
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!
   async function choose(content: string) {
     const file = new File([content], 'workflow.json', {
@@ -214,13 +264,20 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
       input.dispatchEvent(new Event('change', { bubbles: true })),
     )
   }
+  const name = document.querySelector<HTMLInputElement>('#import-agent-name')!
+  await click(button('Import and open'))
+  expect(document.body.textContent).toContain('Choose a file first.')
   await choose('{}')
-  await click(button('Import workflow'))
+  await settle()
+  // Said right after the choice, before anything is sent.
+  expect(document.body.textContent).toContain('was not exported from an agent')
+  await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).not.toHaveBeenCalled()
-  expect(document.body.textContent).toContain('Could not import this workflow')
   await choose(JSON.stringify({ graph: { nodes: [], edges: [] } }))
-  await click(button('Import workflow'))
+  await settle()
+  expect(name.value).toBe('workflow')
+  await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).toHaveBeenCalledOnce()
   expect(mock.setAgent.mock.calls[0][0].dsl.graph).toEqual({
@@ -228,7 +285,10 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
     edges: [],
   })
   expect(router.state.location.pathname).not.toBe('/agents')
-  expect(toast.success).toHaveBeenCalledExactlyOnceWith('Workflow imported')
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+    'Imported. Opening the editor',
+  )
+  expect(mock.setAgent.mock.calls[0][0].title).toBe('workflow')
 })
 it('keeps the selected asset in the delete dialog when the existing delete mutation fails', async () => {
   mock.deleteAgent.mockRejectedValueOnce(new Error('private-delete-trace'))
@@ -318,9 +378,9 @@ it('gives the empty state the create, template and import paths without duplicat
   })
   const router = await render()
   const header = container.querySelector('[data-slot="page-title-bar"]')!
-  expect(header.textContent).not.toContain('New asset')
-  expect(header.textContent).not.toContain('Import JSON')
-  expect(header.textContent).toContain('Ops logs')
+  expect(header.textContent).not.toContain('New agent')
+  expect(header.textContent).not.toContain('Import')
+  expect(header.textContent).toContain('Run logs')
   expect(container.textContent).toContain('Let agents handle multi-step work')
   const paths = [
     ...container.querySelectorAll<HTMLButtonElement>(
@@ -331,8 +391,8 @@ it('gives the empty state the create, template and import paths without duplicat
     paths.find((element) => element.textContent?.startsWith(title))!
   expect(paths).toHaveLength(3)
   expect(container.querySelector('input[type=search]')).toBeNull()
-  expect(path('New asset')).toBeTruthy()
-  expect(path('Import JSON')).toBeTruthy()
+  expect(path('New agent')).toBeTruthy()
+  expect(path('Import')).toBeTruthy()
   await click(path('Create from template'))
   expect(router.state.location.pathname).toBe('/agent-templates')
 })
@@ -385,7 +445,6 @@ it('relabels creation, update and missing times without discarding the release d
             },
             { id: 'v3', name: 'C', createdAt: 'unknown' },
           ]}
-          tokenReady
           onPublish={vi.fn()}
           onOpenExplore={vi.fn()}
           onOpenWebhook={vi.fn()}
@@ -416,21 +475,73 @@ it('relabels creation, update and missing times without discarding the release d
   }
 })
 
-it('matches an exact canvas type independently of the agent and pipeline category', async () => {
+it('opens links written with the parameters of the service, also for a type that has no name here', async () => {
+  const router = await render(
+    '/agents?canvas_type=acme_hr_flow&canvas_category=agent_canvas&tags=hr,ops&keywords=cv&page_size=24',
+  )
+  expect(mock.list).toHaveBeenLastCalledWith({
+    page: 1,
+    page_size: 24,
+    orderby: 'update_time',
+    desc: true,
+    keywords: 'cv',
+    canvas_type: 'acme_hr_flow',
+    canvas_category: 'agent_canvas',
+    owner_ids: undefined,
+    tags: ['hr', 'ops'],
+  })
+  // Closing, the line keeps its chips until it is gone, out of reach.
+  const chips = () => [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      '.filter-values:not([inert]) [data-slot="filter-value"]',
+    ),
+  ]
+  expect(chips().map((chip) => chip.textContent)).toEqual([
+    'TypeAgent',
+    'Typeacme_hr_flow',
+    'Tagshr',
+    'Tagsops',
+  ])
+  await click(chips()[1])
+  expect(router.state.location.search).toBe(
+    '?q=cv&type=agent&tag=hr&tag=ops&size=24',
+  )
+  // The next chip takes the focus, so that one press after the other works.
+  expect(document.activeElement).toBe(chips()[1])
+  await click(button('Clear filters'))
+  expect(router.state.location.search).toBe('?q=cv&size=24')
+  expect(chips()).toHaveLength(0)
+})
+
+it('tells published from draft, whose agent it is and when it was last edited, as the list sends it', async () => {
+  const listed = {
+    ...flow,
+    // What the list answers with: no canvas, no `release`, no `user_id`.
+    dsl: undefined,
+    user_id: undefined,
+    tenant_id: 'luna',
+    nickname: 'Luna',
+    canvas_type: 'Customer Support',
+    update_time: Date.now() - 2 * 60 * 60 * 1000,
+  } as unknown as AgentFlow
+  mock.list.mockReturnValue({
+    agents: [
+      { ...listed, id: 'a', release_time: 1000 },
+      { ...listed, id: 'b', release_time: null },
+    ],
+    total: 2,
+    isLoading: false,
+    isError: false,
+    refetch: mock.refetch,
+  })
   await render()
-  const field = container.querySelector<HTMLInputElement>(
-    'input[aria-label="Exact canvas type"]',
-  )!
-  await type(field, '  Support  ')
-  expect(mock.list).toHaveBeenLastCalledWith(
-    expect.objectContaining({
-      page: 1,
-      canvas_type: 'Support',
-      canvas_category: undefined,
-    }),
+  const [live, draft] = container.querySelectorAll(
+    '[data-slot="resource-card"]',
   )
-  await type(field, '')
-  expect(mock.list).toHaveBeenLastCalledWith(
-    expect.objectContaining({ canvas_type: undefined }),
-  )
+  expect(live.textContent).toContain('Agent · Customer support')
+  expect(live.textContent).toContain('Published')
+  // The name is the owner's: nobody is said to have made the last change.
+  expect(live.textContent).toMatch(/Owner.*Luna·Last edited2 hours ago/)
+  expect(live.textContent).not.toContain('Nodes')
+  expect(draft.textContent).toContain('Draft')
 })

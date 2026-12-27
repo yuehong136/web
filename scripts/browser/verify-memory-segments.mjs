@@ -80,7 +80,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
       const coverage = () =>
         page.getByRole('region', {
-          name: en ? 'Source-version analysis coverage' : '来源版本分析覆盖',
+          name: en ? 'Conversations processed' : '对话处理情况',
           exact: true,
         })
       const sourceCount = async (english, chinese) =>
@@ -95,7 +95,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       const openCandidate = async () => {
         await page
           .getByRole('link', {
-            name: en ? 'Review original job' : '审核原任务',
+            name: en ? 'Review candidates' : '审核候选',
             exact: true,
           })
           .first()
@@ -106,25 +106,25 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           })
           .waitFor()
         await page
-          .getByText(en ? 'Evidence sources (1)' : '证据来源（1）', {
+          .getByText(en ? 'Evidence (1)' : '依据（1）', {
             exact: true,
           })
           .click()
         await page
-          .getByText(en ? 'Fragment provenance' : '片段来源依据', {
+          .getByText(en ? 'Where this part comes from' : '这一部分的来源', {
             exact: true,
           })
           .last()
           .click()
         await page
-          .getByText(en ? 'Evidence sources (1)' : '证据来源（1）', {
+          .getByText(en ? 'Evidence (1)' : '依据（1）', {
             exact: true,
           })
           .scrollIntoViewIfNeeded()
         assert.equal(
           await button(
-            'Publish selected approved candidates (0)',
-            '发布已选批准候选（0）',
+            'Publish selected candidates (0)',
+            '发布所选候选（0）',
           ).isDisabled(),
           true,
         )
@@ -163,18 +163,9 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await page.goto(batchURL)
         await coverage().waitFor()
         await coverage().scrollIntoViewIfNeeded()
+        assert.equal(await sourceCount('Fully analyzed', '全部分析完'), '0')
         assert.equal(
-          await sourceCount(
-            'Fully analyzed source versions',
-            '完整分析的来源版本数',
-          ),
-          '0',
-        )
-        assert.equal(
-          await sourceCount(
-            'Partially analyzed source versions',
-            '部分分析的来源版本数',
-          ),
+          await sourceCount('Partly analyzed', '只分析了一部分'),
           '1',
         )
         await fit()
@@ -182,43 +173,40 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await openCandidate()
       } else {
         await page.goto(`${baseURL}/memory/owned-memory/maintenance/batches`)
-        await button('Preview sources and coverage', '预览来源与覆盖').click()
-        await button('Save batch plan', '保存批次计划').waitFor()
+        await button('See what needs doing', '查看需要处理的对话').click()
+        await button('Save plan', '保存计划').waitFor()
         assert.equal(fixture.calls.preview[0].segmentation, undefined)
-        await button('Save batch plan', '保存批次计划').scrollIntoViewIfNeeded()
+        await button('Save plan', '保存计划').scrollIntoViewIfNeeded()
         await capture('whole')
         await page
           .getByRole('checkbox', {
-            name: en ? 'Split long sources into fragments' : '将长来源分段分析',
+            name: en ? 'Split long conversations' : '把长对话拆开分析',
             exact: true,
           })
           .click()
         await label(
-          'Target token limit per fragment',
-          '每个片段的目标 token 上限',
+          'Limit per part (tokens)',
+          '每部分的长度上限（token）',
         ).fill('256')
         await label(
-          'Input token budget per child',
-          '每个子任务的输入 token 预算',
+          'Reading limit per batch (tokens)',
+          '每批读取上限（token）',
         ).fill('8192')
-        await button('Preview sources and coverage', '预览来源与覆盖').click()
+        await button('See what needs doing', '查看需要处理的对话').click()
         await coverage().waitFor()
         assert.equal(
           fixture.calls.preview.at(-1).segmentation.mode,
           'segmented',
         )
         await page
-          .getByText(
-            en ? 'Planned child source groups (3)' : '计划的子任务来源组（3）',
-            { exact: true },
-          )
+          .getByText(en ? 'Batches (3)' : '分批情况（3 批）', { exact: true })
           .click()
         await coverage().scrollIntoViewIfNeeded()
         await fit()
         await capture('preview')
         assert.equal(fixture.calls.create.length, 0)
         assert.equal(fixture.calls.runs.length, 0)
-        await button('Save batch plan', '保存批次计划').click()
+        await button('Save plan', '保存计划').click()
         await page.waitForURL(
           (url) => url.searchParams.get('batch') === fixture.discoveryId,
         )
@@ -231,10 +219,10 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           batch.job_id,
           batch.primary_sources[0].fragment.fragment_id,
         ])
-        await button('Submit bounded child jobs', '提交有界子任务').click()
+        await button('Submit for analysis', '提交分析').click()
         await page
           .getByRole('link', {
-            name: en ? 'Inspect original job' : '查看原任务',
+            name: en ? 'Open the task' : '查看任务',
             exact: true,
           })
           .first()
@@ -242,19 +230,19 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         assert.equal(
           await page
             .getByRole('link', {
-              name: en ? 'Review original job' : '审核原任务',
+              name: en ? 'Review candidates' : '审核候选',
               exact: true,
             })
             .count(),
           0,
         )
         fixture.finish(0)
-        await button('Read latest status', '读取最新状态').first().click()
+        await button('Refresh status', '刷新状态').first().click()
         await page
           .getByText(
             en
-              ? 'Some fragments were analyzed. The whole source version is not yet counted as analyzed.'
-              : '部分片段已分析，但整个来源版本尚不计为已分析。',
+              ? 'Some parts are not analyzed yet, so the conversation does not count as done.'
+              : '有些部分还没有分析，这段对话暂不算处理过。',
             { exact: true },
           )
           .waitFor()
@@ -262,30 +250,18 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await coverage().waitFor()
         assert.equal(fixture.calls.create.length, 1)
         assert.equal(fixture.calls.runs.length, 1)
+        assert.equal(await sourceCount('Fully analyzed', '全部分析完'), '0')
         assert.equal(
-          await sourceCount(
-            'Fully analyzed source versions',
-            '完整分析的来源版本数',
-          ),
-          '0',
-        )
-        assert.equal(
-          await sourceCount(
-            'Partially analyzed source versions',
-            '部分分析的来源版本数',
-          ),
+          await sourceCount('Partly analyzed', '只分析了一部分'),
           '1',
         )
         await coverage().scrollIntoViewIfNeeded()
         await capture('partial')
         await openCandidate()
         await page.goto(batchURL)
-        await button('Submit bounded child jobs', '提交有界子任务').waitFor()
-        await label(
-          'Children per explicit submission',
-          '每次显式提交的子任务数',
-        ).fill('2')
-        await button('Submit bounded child jobs', '提交有界子任务').click()
+        await button('Submit for analysis', '提交分析').waitFor()
+        await label('Batches to submit now', '这次提交几批').fill('2')
+        await button('Submit for analysis', '提交分析').click()
         await page.waitForFunction(
           () =>
             [...document.querySelectorAll('a')].filter((link) =>
@@ -294,7 +270,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
         fixture.finish(1)
         fixture.finish(2)
-        await button('Read latest status', '读取最新状态').first().click()
+        await button('Refresh status', '刷新状态').first().click()
         await page.waitForFunction(
           (name) => {
             const term = [...document.querySelectorAll('dt')].find(
@@ -302,7 +278,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
             )
             return term?.nextElementSibling?.textContent === '1'
           },
-          en ? 'Fully analyzed source versions' : '完整分析的来源版本数',
+          en ? 'Fully analyzed' : '全部分析完',
         )
         assert.deepEqual(
           fixture.plan.batches.map((batch) => [
@@ -316,15 +292,10 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           fixture.calls.runs.map((command) => command.limit),
           [1, 2],
         )
-        await button(
-          'Read current coverage with this plan’s settings',
-          '按此计划配置读取当前覆盖',
-        ).click()
+        await button('See where things stand now', '查看最新处理情况').click()
         await page
           .getByRole('heading', {
-            name: en
-              ? 'Source preview and current coverage'
-              : '来源预览与当前覆盖',
+            name: en ? 'What needs doing' : '需要处理的对话',
             exact: true,
           })
           .waitFor()
@@ -334,9 +305,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
         await page
           .getByRole('heading', {
-            name: en
-              ? 'Source preview and current coverage'
-              : '来源预览与当前覆盖',
+            name: en ? 'What needs doing' : '需要处理的对话',
             exact: true,
           })
           .scrollIntoViewIfNeeded()

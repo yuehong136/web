@@ -18,6 +18,7 @@ import {
   type CollectionView,
   type ResourceItemProps,
 } from '@/components/patterns'
+import { ListTime } from '@/components/patterns/list-time'
 import { ResourceCreateCard } from '@/components/patterns/resource-card'
 import { ModelChip } from '@/components/studio'
 import {
@@ -130,8 +131,7 @@ function MemoryPermission({ memory }: { memory: Memory }) {
 
 /** Storage type and last update. */
 function MemoryMeta({ memory }: { memory: Memory }) {
-  const { t, i18n } = useTranslation()
-  const time = memory.update_time ?? memory.create_time
+  const { t } = useTranslation()
   return (
     <>
       <span>
@@ -143,16 +143,10 @@ function MemoryMeta({ memory }: { memory: Memory }) {
       </span>
       <span className="inline-flex min-w-0 items-center gap-space-xs">
         <Clock3 className="size-icon-xs shrink-0" aria-hidden="true" />
-        <time
-          className="truncate"
-          dateTime={time ? new Date(time).toISOString() : undefined}
-        >
-          {time
-            ? new Intl.DateTimeFormat(i18n.language, {
-                dateStyle: 'medium',
-              }).format(time)
-            : '—'}
-        </time>
+        <ListTime
+          value={memory.update_time ?? memory.create_time}
+          fallback="—"
+        />
       </span>
     </>
   )

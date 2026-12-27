@@ -6,10 +6,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { RecordList } from '@/components/patterns/record-list'
+import { useIsPhone } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 import { LogTabType } from './constants'
 import type { LogTableItem } from './types'
-import { LogTableRow } from './components/log-table-row'
+import { LogRecord, LogTableRow } from './components/log-table-row'
 import {
   LogTableEmptyState,
   LogTableSkeleton,
@@ -33,6 +35,7 @@ export function LogTable({
   activeId,
 }: LogTableProps) {
   const { t } = useTranslation()
+  const phone = useIsPhone()
   const isFileLogs = activeTab === LogTabType.FILE_LOGS
 
   if (isLoading) {
@@ -43,17 +46,30 @@ export function LogTable({
     return <LogTableEmptyState />
   }
 
+  const row = (item: LogTableItem) => ({
+    item,
+    activeTab,
+    onViewDetail,
+    active: item.id === activeId,
+  })
+  const label = t(`knowledge.logs.tabs.${activeTab}`)
+  if (phone)
+    return (
+      <RecordList label={label}>
+        {data.map((item) => (
+          <LogRecord key={item.id} {...row(item)} />
+        ))}
+      </RecordList>
+    )
+
   const head = 'h-auto px-space-base py-space-xs whitespace-nowrap'
   return (
-    <Table aria-label={t(`knowledge.logs.tabs.${activeTab}`)}>
+    <Table aria-label={label}>
       <TableHeader className="sticky top-0 z-10 bg-surface">
         <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(head, 'pl-space-md')}>
-            {t('knowledge.logs.table.id')}
-          </TableHead>
           {isFileLogs && (
             <>
-              <TableHead className={head}>
+              <TableHead className={cn(head, 'pl-space-md')}>
                 {t('knowledge.logs.table.fileName')}
               </TableHead>
               <TableHead className={head}>
@@ -64,7 +80,7 @@ export function LogTable({
               </TableHead>
             </>
           )}
-          <TableHead className={head}>
+          <TableHead className={cn(head, !isFileLogs && 'pl-space-md')}>
             {t('knowledge.logs.table.startTime')}
           </TableHead>
           <TableHead className={head}>
@@ -82,13 +98,7 @@ export function LogTable({
       </TableHeader>
       <TableBody>
         {data.map((item) => (
-          <LogTableRow
-            key={item.id}
-            item={item}
-            activeTab={activeTab}
-            onViewDetail={onViewDetail}
-            active={item.id === activeId}
-          />
+          <LogTableRow key={item.id} {...row(item)} />
         ))}
       </TableBody>
     </Table>

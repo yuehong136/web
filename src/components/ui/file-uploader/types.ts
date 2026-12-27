@@ -1,4 +1,4 @@
-import type { DropzoneProps, FileRejection } from 'react-dropzone'
+import type { DropEvent, DropzoneProps, FileRejection } from 'react-dropzone'
 
 export type { FileRejection }
 
@@ -59,9 +59,14 @@ export interface FileUploaderProps extends Omit<
   /**
    * The owner's own rules for every way of adding files (picked, dropped, a
    * folder). Gets the new files and the ones already listed, returns those to
-   * add and reports the rest itself; `onFilesRejected` is not called.
+   * add and reports the rest itself; `onFilesRejected` is not called. `event`
+   * is how they came: an owner that reads drops itself takes none from one.
    */
-  checkFiles?: (files: File[], listed: UploadFile[]) => File[]
+  checkFiles?: (
+    files: File[],
+    listed: UploadFile[],
+    event?: DropEvent,
+  ) => File[]
   showProgress?: boolean
   dropzoneHeight?: string
   hideDropzoneOnMaxFileCount?: boolean

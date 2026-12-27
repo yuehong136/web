@@ -1,17 +1,16 @@
 import { act, type Ref } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { conversationAPI } from '@/api/conversation'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
+import type { HomeVisitRequest } from '@/hooks/use-home-conversation'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
 import type { ChatSection } from '../components/ChatSection'
-import { HomePage } from '../HomePage'
+import { createHomeRouter, HomeApp } from './home-router'
 import { currentHomeSession, resetHomeSession } from '../session/home-session'
 import { deferred } from '../hooks/__tests__/stream-fixtures'
 import { openAnswers, person, settled } from '../session/__tests__/home-visit'
@@ -60,26 +59,14 @@ vi.mock('../components/ChatSection', () => ({
   },
 }))
 
-const queryClient = new QueryClient()
 let answers: ReturnType<typeof openAnswers>
 let host: HTMLDivElement
-let root: Root | null = null
-const open = () => {
-  root = createRoot(host)
-  return settled(() =>
-    root!.render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <HomePage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    ),
-  )
-}
-const leave = async () => {
-  await act(async () => root?.unmount())
-  root = null
-}
+let root: Root
+let router: ReturnType<typeof createHomeRouter>
+const leave = () => settled(() => router.navigate('/knowledge'))
+const open = (state?: HomeVisitRequest) =>
+  settled(() => router.navigate('/home', { state }))
+const askForNewChat = () => open({ newChat: true })
 const nextFrame = () =>
   act(async () => {
     await new Promise((done) => requestAnimationFrame(done))
@@ -104,10 +91,12 @@ beforeEach(async () => {
   resetHomeSession()
   host = document.createElement('div')
   document.body.append(host)
-  await open()
+  root = createRoot(host)
+  router = createHomeRouter()
+  await settled(() => root.render(<HomeApp router={router} />))
 })
 afterEach(async () => {
-  await leave()
+  await act(async () => root.unmount())
   resetHomeSession()
   host.remove()
   useAuthStore.setState({ user: null, token: null })
@@ -153,9 +142,8 @@ it('answers a new chat asked for on another page once, on arrival', async () => 
   await type('one')
   await send()
   await leave()
-  useHomeStore.getState().startNewConversation()
 
-  await open()
+  await askForNewChat()
   expect(view).toBe('welcome')
   expect(contents()).toEqual([])
   await nextFrame()
@@ -164,8 +152,24 @@ it('answers a new chat asked for on another page once, on arrival', async () => 
   await type('two')
   await send()
   await leave()
-  await open()
+  await settled(() => router.navigate(-1))
   expect(contents()).toEqual(['two', ''])
+})
+
+it('starts a new model chat every time one is asked for', async () => {
+  await type('one')
+  await send()
+  await askForNewChat()
+  expect(contents()).toEqual([])
+  await type('two')
+  await send()
+  await askForNewChat()
+  expect(contents()).toEqual([])
+  expect(
+    currentHomeSession()
+      .state.getState()
+      .threads.map(({ title }) => title),
+  ).toEqual(['two', 'one'])
 })
 
 it('gives the question back when its conversation cannot be created', async () => {

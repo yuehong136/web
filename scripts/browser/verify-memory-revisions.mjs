@@ -315,7 +315,7 @@ try {
       .getByRole('button', { name: 'Original memory', exact: true })
       .click()
     const adoptName =
-      locale === 'en-US' ? 'Enable managed editing' : '启用受管编辑'
+      locale === 'en-US' ? 'Turn on version history' : '开启版本记录'
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: adoptName, exact: true }).waitFor()
     assert.equal(posts, 0)
@@ -334,21 +334,27 @@ try {
     })
     await dialog.getByRole('checkbox').check()
     await dialog.getByRole('button', { name: adoptName, exact: true }).click()
-    const contentLabel =
-        locale === 'en-US' ? 'Corrected content' : '修订后内容',
+    const contentLabel = locale === 'en-US' ? 'New text' : '修改后的内容',
       reasonLabel = locale === 'en-US' ? 'Reason' : '原因'
+    await dialog
+      .getByRole('button', {
+        name:
+          locale === 'en-US' ? 'Compare before changing' : '核对差异后再修改',
+        exact: true,
+      })
+      .click()
     await dialog
       .getByLabel(contentLabel, { exact: true })
       .fill('Corrected memory')
     await dialog.locator('#revision-reason').fill('Controlled correction')
     await dialog
       .getByRole('button', {
-        name: locale === 'en-US' ? 'Preview correction' : '预览修订',
+        name: locale === 'en-US' ? 'Preview the change' : '预览修改',
         exact: true,
       })
       .click()
     await dialog
-      .getByText(locale === 'en-US' ? 'Correction preview' : '修订预览', {
+      .getByText(locale === 'en-US' ? 'Before and after' : '修改前后', {
         exact: true,
       })
       .waitFor()
@@ -361,15 +367,12 @@ try {
     })
     await dialog
       .getByRole('button', {
-        name:
-          locale === 'en-US'
-            ? 'Submit previewed correction'
-            : '提交已预览的修订',
+        name: locale === 'en-US' ? 'Submit the change' : '提交修改',
         exact: true,
       })
       .click()
     const readStatus = dialog.getByRole('button', {
-      name: locale === 'en-US' ? 'Read latest status' : '读取最新状态',
+      name: locale === 'en-US' ? 'Refresh status' : '刷新状态',
       exact: true,
     })
     await readStatus.waitFor()
@@ -378,7 +381,8 @@ try {
     assert.equal(reconciliations, 0)
     await dialog
       .getByRole('button', {
-        name: locale === 'en-US' ? 'Reconcile this operation' : '对账此操作',
+        name:
+          locale === 'en-US' ? 'Reconcile this operation' : '继续完成此操作',
         exact: true,
       })
       .click()
@@ -392,7 +396,7 @@ try {
       .waitFor()
     await dialog
       .getByText(
-        locale === 'en-US' ? 'Revision history and sources' : '修订历史与来源',
+        locale === 'en-US' ? 'Earlier versions and sources' : '历史版本与来源',
         { exact: true },
       )
       .click()
@@ -403,26 +407,37 @@ try {
       })
       .first()
     await region
+      .getByRole('button', {
+        name:
+          locale === 'en-US'
+            ? 'Stop using this conversation…'
+            : '停止使用这段对话…',
+        exact: true,
+      })
+      .click()
+    await region
       .getByLabel(reasonLabel, { exact: true })
       .fill('Controlled withdrawal')
     await region.getByRole('checkbox').check()
     await region
       .getByRole('button', {
-        name: locale === 'en-US' ? 'Withdraw source' : '撤回来源',
+        name:
+          locale === 'en-US' ? 'Withdraw this conversation' : '撤回这段对话',
         exact: true,
       })
       .click()
     await region
       .getByText(
         locale === 'en-US'
-          ? 'This source is withdrawn from normal supply. Check the operation for physical cleanup status.'
-          : '此来源已停止正常供给，物理清理状态请查看操作记录。',
+          ? 'This conversation is no longer used. See the operation status for the cleanup.'
+          : '这段对话已停止使用。数据清理情况请看操作状态。',
         { exact: true },
       )
       .waitFor()
     await region
       .getByRole('button', {
-        name: locale === 'en-US' ? 'Reconcile this operation' : '对账此操作',
+        name:
+          locale === 'en-US' ? 'Reconcile this operation' : '继续完成此操作',
         exact: true,
       })
       .click()
@@ -452,7 +467,7 @@ try {
       surface: 'source withdrawal and separate cleanup status',
     })
     await page.keyboard.press('Escape')
-    assert.equal(await dialog.count(), 0)
+    await dialog.waitFor({ state: 'detached' })
     assert.equal(
       await page
         .getByRole('button', { name: 'Original memory', exact: true })

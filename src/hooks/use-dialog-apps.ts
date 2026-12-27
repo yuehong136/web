@@ -133,7 +133,22 @@ export const useDialogApp = (dialogId: string) => {
     queryKey: dialogKeys.detail(dialogId),
     queryFn: () => dialogAPI.getDetail(dialogId),
     enabled: !!dialogId,
+    // The page says at once what is wrong and offers to try again.
+    retry: false,
   })
+}
+
+/**
+ * The app an address names: from the list the pickers read anyway, and asked
+ * for on its own only when it is not in there.
+ */
+export const useDialogAppById = (id: string | null) => {
+  const list = useDialogApps({ enabled: !!id })
+  const listed = id ? list.data.find((app) => app.id === id) : undefined
+  const own = useDialogApp(!id || listed || list.isLoading ? '' : id)
+  const app = listed ?? own.data
+  // An app that was read stays usable when reading it again fails.
+  return { app, error: app ? null : own.error, refetch: own.refetch }
 }
 
 // 创建或更新对话应用

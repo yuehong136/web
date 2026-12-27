@@ -77,7 +77,7 @@
 
 ### 版本管理和诊断使用的 3 个模式
 
-- [Checkpoint](https://ui.shadcn.com/docs/ai-elements/base/checkpoint) 沿用 [CheckpointDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/checkpoint-demo.tsx) 的 Marker 和操作按钮。示例的恢复动作截断本地消息列表。这里用[真实版本和当前草稿](../src/pages/agent/version-dialog/history.tsx)比较节点、端口、连线与配置，展示变化的字段和可公开的数值。创建副本从[已验证的快照](../src/pages/agent/version-dialog/snapshot.ts)重新生成 DSL，去除已知凭据、上传引用、运行值和分享状态。提示词仍是副本配置的一部分，自由文本需要人工检查。原地覆盖、会话分叉与撤销工具副作用都不在这个入口。
+- [Checkpoint](https://ui.shadcn.com/docs/ai-elements/base/checkpoint) 沿用 [CheckpointDemo](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/checkpoint-demo.tsx) 的 Marker 和操作按钮。示例的恢复动作截断本地消息列表。这里用[真实版本和当前草稿](../src/pages/agent/version-dialog/history.tsx)比较节点、端口、连线与配置，展示变化的字段和可公开的数值。创建副本从[已验证的快照](../src/pages/agent/version-dialog/snapshot.ts)重新生成 DSL，去除已知凭据、上传引用、运行值和分享状态。提示词仍是副本配置的一部分，自由文本需要人工检查。[恢复此版本](../src/pages/agent/version-dialog/restore.ts)把这个版本放回同一个 Agent 或流水线：发回服务端保存的完整 DSL，包括凭据和变量，不经过副本的清理。恢复前先把当前画布连同未保存的修改存成一个版本，恢复后可从提示里一步撤销。Ctrl+Z 从恢复后的画布重新开始，不会退回到另一个版本的步骤。名称、权限、标签和已发布的版本不变。会话分叉与撤销工具副作用不在这个入口。
 - [Stack Trace](https://ui.shadcn.com/docs/ai-elements/base/stack-trace) 从 [StackTrace 示例](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/stack-trace-demo.tsx) 适配[应用帧和可折叠的框架帧](../src/pages/agent/features/trace-workbench/components/trace-stack.tsx)。[诊断适配器](../src/pages/agent/adapters/trace-diagnostics.ts)只识别错误中明确出现的 Node 和 Python 调用位置。没有帧时只显示能确认的错误与步骤。定位还需当前画布、节点身份与记录相符，过期或已变更的节点不跳转。
 - [Terminal](https://ui.shadcn.com/docs/ai-elements/base/terminal) 从 [CommandRow](https://github.com/shadcn-ui/ui/blob/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/examples/base/terminal-demo.tsx) 适配 Trace 和 CodeBlock，在[管理端沙箱测试](../src/pages/settings/admin/sandbox/sandbox-terminal.tsx)显示一次固定 Python 探测。[完整回执](../src/pages/settings/admin/sandbox/sandbox-receipt.ts)必须包含状态、退出码、执行时间和两个输出流。通过还需要服务端判定成功、退出码为零、标准输出有独立的 `TEST_PASSED` 行。仅有连接标志或配置回显时显示无法验证。该入口不执行用户命令或解释聊天中的工具文本。
 
@@ -114,6 +114,7 @@
 ## 升级时重点复测
 
 - [版本对比和副本](../src/pages/agent/version-dialog/__tests__/checkpoint.test.tsx)覆盖损坏快照、跨画布版本、配置脱敏和连线变更。另从画布复制节点后直接比较，检查未保存草稿、弹窗逐层退出和焦点回到原入口。
+- [恢复版本](../src/pages/agent/version-dialog/__tests__/restore.test.tsx)覆盖原样发回的 DSL、先存当前画布、每一步失败、应答丢失、撤销，以及流水线和丢失的画布。
 - [失败诊断](../src/pages/agent/features/trace-workbench/__tests__/trace-diagnostics.test.tsx)检查缺失帧、多处失败、节点不再匹配和切换日志。320 像素宽时定位后画布仍可见，不额外提交运行或选择节点。
 - [沙箱回执](../src/pages/settings/admin/sandbox/__tests__/sandbox-receipt.test.ts)和[设置页](../src/pages/settings/admin/sandbox/__tests__/sandbox-page.test.tsx)检查异常退出、旧接口、不完整配置、敏感输出、切换提供方与旧请求晚到。编辑后清除旧回执，键盘可开关详情和复制各段输出。
 

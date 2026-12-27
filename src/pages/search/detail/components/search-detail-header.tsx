@@ -11,8 +11,15 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { WorkbenchBar } from '@/components/layout/workbench-header'
+import {
+  HeaderActionRow,
+  type HeaderAction,
+} from '@/components/patterns/header-action-row'
+import { PhoneRow } from '@/components/patterns/phone-row'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { StatusDot } from '@/components/studio/collection-identity'
+import { useIsPhone } from '@/hooks/use-media-query'
 import { SearchExecutionPhase } from '@/types/search'
 import { SEARCH_PHASE_TONE } from './search-phase-tone'
 
@@ -75,7 +82,9 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
 }) => {
   const { t } = useTranslation()
   const exportDisabledReasonId = useId()
+  const phone = useIsPhone()
   const [confirmClear, setConfirmClear] = useState(false)
+  const [clearOpener, setClearOpener] = useState<HTMLElement | null>(null)
   const mindmapLabel = canOpenMindmap
     ? mindmapOpen
       ? t('searchPage.workspace.closeMindmap')
@@ -85,145 +94,180 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
     ? t('searchPage.workspace.closeSettings')
     : t('searchPage.workspace.openSettings')
 
-  return (
-    <header className="@container shrink-0 border-b border-line-subtle bg-surface px-space-base py-space-sm">
-      <div className="flex flex-wrap items-center justify-between gap-space-sm">
-        <div className="flex min-w-0 flex-1 items-center gap-space-sm">
+  const setup =
+    kbCount > 0 ? (
+      <span className="inline-flex shrink-0 items-center gap-space-xs">
+        <Database className="size-icon-xs" aria-hidden="true" />
+        {t('searchPage.card.knowledgeBases', { count: kbCount })}
+      </span>
+    ) : (
+      <StatusDot tone="warning" label={t('searchPage.card.noKnowledge')} />
+    )
+  const actions: (HeaderAction | false)[] = [
+    hasTurns && {
+      key: 'clear',
+      label: t('searchPage.workspace.clear'),
+      icon: <RotateCcw className="size-icon-sm" aria-hidden="true" />,
+      variant: 'ghost',
+      size: 'icon-sm',
+      iconOnly: true,
+      onSelect: (opener) => {
+        setClearOpener(opener)
+        setConfirmClear(true)
+      },
+    },
+    hasTurns &&
+      canOpenMindmap && {
+        key: 'mindmap',
+        label: mindmapLabel,
+        icon: <BrainCircuit className="size-icon-sm" aria-hidden="true" />,
+        variant: mindmapOpen ? 'outline' : 'ghost',
+        size: 'icon-sm',
+        iconOnly: true,
+        onSelect: onToggleMindmap,
+      },
+    onShare !== undefined && {
+      key: 'share',
+      label: t('searchPage.workspace.share'),
+      icon: <Share2 className="size-icon-sm" aria-hidden="true" />,
+      pending: loadingShare,
+      onIntent: prepareShareDialog,
+      onSelect: (opener) => onShare(opener as HTMLButtonElement),
+      control: (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-haspopup="dialog"
+          aria-busy={loadingShare || undefined}
+          onPointerEnter={prepareShareDialog}
+          onFocus={prepareShareDialog}
+          onClick={(event) => {
+            if (!loadingShare) onShare(event.currentTarget)
+          }}
+          title={t('searchPage.workspace.share')}
+          aria-label={t('searchPage.workspace.share')}
+        >
+          <Share2
+            className={
+              loadingShare
+                ? 'size-icon-sm motion-safe:animate-pulse'
+                : 'size-icon-sm'
+            }
+            aria-hidden="true"
+          />
+        </Button>
+      ),
+    },
+    hasTurns && {
+      key: 'export',
+      label: exportLabel,
+      icon: <Download className="size-icon-sm" aria-hidden="true" />,
+      disabled: !canExport,
+      hint: canExport ? undefined : exportDisabledReason,
+      onIntent: onExportIntent,
+      onSelect: onExport,
+      control: (
+        <>
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onBack}
-            title={t('searchPage.workspace.back')}
-            aria-label={t('searchPage.workspace.back')}
+            onClick={onExport}
+            onPointerEnter={onExportIntent}
+            onFocus={onExportIntent}
+            disabled={!canExport}
+            title={canExport ? exportLabel : exportDisabledReason}
+            aria-label={exportLabel}
+            aria-describedby={canExport ? undefined : exportDisabledReasonId}
           >
-            <ArrowLeft className="size-icon-sm" aria-hidden="true" />
+            <Download className="size-icon-sm" aria-hidden="true" />
           </Button>
-          <div className="hidden @md:block">
+          {canExport ? null : (
+            <span id={exportDisabledReasonId} className="sr-only">
+              {exportDisabledReason}
+            </span>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'settings',
+      label: settingsLabel,
+      primary: true,
+      control: (
+        <Button
+          variant={settingsOpen ? 'outline' : 'ghost'}
+          size={phone ? 'icon' : 'icon-sm'}
+          className={phone ? 'size-11' : undefined}
+          onClick={onToggleSettings}
+          title={settingsLabel}
+          aria-label={settingsLabel}
+        >
+          <Settings className="size-icon-sm" aria-hidden="true" />
+        </Button>
+      ),
+    },
+  ]
+
+  return (
+    <>
+      <WorkbenchBar className="gap-space-sm">
+        {phone ? (
+          <PhoneRow
+            title={appName}
+            back={{ label: t('searchPage.workspace.back'), onSelect: onBack }}
+            context={setup}
+            actions={actions}
+          />
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onBack}
+              title={t('searchPage.workspace.back')}
+              aria-label={t('searchPage.workspace.back')}
+            >
+              <ArrowLeft className="size-icon-sm" aria-hidden="true" />
+            </Button>
             <EntityAvatar
               name={appName}
               src={avatar}
               seed={appId}
               badge="search"
-              size="lg"
             />
-          </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-fg">
-              {appName}
-            </h2>
-            <p className="hidden min-w-0 items-center gap-space-sm text-xs text-fg-subtle @md:flex">
-              {!hasTurns && (
-                <>
-                  <StatusDot
-                    tone={SEARCH_PHASE_TONE[phase]}
-                    label={phaseLabel}
-                    className="shrink-0"
-                  />
-                  <span aria-hidden="true">·</span>
-                </>
-              )}
-              {kbCount > 0 ? (
-                <span className="inline-flex shrink-0 items-center gap-space-xs">
-                  <Database className="size-icon-xs" aria-hidden="true" />
-                  {t('searchPage.card.knowledgeBases', { count: kbCount })}
-                </span>
-              ) : (
-                <StatusDot
-                  tone="warning"
-                  label={t('searchPage.card.noKnowledge')}
-                />
-              )}
+            <div className="flex min-w-0 flex-1 items-center gap-space-base">
+              <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-fg">
+                {appName}
+              </h1>
+              {/* The name gives way before what the app searches in does. */}
+              <p className="flex shrink-0 items-center gap-space-sm text-xs text-fg-muted">
+                {!hasTurns && (
+                  <>
+                    <StatusDot
+                      tone={SEARCH_PHASE_TONE[phase]}
+                      label={phaseLabel}
+                    />
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
+                {setup}
+              </p>
               {description ? (
-                <span
-                  className="hidden max-w-[28rem] min-w-0 truncate md:inline"
+                <p
+                  className="hidden min-w-0 shrink-2 truncate text-xs text-fg-muted lg:block"
                   title={description}
                 >
                   {description}
-                </span>
+                </p>
               ) : null}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-space-2xs">
-          {hasTurns ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setConfirmClear(true)}
-              title={t('searchPage.workspace.clear')}
-              aria-label={t('searchPage.workspace.clear')}
-            >
-              <RotateCcw className="size-icon-sm" aria-hidden="true" />
-            </Button>
-          ) : null}
-          {hasTurns && canOpenMindmap ? (
-            <Button
-              variant={mindmapOpen ? 'outline' : 'ghost'}
-              size="icon-sm"
-              onClick={onToggleMindmap}
-              disabled={!canOpenMindmap}
-              title={mindmapLabel}
-              aria-label={mindmapLabel}
-            >
-              <BrainCircuit className="size-icon-sm" aria-hidden="true" />
-            </Button>
-          ) : null}
-          {onShare && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-haspopup="dialog"
-              aria-busy={loadingShare || undefined}
-              onPointerEnter={prepareShareDialog}
-              onFocus={prepareShareDialog}
-              onClick={(event) => {
-                if (!loadingShare) onShare(event.currentTarget)
-              }}
-              title={t('searchPage.workspace.share')}
-              aria-label={t('searchPage.workspace.share')}
-            >
-              <Share2
-                className={
-                  loadingShare
-                    ? 'size-icon-sm motion-safe:animate-pulse'
-                    : 'size-icon-sm'
-                }
-                aria-hidden="true"
-              />
-            </Button>
-          )}
-          {hasTurns ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onExport}
-              onPointerEnter={onExportIntent}
-              onFocus={onExportIntent}
-              disabled={!canExport}
-              title={canExport ? exportLabel : exportDisabledReason}
-              aria-label={exportLabel}
-              aria-describedby={canExport ? undefined : exportDisabledReasonId}
-            >
-              <Download className="size-icon-sm" aria-hidden="true" />
-            </Button>
-          ) : null}
-          {hasTurns && !canExport ? (
-            <span id={exportDisabledReasonId} className="sr-only">
-              {exportDisabledReason}
-            </span>
-          ) : null}
-          <Button
-            variant={settingsOpen ? 'outline' : 'ghost'}
-            size="icon-sm"
-            onClick={onToggleSettings}
-            title={settingsLabel}
-            aria-label={settingsLabel}
-          >
-            <Settings className="size-icon-sm" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
+            </div>
+            <HeaderActionRow
+              actions={actions}
+              className="flex shrink-0 items-center gap-space-2xs"
+            />
+          </>
+        )}
+      </WorkbenchBar>
       {hasTurns && (
         <ConfirmDialog
           open={confirmClear}
@@ -236,9 +280,10 @@ const SearchDetailHeader: FC<SearchDetailHeaderProps> = ({
             setConfirmClear(false)
             onClear()
           }}
+          returnFocus={clearOpener}
         />
       )}
-    </header>
+    </>
   )
 }
 

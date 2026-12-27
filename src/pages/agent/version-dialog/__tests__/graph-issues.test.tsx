@@ -34,15 +34,15 @@ const draft = (form = {}, content = '', more: AgentGraphNode[] = []) =>
 const view = createReactHarness()
 const onPublish = vi.fn(async () => true)
 const hideModal = vi.fn()
-const render = (dsl: AgentDsl) =>
+const render = (dsl: AgentDsl, publishedToken?: string) =>
   view.render(
     <Publication
       canvasId="canvas"
       title="Agent"
-      tokenReady
       draft={() => dsl}
       hideModal={hideModal}
       onPublish={onPublish}
+      publishedToken={publishedToken}
       onOpenExplore={vi.fn()}
       onOpenWebhook={vi.fn()}
       timestamp={new Intl.DateTimeFormat()}
@@ -72,6 +72,22 @@ it('publishes a sound draft without a word about checks', async () => {
   expect(rows()).toHaveLength(0)
   await click(button('Confirm publish') ?? button('Publish'))
   expect(onPublish).toHaveBeenCalledOnce()
+})
+
+it('copies the link to the version that has just gone out', async () => {
+  const writeText = vi.fn(async (_text: string) => undefined)
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  await render(draft({ llm_id: 'chat@provider' }), 'public')
+  await click(button('Publish'))
+  await click(button('Copy'))
+  const link = new URL(writeText.mock.calls[0][0])
+  expect(link.pathname).toBe('/agent/share')
+  expect(Object.fromEntries(link.searchParams)).toMatchObject({
+    shared_id: 'canvas',
+    auth: 'public',
+    release: 'true',
+  })
 })
 
 it('names each problem, opens its node and still lets it be published', async () => {

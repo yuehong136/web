@@ -24,6 +24,7 @@ export function useEditorData(
     queryKey: dialogKeys.detail(id ?? ''),
     queryFn: () => dialogAPI.getDetail(id!),
     enabled: !!id,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   })
   const models = useQuery({

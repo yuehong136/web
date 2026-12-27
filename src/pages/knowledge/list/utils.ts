@@ -1,45 +1,9 @@
-import {
-  formatRelativeTime,
-  formatTimestamp,
-  formatTimestampCompact,
-  formatTimestampDetailed,
-} from '@/lib/utils'
-import { getCurrentLanguage } from '@/locales/i18n'
 import type { KnowledgeBase } from '@/types/api'
 import type {
   KnowledgeGroupBy,
   KnowledgeGroupKey,
   KnowledgeListItem,
-  KnowledgeTimeFormat,
 } from './types'
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** A list says "2 months ago" too; the exact time is in the title. */
-const formatAge = (timestamp: number) => {
-  const days = Math.floor((Date.now() - timestamp) / DAY_MS)
-  if (!(days >= 30)) return formatRelativeTime(timestamp)
-  const format = new Intl.RelativeTimeFormat(getCurrentLanguage())
-  return days < 365
-    ? format.format(-Math.floor(days / 30), 'month')
-    : format.format(-Math.floor(days / 365), 'year')
-}
-
-export const formatKnowledgeTime = (
-  timestamp: number,
-  format: KnowledgeTimeFormat,
-) => {
-  switch (format) {
-    case 'detailed':
-      return formatTimestampDetailed(timestamp)
-    case 'compact':
-      return formatTimestampCompact(timestamp)
-    case 'relative':
-      return formatAge(timestamp)
-    default:
-      return formatTimestamp(timestamp)
-  }
-}
 
 export const getKnowledgeVisibility = (
   knowledgeBase: Pick<KnowledgeBase, 'permission'>,

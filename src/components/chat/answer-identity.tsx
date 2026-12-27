@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -7,9 +8,11 @@ import {
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import type { ModelIdentitySnapshot } from '@/lib/model-identity'
+import { formatTimestampCompact, formatTimestampDetailed } from '@/lib/utils'
+import { getCurrentLanguage, productLocaleRuntime } from '@/locales/i18n'
 
 export interface AnswerIdentityProps extends ModelIdentitySnapshot {
-  /** When the answer was written, as the thread records it (already formatted). */
+  /** When the answer was written, in ISO form. */
   time?: string
   /**
    * Set when the product itself answers (Home's direct model chat), not an
@@ -20,6 +23,25 @@ export interface AnswerIdentityProps extends ModelIdentitySnapshot {
   glyphState?: BrandGlyphState
   /** Changes as answer text arrives, so a streaming glyph moves with it. */
   glyphPulse?: number
+}
+
+function AnswerTime({ time }: { time: string }) {
+  // The date helpers read the runtime snapshot, committed after i18next changes language.
+  useSyncExternalStore(
+    productLocaleRuntime.subscribe,
+    getCurrentLanguage,
+    getCurrentLanguage,
+  )
+  const written = Date.parse(time)
+  return (
+    <time
+      dateTime={time}
+      title={formatTimestampDetailed(written)}
+      className="shrink-0 tabular-nums @max-sm/context:sr-only"
+    >
+      {formatTimestampCompact(written)}
+    </time>
+  )
 }
 
 /**
@@ -75,11 +97,7 @@ export function AnswerIdentity({
         )}
         <span className="min-w-0 truncate">{label}</span>
       </span>
-      {time && (
-        <span className="shrink-0 font-mono @max-sm/context:sr-only">
-          {time}
-        </span>
-      )}
+      {time && <AnswerTime time={time} />}
     </span>
   )
 }

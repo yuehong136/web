@@ -1,7 +1,7 @@
 export default {
   loadError: '加载失败，请重试',
   title: '日志管理',
-  description: '查看文件处理和数据集操作的日志记录',
+  description: '查看文件处理和知识库任务的日志记录',
   stats: {
     label: '入库概况',
     totalFiles: '总文件数',
@@ -17,7 +17,7 @@ export default {
   tabs: {
     label: '日志类型',
     fileLogs: '文件日志',
-    datasetLogs: '数据集日志',
+    datasetLogs: '知识库日志',
   },
   filter: {
     button: '筛选',
@@ -34,11 +34,15 @@ export default {
     unknown: '未知',
   },
   processingType: {
+    parse: '解析',
+    download: '下载',
+    mindmap: '思维导图',
+    wiki: '百科',
+    skill: '技能',
     knowledgeGraph: '知识图谱',
     raptor: 'RAPTOR',
   },
   table: {
-    id: 'ID',
     empty: '暂无数据',
     previous: '上一页',
     next: '下一页',
@@ -55,9 +59,11 @@ export default {
   detail: {
     definition: '数据流定义',
     fileTitle: '文件日志详情',
-    datasetTitle: '数据集日志详情',
+    datasetTitle: '知识库日志详情',
     fileName: '文件名',
-    taskId: '任务ID',
+    taskId: '任务 ID',
+    logId: '日志 ID',
+    copyLogId: '复制日志 ID',
     source: '来源',
     localUpload: '本地上传',
     taskType: '任务类型',

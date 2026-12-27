@@ -15,6 +15,12 @@ type FormValues = Record<string, unknown> & {
   jiraAuthMode?: string
 }
 
+/** Choices about what the form shows. They are no settings: saving drops them. */
+export const VIEW_FIELDS: readonly string[] = [
+  'restApiSettings',
+  'bigQueryAdvanced',
+]
+
 function getCredentials(config: Record<string, unknown>) {
   return (config.credentials ?? {}) as Record<string, unknown>
 }

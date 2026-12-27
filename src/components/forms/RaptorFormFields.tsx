@@ -1,262 +1,182 @@
 'use client'
 
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { Shuffle } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import {
   FormField,
   FormItem,
   FormLabel,
   FormControl,
-  FormMessage,
 } from '@/components/ui/form'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { SliderInputFormField } from './SliderInputFormField'
+import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Textarea } from '@/components/ui/textarea'
+import { DefaultRaptorPrompt, RaptorScopeOptions } from '@/types/knowledge-form'
+import { NumberField } from './KnowledgeFormFields'
 import {
-  DefaultRaptorPrompt as LEGACY_DEFAULT_RAPTOR_PROMPT,
-  RaptorScopeOptions,
-} from '@/types/knowledge-form'
+  FieldHelp,
+  StackedField,
+  stackedLabelClass,
+  SwitchField,
+} from './stacked-field'
 
-interface RaptorFormFieldsProps {
-  className?: string
+export function RaptorSwitchField() {
+  const { t } = useTranslation()
+  return (
+    <SwitchField
+      name="parser_config.raptor.use_raptor"
+      label={t('knowledge.settings.raptor.enable')}
+      hint={t('knowledge.settings.raptor.enableHint')}
+      details={t('knowledge.settings.raptor.enableTooltip')}
+    />
+  )
 }
 
-export function RaptorFormFields({ className }: RaptorFormFieldsProps) {
+/** How the summaries are made. All but the scope only while RAPTOR is on. */
+export function RaptorOptionFields() {
   const { t } = useTranslation()
+  const id = useId()
   const form = useFormContext()
-
-  const useRaptor = useWatch({
+  const enabled = useWatch({
     control: form.control,
     name: 'parser_config.raptor.use_raptor',
-    defaultValue: false,
   })
-
-  // 生成随机种子
-  const handleGenerateRandomSeed = () => {
-    const randomSeed = Math.floor(Math.random() * 10000)
-    form.setValue('parser_config.raptor.random_seed', randomSeed)
-  }
+  const text = (key: string) => t(`knowledge.settings.raptor.${key}`)
 
   return (
-    <div className={cn('space-y-4', className)}>
-      {/* 启用 RAPTOR */}
-      <FormField
-        control={form.control}
-        name="parser_config.raptor.use_raptor"
-        render={({ field }) => (
-          <FormItem className="flex items-center gap-1 space-y-0">
-            <FormLabel
-              tooltip={t('knowledge.settings.raptor.enableTooltip')}
-              className="w-1/4 shrink-0 text-sm text-fg-muted"
-            >
-              {t('knowledge.settings.raptor.enable')}
-            </FormLabel>
-            <div className="w-3/4">
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-            </div>
-          </FormItem>
-        )}
-      />
-
-      {/* 生成范围 */}
+    <fieldset
+      aria-labelledby={id}
+      className="min-w-0 space-y-space-lg border-t border-line-subtle pt-space-md"
+    >
+      <p id={id} className="text-xs font-medium text-fg-subtle">
+        {text('options')}
+      </p>
       <FormField
         control={form.control}
         name="parser_config.raptor.scope"
         render={({ field }) => (
-          <FormItem className="flex items-start gap-1 space-y-0">
-            <FormLabel
-              tooltip={t('knowledge.settings.raptor.scopeTooltip')}
-              className="w-1/4 shrink-0 pt-2 text-sm text-fg-muted"
-            >
-              {t('knowledge.settings.raptor.scope')}
-            </FormLabel>
-            <div className="w-3/4">
-              <FormControl>
-                <RadioGroup
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  className="flex gap-4"
-                >
-                  {RaptorScopeOptions.map((opt) => (
-                    <label
-                      key={opt.value}
-                      className="flex cursor-pointer items-center gap-2"
-                    >
-                      <RadioGroupItem value={opt.value} />
-                      <span className="text-sm text-fg-muted">
-                        {t(
-                          `knowledge.settings.options.raptorScope.${opt.value}`,
-                        )}
-                      </span>
-                    </label>
-                  ))}
-                </RadioGroup>
-              </FormControl>
-            </div>
-          </FormItem>
+          <StackedField label={text('scope')} hint={text('scopeHint')}>
+            <SegmentedControl
+              aria-label={text('scope')}
+              value={field.value}
+              onValueChange={field.onChange}
+              options={RaptorScopeOptions.map(({ value }) => ({
+                value,
+                label: t(`knowledge.settings.options.raptorScope.${value}`),
+              }))}
+            />
+          </StackedField>
         )}
       />
-
-      {useRaptor && (
+      {enabled && (
         <>
-          {/* 提示词 */}
           <FormField
             control={form.control}
             name="parser_config.raptor.prompt"
             render={({ field }) => (
-              <FormItem className="flex items-start gap-1 space-y-0">
-                <FormLabel
-                  tooltip={t('knowledge.settings.raptor.promptTooltip')}
-                  className="w-1/4 shrink-0 pt-2 text-sm text-fg-muted"
-                >
-                  {t('knowledge.settings.raptor.prompt')}
-                </FormLabel>
-                <div className="w-3/4">
-                  <FormControl>
-                    <Textarea
-                      {...field}
-                      value={
-                        !field.value ||
-                        field.value === LEGACY_DEFAULT_RAPTOR_PROMPT
-                          ? t('knowledge.settings.raptor.defaultPrompt')
-                          : field.value
-                      }
-                      placeholder={t(
-                        'knowledge.settings.raptor.promptPlaceholder',
-                      )}
-                      rows={6}
-                      className="resize-none font-mono text-xs"
-                    />
-                  </FormControl>
-                  <FormMessage className="mt-1" />
-                </div>
-              </FormItem>
+              <StackedField label={text('prompt')} hint={text('promptHint')}>
+                <Textarea
+                  {...field}
+                  value={
+                    !field.value || field.value === DefaultRaptorPrompt
+                      ? text('defaultPrompt')
+                      : field.value
+                  }
+                  placeholder={text('promptPlaceholder')}
+                  rows={6}
+                  className="resize-y font-mono text-xs"
+                />
+              </StackedField>
             )}
           />
-
-          {/* 最大 Token */}
-          <SliderInputFormField
+          <NumberField
             name="parser_config.raptor.max_token"
-            label={t('knowledge.settings.raptor.maxToken')}
-            tooltip={t('knowledge.settings.raptor.maxTokenTooltip')}
-            min={0}
+            copy="raptor.maxToken"
+            details={false}
             max={2048}
-            step={1}
             defaultValue={256}
-            layout="horizontal"
           />
-
-          {/* 阈值 */}
-          <SliderInputFormField
+          <NumberField
             name="parser_config.raptor.threshold"
-            label={t('knowledge.settings.raptor.threshold')}
-            tooltip={t('knowledge.settings.raptor.thresholdTooltip')}
-            min={0}
+            copy="raptor.threshold"
             max={1}
             step={0.01}
             defaultValue={0.1}
-            layout="horizontal"
           />
-
           <FormField
             control={form.control}
             name="parser_config.raptor.ext.clustering_method"
             render={({ field }) => (
-              <FormItem className="flex items-center gap-1 space-y-0">
-                <FormLabel
-                  className="w-1/4 shrink-0 text-sm text-fg-muted"
-                  tooltip={t(
-                    'knowledge.settings.raptor.clusteringMethodTooltip',
-                  )}
-                >
-                  {t('knowledge.settings.raptor.clusteringMethod')}
-                </FormLabel>
-                <FormControl>
-                  <RadioGroup
-                    value={field.value ?? 'gmm'}
-                    onValueChange={field.onChange}
-                    className="flex gap-4"
-                  >
-                    {['gmm', 'ahc'].map((method) => (
-                      <label
-                        key={method}
-                        htmlFor={`raptor-clustering-${method}`}
-                        className="flex cursor-pointer items-center gap-2 text-sm text-fg-muted"
-                      >
-                        <RadioGroupItem
-                          id={`raptor-clustering-${method}`}
-                          value={method}
-                        />
-                        {method.toUpperCase()}
-                      </label>
-                    ))}
-                  </RadioGroup>
-                </FormControl>
-              </FormItem>
+              <StackedField
+                label={text('clusteringMethod')}
+                hint={text('clusteringMethodTooltip')}
+              >
+                <SegmentedControl
+                  aria-label={text('clusteringMethod')}
+                  value={field.value ?? 'gmm'}
+                  onValueChange={field.onChange}
+                  options={['gmm', 'ahc'].map((method) => ({
+                    value: method,
+                    label: method.toUpperCase(),
+                  }))}
+                />
+              </StackedField>
             )}
           />
-
-          {/* 最大聚类数 */}
-          <SliderInputFormField
+          <NumberField
             name="parser_config.raptor.max_cluster"
-            label={t('knowledge.settings.raptor.maxCluster')}
-            tooltip={t('knowledge.settings.raptor.maxClusterTooltip')}
+            copy="raptor.maxCluster"
+            details={false}
             min={1}
             max={1024}
-            step={1}
             defaultValue={64}
-            layout="horizontal"
           />
-
-          {/* 随机种子 */}
           <FormField
             control={form.control}
             name="parser_config.raptor.random_seed"
             render={({ field }) => (
-              <FormItem className="flex items-center gap-1 space-y-0">
-                <FormLabel className="w-1/4 shrink-0 text-sm text-fg-muted">
-                  {t('knowledge.settings.raptor.randomSeed')}
+              <FormItem className="space-y-space-sm">
+                <FormLabel className={stackedLabelClass}>
+                  {text('randomSeed')}
                 </FormLabel>
-                <div className="flex w-3/4 items-center gap-2">
+                <div className="flex items-center gap-space-sm">
                   <FormControl>
                     <Input
                       type="number"
                       {...field}
                       value={field.value ?? 0}
-                      onChange={(e) =>
-                        field.onChange(parseInt(e.target.value) || 0)
+                      onChange={(event) =>
+                        field.onChange(parseInt(event.target.value) || 0)
                       }
-                      className="h-9 flex-1"
+                      className="w-32"
                     />
                   </FormControl>
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    onClick={handleGenerateRandomSeed}
-                    className="h-9 px-3"
-                    title={t('knowledge.settings.raptor.randomSeedTitle')}
+                    onClick={() =>
+                      form.setValue(
+                        'parser_config.raptor.random_seed',
+                        Math.floor(Math.random() * 10000),
+                      )
+                    }
                   >
-                    <Shuffle className="h-4 w-4" />
+                    <Shuffle aria-hidden="true" />
+                    {text('randomSeedTitle')}
                   </Button>
                 </div>
+                <FieldHelp
+                  label={text('randomSeed')}
+                  hint={text('randomSeedHint')}
+                />
               </FormItem>
             )}
           />
         </>
       )}
-    </div>
+    </fieldset>
   )
 }
-
-export default RaptorFormFields

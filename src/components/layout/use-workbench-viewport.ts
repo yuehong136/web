@@ -1,24 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react'
-
-function useMediaMatch(query: string) {
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      if (typeof window.matchMedia !== 'function') return () => {}
-      const media = window.matchMedia(query)
-      media.addEventListener('change', listener)
-      return () => media.removeEventListener('change', listener)
-    },
-    [query],
-  )
-  const read = useCallback(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia(query).matches,
-    [query],
-  )
-  return useSyncExternalStore(subscribe, read, () => false)
-}
+import { useSyncExternalStore } from 'react'
+import { useMediaQuery } from '@/hooks/use-media-query'
 
 /** The last measured height; empty while nobody follows it. */
 let height: number | undefined
@@ -60,8 +41,8 @@ function readHeight() {
 
 /** Layout responds to available task space without rewriting persisted navigation preferences. */
 export function useWorkbenchViewport() {
-  const desktop = useMediaMatch('(min-width: 48rem)')
-  const wide = useMediaMatch('(min-width: 64rem)')
+  const desktop = useMediaQuery('(min-width: 48rem)')
+  const wide = useMediaQuery('(min-width: 64rem)')
   const height = useSyncExternalStore(subscribeHeight, readHeight, () => 0)
   return { desktop, wide, height }
 }

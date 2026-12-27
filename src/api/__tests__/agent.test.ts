@@ -589,3 +589,17 @@ test('shared tool traces use the beta header and never the signed-in trace route
   await agentAPI.fetchSharedTrace('a/b', 'm/1', 'shared', controller.signal)
   assert.equal(get.mock.callCount(), 1)
 })
+
+test('a shared agent is asked for the version its link names', async (t) => {
+  const paths: string[] = []
+  t.mock.method(apiClient, 'get', async (path: string) => {
+    paths.push(path)
+    return { title: 'Shared', inputs: {} }
+  })
+  await agentAPI.fetchExternalAgentInputs('agent', 'public')
+  await agentAPI.fetchExternalAgentInputs('agent', 'public', true)
+  assert.deepEqual(paths, [
+    '/agentbots/agent/inputs',
+    '/agentbots/agent/inputs?release=true',
+  ])
+})

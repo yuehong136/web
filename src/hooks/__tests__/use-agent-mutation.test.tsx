@@ -12,6 +12,7 @@ import useGraphStore from '@/pages/agent/store'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentAPI } from '@/api/agent'
 import { APIError } from '@/api/client-types'
 import { useSetAgent, useUpdateAgentSetting } from '@/hooks/use-agent-mutation'
 import {
@@ -346,6 +347,10 @@ describe('agent route ownership', () => {
         },
       })
     }
+    // Read 21 s before, A is read once more before anything of it is sent.
+    const fetchAgent = vi
+      .spyOn(agentAPI, 'fetchAgent')
+      .mockResolvedValue(client.getQueryData(agentQueryKeys.detail('A'))!)
     const root = createRoot(document.createElement('div'))
     let navigate!: NavigateFunction
     function Harness() {
@@ -406,6 +411,7 @@ describe('agent route ownership', () => {
     } finally {
       await act(async () => root.unmount())
       client.clear()
+      fetchAgent.mockRestore()
       vi.useRealTimers()
     }
     expect(useGraphStore.getState().nodes).toEqual([])
@@ -451,6 +457,39 @@ it('refreshes the same version ID after publishing, scoped to the saved canvas',
       queryFn: async () => publish,
     })
     expect(updated).toMatchObject({ title: 'Published', release: true })
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+  }
+})
+
+it('takes a published agent for changed as soon as its canvas is saved again', async () => {
+  const client = new QueryClient()
+  const root = createRoot(document.createElement('div'))
+  let save!: ReturnType<typeof useSetAgent>['setAgent']
+  function Harness() {
+    save = useSetAgent({ showToast: false }).setAgent
+    return null
+  }
+  const detail = agentQueryKeys.detail('A')
+  const release = () => client.getQueryData<AgentFlow>(detail)?.release
+  const dsl = { graph: { nodes: [], edges: [] } }
+  agentApiMock.setAgent.mockReset().mockResolvedValue({})
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Harness />
+        </QueryClientProvider>,
+      ),
+    )
+    client.setQueryData(detail, { id: 'A', title: 'A', release: true })
+    await act(() => save({ id: 'A', title: 'Renamed' }))
+    expect(release()).toBe(true)
+    await act(() => save({ id: 'A', title: 'A', dsl }))
+    expect(release()).toBe(false)
+    await act(() => save({ id: 'A', title: 'A', dsl, release: true }))
+    expect(release()).toBe(true)
   } finally {
     await act(async () => root.unmount())
     client.clear()

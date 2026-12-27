@@ -3,6 +3,8 @@ export const searchSettingsResource = {
     title: 'Search settings',
     description: 'Configure sources, summaries and ranking for the next query.',
     save: 'Save settings',
+    loadFailed: 'Couldn’t load the current settings',
+    loadFailedDescription: 'You can keep searching. Try again to change them.',
     modelsFailed: 'Could not load models. Try again.',
     avatar: 'Avatar',
     uploadHint: 'Upload an image up to 4 MB.',

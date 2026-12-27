@@ -48,3 +48,19 @@
   font-family: var(--font-sans) !important;
   overflow-wrap: anywhere;
 }
+
+/* Four equal tabs, or one row that scrolls where their names need more room. */
+.studio-config-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (width < 40rem) {
+  .studio-config-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .studio-config-tabs > [role='tab'] {
+    flex-grow: 1;
+  }
+}

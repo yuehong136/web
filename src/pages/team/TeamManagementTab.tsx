@@ -11,13 +11,14 @@ import {
   ResourceRow,
   type ResourceItemProps,
 } from '@/components/patterns'
+import { ListTime } from '@/components/patterns/list-time'
 import { ResourceCreateCard } from '@/components/patterns/resource-card'
 import { Button } from '@/components/ui/button'
 import { useTeamStore } from '@/stores/team'
 import { useCollectionView } from '@/stores/collection-view'
 import { TenantRole, type TeamMember, type TeamPermissions } from '@/types/team'
 import { useFilteredMembers } from './hooks'
-import { formatTeamTime } from './utils'
+import { teamTime } from './utils'
 import { RoleBadge } from './components/RoleBadge'
 import { TeamFilterBar } from './components/team-filter-bar'
 import { TeamMemberActionsMenu } from './components/team-member-actions-menu'
@@ -77,13 +78,11 @@ export function TeamManagementTab({
       },
       status: <RoleBadge role={member.role} />,
       meta: (
-        <span>
-          {formatTeamTime(
-            member.update_date,
-            member.delta_seconds,
-            timeFormat,
-          ) ?? t('settings.team.unknownTime')}
-        </span>
+        <ListTime
+          value={teamTime(member)}
+          format={timeFormat}
+          fallback={t('settings.team.unknownTime')}
+        />
       ),
       actions:
         canRemove || canChangeRole ? (

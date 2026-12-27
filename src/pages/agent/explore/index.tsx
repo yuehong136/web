@@ -85,7 +85,10 @@ export default function AgentExplorePage() {
 
   return (
     <ExploreWorkspace
-      agentName={agentName}
+      // While it loads the page says what it is, not that it has no name.
+      agentName={
+        agentQuery.isLoading ? t('layout.pageTitles.agentExplore') : agentName
+      }
       agentDescription={agentDescription}
       avatar={agentQuery.data?.avatar}
       avatarSeed={canvasId}

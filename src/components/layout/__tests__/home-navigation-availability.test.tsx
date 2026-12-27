@@ -4,7 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
 import { WorkbenchNavigationProvider } from '@/components/layout/workbench-navigation'
-import { useHomeActivity } from '@/lib/chat-runs/home-activity'
+import {
+  rememberHomePlace,
+  useHomeActivity,
+} from '@/lib/chat-runs/home-activity'
 import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
 import type { DialogApp } from '@/types/api'
@@ -67,6 +70,29 @@ it('keeps the Home panel before an app is chosen and swaps in app conversations 
   expect(panel().getAttribute('data-collapsed')).toBe('false')
   expect(host.textContent).not.toContain('Real app conversations')
   expect(useUIStore.getState().sidebarCollapsed).toBe(false)
+})
+
+it('leads back to where Home was left, and never out of the open conversation', async () => {
+  const mount = (entry: string) =>
+    act(async () =>
+      root.render(
+        <MemoryRouter key={entry} initialEntries={[entry]}>
+          <WorkbenchNavigationProvider>
+            <AppShell>Page</AppShell>
+          </WorkbenchNavigationProvider>
+        </MemoryRouter>,
+      ),
+    )
+  const leadsTo = (label: string) =>
+    host.querySelector(`nav a[aria-label="${label}"]`)?.getAttribute('href')
+  rememberHomePlace('/home/app-1/one')
+  await mount('/explore/app-2/two')
+  expect(leadsTo('Home')).toBe('/home/app-1/one')
+  expect(leadsTo('Explore')).toBe('/explore/app-2/two')
+  await mount('/home/app-1/one')
+  expect(leadsTo('Home')).toBe('/home/app-1/one')
+  expect(leadsTo('Explore')).toBe('/explore')
+  rememberHomePlace('/home')
 })
 
 it('marks the Home entry with what its conversation is doing, in words too', async () => {

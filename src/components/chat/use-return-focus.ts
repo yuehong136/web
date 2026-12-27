@@ -35,6 +35,9 @@ export function getReturnFocusTargets(): HTMLElement[] {
       ).find((element) =>
         element.getAttribute('aria-controls')?.split(/\s+/).includes(popup.id),
       )
-    : undefined
+    : // A menu closes in the same step, and its trigger lets go of it first.
+      document.getElementById(
+        opener.closest('[role="menu"]')?.getAttribute('aria-labelledby') ?? '',
+      )
   return popupTrigger ? [opener, popupTrigger] : [opener]
 }

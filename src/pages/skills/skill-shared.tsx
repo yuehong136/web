@@ -9,12 +9,14 @@ import {
   useSkillUpdates,
   useSkillCapabilities,
 } from '@/hooks/use-skill-request'
+import { PageErrorState } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
-export function SkillError({ error }: { error: unknown }) {
+/** What to say about a failed request. */
+export function useSkillErrorText(error: unknown) {
   const { t, i18n } = useTranslation()
-  if (!error) return null
+  if (!error) return
   const code =
     error instanceof APIError
       ? error.code
@@ -23,14 +25,39 @@ export function SkillError({ error }: { error: unknown }) {
         : ''
   const key = `skills.errors.${code}`
   const statusKey = `skills.errors.HTTP_${error instanceof APIError ? error.status : 0}`
-  return (
+  return i18n.exists(key)
+    ? t(key)
+    : i18n.exists(statusKey)
+      ? t(statusKey)
+      : t('skills.error')
+}
+
+export function SkillError({ error }: { error: unknown }) {
+  const text = useSkillErrorText(error)
+  return text ? (
     <p role="alert" className="text-sm text-danger-fg">
-      {i18n.exists(key)
-        ? t(key)
-        : i18n.exists(statusKey)
-          ? t(statusKey)
-          : t('skills.error')}
+      {text}
     </p>
+  ) : null
+}
+
+/** In place of what could not be loaded. */
+export function SkillErrorState({
+  title,
+  error,
+  onRetry,
+}: {
+  title: string
+  error: unknown
+  onRetry?: () => void
+}) {
+  return (
+    <PageErrorState
+      role="alert"
+      title={title}
+      description={useSkillErrorText(error)}
+      onRetry={onRetry}
+    />
   )
 }
 
@@ -41,12 +68,14 @@ export function SkillDeleteDialog({
   onClose,
   onConfirm,
   pending,
+  returnFocus,
 }: {
   open: boolean
   title?: string
   onClose: () => void
   onConfirm: () => void
   pending: boolean
+  returnFocus?: HTMLElement | null
 }) {
   const { t } = useTranslation()
   return (
@@ -57,6 +86,7 @@ export function SkillDeleteDialog({
       }}
       variant="destructive"
       pending={pending}
+      returnFocus={returnFocus}
       title={title ?? t('skills.deleteConfirm')}
       description={t('skills.deleteDescription')}
       cancelLabel={t('skills.cancel')}

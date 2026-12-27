@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
+import { Check, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
+import { Button } from '@/components/ui/button'
+import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { DataflowDefinition } from './dataflow-definition'
 import { FileStatusBadge } from '../FileStatusBadge'
 import { LogTabType, RunningStatus } from '../constants'
-import { formatDate, formatSecondsToHumanReadable } from '../utils'
+import {
+  formatDate,
+  formatSecondsToHumanReadable,
+  taskTypeLabel,
+} from '../utils'
 import type { LogTableItem } from '../types'
 
 interface LogDetailBodyProps {
@@ -74,7 +81,7 @@ export function LogDetailBody({ logInfo, activeTab }: LogDetailBodyProps) {
         ) : null}
         {displayInfo.task ? (
           <Property label={t('knowledge.logs.detail.taskType')}>
-            {displayInfo.task}
+            {taskTypeLabel(displayInfo.task, t)}
           </Property>
         ) : null}
         {isFileLogs ? (
@@ -113,7 +120,35 @@ export function LogDetailBody({ logInfo, activeTab }: LogDetailBodyProps) {
           </pre>
         </section>
       ) : null}
+
+      {logInfo?.id ? <LogId id={logInfo.id} /> : null}
     </div>
+  )
+}
+
+/** What support asks for, last. */
+function LogId({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const { copiedStates, copyWithFeedback } = useCopyFeedback()
+  const Icon = copiedStates.id ? Check : Copy
+  return (
+    <dl className="grid grid-cols-3 items-center gap-x-space-md border-t border-line-subtle pt-space-md">
+      <Property label={t('knowledge.logs.detail.logId')}>
+        <span className="flex min-w-0 items-center gap-space-xs">
+          <code className="font-mono text-xs break-all text-fg-muted">
+            {id}
+          </code>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('knowledge.logs.detail.copyLogId')}
+            onClick={() => void copyWithFeedback(id, 'id')}
+          >
+            <Icon aria-hidden="true" className="size-icon-sm" />
+          </Button>
+        </span>
+      </Property>
+    </dl>
   )
 }
 

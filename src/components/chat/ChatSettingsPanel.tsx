@@ -289,7 +289,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           {/* Temperature - 使用 updateParameter 自动检测预设匹配 */}
           <SliderWithInput
-            label={SLIDER_PRESETS.temperature.label}
+            label={t('chat.llmParameters.temperature')}
             tooltip={t('chat.llmParameters.temperatureTip')}
             value={settings.temperature}
             onChange={(value) => updateParameter('temperature', value)}
@@ -305,7 +305,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           {/* Top P */}
           <SliderWithInput
-            label={SLIDER_PRESETS.topP.label}
+            label={t('chat.llmParameters.topP')}
             tooltip={t('chat.llmParameters.topPTip')}
             value={settings.topP}
             onChange={(value) => updateParameter('topP', value)}
@@ -321,7 +321,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           {/* Presence Penalty */}
           <SliderWithInput
-            label={SLIDER_PRESETS.presencePenalty.label}
+            label={t('chat.llmParameters.presencePenalty')}
             tooltip={t('chat.llmParameters.presencePenaltyTip')}
             value={settings.presencePenalty}
             onChange={(value) => updateParameter('presencePenalty', value)}
@@ -337,7 +337,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           {/* Frequency Penalty */}
           <SliderWithInput
-            label={SLIDER_PRESETS.frequencyPenalty.label}
+            label={t('chat.llmParameters.frequencyPenalty')}
             tooltip={t('chat.llmParameters.frequencyPenaltyTip')}
             value={settings.frequencyPenalty}
             onChange={(value) => updateParameter('frequencyPenalty', value)}
@@ -353,7 +353,7 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
 
           {/* Max Tokens */}
           <SliderWithInput
-            label={SLIDER_PRESETS.maxTokens.label}
+            label={t('chat.llmParameters.maxTokens')}
             tooltip={t('chat.llmParameters.maxTokensTip')}
             value={settings.maxTokens}
             onChange={(value) => updateParameter('maxTokens', value)}

@@ -1,3 +1,4 @@
+import type { SavedAnswer } from '@/lib/chat/session-turn'
 import type { ModelIdentitySnapshot } from '@/lib/model-identity'
 import { APIError, apiClient } from './client'
 import { API_BASE_URL } from '@/constants'
@@ -17,7 +18,7 @@ import {
  */
 const restBase = { baseURL: `${API_BASE_URL}/api` }
 
-export type CompletionMessage = {
+export type CompletionMessage = SavedAnswer & {
   /** Persisted display attribution, excluded from provider prompts by the API. */
   model_identity?: ModelIdentitySnapshot
   role: string

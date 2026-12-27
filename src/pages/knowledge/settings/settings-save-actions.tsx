@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Save, Undo2 } from 'lucide-react'
+import type { HeaderAction } from '@/components/patterns/header-actions'
 import { StatusDot } from '@/components/patterns/status-dot'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useLeaveGuard } from '@/hooks/use-leave-guard'
 
-interface SettingsSaveActionsProps {
+interface SettingsSaveActionsOptions {
   /** The form the save button submits. */
   formId: string
   dirty: boolean
@@ -14,51 +14,43 @@ interface SettingsSaveActionsProps {
   onDiscard: () => void
 }
 
-/** Save and discard for the settings, and the question before edits are lost. */
-export function SettingsSaveActions({
+/**
+ * Save, discard and the unsaved note for the page head, plus the questions
+ * asked before edits are lost: render `dialogs` anywhere in the page.
+ */
+export function useSettingsSaveActions({
   formId,
   dirty,
   saving,
   onDiscard,
-}: SettingsSaveActionsProps) {
+}: SettingsSaveActionsOptions) {
   const { t } = useTranslation()
   const [discarding, setDiscarding] = useState(false)
   const leaving = useLeaveGuard(dirty)
-  return (
+  const status = dirty ? (
+    <StatusDot tone="warning" label={t('knowledge.common.unsaved.label')} />
+  ) : null
+  const actions: HeaderAction[] = [
+    {
+      key: 'discard',
+      label: t('knowledge.common.unsaved.discard'),
+      phoneIcon: <Undo2 aria-hidden="true" />,
+      variant: 'ghost',
+      disabled: !dirty || saving,
+      onSelect: () => setDiscarding(true),
+    },
+    {
+      key: 'save',
+      label: t('knowledge.common.save'),
+      icon: <Save aria-hidden="true" />,
+      primary: true,
+      form: formId,
+      pending: saving,
+      disabled: !dirty,
+    },
+  ]
+  const dialogs = (
     <>
-      <output aria-live="polite" className={dirty ? 'flex' : 'sr-only'}>
-        {dirty ? (
-          <StatusDot
-            tone="warning"
-            label={
-              <span className="max-sm:sr-only">
-                {t('knowledge.common.unsaved.label')}
-              </span>
-            }
-          />
-        ) : null}
-      </output>
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={() => setDiscarding(true)}
-        disabled={!dirty || saving}
-      >
-        {/* On a phone the title keeps its place in the same row. */}
-        <Undo2 className="size-icon-sm sm:hidden" aria-hidden="true" />
-        <span className="max-sm:sr-only">
-          {t('knowledge.common.unsaved.discard')}
-        </span>
-      </Button>
-      <Button
-        type="submit"
-        form={formId}
-        loading={saving}
-        disabled={!dirty}
-        leftIcon={<Save className="size-icon-sm" aria-hidden="true" />}
-      >
-        {t('knowledge.common.save')}
-      </Button>
       <ConfirmDialog
         open={discarding}
         onOpenChange={setDiscarding}
@@ -83,4 +75,5 @@ export function SettingsSaveActions({
       />
     </>
   )
+  return { status, actions, dialogs }
 }

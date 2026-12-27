@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   conversationAPI,
@@ -21,7 +22,11 @@ let stored: DialogConversationSummary[]
 const settle = () =>
   act(async () => new Promise((done) => setTimeout(done, 20)))
 const show = (node: React.ReactNode) =>
-  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{node}</MemoryRouter>
+    </QueryClientProvider>,
+  )
 const panel = (searchTerm = '') => (
   <AppHistoryPanel
     app={app}
@@ -106,13 +111,11 @@ it('marks and dates the open conversation in the sidebar before its page is load
       reference: [],
     }),
   )
-  useHomeStore.getState().selectApp(app, 'c-220')
   await show(
     <SidebarConversations
       appId="app"
-      appName="Research"
+      app={app}
       currentConversationId="c-220"
-      onSelectConversation={() => undefined}
       onCreateNew={() => undefined}
       isCollapsed={false}
     />,

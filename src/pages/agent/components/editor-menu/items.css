@@ -1,0 +1,10 @@
+.editor-menu-item > svg {
+  width: 1rem;
+  color: var(--color-fg-muted);
+}
+.editor-menu-item > small {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-md);
+  color: var(--color-fg-subtle);
+  font-size: 0.75rem;
+}

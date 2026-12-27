@@ -17,36 +17,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  GenerateTaskType,
-  GenerateTaskStatus,
-  type TraceInfo,
-} from '@/hooks/use-generate-task'
-import { TaskItem } from './task-item'
+import { GenerateTaskStatus, GenerateTaskType } from '@/hooks/use-generate-task'
+import { GenerateTasks, type GenerateTasksProps } from './generate-tasks'
 
-interface GenerateButtonProps {
-  disabled?: boolean
-  graphStatus: GenerateTaskStatus
-  raptorStatus: GenerateTaskStatus
-  graphTrace: TraceInfo | null
-  raptorTrace: TraceInfo | null
-  isActionPending?: boolean
-  onRun: (type: GenerateTaskType) => void
-  onPause: (taskId: string, type: GenerateTaskType) => void
-  onDelete: (type: GenerateTaskType) => void
-}
-
-const GenerateButtonComponent: React.FC<GenerateButtonProps> = ({
-  disabled = false,
-  graphStatus,
-  raptorStatus,
-  graphTrace,
-  raptorTrace,
-  isActionPending,
-  onRun,
-  onPause,
-  onDelete,
-}) => {
+const GenerateButtonComponent: React.FC<GenerateTasksProps> = (tasks) => {
+  const { disabled = false, graphStatus, raptorStatus, onDelete } = tasks
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const handleDelete = useCallback(
@@ -116,28 +91,7 @@ const GenerateButtonComponent: React.FC<GenerateButtonProps> = ({
         sideOffset={8}
         className="w-[360px]"
       >
-        <div className="space-y-space-base">
-          <TaskItem
-            type={GenerateTaskType.GraphRAG}
-            status={graphStatus}
-            traceData={graphTrace}
-            disabled={disabled}
-            isActionPending={isActionPending}
-            onRun={onRun}
-            onPause={onPause}
-            onDelete={handleDelete}
-          />
-          <TaskItem
-            type={GenerateTaskType.Raptor}
-            status={raptorStatus}
-            traceData={raptorTrace}
-            disabled={disabled}
-            isActionPending={isActionPending}
-            onRun={onRun}
-            onPause={onPause}
-            onDelete={handleDelete}
-          />
-        </div>
+        <GenerateTasks {...tasks} onDelete={handleDelete} />
       </PopoverContent>
     </Popover>
   )

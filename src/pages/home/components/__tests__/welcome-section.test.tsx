@@ -171,7 +171,7 @@ it('appends instructions without replacing a draft, duplicating them or sending'
 })
 
 it('offers lookup in the selected app without pretending files are available', async () => {
-  useHomeStore.getState().selectApp(app, null)
+  useHomeStore.getState().selectApp(app)
   await render()
   expect(host.textContent).not.toContain('Drop in a file')
   const lookup = host.querySelector<HTMLButtonElement>(
@@ -223,7 +223,7 @@ it('continues the most recent apps and knowledge bases', async () => {
   useHomeStore.getState().reset()
   await render()
   await act(async () =>
-    host.querySelector<HTMLButtonElement>('section h3 button')!.click(),
+    host.querySelector<HTMLAnchorElement>('section h3 a')!.click(),
   )
   expect(host.textContent).toContain('Knowledge page')
 })

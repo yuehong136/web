@@ -29,6 +29,8 @@ export function boxAuthorizationField(
   t: (key: string) => string,
   editing = false,
   disabled = false,
+  /** A new one empties what has been typed for an authorization. */
+  attempt = 0,
 ): FormFieldConfig {
   return {
     label: t('datasource.boxOAuthConfiguration'),
@@ -39,6 +41,7 @@ export function boxAuthorizationField(
       !value || !!boxTokenJSON(value) || 'datasource.box.invalid',
     render: ({ value, onChange }) => (
       <BoxAuthorization
+        key={attempt}
         value={value}
         onChange={onChange}
         disabled={disabled}
@@ -348,6 +351,7 @@ const getSourceFormFields = (
       label: 'OAuth Token JSON',
       name: 'config.credentials.google_tokens',
       type: FormFieldType.Textarea,
+      secret: true,
       required: true,
       tooltip: t('datasource.google_driveTokenTip'),
     },
@@ -389,6 +393,7 @@ const getSourceFormFields = (
       label: 'OAuth Token JSON',
       name: 'config.credentials.google_tokens',
       type: FormFieldType.Textarea,
+      secret: true,
       required: true,
       tooltip: t('datasource.gmailTokenTip'),
     },

@@ -170,18 +170,24 @@ export function StudioPage() {
         countLabel={t('studio.page.results', { count: data.total })}
         actions={
           // The first-use empty state carries create, template and import.
-          firstUse ? null : (
-            <>
-              <Button variant="ghost" onClick={() => setImportOpen(true)}>
-                <Upload className="size-icon-sm" aria-hidden="true" />
-                {t('studio.page.import')}
-              </Button>
-              <Button onClick={openProjects}>
-                <Plus className="size-icon-sm" aria-hidden="true" />
-                {t('studio.page.createProject')}
-              </Button>
-            </>
-          )
+          firstUse
+            ? null
+            : [
+                {
+                  key: 'import',
+                  label: t('studio.page.import'),
+                  icon: <Upload aria-hidden="true" />,
+                  variant: 'ghost',
+                  onSelect: () => setImportOpen(true),
+                },
+                {
+                  key: 'create',
+                  label: t('studio.page.createProject'),
+                  icon: <Plus aria-hidden="true" />,
+                  primary: true,
+                  onSelect: openProjects,
+                },
+              ]
         }
         filterBar={
           firstUse ? undefined : (

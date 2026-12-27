@@ -6,7 +6,7 @@ import { normalizeLocale } from '@/locales/locale-registry'
 export const widgetSettingsGlobalKey = 'sys.widget_settings'
 
 export const widgetSettingsSchema = z.object({
-  embedType: z.catch(z.enum(['fullscreen', 'widget']), 'fullscreen'),
+  embedType: z.catch(z.enum(['fullscreen', 'page', 'widget']), 'fullscreen'),
   theme: z.catch(z.enum(['light', 'dark']), 'light'),
   visibleAvatar: z.catch(z.boolean(), true),
   published: z.catch(z.boolean(), false),
@@ -14,6 +14,7 @@ export const widgetSettingsSchema = z.object({
   userId: z.catch(z.string(), ''),
   enableStreaming: z.catch(z.boolean(), false),
   muteWidget: z.catch(z.boolean(), false),
+  startOpen: z.catch(z.boolean(), false),
   widgetTitle: z.catch(z.string(), ''),
   widgetSubtitle: z.catch(z.string(), ''),
   widgetFooterText: z.catch(z.string(), ''),
@@ -27,6 +28,39 @@ export const widgetSettingsSchema = z.object({
 
 export type WidgetSettings = z.infer<typeof widgetSettingsSchema>
 export const defaultWidgetSettings = widgetSettingsSchema.parse({})
+
+/** The page of the chat window and the text on it. */
+export const widgetSurfaces = {
+  light: {
+    widgetBackgroundColor: defaultWidgetSettings.widgetBackgroundColor,
+    widgetTextColor: defaultWidgetSettings.widgetTextColor,
+  },
+  dark: { widgetBackgroundColor: '#111827', widgetTextColor: '#f9fafb' },
+}
+
+/** Which of the two a widget wears, unless somebody picked the colors. */
+export const widgetSurfaceOf = (settings: WidgetSettings) =>
+  (['light', 'dark'] as const).find((name) => {
+    const { widgetBackgroundColor, widgetTextColor } = widgetSurfaces[name]
+    return (
+      settings.widgetBackgroundColor === widgetBackgroundColor &&
+      settings.widgetTextColor === widgetTextColor
+    )
+  })
+
+/**
+ * The theme does not touch the colors: the same choice has always made the
+ * same code. Only a dark surface leaves with the theme it was offered for.
+ */
+export const chooseWidgetTheme = (
+  settings: WidgetSettings,
+  theme: WidgetSettings['theme'],
+): Partial<WidgetSettings> => ({
+  theme,
+  ...(theme === 'light' &&
+    widgetSurfaceOf(settings) === 'dark' &&
+    widgetSurfaces.light),
+})
 
 export const widgetColorParams = {
   widgetAccentColor: 'widget_accent_color',
@@ -97,6 +131,7 @@ export function parseWidgetSettings(params: URLSearchParams) {
       ),
     ),
     muteWidget: params.get('muted') === 'true',
+    startOpen: params.get('start_open') === 'true',
     enableStreaming: params.get('streaming') === 'true',
   })
 }

@@ -16,6 +16,7 @@ import { useMemoryDetail } from '@/hooks/use-memory'
 import { useTranslation } from 'react-i18next'
 import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import type { MemoryDetailOutletContext } from './detail/memory-identity'
+import '@/components/memory/memory.css'
 
 export const MemoryDetailLayout: FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -42,13 +43,13 @@ export const MemoryDetailLayout: FC = () => {
   const managed = useRegisterSecondaryNavigation(definition)
   // 各分区页据此决定标题前的路径：面板已提供返回列表时只显示记忆库名
   const context = useMemo<MemoryDetailOutletContext>(
-    () => ({ navigationManaged: managed }),
-    [managed],
+    () => ({ navigationManaged: managed, name: memory?.name }),
+    [managed, memory?.name],
   )
 
   if (managed)
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-surface">
+      <div className="memory-view flex h-full min-h-0 flex-col overflow-hidden bg-surface">
         {id && <MemoryRecoveryNotice memoryId={id} />}{' '}
         <div className="min-h-0 flex-1 overflow-auto">
           {' '}
@@ -58,7 +59,7 @@ export const MemoryDetailLayout: FC = () => {
     )
 
   return (
-    <div className="h-full bg-surface">
+    <div className="memory-view h-full bg-surface">
       <ResizablePanelGroup orientation="horizontal" className="h-full">
         {/* 侧边栏 */}
         <ResizablePanel

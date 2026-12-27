@@ -65,6 +65,37 @@ test('buildAgentLogCsv derives error summary and row fields', () => {
   assert.match(csv, /失败/)
 })
 
+test('buildAgentLogCsv writes times with their zone', () => {
+  const columns = (session: object) => {
+    const csv = buildAgentLogCsv({
+      canvasId: 'canvas-1',
+      sessions: [{ id: 's1', ...session }],
+    })
+    const [header, row] = csv.split('\n').map((line) => line.split(','))
+    return ['create_time', 'update_time'].map(
+      (name) => row[header.indexOf(name)],
+    )
+  }
+  // The dates are in UTC, which they do not say.
+  const dates = {
+    create_date: '2026-03-31T16:30:00.250000',
+    update_date: '2026-03-31T16:31:00',
+  }
+  const expected = ['2026-03-31T16:30:00.250Z', '2026-03-31T16:31:00.000Z']
+  assert.deepEqual(columns(dates), expected)
+  // As the list on screen, whatever the server's clock has written.
+  assert.deepEqual(
+    columns({
+      create_date: '2026-04-01T00:30:00',
+      update_date: '2026-04-01T00:31:00',
+      create_time: Date.parse(expected[0]),
+      update_time: Date.parse(expected[1]),
+    }),
+    expected,
+  )
+  assert.deepEqual(columns({}), ['', ''])
+})
+
 test('buildAgentLogCsv reads version_title from each session', () => {
   const csv = buildAgentLogCsv({
     canvasId: 'canvas-1',

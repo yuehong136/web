@@ -1,0 +1,75 @@
+.editor-header {
+  gap: var(--space-sm);
+  container-type: inline-size;
+}
+.editor-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.editor-header[data-narrow] {
+  gap: var(--space-xs);
+}
+/* The state sits beside the name, and under it where there is no room. */
+.editor-identity {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-sm);
+}
+.editor-identity h1 > * {
+  min-width: 0;
+}
+.editor-name {
+  min-width: min(6rem, 100%);
+  max-width: min(32rem, 100%);
+}
+.editor-state {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  align-items: center;
+  padding-inline-start: var(--space-sm);
+  color: var(--color-fg-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+.editor-state > * + *::before {
+  margin-inline: var(--space-xs);
+  color: var(--color-fg-disabled);
+  content: '·';
+}
+/* It has a gap of its own, and the state after it gives way first. */
+.editor-state > [data-save-state] {
+  flex-shrink: 0;
+}
+.editor-state > [data-save-state]::before {
+  margin-inline-end: 0;
+}
+.editor-header [data-overview-toggle][aria-expanded='true'] {
+  background-color: var(--color-fill-muted);
+  color: var(--color-fg);
+}
+
+/* A narrow bar has room for one of the two. */
+.editor-header[data-narrow] .publish-icon {
+  display: none;
+}
+@container (width < 22rem) {
+  .editor-header[data-narrow] .publish-icon {
+    display: block;
+  }
+  .publish-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

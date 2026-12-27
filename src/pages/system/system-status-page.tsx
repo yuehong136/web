@@ -130,7 +130,7 @@ function ComponentStatusRow({
           })}
         />
       ) : null}
-      <span className="w-16 text-right text-sm text-fg-muted tabular-nums">
+      <span className="min-w-16 text-right text-sm whitespace-nowrap text-fg-muted tabular-nums">
         {row.latency === null
           ? '—'
           : t('settings.system.milliseconds', { value: row.latency })}

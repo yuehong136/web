@@ -82,7 +82,7 @@ export const runtimePanelMessages = {
       'Start the task on the Run tab to see its response and steps here.',
     placeholder: 'Type a test message...',
     attachmentMissingDocId:
-      'This attachment has no doc_id and cannot be downloaded',
+      'This attachment is incomplete and cannot be downloaded',
   },
   thoughtChain: {
     ioSummary: 'Input: {{input}} · Output: {{output}}',
@@ -144,11 +144,11 @@ export const runtimePanelMessages = {
   },
   controller: {
     missingCanvasForSave:
-      'Missing canvas ID, so the current run context cannot be saved',
+      'This agent could not be found, so it was not saved. Open it again from the list.',
     saveFailed: 'Could not save the draft. Check the canvas and try again.',
     inputsSynced: 'Run inputs synced. Start typing test messages',
     missingCanvasForSession:
-      'Missing canvas ID, so a session cannot be created',
+      'This agent could not be found, so no session was created. Open it again from the list.',
   },
   logDetail: {
     copySessionId: 'Copy Session ID',
