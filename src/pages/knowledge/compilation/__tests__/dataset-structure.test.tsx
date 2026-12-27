@@ -198,3 +198,82 @@ it('submits full graph keywords without changing the deep link and resets on a n
     ),
   )
 })
+
+async function submitWipe() {
+  await wait(() => expect(button('Delete results')?.disabled).toBe(false))
+  await click('Delete results')
+  await wait(() =>
+    expect(document.querySelector('[role=alertdialog]')).not.toBeNull(),
+  )
+  await click('Delete results', document.querySelector('[role=alertdialog]')!)
+}
+
+it('retains a failed search wipe until successful retry, then drops only the template and filter', async () => {
+  const erase = vi
+    .mocked(knowledgeIndexAPI.delete)
+    .mockRejectedValueOnce(new Error('Retry this deletion'))
+  await mount('/?view=structure&kind=graph&template=Ocean&from=docs')
+  await wait(() => expect(host.textContent).toContain('Ocean'))
+  const input = host.querySelector('input[type=search]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, 'unresolved')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  vi.mocked(compilationAPI.datasetStructure).mockResolvedValue({
+    ...data,
+    templates: [],
+  })
+  await click('Search graph')
+  await wait(() => expect(host.textContent).toContain('No connected results'))
+  await submitWipe()
+  await wait(() =>
+    expect(
+      button('Delete results', document.querySelector('[role=alertdialog]')!)
+        ?.disabled,
+    ).toBe(false),
+  )
+  expect(router.state.location.search).toContain('template=Ocean')
+  expect(
+    host.querySelector<HTMLInputElement>('input[type=search]')?.value,
+  ).toBe('unresolved')
+  await click('Delete results', document.querySelector('[role=alertdialog]')!)
+  await wait(() =>
+    expect(router.state.location.search).toBe(
+      '?view=structure&kind=graph&from=docs',
+    ),
+  )
+  expect(erase).toHaveBeenCalledTimes(2)
+  expect(
+    host.querySelector<HTMLInputElement>('input[type=search]')?.value,
+  ).toBe('')
+  expect(compilationAPI.datasetStructure).toHaveBeenLastCalledWith(
+    'kb',
+    'graph',
+    expect.any(AbortSignal),
+    '',
+  )
+})
+
+it('does not reset the next kind when an older deletion completes', async () => {
+  let finish!: () => void
+  vi.mocked(knowledgeIndexAPI.delete).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({})
+      }),
+  )
+  await mount('/?view=structure&kind=graph&template=Land')
+  await submitWipe()
+  await act(async () => {
+    await router.navigate('/?view=structure&kind=timeline&template=Ocean')
+  })
+  await wait(() => expect(host.textContent).toContain('Ocean'))
+  await act(async () => finish())
+  await wait(() => expect(client.isMutating()).toBe(0))
+  expect(router.state.location.search).toBe(
+    '?view=structure&kind=timeline&template=Ocean',
+  )
+})

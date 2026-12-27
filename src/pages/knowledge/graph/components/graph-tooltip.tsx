@@ -5,6 +5,7 @@ export interface GraphTooltipData {
   id: string
   title: string
   subtitle?: string
+  description?: string
   x: number
   y: number
 }
@@ -38,6 +39,8 @@ export function getGraphTooltipData(
       id: elementId,
       title: String(data.label ?? node.id),
       subtitle: typeName(String(data.entityType ?? '')) || undefined,
+      description:
+        typeof data.description === 'string' ? data.description : undefined,
       ...position,
     }
   }
@@ -76,11 +79,11 @@ export function GraphTooltip({ data }: GraphTooltipProps) {
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute z-20 max-w-64 rounded-radius-lg border border-line-subtle bg-raised px-3 py-2 text-sm text-fg shadow-elevation-high"
+      className="pointer-events-none absolute z-20 w-max max-w-[min(16rem,calc(100%-1rem))] rounded-radius-lg border border-line-subtle bg-raised px-3 py-2 text-sm text-fg shadow-elevation-high"
       style={{
-        left: data.x,
-        top: data.y,
-        transform: 'translate(12px, -50%)',
+        left: `clamp(0.5rem, ${data.x + 12}px, 100% - 16.5rem)`,
+        top: `clamp(4rem, ${data.y}px, 100% - 4rem)`,
+        transform: 'translateY(-50%)',
       }}
     >
       <div className="truncate font-semibold">{data.title}</div>
@@ -88,6 +91,11 @@ export function GraphTooltip({ data }: GraphTooltipProps) {
         <div className="mt-0.5 truncate text-xs text-fg-subtle">
           {data.subtitle}
         </div>
+      )}
+      {data.description && (
+        <p className="mt-1 line-clamp-3 text-xs leading-relaxed break-words text-fg-muted">
+          {data.description}
+        </p>
       )}
     </div>
   )

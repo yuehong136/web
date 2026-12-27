@@ -53,11 +53,13 @@ function StructureActions({
   kind,
   label,
   hasData,
+  onCleared,
 }: {
   id: string
   kind: DatasetStructureKind
   label: string
   hasData: boolean
+  onCleared: () => void
 }) {
   const { t } = useTranslation()
   const selected = useStructureTask(id, jobs[kind])
@@ -159,7 +161,12 @@ function StructureActions({
           confirmation?.task !== selected.trace.data?.id
         }
         onConfirm={() =>
-          selected.submit.mutate('clear', { onSuccess: () => ask(null) })
+          selected.submit.mutate('clear', {
+            onSuccess: () => {
+              ask(null)
+              onCleared()
+            },
+          })
         }
       >
         <Feedback error={selected.submit.error} />
@@ -229,7 +236,15 @@ export function DatasetStructure({ id }: { id: string }) {
           <span className="hidden flex-1 md:block" />
           {data?.can_write === true && (
             <StructureActions
-              key={kind}
+              key={JSON.stringify([id, kind])}
+              onCleared={() => {
+                filter.clear()
+                if (params.has('template')) {
+                  const next = new URLSearchParams(params)
+                  next.delete('template')
+                  change(next, { replace: true })
+                }
+              }}
               id={id}
               kind={kind}
               label={options[kind]}

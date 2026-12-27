@@ -3,6 +3,8 @@ import { normalizeGraphResponse } from '@/hooks/use-knowledge-request'
 import { APPEARANCE_PRESETS } from '@/themes/appearance'
 import type { KnowledgeGraph } from '@/types/api'
 import { boxOf, bringInto, fitTo } from '../camera-view'
+import { buildGraphRenderData } from '../graph-data'
+import { LayoutMode } from '../types'
 import { buildTypeLooks } from '../components/graph-node-colors'
 import { highlightsFor, statePatch } from '../components/selection-state'
 import {
@@ -312,4 +314,25 @@ describe('highlights', () => {
     )
     expect(patch).toEqual({ a: ['selected', 'active'], c: [] })
   })
+})
+
+it('retains entity notes and distinct positions for isolated nodes sharing a label', () => {
+  const rows = buildGraphRenderData(
+    graph([
+      {
+        ...node('one'),
+        label: 'Shared',
+        properties: { description: ' First <SEP> Second' },
+      },
+      { ...node('two'), label: 'Shared', properties: { description: '  ' } },
+    ]),
+    LayoutMode.FORCE,
+    () => 'circle',
+  )
+  expect(rows.nodes.map((n) => n.data?.description)).toEqual([
+    'First',
+    undefined,
+  ])
+  expect(rows.nodes[0].style).not.toEqual(rows.nodes[1].style)
+  expect(rows.edges).toHaveLength(0)
 })
