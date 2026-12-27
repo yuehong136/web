@@ -194,6 +194,34 @@ it('loads subsequent pages using the server total', async () => {
   expect(selected).toEqual(['page-two'])
 })
 
+it('counts raw rows toward the total and stops on an empty page', async () => {
+  const list = vi.mocked(knowledgeAPI.knowledgeBase.list)
+  list
+    .mockResolvedValueOnce({ kbs: [kb('first')], total: 3 })
+    .mockResolvedValueOnce({ kbs: [kb('first')], total: 3 })
+    .mockResolvedValueOnce({ kbs: [kb('last')], total: 3 })
+  const more = () =>
+    [...document.querySelectorAll('button')].find(
+      (el) => el.textContent === 'More',
+    )
+  await open()
+  await click(option('first'))
+  for (let page = 2; page <= 3; page++) {
+    await click(more())
+    await flush(20)
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page }))
+  }
+  expect(options()).toEqual(['first', 'last'])
+  expect(more()).toBeUndefined()
+  await click(option('last'))
+  expect(selected).toEqual(['first', 'last'])
+  list.mockResolvedValue({ kbs: [], total: 205 })
+  await search('no longer visible')
+  expect(more()).toBeUndefined()
+  expect(list).toHaveBeenCalledTimes(4)
+  expect(selected).toEqual(['first', 'last'])
+})
+
 it('retries server failures and refreshes the selector when dataset lists are invalidated', async () => {
   vi.mocked(knowledgeAPI.knowledgeBase.list).mockRejectedValueOnce(
     new Error('private server detail'),
