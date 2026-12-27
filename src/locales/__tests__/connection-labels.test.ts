@@ -15,3 +15,18 @@ it.each(['en-US', 'zh-CN', 'ko-KR'] as const)(
     )
   },
 )
+
+it.each(['en-US', 'zh-CN', 'ko-KR'] as const)(
+  'keeps agent tools and the provider form on localized API Key labels in %s',
+  async (locale) => {
+    const labels = await loadLocaleResource(locale, ['flow', 'settings'])
+    expect(labels).toHaveProperty(
+      'flow.apiKey',
+      locale === 'zh-CN' ? 'API密钥' : 'API Key',
+    )
+    expect(labels).toHaveProperty(
+      'settings.models.form.apiKey',
+      locale === 'zh-CN' ? 'API 密钥' : 'API Key',
+    )
+  },
+)
