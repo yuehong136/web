@@ -285,6 +285,13 @@ export default {
         embeddingModelHint:
           '把内容变成可以检索的向量。有内容之后，只能换成兼容的模型。',
         embeddingModelPlaceholder: '选择嵌入模型',
+        missingBothDefaults:
+          '工作区尚未设置默认聊天模型和嵌入模型。可以在这里选择嵌入模型。',
+        missingEmbeddingDefault:
+          '工作区尚未设置默认嵌入模型。可以在这里选择一个。',
+        missingChatDefault: '工作区尚未设置默认聊天模型。仍可创建知识库。',
+        manageModelDefaults: '模型设置',
+        modelDefaultsUnavailable: '默认模型加载失败。',
         embeddingModelDefaultHint:
           '这是工作区的默认模型。有内容之后，只能换成兼容的模型。',
       },
@@ -396,7 +403,8 @@ export default {
         name: '知识库名称',
         namePlaceholder: '请输入知识库名称',
         permission: '访问权限',
-        permissionHint: '团队成员可以编辑共享知识库。只有所有者可以更改可见范围。',
+        permissionHint:
+          '团队成员可以编辑共享知识库。只有所有者可以更改可见范围。',
         description: '描述信息',
         descriptionPlaceholder: '请输入知识库描述',
         embeddingModel: '嵌入模型',

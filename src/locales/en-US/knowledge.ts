@@ -293,6 +293,14 @@ export default {
         embeddingModelHint:
           'Turns content into vectors that can be searched. Once there is content, only a compatible model can replace it.',
         embeddingModelPlaceholder: 'Select an embedding model',
+        missingBothDefaults:
+          'This workspace has no default chat or embedding model. You can choose an embedding model here.',
+        missingEmbeddingDefault:
+          'This workspace has no default embedding model. You can choose one here.',
+        missingChatDefault:
+          'This workspace has no default chat model. You can still create the knowledge base.',
+        manageModelDefaults: 'Model settings',
+        modelDefaultsUnavailable: 'Could not load the default models.',
         embeddingModelDefaultHint:
           'This is your workspace’s default model. Once there is content, only a compatible model can replace it.',
       },
@@ -408,7 +416,8 @@ export default {
         name: 'Knowledge base name',
         namePlaceholder: 'Enter a knowledge base name',
         permission: 'Access permission',
-        permissionHint: 'Team members can edit shared knowledge bases. Only the owner can change access.',
+        permissionHint:
+          'Team members can edit shared knowledge bases. Only the owner can change access.',
         description: 'Description',
         descriptionPlaceholder: 'Enter a knowledge base description',
         embeddingModel: 'Embedding model',

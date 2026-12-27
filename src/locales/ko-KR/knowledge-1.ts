@@ -63,6 +63,15 @@ export const translations = {
   'knowledge.create.fields.description': '설명',
   'knowledge.create.fields.language': '언어',
   'knowledge.create.fields.languagePlaceholder': '언어 선택',
+  'knowledge.create.fields.missingBothDefaults':
+    '이 워크스페이스에는 기본 채팅 모델과 임베딩 모델이 없습니다. 여기서 임베딩 모델을 선택할 수 있습니다.',
+  'knowledge.create.fields.missingEmbeddingDefault':
+    '이 워크스페이스에는 기본 임베딩 모델이 없습니다. 여기서 모델을 선택할 수 있습니다.',
+  'knowledge.create.fields.missingChatDefault':
+    '이 워크스페이스에는 기본 채팅 모델이 없습니다. 지식 베이스는 계속 만들 수 있습니다.',
+  'knowledge.create.fields.manageModelDefaults': '모델 설정',
+  'knowledge.create.fields.modelDefaultsUnavailable':
+    '기본 모델을 불러오지 못했습니다.',
   'knowledge.create.fields.permission': '권한',
   'knowledge.create.options.language.Chinese': '중국어',
   'knowledge.create.options.language.English': '영어',
