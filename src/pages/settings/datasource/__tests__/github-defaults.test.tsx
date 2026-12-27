@@ -10,7 +10,7 @@ import {
   prepareDataSourceValues,
 } from '../constants/form-values'
 import { DataSourceKey } from '../types'
-import i18n from '@/locales/i18n'
+import i18n, { setProductLanguage } from '@/locales/i18n'
 
 let root: Root
 let container: HTMLDivElement
@@ -48,7 +48,7 @@ beforeEach(async () => {
     },
   )
   submit.mockReset().mockResolvedValue(undefined)
-  await i18n.changeLanguage('en-US')
+  await setProductLanguage('en-US')
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -160,7 +160,7 @@ it('changes field language in the open dialog without resetting the draft', asyn
   await change('config.credentials.github_access_token', 'synthetic')
   await click(label('Include Issues'))
   await act(async () => {
-    await i18n.changeLanguage('zh-CN')
+    await setProductLanguage('zh-CN')
   })
   expect(label('包含议题').control?.getAttribute('aria-checked')).toBe('false')
   await click(button(i18n.t('common.confirm')))
