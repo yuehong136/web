@@ -178,8 +178,6 @@ export const translations = {
   'flow.includeAnswer': '답변 포함',
   'flow.includeDomains': '포함 도메인',
   'flow.includeImageDescriptions': '이미지 설명 포함',
-  'flow.includeImages': '이미지 포함',
-  'flow.includeRawContent': '원시 콘텐츠 포함',
   'flow.info': '정보',
   'flow.input': '입력',
   'flow.integer': '숫자',

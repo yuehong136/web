@@ -166,8 +166,6 @@ export default {
     tavilyTopic: 'Tavily话题',
     maxResults: '最大结果数',
     includeAnswer: '包含答案',
-    includeRawContent: '包含原始内容',
-    includeImages: '包含图片',
     includeImageDescriptions: '包含图片描述',
     includeDomains: '包含域名',
     ExcludeDomains: '排除域名',
