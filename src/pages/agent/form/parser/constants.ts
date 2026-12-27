@@ -67,6 +67,7 @@ const parserParseMethodLabelMap: Record<string, string> = {
   mineru: 'MinerU',
   paddleocr: 'PaddleOCR',
   somark: 'SoMark',
+  'mistral ocr': 'Mistral OCR',
   opendataloader: 'OpenDataLoader',
 }
 

@@ -159,7 +159,7 @@ export const parserVisibleOutputFormatsMap: Record<
   [ParserFileType.Doc]: ['json', 'markdown'],
   [ParserFileType.Docx]: ['json', 'markdown'],
   [ParserFileType.Slides]: ['json'],
-  [ParserFileType.Audio]: ['text'],
+  [ParserFileType.Audio]: ['text', 'json'],
   [ParserFileType.Video]: ['text'],
 }
 

@@ -1,3 +1,4 @@
+import { isPdfOcrProvider } from '../ocr-model'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parserSchema } from '../schema'
@@ -193,4 +194,24 @@ test('registered PDF IDs survive closed-card saves, even with a residual MinerU 
   assert.equal(saved.pdf?.mineru_parse_method, undefined)
   assert.equal(saved.pdf?.remove_toc, false)
   assert(!JSON.stringify(saved).includes('do not copy'))
+})
+
+test('audio retains explicit JSON and OCR options do not select plain Mistral', () => {
+  assert.ok(isPdfOcrProvider('Mistral OCR'))
+  assert.equal(isPdfOcrProvider('Mistral'), false)
+  for (const format of ['text', 'json']) {
+    const persisted = serializeParserFormForDsl({
+      audio: { output_format: format },
+    }) as Record<string, Record<string, unknown>>
+    assert.equal(persisted.audio?.output_format, format)
+  }
+  assert.equal(
+    (
+      serializeParserFormForDsl({ audio: {} }) as Record<
+        string,
+        Record<string, unknown>
+      >
+    ).audio?.output_format,
+    'text',
+  )
 })

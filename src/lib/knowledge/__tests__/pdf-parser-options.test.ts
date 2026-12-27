@@ -96,3 +96,21 @@ test('filters ineligible, disabled and legacy IDs, and deduplicates only the sam
   )
   assert.deepEqual(configured, snapshot)
 })
+
+test('Mistral OCR instances round trip distinct model IDs next to regular vision', () => {
+  const rows = buildPDFParserOptions({
+    'Mistral OCR': provider(
+      model(7, 'latest', 'ocr', { instance_name: 'first' }),
+      model(8, 'latest', 'ocr', { instance_name: 'second' }),
+    ),
+    Mistral: provider(model(9, 'pixtral', 'image2text')),
+  }).slice(2)
+  assert.deepEqual(
+    rows.map((row) => [row.value, row.label, row.kind]),
+    [
+      [fixtureId(7), 'latest · first', 'ocr'],
+      [fixtureId(8), 'latest · second', 'ocr'],
+      [fixtureId(9), 'pixtral', 'vision'],
+    ],
+  )
+})

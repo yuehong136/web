@@ -38,3 +38,13 @@ export function normalizeOcrSettings(
         baseValue.paddleocr_parse_method,
   }
 }
+
+export function isPdfOcrProvider(provider?: string) {
+  return [
+    'MinerU',
+    'PaddleOCR',
+    'OpenDataLoader',
+    'SoMark',
+    'Mistral OCR',
+  ].includes(provider || '')
+}
