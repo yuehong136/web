@@ -93,6 +93,7 @@ export const parserConfigSchema = z.looseObject({
 // 知识库设置表单 Schema
 export const knowledgeSettingsFormValuesSchema = z.object({
   name: z.string(),
+  language: z.string().optional(),
   avatar: z.any().nullish(),
   description: z.string().optional(),
   permission: z.enum(['me', 'team']).default('me'),
@@ -193,6 +194,7 @@ export const ParseTypeOptions = [
 // 表单默认值
 export const getDefaultFormValues = (): Partial<KnowledgeSettingsFormData> => ({
   name: '',
+  language: '',
   description: '',
   permission: 'me',
   embd_id: '',

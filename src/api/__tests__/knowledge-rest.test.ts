@@ -788,3 +788,26 @@ test('runtime probe uses the public REST endpoint and only accepts the Go marker
     apiClient.get = get
   }
 })
+
+test('dataset content language round-trips through ext in both runtimes', async (t) => {
+  const puts: unknown[] = []
+  t.mock.method(apiClient, 'put', async (path: string, body: unknown) => {
+    assert.equal(path, '/v1/datasets/kb')
+    puts.push(body)
+    return { id: 'kb', name: 'Library', language: 'English' }
+  })
+  for (const runtime of ['python', 'go'] as const) {
+    const data = { kb_id: 'kb', name: 'Library' }
+    const saved = await knowledgeAPI.knowledgeBase.update(
+      { ...data, language: 'English' },
+      runtime,
+    )
+    assert.equal(saved.language, 'English')
+    assert.deepEqual(puts.pop(), {
+      name: 'Library',
+      ext: { language: 'English' },
+    })
+    await knowledgeAPI.knowledgeBase.update(data, runtime)
+    assert.deepEqual(puts.pop(), { name: 'Library' })
+  }
+})

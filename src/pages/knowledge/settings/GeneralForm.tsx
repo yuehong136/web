@@ -8,6 +8,14 @@ import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select'
+import { LANGUAGE_OPTIONS } from '../create/constants'
 import { Textarea } from '@/components/ui/textarea'
 import { useModelOwner, useSharedModelOwner } from '@/hooks/model-owner'
 import { useFetchJoinedTeams } from '@/hooks/use-team-request'
@@ -106,6 +114,38 @@ export function GeneralForm({
               className="resize-y"
             />
           </StackedField>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="language"
+        render={({ field }) => (
+          <Select
+            placeholder={t('knowledge.create.fields.languagePlaceholder')}
+            value={field.value ?? ''}
+            onValueChange={field.onChange}
+          >
+            <StackedField
+              label={t('knowledge.create.fields.language')}
+              hint={t('knowledge.create.fields.languageHint')}
+            >
+              <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                <SelectValue />
+              </SelectTrigger>
+            </StackedField>
+            <SelectContent>
+              {field.value && !LANGUAGE_OPTIONS.includes(field.value) && (
+                <SelectItem disabled value={field.value}>
+                  {field.value}
+                </SelectItem>
+              )}
+              {LANGUAGE_OPTIONS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`knowledge.create.options.language.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       />
       <PermissionFormField readOnly={!canChangeAccess} />

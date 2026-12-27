@@ -1415,3 +1415,62 @@ it.each(['general', 'knowledge_graph', 'retired-method'])(
     expect(stored.chunk_method).toBe(method)
   },
 )
+
+it('retains an unknown content language and retries explicit edits without changing the interface', async () => {
+  stored.language = 'Thai'
+  await reload()
+  await waitForPage(() =>
+    expect(field('Language').textContent).toContain('Thai'),
+  )
+  await input('Knowledge base name', 'Language demo')
+  await save()
+  expect(writes[0]).not.toHaveProperty('ext.language')
+  expect(stored.language).toBe('Thai')
+  await act(async () =>
+    field('Language')
+      .querySelector<HTMLButtonElement>('[role=combobox]')!
+      .click(),
+  )
+  const languageOption = () =>
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (item) => item.textContent === 'Chinese',
+    )
+  await waitForPage(() => expect(languageOption()).toBeDefined())
+  await act(async () => languageOption()!.click())
+  vi.mocked(apiClient.put).mockRejectedValueOnce(
+    new APIError(200, '109', 'Denied'),
+  )
+  await save()
+  expect(writes).toHaveLength(1)
+  expect(field('Language').textContent).toContain('Chinese')
+  expect(button('Save').disabled).toBe(false)
+  await save()
+  expect(writes[1]).toMatchObject({ ext: { language: 'Chinese' } })
+  await reload()
+  await waitForPage(() =>
+    expect(field('Language').textContent).toContain('Chinese'),
+  )
+  expect(stored.document_count).toBe(2)
+})
+
+it('can rename a retired Tag dataset without rewriting its pipeline and migrate explicitly', async () => {
+  stored.chunk_method = 'tag'
+  await reload()
+  await input('Knowledge base name', 'Old labels')
+  await save()
+  expect(writes[0]).toMatchObject({ name: 'Old labels' })
+  for (const key of [
+    'chunk_method',
+    'parser_id',
+    'parser_config',
+    'ext.pipeline_id',
+  ]) {
+    expect(writes[0]).not.toHaveProperty(key)
+  }
+  expect(stored.chunk_method).toBe('tag')
+  await chooseParser('Q&A')
+  await save()
+  expect(writes[1]).toMatchObject({ chunk_method: 'qa' })
+  await reload()
+  await waitForPage(() => expect(selectedParser()).toBe('Q&A'))
+})
