@@ -955,3 +955,50 @@ it('submits multiline first and follow-up questions once, leaving a pending draf
   await settle()
   expect(rounds().map((round) => round.question)).toEqual([question, followUp])
 })
+
+it('checks all sources for each new question while retaining the previous round’s selection', async () => {
+  const docs = [
+    { doc_id: 'doc-1', doc_name: 'First.pdf', count: 1 },
+    { doc_id: 'doc-2', doc_name: 'Second.pdf', count: 1 },
+  ]
+  const retrieval = vi.mocked(knowledgeAPI.retrievalTest.test)
+  const result = { total: 2, chunks: [], doc_aggs: docs, labels: {} }
+  retrieval.mockResolvedValue(result)
+  await renderPage()
+  await ask('First question')
+  streams[0].finish('First summary')
+  await settle()
+  const passages = async (i: number) => {
+    const turn = host.querySelectorAll('section[aria-busy]')[i]
+    await act(async () =>
+      turn.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click(),
+    )
+    await settle()
+  }
+  await passages(0)
+  const checks = (i: number) => {
+    const turn = host.querySelectorAll('section[aria-busy]')[i]
+    return [...turn.querySelectorAll<HTMLElement>('fieldset [role="checkbox"]')]
+  }
+  const selected = (i: number) =>
+    checks(i).map((box) => box.getAttribute('aria-checked'))
+  expect(selected(0)).toEqual(['true', 'true'])
+  await act(async () => checks(0)[0].click())
+  await settle()
+  expect(retrieval.mock.calls.at(-1)?.[0].doc_ids).toEqual(['doc-2'])
+  expect(selected(0)).toEqual(['false', 'true'])
+  retrieval.mockResolvedValue({
+    ...result,
+    total: 1,
+    doc_aggs: [{ doc_id: 'doc-new', doc_name: 'New.pdf', count: 1 }],
+  })
+  await ask('New question')
+  expect(retrieval.mock.calls.at(-1)?.[0].doc_ids).toBeNull()
+  streams[1].finish('Second summary')
+  await settle()
+  await passages(1)
+  expect(selected(1)).toEqual(['true'])
+  await click('Expand all')
+  expect(selected(0)).toEqual(['false', 'true'])
+  expect(selected(1)).toEqual(['true'])
+})

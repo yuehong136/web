@@ -13,6 +13,7 @@ import { KnowledgeSearchPage } from '../../KnowledgeSearchPage'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  listByIds: vi.fn(),
   getFilter: vi.fn(),
   getKnowledge: vi.fn(),
   search: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@/api/knowledge', () => ({
       uploadFile: mocks.uploadFile,
       changeStatus: mocks.changeStatus,
       list: mocks.list,
+      listByIds: mocks.listByIds,
       getFilter: mocks.getFilter,
       listChunks: async () => ({ chunks: [] }),
     },
@@ -135,6 +137,7 @@ beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   nativeDialog = stubNativeDialog()
   Object.values(mocks).forEach((mock) => mock.mockReset())
+  mocks.listByIds.mockResolvedValue([])
   mocks.search.mockResolvedValue({ total: 0, chunks: [], doc_aggs: [] })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     () => ({
@@ -747,4 +750,43 @@ it('shows a cancellation after queue history and preserves the raw log', async (
   expect(steps.lastElementChild?.textContent).toContain('Cancelled')
   expect(steps.lastElementChild?.textContent).toContain('10:20:05')
   expect(panel()!.querySelector('details')?.textContent).toContain(marker)
+})
+
+it('refreshes the open parse log by ID off page without replacing it with an unrelated document', async () => {
+  const running = doc('active', {
+    run: '1',
+    progress: 0.2,
+    progress_msg: 'Starting task',
+  })
+  mocks.list.mockResolvedValue({ docs: [running], total: 21 })
+  mocks.listByIds.mockResolvedValue([running])
+  const router = await render()
+  expect(mocks.listByIds).not.toHaveBeenCalled()
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>(
+        'tbody button[aria-label*="Parse log"]',
+      )!
+      .click(),
+  )
+  await settle()
+  expect(mocks.listByIds).toHaveBeenCalledExactlyOnceWith('kb', ['active'])
+  mocks.list.mockResolvedValue({ docs: [doc('unrelated')], total: 21 })
+  await act(async () => void router.navigate('/knowledge/kb/documents?page=2'))
+  await settle()
+  mocks.listByIds.mockResolvedValue([
+    doc('unrelated'),
+    doc('active', { run: '3', progress_msg: 'Indexing done', chunk_num: 47 }),
+  ])
+  await act(async () => {
+    await client.invalidateQueries({
+      queryKey: documentKeys.byIds('kb', ['active']),
+    })
+  })
+  await settle()
+  expect(panel()?.textContent).toContain('active.pdf')
+  expect(panel()?.textContent).toContain('Indexing done')
+  expect(panel()?.textContent).toContain('47')
+  expect(panel()?.textContent).not.toContain('unrelated.pdf')
+  expect(panel()?.textContent).not.toContain('Starting task')
 })

@@ -21,9 +21,6 @@ import { KnowledgeSettingsPage } from '../KnowledgeSettingsPage'
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // Keep the real page, query hooks, API adapter, resolver and parser controls.
 vi.mock('../settings/LinkDataSource', () => ({ LinkDataSource: () => null }))
-vi.mock('../settings/ParserVisualizationPanel', () => ({
-  ParserVisualizationPanel: () => null,
-}))
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 let root: Root
 let container: HTMLDivElement
@@ -1474,3 +1471,49 @@ it('can rename a retired Tag dataset without rewriting its pipeline and migrate 
   await reload()
   await waitForPage(() => expect(selectedParser()).toBe('Q&A'))
 })
+
+it.each(['general', 'naive'])(
+  'shows the selected built-in explanation and illustrations for %s without changing the saved method',
+  async (method) => {
+    stored.chunk_method = method
+    await reload()
+    const examples = () =>
+      [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'How it works, with examples',
+      )
+    await waitForPage(() => expect(selectedParser()).toBe('General'))
+    await act(async () => examples()!.click())
+    const images = () => [
+      ...document.querySelectorAll<HTMLImageElement>('.parser-examples img'),
+    ]
+    await waitForPage(() => expect(images()).toHaveLength(2))
+    expect(images().map((image) => image.getAttribute('alt'))).toEqual([
+      'Example 1',
+      'Example 2',
+    ])
+    expect(
+      images().every(
+        (image) =>
+          image.loading === 'lazy' || image.getAttribute('loading') === 'lazy',
+      ),
+    ).toBe(true)
+    expect(document.body.textContent).toContain('The page layout is analyzed')
+    const general = images().map((image) => image.src)
+    expect(new Set(general).size).toBe(2)
+    await chooseParser('Q&A')
+    await waitForPage(() => expect(selectedParser()).toBe('Q&A'))
+    if (examples()?.getAttribute('aria-expanded') !== 'true')
+      await act(async () => examples()!.click())
+    await waitForPage(() => expect(images()).toHaveLength(2))
+    expect(images().map((image) => image.src)).not.toEqual(general)
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[role=radio][value="2"]')!
+        .click(),
+    )
+    await waitForPage(() => expect(examples()).toBeUndefined())
+    expect(images()).toHaveLength(0)
+    expect(writes).toHaveLength(0)
+    expect(stored.chunk_method).toBe(method)
+  },
+)

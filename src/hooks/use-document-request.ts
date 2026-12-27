@@ -198,12 +198,30 @@ export const useFetchDocumentList = (
 export const useDocumentsByIds = (
   knowledgeBaseId: string,
   ids: readonly string[],
+  {
+    enabled = true,
+    refetchInterval,
+  }: {
+    enabled?: boolean
+    refetchInterval?:
+      number | false | ((docs: Document[] | undefined) => number | false)
+  } = {},
 ) =>
   useQuery({
     queryKey: documentKeys.byIds(knowledgeBaseId, ids),
-    queryFn: () => knowledgeAPI.document.listByIds(knowledgeBaseId, ids),
-    enabled: !!knowledgeBaseId && ids.length > 0,
-    staleTime: 60 * 1000,
+    // Share the list cache shape with mutations and source lookup. Consumers
+    // selecting documents by ID still receive a plain array.
+    queryFn: async () => {
+      const docs = await knowledgeAPI.document.listByIds(knowledgeBaseId, ids)
+      return { docs, total: docs.length }
+    },
+    select: (result) => result.docs,
+    enabled: enabled && !!knowledgeBaseId && ids.length > 0,
+    staleTime: refetchInterval === undefined ? 60 * 1000 : 0,
+    refetchInterval:
+      typeof refetchInterval === 'function'
+        ? (query) => refetchInterval(query.state.data?.docs)
+        : refetchInterval,
   })
 
 // 删除文档
