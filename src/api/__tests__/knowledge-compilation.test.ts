@@ -225,6 +225,43 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   assert.equal(urls[2].searchParams.has('topic'), false)
 })
 
+test('topic and table-of-contents requests keep concepts and entities across pages', async (t) => {
+  const pages = [
+    {
+      title: 'Wind',
+      slug: 'concept/wind',
+      page_type: 'concept',
+      topic: 'Energy',
+    },
+    {
+      title: 'Farm',
+      slug: 'entity/farm',
+      page_type: 'entity',
+      topic: 'Energy',
+    },
+  ]
+  const urls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    urls.push(url)
+    const page = Number(url.searchParams.get('page'))
+    return Response.json({
+      code: 0,
+      data: { total: 2, items: pages.slice(page - 1, page) },
+    })
+  })
+  await compilationAPI.articles('kb', 1, 'Energy')
+  assert.deepEqual(await compilationAPI.allArticles('kb'), pages)
+  assert.deepEqual(
+    urls.map((url) => url.searchParams.get('topic')),
+    ['Energy', null, null],
+  )
+  for (const url of urls) {
+    assert.equal(url.pathname, '/api/v1/datasets/kb/artifacts')
+    assert.equal(url.searchParams.has('page_type'), false)
+  }
+})
+
 test('revision details stay scoped to the active dataset and page', async (t) => {
   const page = { slug: 'topic/a & b', title: 'a', page_type: 'topic' }
   const snapshot = {

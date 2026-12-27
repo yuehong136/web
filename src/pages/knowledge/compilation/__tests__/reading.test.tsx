@@ -191,6 +191,29 @@ async function type(
   })
 }
 
+it('reads a concept and an entity under the same topic without changing their kinds', async () => {
+  const entity = { ...items[1], page_type: 'entity', slug: 'entity/recall' }
+  vi.mocked(compilationAPI.allArticles).mockResolvedValue([items[0], entity])
+  vi.mocked(compilationAPI.article).mockImplementation(async (_id, page) => ({
+    ...page,
+    id: 'row',
+    content_md_rendered: text(page.title),
+    source_doc_ids: [],
+    source_chunk_ids: [],
+  }))
+  await open('?page=concept%2Fchunking')
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('nav a', 'Recall'))
+  await settle(() => expect(title()).toBe('Recall'))
+  expect(new URLSearchParams(router.state.location.search).get('page')).toBe(
+    'entity/recall',
+  )
+  expect(compilationAPI.article).toHaveBeenLastCalledWith(
+    'kb',
+    expect.objectContaining({ page_type: 'entity', slug: 'entity/recall' }),
+  )
+})
+
 it('opens the first page, then the one in the address, and keeps other parameters', async () => {
   await open('?method=abc')
   await settle(() => expect(title()).toBe('Chunking'))
