@@ -1002,3 +1002,32 @@ it('checks all sources for each new question while retaining the previous roundâ
   expect(selected(0)).toEqual(['false', 'true'])
   expect(selected(1)).toEqual(['true'])
 })
+
+it('clears only the question being drafted, keeping the current search and focus', async () => {
+  await renderPage()
+  const clear = () => button('Clear', input().closest('.search-composer')!)
+  expect(clear()).toBeUndefined()
+  await type('first line\nsecond line')
+  await act(async () => clear().click())
+  expect(clear()).toBeUndefined()
+  expect(input().value).toBe('')
+  expect(document.activeElement).toBe(input())
+  expect(streams).toHaveLength(0)
+  await ask('Keep this question')
+  await type('a different draft')
+  await act(async () => clear().click())
+  expect(input().value).toBe('')
+  expect(document.activeElement).toBe(input())
+  expect(clear()).toBeUndefined()
+  expect(rounds()[0]).toMatchObject({
+    question: 'Keep this question',
+    busy: true,
+  })
+  streams[0].finish('The expected answer')
+  await settle()
+  expect(rounds()[0]).toMatchObject({
+    summary: 'The expected answer',
+    busy: false,
+  })
+  expect(streams).toHaveLength(1)
+})
