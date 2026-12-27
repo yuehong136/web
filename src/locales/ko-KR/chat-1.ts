@@ -2,9 +2,9 @@ export const translations = {
   'chat.retrievalDepth.next': '다음 질문에만 적용',
   'chat.retrievalDepth.label': '검색 깊이',
   'chat.retrievalDepth.hint':
-    '다음 질문에 사용할 지식 베이스 검색 깊이를 선택합니다. 꺼도 기본 검색은 계속됩니다.',
+    '다음 질문에 사용할 지식 베이스 검색 깊이를 선택합니다.',
   'chat.retrievalDepth.inherit': '앱 기본값',
-  'chat.retrievalDepth.off': '끄기',
+  'chat.retrievalDepth.off': '기본 검색',
   'chat.retrievalDepth.low': '낮음',
   'chat.retrievalDepth.medium': '보통',
   'chat.retrievalDepth.high': '높음',
@@ -267,7 +267,7 @@ export const translations = {
   'chat.settings.refineMultiturnTip':
     '대화 맥락을 활용해 후속 질문을 구체화합니다.',
   'chat.settings.useKnowledgeGraphTip':
-    '지식 그래프를 활용해 검색과 추론을 개선합니다.',
+    '여러 단계의 추론이 필요한 질문에 답하기 위해 지식 그래프에서 개체와 관계를 찾습니다. 추가 검색으로 응답 시간이 길어질 수 있습니다.',
   'chat.settings.topK': '후보 구절 수(Top K)',
   'chat.settings.topKTip':
     '순위를 매기기 전에 검색할 최대 후보 수입니다. 반환할 구절 수는 Top N으로 제한합니다.',

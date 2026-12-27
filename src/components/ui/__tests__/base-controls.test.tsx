@@ -26,6 +26,20 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+test('buttons and mixed checkboxes use an outline that survives forced colors', async () => {
+  await render(
+    <>
+      <Button>Save</Button>
+      <Checkbox aria-label="Select all" checked="indeterminate" />
+    </>,
+  )
+  const controls = document.querySelectorAll('button')
+  expect(controls).toHaveLength(2)
+  for (const control of controls) {
+    expect(control.classList.contains('focus-ring')).toBe(true)
+  }
+})
+
 test('checkbox and switch keep their labelled native buttons and report one value per action', async () => {
   const check = vi.fn()
   const toggle = vi.fn()

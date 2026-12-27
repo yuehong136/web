@@ -1,80 +1,86 @@
 import { FormFieldType, type FormFieldConfig } from '../types'
 
-export const getR2FormFields = (): FormFieldConfig[] => [
+export const getR2FormFields = (
+  t: (key: string) => string,
+): FormFieldConfig[] => [
   {
-    label: 'R2 Account ID',
+    label: t('datasource.connectorFields.r2AccountId'),
     name: 'config.credentials.account_id',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'R2 Access Key ID',
+    label: t('datasource.connectorFields.r2AccessKeyId'),
     name: 'config.credentials.r2_access_key_id',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'R2 Secret Access Key',
+    label: t('datasource.connectorFields.r2SecretAccessKey'),
     name: 'config.credentials.r2_secret_access_key',
     type: FormFieldType.Password,
     required: true,
   },
   {
-    label: 'Bucket Name',
+    label: t('datasource.connectorFields.bucketName'),
     name: 'config.bucket_name',
     type: FormFieldType.Text,
     required: true,
   },
 ]
 
-export const getGoogleCloudStorageFormFields = (): FormFieldConfig[] => [
+export const getGoogleCloudStorageFormFields = (
+  t: (key: string) => string,
+): FormFieldConfig[] => [
   {
-    label: 'GCS Access Key ID',
+    label: t('datasource.connectorFields.gcsAccessKeyId'),
     name: 'config.credentials.access_key_id',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'GCS Secret Access Key',
+    label: t('datasource.connectorFields.gcsSecretAccessKey'),
     name: 'config.credentials.secret_access_key',
     type: FormFieldType.Password,
     required: true,
   },
   {
-    label: 'Bucket Name',
+    label: t('datasource.connectorFields.bucketName'),
     name: 'config.bucket_name',
     type: FormFieldType.Text,
     required: true,
   },
 ]
 
-export const getOciStorageFormFields = (): FormFieldConfig[] => [
+export const getOciStorageFormFields = (
+  t: (key: string) => string,
+): FormFieldConfig[] => [
   {
-    label: 'OCI Namespace',
+    label: t('datasource.connectorFields.ociNamespace'),
     name: 'config.credentials.namespace',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'OCI Region',
+    label: t('datasource.connectorFields.ociRegion'),
     name: 'config.credentials.region',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'OCI Access Key ID',
+    label: t('datasource.connectorFields.ociAccessKeyId'),
     name: 'config.credentials.access_key_id',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'OCI Secret Access Key',
+    label: t('datasource.connectorFields.ociSecretAccessKey'),
     name: 'config.credentials.secret_access_key',
     type: FormFieldType.Password,
     required: true,
   },
   {
-    label: 'Bucket Name',
+    label: t('datasource.connectorFields.bucketName'),
     name: 'config.bucket_name',
     type: FormFieldType.Text,
     required: true,

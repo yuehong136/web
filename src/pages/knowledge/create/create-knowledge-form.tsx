@@ -1,6 +1,8 @@
 import { useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '@/constants'
+import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { stackedLabelClass } from '@/components/forms/stacked-field'
 import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
 import { NewDatasetPipelineSelector } from '@/components/knowledge/document-parser/selectors'
@@ -87,6 +89,8 @@ export function CreateKnowledgeForm({
   const {
     builtinEmbedding,
     canSubmit,
+    defaultModelHint,
+    retryDefaults,
     files,
     formData,
     handleFilesChange,
@@ -110,6 +114,8 @@ export function CreateKnowledgeForm({
   const label = (field: string) => t(`knowledge.create.fields.${field}`)
   const nameHint = namedByFile ? label('nameFromFile') : undefined
   const parseMode = t('knowledge.settings.fields.parseType')
+  const modelNotice = !models.isLoading && !models.isError && defaultModelHint
+  const modelAction = 'min-h-0 gap-space-2xs p-0 align-baseline text-xs'
 
   return (
     <form
@@ -201,7 +207,9 @@ export function CreateKnowledgeForm({
           {...embeddingOptions(models.myLLMs, builtinEmbedding)}
           id={`${id}-model`}
           ariaLabel={label('embeddingModel')}
-          aria-describedby={`${id}-model-hint`}
+          aria-describedby={
+            modelNotice ? `${id}-model-hint ${id}-defaults` : `${id}-model-hint`
+          }
           value={formData.embd_id}
           onChange={(value) => handleModelSelect(value || null)}
           loading={models.isLoading}
@@ -210,6 +218,35 @@ export function CreateKnowledgeForm({
           disabled={isLoading}
           placeholder={label('embeddingModelPlaceholder')}
         />
+        {modelNotice && (
+          <output
+            id={`${id}-defaults`}
+            className="block text-xs leading-relaxed text-fg-muted"
+          >
+            {label(modelNotice)}{' '}
+            {modelNotice === 'modelDefaultsUnavailable' ? (
+              <Button
+                type="button"
+                variant="link"
+                className={modelAction}
+                onClick={() => void retryDefaults()}
+              >
+                {t('knowledge.common.retry')}
+              </Button>
+            ) : (
+              <Button asChild variant="link" className={modelAction}>
+                <Link
+                  to={ROUTES.SETTINGS_MODEL_PROVIDERS}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {label('manageModelDefaults')}
+                  <ArrowUpRight aria-hidden="true" className="size-icon-xs" />
+                </Link>
+              </Button>
+            )}
+          </output>
+        )}
       </Field>
 
       <Field id={`${id}-mode`} label={parseMode}>

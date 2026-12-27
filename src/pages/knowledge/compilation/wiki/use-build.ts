@@ -40,7 +40,8 @@ export function readBuild({
   empty: boolean
   changed: number
 }): BuildState {
-  if (typeof progress !== 'number') return empty ? 'none' : 'done'
+  if (typeof progress !== 'number')
+    return empty ? 'none' : changed > 0 ? 'stale' : 'done'
   if (progress < 0) return STOPPED.test(message) ? 'stopped' : 'failed'
   if (isRunning(progress)) return 'running'
   if (empty) return 'gone'
@@ -90,18 +91,29 @@ export function useDocumentResults(id: string) {
   )
 }
 
-/** Parsed documents a build reads that have changed since the last one began. */
+/** Wiki eligibility also depends on a document's saved pipeline. Only
+ * the server can compare it with all published article sources. */
 function useChangedSources(id: string, kind: CompilationKind, since?: number) {
-  const { parsed, wikiGroups } = useSources(id, kind === 'artifact')
-  if (!since) return 0
-  return parsed.filter(
-    ({ update_time, parser_config }) =>
-      update_time > since &&
-      (kind === 'skill' ||
-        assignedGroups(parser_config).some(
-          (group) => !wikiGroups || wikiGroups.some(({ id }) => id === group),
-        )),
-  ).length
+  const { parsed } = useSources(kind === 'skill' ? id : '', false)
+  const changes = useQuery({
+    queryKey: compilationKeys.result(id, 'wiki-sources'),
+    enabled: kind === 'artifact',
+    queryFn: ({ signal }) => compilationAPI.wikiAlteration(id, signal),
+    retry: false,
+    gcTime: 0,
+  })
+  if (kind === 'skill')
+    return {
+      changed: since
+        ? parsed.filter(({ update_time }) => update_time > since).length
+        : 0,
+    }
+  const delta = changes.isError ? undefined : changes.data
+  return {
+    changed: delta ? delta.newly_uploaded + delta.removed : 0,
+    delta,
+    changes,
+  }
 }
 
 /**
@@ -142,7 +154,11 @@ function useFreshResults(
 /** The last build of the wiki or the skills, and what can be done about it. */
 export function useBuild(id: string, kind: CompilationKind, empty: boolean) {
   const { trace, submit } = useCompilationTask(id, kind)
-  const changed = useChangedSources(id, kind, trace.data?.create_time)
+  const { changed, changes, delta } = useChangedSources(
+    id,
+    kind,
+    trace.data?.create_time,
+  )
   const progress = trace.data?.progress
   const outdated = useFreshResults(
     id,
@@ -154,6 +170,8 @@ export function useBuild(id: string, kind: CompilationKind, empty: boolean) {
     kind,
     trace,
     submit,
+    changes,
+    delta,
     changed,
     empty,
     progress,
@@ -166,7 +184,9 @@ export function useBuild(id: string, kind: CompilationKind, empty: boolean) {
             empty,
             changed,
           }),
-    noSources: NO_SOURCES.test(trace.data?.progress_msg ?? ''),
+    noSources: delta
+      ? delta.eligible_doc_ids.length === 0
+      : NO_SOURCES.test(trace.data?.progress_msg ?? ''),
     builtAt: progress === 1 ? trace.data?.update_time : undefined,
   }
 }

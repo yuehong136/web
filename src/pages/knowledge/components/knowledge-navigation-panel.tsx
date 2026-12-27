@@ -85,7 +85,9 @@ export function KnowledgeNavigationPanel({
               {t('knowledge.common.chunksCount', { count: chunks })}
             </ResourceChip>
           </div>
-          <EmbeddingModelLabel modelId={knowledgeBase.embd_id} />
+          <EmbeddingModelLabel
+            modelId={knowledgeBase.embedding_model || knowledgeBase.embd_id}
+          />
         </section>
       ) : null}
 

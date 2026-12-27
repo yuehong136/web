@@ -549,6 +549,8 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
         {config.use_rerank ? (
           <RerankModelSelector
             models={rerankModels}
+            requiredMessage={t('searchPage.feedback.rerankRequired')}
+            onRetry={retryModels}
             loading={modelLoading}
             error={modelError}
             selectedModelId={config.rerank_id || null}

@@ -1,6 +1,7 @@
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { APIError } from '@/api/client'
 import type { DocumentParserPatch } from '@/api/knowledge-document-parser'
+import type { PipelineEdits } from '@/pages/knowledge/settings/pipeline-parameters'
 import type { Document } from '@/types/api'
 import { isBuiltinParser, parserFormId } from '@/types/document-parser'
 
@@ -8,6 +9,7 @@ export type ParserFormValues = {
   parseType: 1 | 2
   parser_id: string
   pipeline_id: string
+  pipeline_edits?: PipelineEdits
   parser_config: Record<string, unknown> & { raptor?: Record<string, unknown> }
 }
 
@@ -291,6 +293,26 @@ export function serializeParserDraft(
     validateParserConfigPatch(config)
     if (Object.keys(config).length) patch.parser_config = config
   }
+  const selected =
+    current.parseType === 2 ? current.pipeline_id : current.parser_id
+  const edits = current.pipeline_edits
+  if (edits && selected && edits.pipelineId === selected) {
+    for (const [id, values] of Object.entries(edits.patch)) {
+      if (
+        !id.trim() ||
+        ['File', 'Begin', '__proto__', 'constructor', 'prototype'].includes(
+          id,
+        ) ||
+        Object.hasOwn(patch.parser_config ?? {}, id) ||
+        !isRecord(values) ||
+        Object.hasOwn(values, 'outputs')
+      )
+        return invalidDraft()
+      if (!Object.keys(values).length) continue
+      patch.parser_config ??= {}
+      patch.parser_config[id] = structuredClone(values)
+    }
+  }
   return patch
 }
 
@@ -298,7 +320,9 @@ export function serializeParserDraft(
 export function requiredSourceParser(
   document: Pick<Document, 'name' | 'type'>,
 ): string | undefined {
-  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  const dot = document.name.lastIndexOf('.')
+  const suffix =
+    dot > 0 ? document.name.slice(dot + 1).toLowerCase() : undefined
   if (
     document.type === 'visual' ||
     [
@@ -312,6 +336,9 @@ export function requiredSourceParser(
       'webp',
       'svg',
       'ico',
+      'avif',
+      'heic',
+      'apng',
       'mp4',
       'mov',
       'avi',
@@ -358,7 +385,9 @@ export function sourceParserChoices(
 ): readonly string[] {
   const required = requiredSourceParser(document)
   if (required) return [required]
-  const suffix = document.name.split('.').at(-1)?.toLowerCase()
+  const dot = document.name.lastIndexOf('.')
+  const suffix =
+    dot > 0 ? document.name.slice(dot + 1).toLowerCase() : undefined
   switch (suffix) {
     case 'pdf':
       return [
@@ -378,11 +407,11 @@ export function sourceParserChoices(
       return ['naive', 'book', 'laws', 'one', 'manual']
     case 'xls':
     case 'xlsx':
-      return ['naive', 'qa', 'table', 'one', 'tag']
+      return ['naive', 'qa', 'table', 'one']
     case 'txt':
-      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table', 'tag']
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table']
     case 'csv':
-      return ['naive', 'resume', 'qa', 'table', 'tag']
+      return ['naive', 'resume', 'qa', 'table']
     case 'md':
     case 'mdx':
     case 'markdown':

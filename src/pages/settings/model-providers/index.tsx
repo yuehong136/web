@@ -49,6 +49,7 @@ import { gatewayIndex } from './components/provider-health'
 import { ProviderList, type ModelsSelection } from './components/provider-list'
 import { SaveConnectionDraft } from './components/save-connection-draft'
 import { ProviderRegionField } from './components/provider-region-field'
+import { ModelHelp, MODEL_SETUP_GUIDE } from './components/model-help'
 import { SystemSetting } from './components/system-setting'
 
 // Only the requested dialog loads. Keep its loading and retry actions in view
@@ -210,6 +211,7 @@ function ModelProviderWorkspace({
         ghost={false}
         title={t('settings.models.workspace.emptyTitle')}
         description={t('settings.models.workspace.emptyDescription')}
+        footer={<ModelHelp>{MODEL_SETUP_GUIDE}</ModelHelp>}
         paths={[
           {
             key: 'catalog',
@@ -285,6 +287,7 @@ function ModelProviderWorkspace({
               editing={editing}
               onEditingChange={setEditing}
               name={selection.name}
+              urls={factories.find((item) => item.name === selection.name)?.url}
               models={models.data?.filter(
                 (model) => model.provider_name === selection.name,
               )}

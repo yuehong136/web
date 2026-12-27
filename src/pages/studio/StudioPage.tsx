@@ -84,12 +84,12 @@ export function StudioPage() {
   )
   const [view, setView] = useCollectionView(
     'studio',
-    loading && !data.dialogs.length ? undefined : data.total,
+    (loading || fetching) && !data.dialogs.length ? undefined : data.total,
     Boolean(searchString || owners.length),
   )
   const state = isError
     ? 'error'
-    : filtering || (loading && !data.dialogs.length)
+    : filtering || ((loading || fetching) && !data.dialogs.length)
       ? 'loading'
       : !apps.length
         ? 'empty'

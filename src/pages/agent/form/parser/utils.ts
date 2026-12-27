@@ -1,6 +1,8 @@
+import { normalizeOcrSettings } from './ocr-model'
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
 import { pdfProviderFields } from './pdf-provider-fields'
+import { allPdfPages, isPdfModelId, normalizePdfSetup } from './pdf-pages'
 import type { ParserSetupFormValue } from './schema'
 import {
   cloneValue,
@@ -157,7 +159,7 @@ export const parserVisibleOutputFormatsMap: Record<
   [ParserFileType.Doc]: ['json', 'markdown'],
   [ParserFileType.Docx]: ['json', 'markdown'],
   [ParserFileType.Slides]: ['json'],
-  [ParserFileType.Audio]: ['text'],
+  [ParserFileType.Audio]: ['text', 'json'],
   [ParserFileType.Video]: ['text'],
 }
 
@@ -215,6 +217,7 @@ const defaultParserSetupMap: Record<ParserFileTypeValue, ParserSetupValue> = {
   },
   [ParserFileType.PDF]: {
     fileFormat: ParserFileType.PDF,
+    pages: [[1, allPdfPages]],
     output_format: 'json',
     parse_method: ParserParseMethod.DeepDOC,
     lang: 'Chinese',
@@ -287,7 +290,7 @@ const defaultParserSetupMap: Record<ParserFileTypeValue, ParserSetupValue> = {
   },
   [ParserFileType.Audio]: {
     fileFormat: ParserFileType.Audio,
-    output_format: 'text',
+    output_format: 'json',
     suffix: parserFileTypeSuffixMap[ParserFileType.Audio],
     llm_id: '',
   },
@@ -392,10 +395,15 @@ export function normalizeParserSetup(
   const baseValue = getDefaultParserSetup(fileFormat)
   const outputFormat =
     normalizeOptionalString(rawValue.output_format) || baseValue.output_format
-  const parseMethod =
-    normalizeOptionalString(rawValue.parse_method) ||
-    normalizeOptionalString(rawValue.layout_recognizer) ||
-    baseValue.parse_method
+  const parser =
+    fileFormat === ParserFileType.PDF
+      ? normalizePdfSetup(rawValue, baseValue)
+      : {
+          parse_method:
+            normalizeOptionalString(rawValue.parse_method) ||
+            normalizeOptionalString(rawValue.layout_recognizer) ||
+            baseValue.parse_method,
+        }
 
   return {
     ...baseValue,
@@ -404,7 +412,7 @@ export function normalizeParserSetup(
     fileFormat,
     suffix: normalizeStringArray(rawValue.suffix ?? baseValue.suffix),
     output_format: outputFormat,
-    parse_method: parseMethod,
+    ...parser,
     preprocess: normalizeParserPreprocess(
       fileFormat,
       rawValue.preprocess ?? baseValue.preprocess,
@@ -416,24 +424,7 @@ export function normalizeParserSetup(
           baseValue.flatten_media_to_text,
         ) ?? false)
       : undefined,
-    mineru_parse_method:
-      normalizeOptionalString(rawValue.mineru_parse_method) ||
-      baseValue.mineru_parse_method,
-    mineru_formula_enable: normalizeBoolean(
-      rawValue.mineru_formula_enable,
-      baseValue.mineru_formula_enable,
-    ),
-    mineru_table_enable: normalizeBoolean(
-      rawValue.mineru_table_enable,
-      baseValue.mineru_table_enable,
-    ),
-    mineru_lang:
-      normalizeOptionalString(rawValue.mineru_lang) ||
-      normalizeOptionalString(rawValue.lang) ||
-      baseValue.mineru_lang,
-    paddleocr_parse_method:
-      normalizeOptionalString(rawValue.paddleocr_parse_method) ||
-      baseValue.paddleocr_parse_method,
+    ...normalizeOcrSettings(fileFormat, rawValue, baseValue),
     docling_parse_method:
       normalizeOptionalString(rawValue.docling_parse_method) ||
       baseValue.docling_parse_method,
@@ -475,7 +466,11 @@ export function serializeParserSetupsForDsl(value: unknown) {
     let nextSetup: ParserSetupValue = commonSetup
 
     switch (item.fileFormat) {
-      case ParserFileType.PDF:
+      case ParserFileType.PDF: {
+        const selected =
+          item.pdfModel && item.pdfModel.id === item.parse_method
+            ? item.pdfModel.provider
+            : item.parse_method
         nextSetup = {
           ...commonSetup,
           preprocess: normalizedPreprocess,
@@ -487,8 +482,8 @@ export function serializeParserSetupsForDsl(value: unknown) {
             ? normalizeBoolean(item.enable_multi_column, undefined)
             : undefined,
           lang:
-            isParserMethodFromProvider(item.parse_method, 'MinerU') ||
-            isParserMethodEqual(item.parse_method, 'mineru')
+            isParserMethodFromProvider(selected, 'MinerU') ||
+            isParserMethodEqual(selected, 'mineru')
               ? item.mineru_lang || item.lang
               : item.lang,
         }
@@ -501,8 +496,9 @@ export function serializeParserSetupsForDsl(value: unknown) {
         }
         for (const [provider, fields] of Object.entries(pdfProviderFields)) {
           if (
-            !isParserMethodEqual(item.parse_method, provider) &&
-            !isParserMethodFromProvider(item.parse_method, provider)
+            !isPdfModelId(selected) &&
+            !isParserMethodEqual(selected, provider) &&
+            !isParserMethodFromProvider(selected, provider)
           )
             continue
           const keys = Object.keys(fields) as (keyof ParserSetupValue)[]
@@ -515,6 +511,7 @@ export function serializeParserSetupsForDsl(value: unknown) {
           nextSetup.docling_parse_method = item.docling_parse_method
         }
         break
+      }
       case ParserFileType.Spreadsheet:
       case ParserFileType.Slides:
         nextSetup = {
@@ -580,10 +577,14 @@ export function serializeParserSetupsForDsl(value: unknown) {
       nextSetup.column_names = item.column_names
       nextSetup.column_roles = item.column_roles
     }
-    acc[item.fileFormat] = stripUndefined({
+    const serialized: ParserSetupValue = stripUndefined({
       ...nextSetup,
       ...normalizeParserCleanup(item.fileFormat, item),
     })
+    // An empty selection explicitly clears a saved subset. Generic cleanup
+    // would omit it from a sparse dataset or document patch.
+    if (item.fileFormat === ParserFileType.PDF) serialized.pages = item.pages
+    acc[item.fileFormat] = serialized
     return acc
   }, {})
 }

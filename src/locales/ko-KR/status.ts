@@ -4,8 +4,8 @@ import { creativeStatus } from './creative-status'
 export const koreanTranslationStatus = {
   creative: creativeStatus,
   common: {
-    translated: 129,
-    englishFallback: 123,
+    translated: 130,
+    englishFallback: 122,
   },
   layout: {
     translated: 72,
@@ -36,31 +36,31 @@ export const koreanTranslationStatus = {
     englishFallback: 417,
   },
   agents: {
-    translated: 58,
-    englishFallback: 116,
+    translated: 70,
+    englishFallback: 115,
   },
   flow: {
-    translated: 611,
-    englishFallback: 793,
+    translated: 625,
+    englishFallback: 792,
   },
   knowledge: {
-    translated: 735,
-    englishFallback: 1020,
+    translated: 807,
+    englishFallback: 1000,
   },
   'document-create': {
     translated: 0,
     englishFallback: 25,
   },
   datasource: {
-    translated: 37,
-    englishFallback: 504,
+    translated: 132,
+    englishFallback: 476,
   },
   explore: {
     translated: 49,
     englishFallback: 63,
   },
   search: {
-    translated: 130,
+    translated: 131,
     englishFallback: 118,
   },
   memory: {
@@ -72,12 +72,12 @@ export const koreanTranslationStatus = {
     englishFallback: 1034,
   },
   mcp: {
-    translated: 41,
-    englishFallback: 167,
+    translated: 57,
+    englishFallback: 166,
   },
   settings: {
-    translated: 380,
-    englishFallback: 1292,
+    translated: 411,
+    englishFallback: 1291,
   },
   sandbox: {
     translated: 79,

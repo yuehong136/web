@@ -434,3 +434,38 @@ it('falls back only for an absent or null similarity threshold', async () => {
   await renderApp(zero)
   expect(current.appliedConfig.similarity_threshold).toBe(0)
 })
+
+it('blocks only an enabled empty reranker and preserves saved selectors verbatim', async () => {
+  const update = vi
+    .spyOn(searchAPI, 'update')
+    .mockImplementation(async (request) => acknowledge(request))
+  await renderApp(makeApp())
+  await act(async () =>
+    current.updateConfig({ use_rerank: true, rerank_id: '' }),
+  )
+  await act(async () => current.saveConfig())
+  expect(update).not.toHaveBeenCalled()
+  expect(toast.error).toHaveBeenCalledWith(
+    'Select a rerank model or turn off reranking.',
+  )
+  expect(current.config.use_rerank).toBe(true)
+  expect(current.appliedConfig.use_rerank).toBe(false)
+  await act(async () =>
+    current.updateConfig({ rerank_id: 'legacy@alias@provider' }),
+  )
+  await act(async () => current.saveConfig())
+  expect(update.mock.calls[0][0].search_config).toMatchObject({
+    use_rerank: true,
+    rerank_id: 'legacy@alias@provider',
+  })
+  expect(current.appliedConfig.rerank_id).toBe('legacy@alias@provider')
+  await act(async () =>
+    current.updateConfig({ use_rerank: false, rerank_id: '' }),
+  )
+  await act(async () => current.saveConfig())
+  expect(update.mock.calls[1][0].search_config).toMatchObject({
+    use_rerank: false,
+    rerank_id: '',
+  })
+  expect(current.appliedConfig.use_rerank).toBe(false)
+})

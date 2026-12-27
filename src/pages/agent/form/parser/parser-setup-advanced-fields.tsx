@@ -2,6 +2,7 @@ import { supportsHeaderFooterRemoval, supportsTocRemoval } from './cleanup'
 import { PromptEditor } from '@/components/prompt-editor'
 import { FormControl, FormField, FormItem } from '@/components/ui/form'
 import { useFormContext } from 'react-hook-form'
+import { PdfPageRanges } from './page-ranges'
 import { useTranslation } from 'react-i18next'
 import {
   parserDoclingParseMethodOptions,
@@ -52,6 +53,9 @@ export function ParserSetupAdvancedFields({
 
   return (
     <>
+      {fileFormat === ParserFileType.PDF && (
+        <PdfPageRanges index={index} method={parseMethod} />
+      )}
       {fileFormat === ParserFileType.PDF &&
         isParserMethodEqual(parseMethod, ParserParseMethod.DeepDOC) && (
           <ParserSwitchField

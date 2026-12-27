@@ -20,9 +20,9 @@ export function compilerConfigured(form: unknown) {
   if (
     !form ||
     typeof form !== 'object' ||
-    !('llm_id' in form) ||
-    typeof form.llm_id !== 'string' ||
-    !form.llm_id.trim() ||
+    ('llm_id' in form &&
+      (typeof form.llm_id !== 'string' ||
+        (form.llm_id !== '' && !form.llm_id.trim()))) ||
     !('compilation_template_group_ids' in form)
   )
     return false

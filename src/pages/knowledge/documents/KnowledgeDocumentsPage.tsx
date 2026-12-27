@@ -64,7 +64,7 @@ function DocumentsPage() {
     kbId,
     listState.removeSelectedDocs,
   )
-  const inspector = useDocumentInspector(listState.documents)
+  const inspector = useDocumentInspector(kbId ?? '', listState.documents)
   const { handleToggleStatus } = actions
   const { updateDocument } = inspector
   const toggleStatus = useCallback(

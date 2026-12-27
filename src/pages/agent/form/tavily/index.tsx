@@ -113,7 +113,13 @@ export function TavilyForm({ node }: INextOperatorForm) {
 
   const form = useForm({
     resolver: zodResolver(schema),
-    defaultValues: values,
+    // Older graphs can request raw pages and images. Both runtimes
+    // turn these off, so keep edits to a saved node consistent with a new one.
+    defaultValues: {
+      ...values,
+      include_raw_content: false,
+      include_images: false,
+    },
   })
 
   useWatchFormChange(node?.id, form)
@@ -221,40 +227,6 @@ export function TavilyForm({ node }: INextOperatorForm) {
           render={({ field }) => (
             <FormItem className="flex items-center justify-between">
               <FormLabel>{t('flow.includeAnswer', 'Include Answer')}</FormLabel>
-              <FormControl>
-                <Switch
-                  checked={field.value ?? false}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="include_raw_content"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between">
-              <FormLabel>
-                {t('flow.includeRawContent', 'Include Raw Content')}
-              </FormLabel>
-              <FormControl>
-                <Switch
-                  checked={field.value ?? false}
-                  onCheckedChange={field.onChange}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="include_images"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between">
-              <FormLabel>{t('flow.includeImages', 'Include Images')}</FormLabel>
               <FormControl>
                 <Switch
                   checked={field.value ?? false}

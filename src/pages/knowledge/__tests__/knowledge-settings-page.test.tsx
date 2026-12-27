@@ -21,9 +21,6 @@ import { KnowledgeSettingsPage } from '../KnowledgeSettingsPage'
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // Keep the real page, query hooks, API adapter, resolver and parser controls.
 vi.mock('../settings/LinkDataSource', () => ({ LinkDataSource: () => null }))
-vi.mock('../settings/ParserVisualizationPanel', () => ({
-  ParserVisualizationPanel: () => null,
-}))
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 let root: Root
 let container: HTMLDivElement
@@ -597,9 +594,9 @@ it('reads canonical dataset fields and saves editable general options, then rest
   await input('Overlap percentage', '15')
   await save()
   expect(writes).toHaveLength(1)
+  expect(writes[0]).not.toHaveProperty('permission')
   expect(writes[0]).toMatchObject({
     chunk_method: 'naive',
-    permission: 'team',
     parser_config: {
       chunk_token_num: 321,
       overlapped_percent: 0.15,
@@ -1412,6 +1409,111 @@ it.each(['general', 'knowledge_graph', 'retired-method'])(
     expect(writes[0]).toMatchObject({ name: 'Keep stored method' })
     expect(writes[0]).not.toHaveProperty('chunk_method')
     expect(writes[0]).not.toHaveProperty('ext.pipeline_id')
+    expect(stored.chunk_method).toBe(method)
+  },
+)
+
+it('retains an unknown content language and retries explicit edits without changing the interface', async () => {
+  stored.language = 'Thai'
+  await reload()
+  await waitForPage(() =>
+    expect(field('Language').textContent).toContain('Thai'),
+  )
+  await input('Knowledge base name', 'Language demo')
+  await save()
+  expect(writes[0]).not.toHaveProperty('ext.language')
+  expect(stored.language).toBe('Thai')
+  await act(async () =>
+    field('Language')
+      .querySelector<HTMLButtonElement>('[role=combobox]')!
+      .click(),
+  )
+  const languageOption = () =>
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (item) => item.textContent === 'Chinese',
+    )
+  await waitForPage(() => expect(languageOption()).toBeDefined())
+  await act(async () => languageOption()!.click())
+  vi.mocked(apiClient.put).mockRejectedValueOnce(
+    new APIError(200, '109', 'Denied'),
+  )
+  await save()
+  expect(writes).toHaveLength(1)
+  expect(field('Language').textContent).toContain('Chinese')
+  expect(button('Save').disabled).toBe(false)
+  await save()
+  expect(writes[1]).toMatchObject({ ext: { language: 'Chinese' } })
+  await reload()
+  await waitForPage(() =>
+    expect(field('Language').textContent).toContain('Chinese'),
+  )
+  expect(stored.document_count).toBe(2)
+})
+
+it('can rename a retired Tag dataset without rewriting its pipeline and migrate explicitly', async () => {
+  stored.chunk_method = 'tag'
+  await reload()
+  await input('Knowledge base name', 'Old labels')
+  await save()
+  expect(writes[0]).toMatchObject({ name: 'Old labels' })
+  for (const key of [
+    'chunk_method',
+    'parser_id',
+    'parser_config',
+    'ext.pipeline_id',
+  ]) {
+    expect(writes[0]).not.toHaveProperty(key)
+  }
+  expect(stored.chunk_method).toBe('tag')
+  await chooseParser('Q&A')
+  await save()
+  expect(writes[1]).toMatchObject({ chunk_method: 'qa' })
+  await reload()
+  await waitForPage(() => expect(selectedParser()).toBe('Q&A'))
+})
+
+it.each(['general', 'naive'])(
+  'shows the selected built-in explanation and illustrations for %s without changing the saved method',
+  async (method) => {
+    stored.chunk_method = method
+    await reload()
+    const examples = () =>
+      [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'How it works, with examples',
+      )
+    await waitForPage(() => expect(selectedParser()).toBe('General'))
+    await act(async () => examples()!.click())
+    const images = () => [
+      ...document.querySelectorAll<HTMLImageElement>('.parser-examples img'),
+    ]
+    await waitForPage(() => expect(images()).toHaveLength(2))
+    expect(images().map((image) => image.getAttribute('alt'))).toEqual([
+      'Example 1',
+      'Example 2',
+    ])
+    expect(
+      images().every(
+        (image) =>
+          image.loading === 'lazy' || image.getAttribute('loading') === 'lazy',
+      ),
+    ).toBe(true)
+    expect(document.body.textContent).toContain('The page layout is analyzed')
+    const general = images().map((image) => image.src)
+    expect(new Set(general).size).toBe(2)
+    await chooseParser('Q&A')
+    await waitForPage(() => expect(selectedParser()).toBe('Q&A'))
+    if (examples()?.getAttribute('aria-expanded') !== 'true')
+      await act(async () => examples()!.click())
+    await waitForPage(() => expect(images()).toHaveLength(2))
+    expect(images().map((image) => image.src)).not.toEqual(general)
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[role=radio][value="2"]')!
+        .click(),
+    )
+    await waitForPage(() => expect(examples()).toBeUndefined())
+    expect(images()).toHaveLength(0)
+    expect(writes).toHaveLength(0)
     expect(stored.chunk_method).toBe(method)
   },
 )

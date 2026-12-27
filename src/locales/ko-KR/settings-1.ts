@@ -1,4 +1,50 @@
 export const translations = {
+  'settings.models.form.mistralVoiceId': '음성 ID (음성 합성 시 필수)',
+  'settings.models.form.mistralVoiceHint':
+    '음성이나 서비스 주소를 변경하려면 API 키를 다시 입력하세요. 주소가 같으면 음성을 비워 두어 기존 설정을 유지할 수 있습니다.',
+  'settings.models.aimlapi.name': 'AIMLAPI',
+  'settings.models.mistralOcr.html': 'HTML',
+  'settings.models.mistralOcr.markdown': 'Markdown',
+  'settings.models.aimlapi.recommended': '추천',
+  'settings.models.aimlapi.connect': '계정 연결',
+  'settings.models.aimlapi.open': '승인 페이지 열기',
+  'settings.models.aimlapi.idle':
+    'aimlapi.com에서 승인해 API 키를 채우거나 아래에 직접 붙여넣으세요.',
+  'settings.models.aimlapi.starting': '승인 링크를 요청하고 있습니다…',
+  'settings.models.aimlapi.waiting':
+    'aimlapi.com에서 요청한 지출 한도 {{amount}}을 확인하세요. 승인 후 이 페이지가 자동으로 업데이트됩니다.',
+  'settings.models.aimlapi.blocked':
+    '새 창이 열리지 않았습니다. 승인 페이지를 열어 요청한 지출 한도 {{amount}}을 확인하세요.',
+  'settings.models.aimlapi.check': '승인 상태 확인',
+  'settings.models.aimlapi.stop': '대기 중지',
+  'settings.models.aimlapi.ready':
+    '키가 입력되었습니다. 모델을 찾아 추가할 항목을 선택하세요.',
+  'settings.models.aimlapi.disabled':
+    '계정 연결이 꺼져 있습니다. 아래에 AIMLAPI 키를 붙여넣으세요.',
+  'settings.models.aimlapi.failed':
+    '승인을 확인하지 못했습니다. 다시 시도하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.denied':
+    '승인이 거부되었습니다. 다시 연결하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.expired':
+    '승인 링크가 만료되었습니다. 다시 연결해 새 링크를 요청하세요.',
+  'settings.models.aimlapi.cancelled':
+    '승인 창이 닫혔습니다. 다시 연결하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.custom':
+    '이 주소 전용 키를 사용하세요. 계정 연결은 기본 주소에서만 사용할 수 있습니다.',
+  'settings.models.mistralOcr.description':
+    'PDF에서 텍스트와 표를 추출합니다. 연결 확인 시 문서를 업로드하지 않습니다.',
+  'settings.models.mistralOcr.keyRequired': 'Mistral API 키를 붙여넣으세요.',
+  'settings.models.mistralOcr.invalidUrl':
+    '인증 정보, 쿼리 매개변수, 프래그먼트가 없는 HTTP 또는 HTTPS URL을 입력하세요.',
+  'settings.models.mistralOcr.tables': '표 형식',
+  'settings.models.mistralOcr.headers': '페이지 머리글 및 바닥글 유지',
+  'settings.models.regions.cn': '중국',
+  'settings.models.regions.intl': '국제',
+  'settings.models.regions.cnBackup': '중국 (예비)',
+  'settings.models.regions.intlBackup': '국제 (예비)',
+  'settings.models.regions.endpointHint':
+    '기본 URL을 비워 두면 선택한 리전의 공식 엔드포인트를 사용합니다. 직접 입력한 기본 URL이 우선합니다.',
+  'settings.models.defaultsGuide': 'RAGFlow 모델 설정 가이드',
   'settings.admin.users.order.original': '기본 순서',
   'settings.admin.users.order.newest': '최신순',
   'settings.admin.users.order.oldest': '오래된 순',
@@ -33,6 +79,9 @@ export const translations = {
   'settings.title': '설정',
   'settings.models.discovery.addCustom': '커스텀 모델 추가',
   'settings.models.discovery.previous': '이전',
+  'settings.models.discovery.description':
+    '새로 찾은 모델을 최대 100개까지 자동으로 선택합니다. 테스트하기 전에 선택한 모델을 확인하세요.',
+  'settings.models.discovery.removeSelection': '선택에서 {{name}} 제외',
   'settings.models.discovery.thinking': '추론',
   'settings.models.form.optional': '선택 사항',
   'settings.models.deletion.types.ImageBatch': '진행 중인 이미지 작업',

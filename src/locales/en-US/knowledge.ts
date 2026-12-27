@@ -293,6 +293,14 @@ export default {
         embeddingModelHint:
           'Turns content into vectors that can be searched. Once there is content, only a compatible model can replace it.',
         embeddingModelPlaceholder: 'Select an embedding model',
+        missingBothDefaults:
+          'This workspace has no default chat or embedding model. You can choose an embedding model here.',
+        missingEmbeddingDefault:
+          'This workspace has no default embedding model. You can choose one here.',
+        missingChatDefault:
+          'This workspace has no default chat model. You can still create the knowledge base.',
+        manageModelDefaults: 'Model settings',
+        modelDefaultsUnavailable: 'Could not load the default models.',
         embeddingModelDefaultHint:
           'This is your workspace’s default model. Once there is content, only a compatible model can replace it.',
       },
@@ -408,7 +416,8 @@ export default {
         name: 'Knowledge base name',
         namePlaceholder: 'Enter a knowledge base name',
         permission: 'Access permission',
-        permissionHint: 'With team access, every member can use and change it',
+        permissionHint:
+          'Team members can edit shared knowledge bases. Only the owner can change access.',
         description: 'Description',
         descriptionPlaceholder: 'Enter a knowledge base description',
         embeddingModel: 'Embedding model',
@@ -445,6 +454,10 @@ export default {
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
         pipelineParameters: 'Pipeline parameters',
+        documentPipelineReadOnly:
+          'This built-in pipeline cannot change {{fields}} for this document. Restore these fields to save your other edits.',
+        documentPipelineParametersHint:
+          'These settings apply only to this document the next time it is parsed. The shared pipeline stays unchanged.',
         pipelineParametersHint:
           'These settings apply to new documents in this knowledge base. They do not change the shared pipeline.',
         pipelineFilenameWeight: 'Filename embedding weight',
@@ -466,9 +479,11 @@ export default {
         maxTokenTooltip:
           'Recommended token threshold for generated chunks. Short segments are merged with following segments until the next merge would exceed this threshold.',
         delimiter: 'Text segmentation delimiter',
+        delimiterPreview: 'Delimiter preview',
+        delimiterPreviewEmpty: 'No delimiters entered.',
         delimiterHint: 'Text is split at these characters, \\n is a line break',
         delimiterTooltip:
-          'Multiple-character delimiters are supported. Wrap multi-character delimiters with two backticks ``. Make sure you understand the segmentation mechanism before changing this value.',
+          'Each character is a delimiter. Use backticks to group characters. For example, \\n`##`; splits at a line break, ## or a semicolon.',
         autoKeywords: 'Auto keyword extraction',
         autoKeywordsHint: 'Keywords to add to each chunk, 0 for none',
         autoKeywordsTooltip:
@@ -518,7 +533,7 @@ export default {
         childDelimiterHint:
           'Large chunks are split into small ones at these characters',
         childDelimiterTooltip:
-          'Delimiter used to split parent chunks into child chunks. Escape sequences such as \\n for newline and \\t for tab are supported.',
+          'Use \\n for a line break or \\t for a tab. To split at a sequence such as ##, enter `##`.',
         overlappedPercent: 'Overlap percentage',
         overlappedPercentHint:
           'Text shared by neighbouring chunks, so that no sentence is cut off',

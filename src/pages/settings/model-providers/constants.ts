@@ -16,8 +16,10 @@ export type BedrockAuthMode = 'access_key_secret' | 'iam_role' | 'assume_role'
 
 // 需要显示 Base URL 选项的普通 API Key 厂商
 export const API_KEY_WITH_BASE_URL = [
+  'Mistral',
   'OpenAI',
   'Tongyi-Qianwen',
+  'Tencent Hunyuan',
   'MiniMax',
   'Anthropic',
   'BaiduYiyan',
@@ -109,6 +111,7 @@ export const SPECIAL_FORM_FACTORIES = [
   'Bedrock', // AWS Bedrock：AK + SK + Region
   'MinerU', // MinerU：API Server + Output Dir + Backend + Server URL
   'SoMark',
+  'Mistral OCR',
   'PaddleOCR', // PaddleOCR：API URL + Access Token + Algorithm
   'OpenDataLoader', // OpenDataLoader：API Server + optional API key/timeout
 ]
@@ -125,6 +128,7 @@ const FACTORY_DOC_LINKS: Record<string, string> = {
   'OpenAI-API-Compatible': 'https://platform.openai.com/docs/models/gpt-4',
   TogetherAI: 'https://docs.together.ai/docs/deployment-options',
   Replicate: 'https://replicate.com/docs/topics/deployments',
+  'aimlapi.com': 'https://aimlapi.com',
   OpenRouter: 'https://openrouter.ai/docs',
   HuggingFace:
     'https://huggingface.co/docs/text-embeddings-inference/quick_tour',
@@ -159,6 +163,7 @@ const providerWebsites = new Map<string, string>([
   [LLMFactory.ZhipuAI, 'https://open.bigmodel.cn/usercenter/apikeys'],
   [LLMFactory.XAI, 'https://x.ai/api/'],
   [LLMFactory.HuggingFace, 'https://huggingface.co/settings/tokens'],
+  [LLMFactory.MistralOCR, 'https://console.mistral.ai/api-keys/'],
   [LLMFactory.Mistral, 'https://console.mistral.ai/api-keys/'],
   [LLMFactory.Cohere, 'https://dashboard.cohere.com/api-keys'],
   [
@@ -174,6 +179,8 @@ const providerWebsites = new Map<string, string>([
     LLMFactory.AzureOpenAI,
     'https://portal.azure.com/#create/Microsoft.CognitiveServicesOpenAI',
   ],
+  [LLMFactory.GreenPT, 'https://greenpt.ai'],
+  [LLMFactory.AIMLAPI, 'https://aimlapi.com/app/keys'],
   [LLMFactory.OpenRouter, 'https://openrouter.ai/keys'],
   [LLMFactory.XunFeiSpark, 'https://console.xfyun.cn/services/cbm'],
   [
@@ -292,6 +299,7 @@ export const FACTORY_MODEL_TYPES: Record<
   OpenRouter: [
     { value: 'chat', label: 'Chat' },
     { value: 'image2text', label: 'Image2Text' },
+    { value: 'embedding', label: 'Embedding' },
   ],
   VolcEngine: [
     { value: 'chat', label: 'Chat' },
@@ -332,6 +340,7 @@ export const FACTORY_MODEL_TYPES: Record<
     { value: 'image2text', label: 'Image2Text' },
   ],
   MinerU: [{ value: 'ocr', label: 'OCR' }],
+  'Mistral OCR': [{ value: 'ocr', label: 'OCR' }],
   SoMark: [{ value: 'ocr', label: 'OCR' }],
   PaddleOCR: [{ value: 'ocr', label: 'OCR' }],
   OpenDataLoader: [{ value: 'ocr', label: 'OCR' }],
@@ -356,6 +365,9 @@ export const FACTORY_MODEL_TYPES: Record<
 export const DEFAULT_BASE_URLS: Record<string, string> = {
   Kling: 'https://api-beijing.klingai.com',
   VolcEngine: 'https://ark.cn-beijing.volces.com/api/v3',
+  GreenPT: 'https://api.greenpt.ai/v1',
+  NVIDIA: 'https://integrate.api.nvidia.com/v1',
+  'aimlapi.com': 'https://api.aimlapi.com/v1',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Ollama: 'http://localhost:11434',
   Xinference: 'http://localhost:9997',

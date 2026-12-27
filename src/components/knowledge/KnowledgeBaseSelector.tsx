@@ -37,22 +37,17 @@ interface KnowledgeBaseSelectorProps extends PickerControlProps {
 
 const EMPTY_KNOWLEDGE_BASES: KnowledgeBase[] = []
 
+// The command option owns disabled styling. Fading the label a second
+// time would hide the model name that explains an unavailable choice.
 const KnowledgeBaseOptionLabel: FC<{
   kb: KnowledgeBase
   isSelected: boolean
-  isDisabled?: boolean
-}> = ({ kb, isSelected, isDisabled }) => (
-  <div
-    className={cn(
-      'flex w-full min-w-0 items-center gap-2 py-1',
-      isDisabled && 'opacity-50',
-    )}
-  >
+}> = ({ kb, isSelected }) => (
+  <div className="flex w-full min-w-0 items-center gap-2 py-1">
     <div
       className={cn(
         'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border',
         isSelected ? 'border-action-bg bg-action-bg' : 'border-line opacity-50',
-        isDisabled && 'cursor-not-allowed',
       )}
     >
       {isSelected && <CheckIcon className="h-3 w-3 text-action-fg" />}
@@ -60,22 +55,11 @@ const KnowledgeBaseOptionLabel: FC<{
 
     <KnowledgeAvatar knowledgeBase={kb} size="xs" />
 
-    <span
-      className={cn(
-        'flex-1 truncate text-sm',
-        isDisabled && 'text-fg-disabled',
-      )}
-    >
-      {kb.name}
-    </span>
+    <span className="flex-1 truncate text-sm">{kb.name}</span>
 
     {kb.nickname && (
       <div
-        className={cn(
-          'max-w-1/4 shrink truncate rounded-md border px-2 py-0.5 text-xs',
-          'border-line-subtle bg-sunken text-fg-muted',
-          isDisabled && 'text-fg-disabled',
-        )}
+        className="max-w-1/4 shrink truncate rounded-md border border-line-subtle bg-sunken px-2 py-0.5 text-xs text-fg-muted"
         title={kb.nickname}
       >
         {kb.nickname}
@@ -83,12 +67,7 @@ const KnowledgeBaseOptionLabel: FC<{
     )}
 
     {kb.embd_id && (
-      <div
-        className={cn(
-          'flex max-w-[38%] shrink items-center rounded-radius-md border border-line-subtle bg-sunken px-space-sm py-space-2xs',
-          isDisabled && 'opacity-60',
-        )}
-      >
+      <div className="flex max-w-[38%] shrink items-center rounded-radius-md border border-line-subtle bg-sunken px-space-sm py-space-2xs">
         <EmbeddingModelLabel modelId={kb.embd_id} className="text-fg-muted" />
       </div>
     )}
@@ -244,7 +223,11 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
                 <Spinner size="sm" />
               ) : null
             }
-            onReachEnd={hasNextPage && !loadMoreFailed ? loadMore : undefined}
+            onReachEnd={
+              open && hasNextPage && !isLoadingMore && !loadMoreFailed
+                ? loadMore
+                : undefined
+            }
             searchValue={searchValue}
             onSearchChange={setSearchValue}
             multiple
@@ -302,11 +285,10 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
               </div>
             }
           >
-            {({ kb, disabled: disabledOption }) => (
+            {({ kb }) => (
               <KnowledgeBaseOptionLabel
                 kb={kb}
                 isSelected={selectedIds.includes(kb.id)}
-                isDisabled={disabledOption}
               />
             )}
           </Command>

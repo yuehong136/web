@@ -443,3 +443,27 @@ it.each(['draft', 'session'])(
     ])
   },
 )
+
+it('keeps the files from every message_end when final outputs repeat one document', () => {
+  const file = {
+    doc_id: 'first',
+    filename: 'report.txt',
+    mime_type: 'text/plain',
+    size: 7,
+  }
+  const { message } = run([
+    { event: 'message', data: { content: 'reports' } },
+    { event: 'message_end', data: { downloads: [file] } },
+    {
+      event: 'message_end',
+      data: { downloads: [{ ...file, doc_id: 'second' }] },
+    },
+    { event: 'workflow_finished', data: { outputs: { downloads: [file] } } },
+  ])
+  expect(message.files?.map((f) => [f.doc_id, f.name])).toEqual([
+    ['first', 'report.txt'],
+    ['second', 'report.txt'],
+  ])
+  expect(message.content).toBe('reports')
+  expect(message.isStreaming).toBe(false)
+})

@@ -1,3 +1,4 @@
+import { GraphSearch, useGraphSearch } from '../graph-search'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { BookOpenText } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -195,17 +196,21 @@ export function EmptyResults({
 }) {
   const { t } = useTranslation()
   const { kind, submit, state, trace } = build
+  if (state === 'running') return null
   const idle =
-    (state === 'none' || build.noSources) && !trace.isPending && !trace.isError
+    (state === 'none' || build.noSources) &&
+    !trace.isPending &&
+    !trace.isError &&
+    !build.changes?.isError &&
+    !build.changes?.isPending &&
+    !(kind === 'artifact' && build.noSources)
   return (
     <PageEmptyState
       icon={<BookOpenText aria-hidden className="size-icon-lg" />}
       title={t(
-        state === 'running'
-          ? 'knowledge.compilation.emptyRunning'
-          : kind === 'artifact'
-            ? 'knowledge.compilation.emptyWiki'
-            : 'knowledge.compilation.emptySkills',
+        kind === 'artifact'
+          ? 'knowledge.compilation.emptyWiki'
+          : 'knowledge.compilation.emptySkills',
       )}
       description={t(
         kind === 'artifact'
@@ -242,9 +247,19 @@ export function EmptyResults({
 
 function PageGraph({ id, address }: { id: string; address: ReadingAddress }) {
   const { t } = useTranslation()
+  const filter = useGraphSearch(id)
+  const params = {
+    top_n: Number(filter.limit),
+    ...(filter.node
+      ? { node: filter.node }
+      : filter.keywords
+        ? { keywords: filter.keywords }
+        : {}),
+  }
   const graph = useQuery({
-    queryKey: compilationKeys.result(id, 'graph'),
-    queryFn: () => compilationAPI.graph(id),
+    queryKey: [...compilationKeys.result(id, 'graph'), params],
+    queryFn: ({ signal }) => compilationAPI.graph(id, params, signal),
+    gcTime: 0,
     retry: false,
   })
   return (
@@ -253,23 +268,46 @@ function PageGraph({ id, address }: { id: string; address: ReadingAddress }) {
         <h2 className="text-lg font-semibold">
           {t('knowledge.compilation.graph')}
         </h2>
+        <GraphSearch filter={filter} wiki />
         {graph.isPending && <output>{t('knowledge.common.loading')}</output>}
         <Feedback error={graph.error} retry={() => void graph.refetch()} />
-        {graph.data && (
-          <Representation
-            graph={graph.data}
-            details={({ slug, type, name }) =>
-              slug && type ? (
-                <PageLink
-                  page={{ page_type: type, slug, title: '' }}
-                  address={address}
-                  label={t('knowledge.compilation.readPage', { title: name })}
-                  className="wiki-read-link"
-                />
-              ) : null
-            }
-          />
-        )}
+        {graph.data &&
+          (!graph.data.entities.length ? (
+            <p className="text-sm text-fg-muted">
+              {filter.keywords || filter.node
+                ? t('knowledge.compilation.graphNoMatch')
+                : t('knowledge.compilation.empty')}
+            </p>
+          ) : (
+            <Representation
+              key={JSON.stringify([id, params])}
+              graph={graph.data}
+              details={({ slug, type, name }) =>
+                slug && type ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-space-sm">
+                    <PageLink
+                      page={{ page_type: type, slug, title: '' }}
+                      address={address}
+                      label={t('knowledge.compilation.readPage', {
+                        title: name,
+                      })}
+                      className="wiki-read-link"
+                    />
+                    {filter.node !== slug && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => filter.focus(slug, name)}
+                      >
+                        {t('knowledge.compilation.graphNeighbours')}
+                      </Button>
+                    )}
+                  </div>
+                ) : null
+              }
+            />
+          ))}
       </div>
     </div>
   )

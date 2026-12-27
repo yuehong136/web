@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { LocalModelFields } from './local-model-fields'
+import { MistralOcrFields } from './mistral-ocr-fields'
 import { SoMarkFields } from './somark-fields'
 import { PaddleOCRFields } from './paddleocr-fields'
 import { OpenDataLoaderFields } from './opendataloader-fields'
@@ -46,6 +47,8 @@ export function ProviderFormFields({
 }: ProviderFormFieldsProps) {
   const { t } = useTranslation()
   const prefix = useId()
+  if (provider === 'Mistral OCR')
+    return <MistralOcrFields draft={d} change={change} />
   if (provider === 'SoMark') return <SoMarkFields draft={d} change={change} />
   if (provider === 'PaddleOCR')
     return (

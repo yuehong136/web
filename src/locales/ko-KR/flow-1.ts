@@ -1,4 +1,15 @@
 export const translations = {
+  'flow.pdfPageRanges': 'PDF 페이지 범위',
+  'flow.pdfPageRangesHint':
+    '페이지 번호는 1부터 시작하며 시작 페이지와 끝 페이지를 모두 포함합니다. 모든 페이지를 처리하려면 범위를 모두 삭제하세요.',
+  'flow.pdfPageFrom': '범위 {{number}}의 시작 페이지',
+  'flow.pdfPageTo': '범위 {{number}}의 끝 페이지',
+  'flow.pdfPageAdd': '페이지 범위 추가',
+  'flow.pdfPageRemove': '범위 {{number}} 삭제',
+  'flow.pdfPageInvalid':
+    '양의 정수를 입력하세요. 끝 페이지는 시작 페이지보다 작을 수 없습니다.',
+  'flow.pdfPageUnsupported':
+    '이 파서는 파일 전체를 업로드합니다. 범위를 삭제하거나 다른 파서를 선택하세요.',
   'flow.lengthMode': '글자 수',
   'flow.windowCharacters': '청크당 글자 수',
   'flow.sharedCharacters': '겹치는 글자 수',
@@ -20,10 +31,19 @@ export const translations = {
   'flow.ListOperationsOptions.filter': '필터',
   'flow.ListOperationsOptions.dropDuplicates': '중복 제거',
   'flow.strictMode': '엄격 모드',
+  'flow.compilerRequired': '각 지식 컴파일러의 파일 템플릿 그룹을 선택하세요.',
+  'flow.compilerModelFallback': '템플릿에 지정된 모델 또는 기본 모델 사용',
   'flow.model': '모델',
   'flow.modelSettings': '모델 설정',
   'flow.extractorKeywordCount': '청크당 키워드 수',
   'flow.extractorQuestionCount': '청크당 질문 수',
+  'flow.extractorTagCount': '청크당 태그 수',
+  'flow.extractorTagFile': '태그 파일',
+  'flow.extractorTagPick': '태그 파일 선택',
+  'flow.extractorTagHint':
+    '태그 수를 1 이상으로 설정하고 첫 열에 텍스트, 둘째 열에 쉼표로 구분한 태그가 있는 TXT, CSV 또는 XLSX 파일을 선택하세요. 일치하는 항목이 없는 청크에는 채팅 모델이 태그를 제안할 수 있습니다.',
+  'flow.extractorTagFilesEmpty': '이 페이지에 지원되는 태그 파일이 없습니다.',
+  'flow.extractorTagFilesFailed': '파일 목록을 불러오지 못했습니다.',
   'flow.extractorAutoHint':
     '0을 입력하면 해당 자동 추출을 끕니다. 기존 키워드와 질문은 유지됩니다.',
   'flow.extractorNoCustomField': '사용자 지정 프롬프트 없음',
@@ -160,8 +180,6 @@ export const translations = {
   'flow.includeAnswer': '답변 포함',
   'flow.includeDomains': '포함 도메인',
   'flow.includeImageDescriptions': '이미지 설명 포함',
-  'flow.includeImages': '이미지 포함',
-  'flow.includeRawContent': '원시 콘텐츠 포함',
   'flow.info': '정보',
   'flow.input': '입력',
   'flow.integer': '숫자',

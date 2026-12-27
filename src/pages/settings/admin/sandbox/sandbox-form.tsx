@@ -42,6 +42,14 @@ export function SandboxForm({
     saved.active_provider_type === saved.provider_type,
   )
   const provider = saved.provider_type
+  const changedTenkiEndpoint =
+    provider === 'tenki' && values.base_url !== saved.config.base_url
+  const missingTenkiKey =
+    provider === 'tenki' &&
+    (changedTenkiEndpoint ||
+      !saved.configured_secrets.includes('api_key') ||
+      cleared.includes('api_key')) &&
+    !String(values.api_key ?? '').trim()
   const submit = () =>
     sandboxSubmitConfig(values, schema, provider, authMode, cleared)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -122,11 +130,18 @@ export function SandboxForm({
         field={field}
         value={values[name]}
         savedSecret={
-          saved.configured_secrets.includes(name) && !cleared.includes(name)
+          saved.configured_secrets.includes(name) &&
+          !cleared.includes(name) &&
+          !(changedTenkiEndpoint && name === 'api_key')
         }
         onChange={(value) => {
           if (busy || !available) return
-          setValues((previous) => ({ ...previous, [name]: value }))
+          setValues((previous) => {
+            const next = { ...previous, [name]: value }
+            // A key typed for one endpoint must never accompany another.
+            if (provider === 'tenki' && name === 'base_url') delete next.api_key
+            return next
+          })
           setCleared((previous) => previous.filter((key) => key !== name))
           resetFeedback()
         }}
@@ -153,7 +168,7 @@ export function SandboxForm({
       className="space-y-space-lg"
       onSubmit={(event) => {
         event.preventDefault()
-        if (busy || !available || inFlight.current) return
+        if (busy || !available || missingTenkiKey || inFlight.current) return
         inFlight.current = true
         test.reset()
         save.mutate()
@@ -224,19 +239,28 @@ export function SandboxForm({
       </fieldset>
       <div className="space-y-space-sm">
         <div className="flex flex-wrap items-center gap-space-sm">
-          <Button type="submit" disabled={busy || !available}>
+          <Button
+            type="submit"
+            disabled={busy || !available || missingTenkiKey}
+          >
             {save.isPending ? t('sandbox.saving') : t('sandbox.save')}
           </Button>
           <Button
             ref={trigger}
             type="button"
             variant="outline"
-            disabled={save.isPending || !available}
-            aria-disabled={busy || !available || undefined}
+            disabled={save.isPending || !available || missingTenkiKey}
+            aria-disabled={busy || !available || missingTenkiKey || undefined}
             aria-busy={test.isPending || undefined}
             aria-describedby={available ? 'sandbox-test-hint' : undefined}
             onClick={(event) => {
-              if (busy || !available || inFlight.current || event.detail > 1)
+              if (
+                busy ||
+                !available ||
+                missingTenkiKey ||
+                inFlight.current ||
+                event.detail > 1
+              )
                 return
               if (!event.currentTarget.form?.reportValidity()) return
               inFlight.current = true

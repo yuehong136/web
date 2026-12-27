@@ -1,3 +1,4 @@
+import { isPdfOcrProvider } from '../ocr-model'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parserSchema } from '../schema'
@@ -170,4 +171,69 @@ test('the parser schema checks provider option types and positive timeouts', () 
       Object.keys(invalid)[0],
     ])
   }
+})
+
+test('registered PDF IDs survive closed-card saves, even with a residual MinerU layout', () => {
+  const id = 'd'.repeat(32)
+  const stored = normalizeParserFormForStore({
+    pdf: {
+      parse_method: id,
+      layout_recognizer: 'old@MinerU',
+      paddleocr_algorithm: 'PP-StructureV3',
+      paddleocr_base_url: 'do not copy',
+      paddleocr_api_key: 'do not copy',
+      remove_toc: false,
+    },
+  })
+  const saved = serializeParserFormForDsl(parserSchema.parse(stored)) as Record<
+    string,
+    Record<string, unknown>
+  >
+  assert.equal(saved.pdf?.parse_method, id)
+  assert.equal(saved.pdf?.paddleocr_algorithm, 'PP-StructureV3')
+  assert.equal(saved.pdf?.mineru_parse_method, undefined)
+  assert.equal(saved.pdf?.remove_toc, false)
+  assert(!JSON.stringify(saved).includes('do not copy'))
+})
+
+test('audio defaults to JSON, honors stored formats and keeps OCR providers distinct', () => {
+  assert.ok(isPdfOcrProvider('Mistral OCR'))
+  assert.equal(isPdfOcrProvider('Mistral'), false)
+  for (const format of ['text', 'json']) {
+    const persisted = serializeParserFormForDsl({
+      audio: { output_format: format },
+    }) as Record<string, Record<string, unknown>>
+    assert.equal(persisted.audio?.output_format, format)
+  }
+  assert.equal(
+    (
+      serializeParserFormForDsl({ audio: {} }) as Record<
+        string,
+        Record<string, unknown>
+      >
+    ).audio?.output_format,
+    'json',
+  )
+})
+
+test('slides retain TCADP output preferences through save and reopen', () => {
+  const raw = {
+    slides: {
+      parse_method: 'tcadp parser',
+      suffix: ['ppt', 'pptx'],
+      output_format: 'json',
+      table_result_type: '2',
+      markdown_image_response_type: '2',
+    },
+  }
+  const reopened = normalizeParserFormForStore(
+    serializeParserFormForDsl(normalizeParserFormForStore(raw)),
+  )
+  const saved = serializeParserFormForDsl(reopened) as Record<
+    string,
+    Record<string, unknown>
+  >
+  assert.ok(saved.slides)
+  for (const [key, value] of Object.entries(raw.slides))
+    assert.deepEqual(saved.slides[key], value)
 })

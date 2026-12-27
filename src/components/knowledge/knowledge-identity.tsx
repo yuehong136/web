@@ -57,7 +57,7 @@ export function KnowledgeAvatar({
  */
 function useEmbeddingIdentity(modelId?: string | null) {
   const identity = useModelIdentity({ reference: modelId ?? undefined })
-  return { provider: identity.provider, label: identity.label ?? modelId }
+  return identity
 }
 
 function EmbeddingLogo({
@@ -90,7 +90,7 @@ export function EmbeddingModelLabel({
   className?: string
 }) {
   const { provider, label } = useEmbeddingIdentity(modelId)
-  if (!modelId) return null
+  if (!modelId || !label) return null
   return (
     <span
       data-slot="embedding-model"
@@ -100,7 +100,10 @@ export function EmbeddingModelLabel({
       )}
     >
       <EmbeddingLogo provider={provider} size={size} tile={tile} />
-      <span className="truncate" title={modelId}>
+      <span
+        className="truncate"
+        title={modelId.includes('@') ? modelId : label}
+      >
         {label}
       </span>
     </span>
@@ -110,12 +113,12 @@ export function EmbeddingModelLabel({
 /** The embedding model as a card chip. */
 export function EmbeddingModelChip({ modelId }: { modelId?: string | null }) {
   const { provider, label } = useEmbeddingIdentity(modelId)
-  if (!modelId) return null
+  if (!modelId || !label) return null
   return (
     <ResourceChip
       icon={<EmbeddingLogo provider={provider} size="xs" tile={false} />}
     >
-      <span title={modelId}>{label}</span>
+      <span title={modelId.includes('@') ? modelId : label}>{label}</span>
     </ResourceChip>
   )
 }

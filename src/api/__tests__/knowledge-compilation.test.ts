@@ -225,6 +225,43 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   assert.equal(urls[2].searchParams.has('topic'), false)
 })
 
+test('topic and table-of-contents requests keep concepts and entities across pages', async (t) => {
+  const pages = [
+    {
+      title: 'Wind',
+      slug: 'concept/wind',
+      page_type: 'concept',
+      topic: 'Energy',
+    },
+    {
+      title: 'Farm',
+      slug: 'entity/farm',
+      page_type: 'entity',
+      topic: 'Energy',
+    },
+  ]
+  const urls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const url = new URL(input)
+    urls.push(url)
+    const page = Number(url.searchParams.get('page'))
+    return Response.json({
+      code: 0,
+      data: { total: 2, items: pages.slice(page - 1, page) },
+    })
+  })
+  await compilationAPI.articles('kb', 1, 'Energy')
+  assert.deepEqual(await compilationAPI.allArticles('kb'), pages)
+  assert.deepEqual(
+    urls.map((url) => url.searchParams.get('topic')),
+    ['Energy', null, null],
+  )
+  for (const url of urls) {
+    assert.equal(url.pathname, '/api/v1/datasets/kb/artifacts')
+    assert.equal(url.searchParams.has('page_type'), false)
+  }
+})
+
 test('revision details stay scoped to the active dataset and page', async (t) => {
   const page = { slug: 'topic/a & b', title: 'a', page_type: 'topic' }
   const snapshot = {
@@ -353,4 +390,164 @@ test('compiled skill operations require the selected dataset, path, and a confir
   assert.equal((await compilationAPI.skills('kb'))?.can_delete, undefined)
   data = { kb_id: 'kb', id: 'page', ...node }
   await assert.rejects(compilationAPI.skill('kb', 'other'), APIError)
+})
+
+test('navigation removes exactly a selected row or an explicitly confirmed publication', async (t) => {
+  const calls: string[] = []
+  const revision = 'e'.repeat(64)
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      assert.equal(init.method, 'DELETE')
+      assert.equal(url.searchParams.get('revision'), revision)
+      calls.push(url.pathname)
+      return Response.json({
+        code: 0,
+        data: { deleted: calls.length > 2 ? '1' : 1 },
+      })
+    },
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', revision, { node: '' }),
+    APIError,
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', revision, { node: '../all' }),
+    APIError,
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', '', { all: true }),
+    APIError,
+  )
+  await compilationAPI.deleteNavigation('kb', revision, { node: 'item #1' })
+  await compilationAPI.deleteNavigation('kb', revision, { all: true })
+  assert.deepEqual(calls, [
+    '/api/v1/datasets/kb/navigation/item%20%231',
+    '/api/v1/datasets/kb/navigation',
+  ])
+  await assert.rejects(
+    compilationAPI.deleteNavigation('kb', revision, { node: 'leaf' }),
+    APIError,
+  )
+})
+
+test('wiki comparison encodes dataset identity and rejects incomplete provenance', async (t) => {
+  const comparison = {
+    newly_uploaded: 1,
+    removed: 0,
+    newly_uploaded_doc_ids: ['doc'],
+    removed_doc_ids: [],
+    eligible_doc_ids: ['doc'],
+    involved_doc_ids: [],
+  }
+  let data: unknown = comparison
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(
+      new URL(input).pathname,
+      '/api/v1/datasets/a%20b/artifacts/alteration',
+    )
+    return Response.json({ code: 0, data })
+  })
+  assert.deepEqual(await compilationAPI.wikiAlteration('a b'), comparison)
+  for (data of [
+    null,
+    { ...comparison, removed: 2 },
+    { ...comparison, involved_doc_ids: [42] },
+    { ...comparison, eligible_doc_ids: ['one', 'one'] },
+  ]) {
+    await assert.rejects(compilationAPI.wikiAlteration('a b'), APIError)
+  }
+})
+
+test('dataset graph reads use a kind while jobs trace a distinct structure task', async (t) => {
+  const calls: { url: string; method: string }[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      calls.push({
+        url: url.pathname + url.search,
+        method: init.method ?? 'GET',
+      })
+      return Response.json({
+        code: 0,
+        data: {
+          templates: [],
+          kind: 'knowledge_graph',
+          stale: false,
+          can_write: true,
+        },
+      })
+    },
+  )
+  await compilationAPI.datasetStructure('first', 'graph')
+  await knowledgeIndexAPI.run('first', 'structure_graph')
+  await knowledgeIndexAPI.trace('first', 'structure')
+  await knowledgeIndexAPI.delete('first', 'structure_graph', {
+    taskId: 'run+1',
+    wipe: false,
+  })
+  assert.deepEqual(
+    calls.map(({ method, url }) => [method, url.slice(url.indexOf('/v1/'))]),
+    [
+      ['GET', '/v1/datasets/first/artifacts/structure?kind=graph'],
+      ['POST', '/v1/datasets/first/index?type=structure_graph'],
+      ['GET', '/v1/datasets/first/index?type=structure'],
+      [
+        'DELETE',
+        '/v1/datasets/first/index?type=structure_graph&wipe=false&task_id=run%2B1',
+      ],
+    ],
+  )
+})
+
+test('graph queries preserve document, projection, keyword and wiki limit as independent fields', async (t) => {
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    requests.push(new URL(input))
+    return Response.json({ code: 0, data: { templates: [] } })
+  })
+  const keywords = 'A & B + 星'
+  await compilationAPI.structure('kb', 'doc', keywords)
+  await compilationAPI.datasetStructure('kb', 'mindmap', undefined, keywords)
+  await compilationAPI.graph('kb', {
+    top_n: 64,
+    node: 'topic/first?a',
+    keywords,
+  })
+  await compilationAPI.graph('kb')
+  assert.deepEqual(
+    requests.map((url) => Object.fromEntries(url.searchParams)),
+    [
+      { keywords },
+      { kind: 'mindmap', keywords },
+      { top_n: '64', node: 'topic/first?a', keywords },
+      {},
+    ],
+  )
+  assert.match(requests[0].pathname, /\/documents\/doc\/structure\/graph$/)
+})
+
+test('the editor never treats a missing or mismatched detail response as a new group', async (t) => {
+  const replies = [
+    null,
+    { id: 'other', templates: [] },
+    { id: 'mine' },
+    { id: 'mine', templates: [{ id: 'child' }] },
+  ]
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(
+      new URL(input).pathname,
+      '/api/v1/compilation_template_groups/mine',
+    )
+    return Response.json({ code: 0, data: replies.shift() })
+  })
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(compilationAPI.group('mine'), APIError)
+  assert.deepEqual((await compilationAPI.group('mine')).templates, [
+    { id: 'child' },
+  ])
 })

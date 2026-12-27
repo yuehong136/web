@@ -20,6 +20,7 @@ export default {
       submit: 'Create',
     },
     feedback: {
+      rerankRequired: 'Select a rerank model or turn off reranking.',
       knowledgeRequired: 'Select at least one knowledge base.',
       nameRequired: 'Enter a search app name.',
       createSuccess: 'Search app created.',

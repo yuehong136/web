@@ -285,6 +285,13 @@ export default {
         embeddingModelHint:
           '把内容变成可以检索的向量。有内容之后，只能换成兼容的模型。',
         embeddingModelPlaceholder: '选择嵌入模型',
+        missingBothDefaults:
+          '工作区尚未设置默认聊天模型和嵌入模型。可以在这里选择嵌入模型。',
+        missingEmbeddingDefault:
+          '工作区尚未设置默认嵌入模型。可以在这里选择一个。',
+        missingChatDefault: '工作区尚未设置默认聊天模型。仍可创建知识库。',
+        manageModelDefaults: '模型设置',
+        modelDefaultsUnavailable: '默认模型加载失败。',
         embeddingModelDefaultHint:
           '这是工作区的默认模型。有内容之后，只能换成兼容的模型。',
       },
@@ -396,7 +403,8 @@ export default {
         name: '知识库名称',
         namePlaceholder: '请输入知识库名称',
         permission: '访问权限',
-        permissionHint: '团队可见时，所有成员都可以使用和修改',
+        permissionHint:
+          '团队成员可以编辑共享知识库。只有所有者可以更改可见范围。',
         description: '描述信息',
         descriptionPlaceholder: '请输入知识库描述',
         embeddingModel: '嵌入模型',
@@ -429,6 +437,10 @@ export default {
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
         pipelineParameters: '数据管道参数',
+        documentPipelineReadOnly:
+          '此内置管道不支持为单个文档修改 {{fields}}。请还原这些字段再保存其他修改。',
+        documentPipelineParametersHint:
+          '仅对这份文档下次解析生效，不会修改共享数据管道。',
         pipelineParametersHint:
           '这些设置只影响当前知识库的新文档，不会更改共用的数据管道。',
         pipelineFilenameWeight: '文件名向量权重',
@@ -447,9 +459,11 @@ export default {
         maxTokenTooltip:
           '建议的生成文本块的 token 数阈值。如果切分得到的小文本段 token 数达不到这一阈值就会不断与之后的文本段合并，直至再合并下一个文本段会超过这一阈值为止。',
         delimiter: '文本分段标识符',
+        delimiterPreview: '分隔符预览',
+        delimiterPreviewEmpty: '尚未输入分隔符。',
         delimiterHint: '在这些字符处断开，\\n 表示换行',
         delimiterTooltip:
-          '支持多字符作为分隔符，多字符用两个反引号 `` 分隔符包裹。请在设置文本分段标识符前理解文本分段切片机制。',
+          '每个字符都是一个分隔符。用一对反引号将多个字符合为一个分隔符。例如，\\n`##`; 表示在换行、## 或分号处切分。',
         autoKeywords: '自动关键词提取',
         autoKeywordsHint: '每块提取几个关键词，0 表示不提取',
         autoKeywordsTooltip:
@@ -496,7 +510,7 @@ export default {
         childDelimiter: '子分隔符',
         childDelimiterHint: '在这些字符处把大块拆成小块',
         childDelimiterTooltip:
-          '用于将父文本块拆分为子文本块的分隔符。支持转义字符如 \\n（换行）、\\t（制表符）等。',
+          '用 \\n 表示换行，\\t 表示制表符。要在连续的 ## 处拆分，请输入 `##`。',
         overlappedPercent: '重叠百分比',
         overlappedPercentHint: '相邻两块重复的部分，避免一句话被切断',
         overlappedPercentTooltip:

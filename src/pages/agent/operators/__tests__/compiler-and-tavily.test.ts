@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AgentCanvasType } from '@/types/agent'
-import { Operator } from '../../constant'
+import { initialTavilyValues, Operator } from '../../constant'
 import { compilerConfigured, pipelineGroups } from '../../constant/compiler'
 import { exportDsl, importDsl } from '../../utils/dsl-bridge'
 import {
@@ -39,11 +39,32 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
     undefined,
     {},
     { ...form, llm_id: ' ' },
+    { ...form, llm_id: 42 },
+    { ...form, llm_id: null },
     { ...form, compilation_template_group_ids: 'one' },
     { ...form, compilation_template_group_ids: [] },
     { ...form, compilation_template_group_ids: ['one', ' '] },
   ])
     assert.equal(compilerConfigured(invalid), false)
+  for (const optional of [
+    { compilation_template_group_ids: ['one'] },
+    { ...form, llm_id: '' },
+  ]) {
+    assert.ok(compilerConfigured(optional))
+    const node = buildGraphNode(Operator.Compiler, {
+      id: 'Compiler:empty',
+      form: optional,
+    })
+    const graph = serializeGraphToDsl({ graph: { nodes: [node], edges: [] } })
+    const restored = importDsl(exportDsl(graph)).dsl.components[node.id]!.obj
+      .params
+    assert.ok(compilerConfigured(restored))
+    assert.deepEqual(
+      restored.compilation_template_group_ids,
+      optional.compilation_template_group_ids,
+    )
+    assert.ok(!restored.llm_id)
+  }
   const compiler = buildGraphNode(Operator.Compiler, { id: 'Compiler:1', form })
   const dsl = serializeGraphToDsl({ graph: { nodes: [compiler], edges: [] } })
   const { kind, dsl: restored } = importDsl(exportDsl(dsl))
@@ -57,6 +78,22 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
   })
   const { graph } = deserializeDslToGraph(restored)
   assert.deepEqual(graph.nodes[0]?.data.form, params)
+})
+
+test('Tavily search disables raw pages and images and preserves the answer choice', () => {
+  assert.equal(initialTavilyValues.include_raw_content, false)
+  assert.equal(initialTavilyValues.include_images, false)
+  for (const include_answer of [true, false]) {
+    const node = buildGraphNode(Operator.TavilySearch, {
+      id: 'TavilySearch:flags',
+      form: { ...initialTavilyValues, include_answer },
+    })
+    const saved = serializeGraphToDsl({ graph: { nodes: [node], edges: [] } })
+    const params = saved.components[node.id]!.obj.params
+    assert.equal(params.include_answer, include_answer)
+    assert.equal(params.include_images, false)
+    assert.equal(params.include_raw_content, false)
+  }
 })
 
 test('Tavily inputs survive a graph round trip, while JSON export drops credentials', () => {

@@ -62,6 +62,19 @@ export function MemoryListPage() {
   const update = useUpdateMemory()
   const memories = query.data?.memory_list ?? []
   const total = query.data?.total_count ?? 0
+  // Only a settled page can tell us what survived a deletion. The previous
+  // page is also returned as placeholder data during an in-flight request.
+  const lastPage = Math.max(1, Math.ceil(total / pageSize))
+  const pastTheEnd =
+    !query.isPending &&
+    !query.isFetching &&
+    !query.isPlaceholderData &&
+    !query.isError &&
+    memories.length === 0 &&
+    page > lastPage
+  useEffect(() => {
+    if (pastTheEnd) setPage(lastPage)
+  }, [lastPage, pastTheEnd, setPage])
   const filtered =
     !!filter.tenantId.length ||
     !!filter.keywords ||
@@ -76,13 +89,14 @@ export function MemoryListPage() {
     setSearch('')
     resetFilter()
   }
-  const state = query.isPending
-    ? 'loading'
-    : query.isError
-      ? 'error'
-      : !memories.length
-        ? 'empty'
-        : 'content'
+  const state =
+    query.isPending || pastTheEnd
+      ? 'loading'
+      : query.isError
+        ? 'error'
+        : !memories.length
+          ? 'empty'
+          : 'content'
   const firstUse = state === 'empty' && !filtered
 
   return (

@@ -7,7 +7,7 @@ export const getConfluenceFormFields = (
   t: (key: string) => string,
 ): FormFieldConfig[] => [
   {
-    label: 'Wiki Base URL',
+    label: t('datasource.connectorFields.wikiBaseUrl'),
     name: 'config.wiki_base',
     type: FormFieldType.Text,
     required: true,
@@ -22,7 +22,7 @@ export const getConfluenceFormFields = (
     defaultValue: true,
   },
   {
-    label: 'Space Key',
+    label: t('datasource.connectorFields.spaceKey'),
     name: 'config.space',
     type: FormFieldType.Text,
     required: false,
@@ -30,7 +30,7 @@ export const getConfluenceFormFields = (
     tooltip: t('datasource.confluenceSpaceTip'),
   },
   {
-    label: 'Page ID',
+    label: t('datasource.connectorFields.pageId'),
     name: 'config.page_id',
     type: FormFieldType.Text,
     required: false,
@@ -49,14 +49,14 @@ export const getConfluenceFormFields = (
     ],
   },
   {
-    label: 'Confluence Username',
+    label: t('datasource.connectorFields.confluenceUsername'),
     name: 'config.credentials.confluence_username',
     type: FormFieldType.Text,
     required: true,
     placeholder: 'you@example.com',
   },
   {
-    label: 'Confluence Access Token',
+    label: t('datasource.connectorFields.confluenceAccessToken'),
     name: 'config.credentials.confluence_access_token',
     type: FormFieldType.Password,
     required: true,

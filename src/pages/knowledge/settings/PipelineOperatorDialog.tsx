@@ -26,6 +26,7 @@ import {
 import {
   nodeDraft,
   pipelineOperators,
+  readOnlyChanges,
   type NodeValues,
   type PipelineNode,
 } from './pipeline-parameters'
@@ -58,6 +59,7 @@ export default function PipelineOperatorDialog({
   const draft = useRef<OperatorDraft | null>(null)
   const [checking, setChecking] = useState(false)
   const [invalid, setInvalid] = useState(false)
+  const [readOnly, setReadOnly] = useState<string[]>([])
   const operator = pipelineOperators[node.name]
   const OperatorForm = forms[operator]
   const [initialValues] = useState(() =>
@@ -78,15 +80,20 @@ export default function PipelineOperatorDialog({
     const form = draft.current
     if (!form || checking) return
     setChecking(true)
+    setReadOnly([])
     try {
       const valid = await form.validate()
       if (form !== draft.current) return
       setInvalid(!valid)
       if (!valid) return
-      apply(
-        normalizeOperatorFormForDsl(operator, form.initial),
-        normalizeOperatorFormForDsl(operator, form.read()),
-      )
+      const initial = normalizeOperatorFormForDsl(operator, form.initial)
+      const values = normalizeOperatorFormForDsl(operator, form.read())
+      const blocked = readOnlyChanges(node, initial, values)
+      if (blocked.length) {
+        setReadOnly(blocked)
+        return
+      }
+      apply(initial, values)
       close()
     } finally {
       setChecking(false)
@@ -101,13 +108,26 @@ export default function PipelineOperatorDialog({
           <DialogDescription className="break-all">{node.id}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div onSubmit={(event) => event.stopPropagation()}>
+          <div
+            onChangeCapture={() => setInvalid(false)}
+            onSubmit={(event) => event.stopPropagation()}
+          >
             <FormBindingContext.Provider value={binding}>
               <OperatorForm />
             </FormBindingContext.Provider>
           </div>
         </DialogBody>
         <DialogFooter>
+          {readOnly.length > 0 && (
+            <p
+              role="alert"
+              className="min-w-0 text-sm break-words text-danger-fg"
+            >
+              {t('knowledge.settings.fields.documentPipelineReadOnly', {
+                fields: readOnly.join(', '),
+              })}
+            </p>
+          )}
           {invalid && (
             <p role="alert" className="text-sm text-danger-fg">
               {t('common.saveFailed')}

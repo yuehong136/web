@@ -1,26 +1,28 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { agentAPI } from '@/api/agent'
 import { downloadCsvFile } from '@/lib/download'
 import { resolveLocalizedText } from '@/lib/agent'
 import { parseServerDate } from '@/lib/server-date'
 import { toast } from '@/lib/toast'
 import {
-  adaptAgentSessionList,
+  adaptAgentSession,
   buildSessionErrorSummary,
   extractLatestSessionOutput,
   extractSessionTitle,
 } from '@/pages/agent/adapters'
+import { extractThinkContent } from '@/utils/think-utils'
 import type { AgentFlow, AgentSession } from '@/types/agent'
 import { AGENT_LOG_CSV_COLUMNS, AGENT_LOG_STATUS_LABELS } from '../constants'
 import { AgentLogStatus, type AgentLogParams } from '../types'
 import {
-  buildAgentSessionServerParams,
+  fetchMatchingAgentLogs,
   extractAgentLogStatus,
-  filterAgentLogSessions,
 } from './use-agent-log-list'
 
+type RoleLabels = Record<'user' | 'assistant', string>
+
 interface BuildCsvOptions {
+  roleLabels?: RoleLabels
   canvasId: string
   agent?: AgentFlow
   sessions: AgentSession[]
@@ -72,19 +74,58 @@ function toCsvTime(session: AgentSession, key: 'create' | 'update'): string {
   return time > 0 ? new Date(time).toISOString() : ''
 }
 
+// Export only the text a participant sees. Structured blocks also carry
+// tool arguments, attachment URLs and other private execution metadata.
+function messageText(value: unknown): string {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  )
+    return String(value)
+  if (Array.isArray(value))
+    return value.map(messageText).filter(Boolean).join('\n')
+  if (!value || typeof value !== 'object') return ''
+  const block = value as Record<string, unknown>
+  if (
+    block.type &&
+    !['text', 'input_text', 'output_text'].includes(String(block.type))
+  )
+    return ''
+  return messageText(
+    block.text ?? block.content ?? block._answer ?? block.answer,
+  )
+}
+
+function answerText(value: unknown): string {
+  const text = messageText(value)
+  return text.includes('<') ? extractThinkContent(text).mainContent : text
+}
+
+function conversationDetail(session: AgentSession, labels: RoleLabels): string {
+  const lines: string[] = []
+  for (const { role, content } of session.messages ?? []) {
+    if (role !== 'assistant' && role !== 'user') continue
+    const text =
+      role === 'assistant' ? answerText(content) : messageText(content)
+    lines.push(labels[role] + ': ' + text)
+  }
+  return lines.join('\n')
+}
+
 export function extractLatestSessionQuery(session: AgentSession): string {
   const firstUserMessage = (session.messages || []).find(
     (message) => message.role === 'user',
   )
-  return typeof firstUserMessage?.content === 'string'
-    ? firstUserMessage.content
+  return firstUserMessage
+    ? messageText(firstUserMessage.content)
     : extractSessionTitle(session, '')
 }
 
 export function summarizeLatestSessionOutput(session: AgentSession): string {
   const output =
     extractLatestSessionOutput(session)?.value ?? session.latestOutput
-  const text = normalizeCell(output)
+  const text = answerText(output)
   return text.length > 200 ? `${text.slice(0, 200)}...` : text
 }
 
@@ -92,9 +133,11 @@ export function buildAgentLogCsv({
   canvasId,
   agent,
   sessions,
+  roleLabels = { user: 'User', assistant: 'Assistant' },
 }: BuildCsvOptions): string {
   const agentTitle = resolveLocalizedText(agent?.title, '')
-  const rows = sessions.map((session) => {
+  const rows = sessions.map((rowData) => {
+    const session = rowData.messages ? rowData : adaptAgentSession(rowData)
     const status = extractAgentLogStatus(session)
     const row = {
       id: session.id,
@@ -115,6 +158,7 @@ export function buildAgentLogCsv({
       create_time: toCsvTime(session, 'create'),
       update_time: toCsvTime(session, 'update'),
       version_title: resolveUnknownText(session.version_title),
+      conversation_detail: conversationDetail(session, roleLabels),
     }
 
     return AGENT_LOG_CSV_COLUMNS.map((column) =>
@@ -140,21 +184,21 @@ export function useAgentLogExport() {
   const handleExport = async ({ canvasId, agent, params }: ExportOptions) => {
     setIsExporting(true)
     try {
-      const response = await agentAPI.fetchSessions(
-        canvasId,
-        buildAgentSessionServerParams(params),
-        { allPages: true },
-      )
-      const sessions = filterAgentLogSessions(
-        adaptAgentSessionList(response).sessions,
-        params,
-      )
+      const sessions = await fetchMatchingAgentLogs(canvasId, params)
       if (!sessions.length) {
         toast.warning(t('agents.runLogs.emptyDescription'))
         return
       }
       downloadCsvFile(
-        buildAgentLogCsv({ canvasId, agent, sessions }),
+        buildAgentLogCsv({
+          canvasId,
+          agent,
+          sessions,
+          roleLabels: {
+            user: t('agents.runLogs.user'),
+            assistant: t('agents.runLogs.assistant'),
+          },
+        }),
         buildAgentLogCsvFilename(canvasId),
       )
       toast.success(t('agents.runLogs.exported'))

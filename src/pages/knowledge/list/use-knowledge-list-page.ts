@@ -1,4 +1,3 @@
-import { ownerPage } from '@/utils/owner-filter'
 import { toast } from '@/lib/toast'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -55,12 +54,13 @@ export const useKnowledgeListPage = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const [searchQuery, setSearchQuery] = useState('')
-  const keywords = useDebouncedValue(searchQuery, SEARCH_DEBOUNCE_MS)
+  const search = searchQuery.trim()
+  const keywords = useDebouncedValue(search, SEARCH_DEBOUNCE_MS)
 
   // Paging, sort and keywords are part of the query key, so changes refetch.
   const {
-    knowledgeBases: rows,
-    total: available,
+    knowledgeBases,
+    total,
     isLoading,
     isFetching,
     isPrevious,
@@ -68,25 +68,29 @@ export const useKnowledgeListPage = () => {
     refetch,
   } = useFetchKnowledgeList(
     {
-      // The dataset client collects this window in validated pages of 100.
-      page: owners.length ? 1 : currentPage,
-      page_size: owners.length ? Number.MAX_SAFE_INTEGER : pageSize,
+      page: currentPage,
+      page_size: pageSize,
       owner_ids: owners.length ? owners : undefined,
       orderby: 'update_time',
       desc: sortDesc,
       keywords,
       include_parsing_status: true,
     },
-    // An owner filter reads every page there is: too much to repeat.
-    owners.length ? undefined : isAnyParsing,
+    isAnyParsing,
   )
-  const { rows: knowledgeBases, total } = ownerPage(
-    rows,
-    available,
-    owners,
-    currentPage,
-    pageSize,
-  )
+  // A debounced query can still have the empty page for the previous term.
+  const filtering = search !== keywords || isPrevious
+  const lastPage = Math.max(1, Math.ceil(total / pageSize))
+  // Deleting the last item on a trailing page can otherwise hide the pager.
+  if (
+    !isLoading &&
+    !isError &&
+    !isFetching &&
+    !filtering &&
+    currentPage > lastPage
+  ) {
+    setCurrentPage(lastPage)
+  }
   const { deleteKnowledge } = useDeleteKnowledge()
   const viewMode: CollectionView =
     viewChoice ?? (total <= GRID_DEFAULT_MAX_ITEMS ? 'grid' : 'list')
@@ -101,7 +105,7 @@ export const useKnowledgeListPage = () => {
     setCurrentPage(1)
   }, [])
 
-  const hasActiveSearch = owners.length > 0 || searchQuery.trim() !== ''
+  const hasActiveSearch = owners.length > 0 || search !== ''
   const changeOwners = (next: string[]) => {
     setOwners(next)
     setCurrentPage(1)
@@ -199,9 +203,10 @@ export const useKnowledgeListPage = () => {
     total,
     isLoading,
     isFetching,
+    filtering,
     // Asking again while documents are parsed is not worth a mark each time.
     isRefreshing:
-      isFetching && !isLoading && (isPrevious || !isAnyParsing(rows)),
+      filtering || (isFetching && !isLoading && !isAnyParsing(knowledgeBases)),
     isError,
     refetch,
     viewMode,

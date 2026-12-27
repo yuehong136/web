@@ -234,3 +234,46 @@ it('falls back to exact embedding IDs when the server omits vector space metadat
   expect(option('matching').hasAttribute('data-disabled')).toBe(false)
   expect(option('memory-new').hasAttribute('data-disabled')).toBe(true)
 })
+
+it('only offers individual banks and keeps a cleared selection empty when saved', async () => {
+  await render(true)
+  await openMemorySelector()
+  await vi.waitFor(() => expect(option('memory-new')).not.toBeNull())
+  const choices = () =>
+    Array.from(document.querySelectorAll('[role=option][data-value]'), (item) =>
+      item.getAttribute('data-value'),
+    )
+  expect(choices()).toEqual(['memory-old', 'memory-new', 'other'])
+  const search = document.querySelector<HTMLInputElement>(
+    '[role=combobox] input, input[role=combobox],input[cmdk-input],input[type=search]',
+  )!
+  expect(search).not.toBeNull()
+  await act(async () => {
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+      search.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'a', bubbles: true, ...modifiers }),
+      )
+    }
+  })
+  expect(current().memory_ids).toEqual(['memory-old'])
+  await act(async () => option('memory-new').click())
+  await vi.waitFor(() =>
+    expect(current().memory_ids).toEqual(['memory-old', 'memory-new']),
+  )
+  expect(option('other').getAttribute('aria-disabled')).toBe('true')
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="common.clear"]')!
+      .click(),
+  )
+  await vi.waitFor(() => expect(current().memory_ids).toEqual([]))
+  expect(current().structured_memory).toBe(true)
+  const dsl = serializeGraphToDsl({
+    graph: { nodes: useGraphStore.getState().nodes, edges: [] },
+  })
+  expect(dsl.components['Message:source'].obj.params.memory_ids).toEqual([])
+  const reloaded = deserializeDslToGraph(JSON.parse(JSON.stringify(dsl)))
+  expect(
+    reloaded.graph.nodes.find((n) => n.id === 'Message:source')!.data.form,
+  ).toMatchObject({ memory_ids: [], structured_memory: true })
+})

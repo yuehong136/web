@@ -5,9 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
 import type { KnowledgeBase } from '@/types/api'
 import { KnowledgeListPage } from '../KnowledgeListPage'
+import { useOwnerFilter } from '@/hooks/use-owner-filter'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  owners: vi.fn(),
   deleteKnowledge: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock('@/hooks/use-team-request', () => ({
 }))
 vi.mock('@/hooks/use-knowledge-request', () => ({
   useFetchKnowledgeList: mocks.list,
+  useFetchKnowledgeOwners: mocks.owners,
   useDeleteKnowledge: () => ({ deleteKnowledge: mocks.deleteKnowledge }),
   useUpdateKnowledge: () => ({ updateKnowledge: vi.fn() }),
 }))
@@ -79,6 +82,13 @@ async function render() {
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.clearAllMocks()
+  mocks.owners.mockReturnValue({
+    data: [
+      { id: 'tenant', label: 'Desk', count: 100 },
+      { id: 'luna', label: 'Luna', count: 1 },
+    ],
+    refetch: vi.fn(),
+  })
   mocks.list.mockReturnValue({
     knowledgeBases: page,
     total: 40,
@@ -164,6 +174,34 @@ it('deletes the selected bases after a confirm dialog', async () => {
   expect(container.querySelector('[data-slot="bulk-action-bar"]')).toBeNull()
 })
 
+it('distinguishes embedding instances without rendering opaque registration IDs', async () => {
+  const binding = 'a'.repeat(32)
+  mocks.list.mockReturnValue({
+    knowledgeBases: [
+      base('East', { embd_id: binding, embedding_model: 'bge@east@Ollama' }),
+      base('West', {
+        embd_id: 'b'.repeat(32),
+        embedding_model: 'bge@west@Ollama',
+      }),
+      base('Shared', { embd_id: binding }),
+    ],
+    total: 3,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })
+  const router = await render()
+  for (const name of ['east', 'west']) {
+    const title = 'bge@' + name + '@Ollama'
+    const chip = [
+      ...container.querySelectorAll('[data-slot="resource-chip"] [title]'),
+    ].find((element) => element.getAttribute('title') === title)
+    expect(chip?.textContent).toBe('bge@' + name)
+  }
+  expect(container.innerHTML).not.toContain(binding)
+  router.dispose()
+})
+
 it('opens small collections as cards with identity chips and a create card', async () => {
   mocks.list.mockReturnValue({
     knowledgeBases: page,
@@ -242,15 +280,27 @@ it('starts an empty workspace with real start paths, not a bare message', async 
   expect(router.state.location.pathname).toBe('/settings/datasource')
 })
 
+it('keeps a removed membership available for deselection and excludes invitations', async () => {
+  let options: { value: string; label: unknown }[] = []
+  function Probe() {
+    const filter = useOwnerFilter(['former-team'])
+    options = filter.options.map(({ value, label }) => ({ value, label }))
+    return null
+  }
+  await act(async () => root.render(<Probe />))
+  expect(options).toContainEqual({ value: 'former-team', label: 'former-team' })
+  expect(options).toContainEqual({ value: 'luna', label: 'Luna' })
+  expect(options.some(({ value }) => value === 'pending')).toBe(false)
+})
+
 it('finds an owner after a full page of personal bases and clears the filter', async () => {
-  const personal = Array.from({ length: 100 }, (_, i) => base('Personal ' + i))
   const shared = base('Shared manual', {
     tenant_id: 'luna',
     permission: 'team',
   })
-  mocks.list.mockImplementation(({ owner_ids, page_size }) => ({
-    knowledgeBases: owner_ids && page_size > 100 ? [...personal, shared] : page,
-    total: 101,
+  mocks.list.mockImplementation(({ owner_ids }) => ({
+    knowledgeBases: owner_ids ? [shared] : page,
+    total: owner_ids ? 1 : 101,
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -259,16 +309,16 @@ it('finds an owner after a full page of personal bases and clears the filter', a
   await click(buttonByText('Owner')!)
   expect(document.body.textContent).not.toContain('Invitation')
   const luna = [...document.querySelectorAll('[role=menuitemcheckbox]')].find(
-    (el) => el.textContent === 'Luna',
+    (el) => el.textContent === 'Luna1',
   )
   await click(luna!)
   expect(mocks.list.mock.lastCall?.[0]).toMatchObject({
     page: 1,
     owner_ids: ['luna'],
-    page_size: Number.MAX_SAFE_INTEGER,
+    page_size: 12,
   })
   expect(container.textContent).toContain('Shared manual')
-  expect(container.textContent).not.toContain('Personal 0')
+  expect(container.textContent).not.toContain('Manuals')
   expect(
     container.querySelector('[data-slot="page-title-bar"]')?.textContent,
   ).toContain('1 knowledge base')
@@ -316,4 +366,150 @@ it('says how long ago a base changed', async () => {
   expect(
     [...container.querySelectorAll('time')].map((time) => time.textContent),
   ).toEqual(['3 hours ago', '2 months ago', '2 years ago'])
+})
+
+const search = async (query: string) => {
+  const input = container.querySelector<HTMLInputElement>('input[type=search]')!
+  input.focus()
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, query)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return input
+}
+
+it('keeps the active search mounted while clearing a query with no matches', async () => {
+  mocks.list.mockImplementation(({ keywords }) => ({
+    knowledgeBases: keywords ? [] : page,
+    total: keywords ? 0 : page.length,
+    isLoading: false,
+    isFetching: false,
+    isPrevious: false,
+    isError: false,
+  }))
+  await render()
+  await search('absent')
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 350)))
+  expect(container.textContent).toContain('No matching knowledge bases')
+  const input = await search('')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(
+    container.querySelector('[data-slot="collection-skeleton"]'),
+  ).not.toBeNull()
+  expect(document.activeElement).toBe(input)
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 350)))
+  expect(container.textContent).toContain('Manuals')
+  expect(document.activeElement).toBe(input)
+})
+
+it('keeps prior results readable but inert while a new page is pending', async () => {
+  mocks.list.mockImplementation(({ page: current }) => ({
+    knowledgeBases: page,
+    total: 40,
+    isLoading: false,
+    isFetching: current === 2,
+    isPrevious: current === 2,
+    isError: false,
+  }))
+  await render()
+  await click(container.querySelector('[aria-label="Select Drafts"]')!)
+  await click(container.querySelector('[aria-label="Next"]')!)
+  const previous = container.querySelector('[aria-label="Select Drafts"]')!
+  expect(previous.closest('[inert]')).not.toBeNull()
+  expect(previous.closest('[aria-busy="true"]')).not.toBeNull()
+  expect(
+    buttonByText(
+      'Delete',
+      container.querySelector('[data-slot="bulk-action-bar"]')!,
+    )?.disabled,
+  ).toBe(true)
+  await click(container.querySelector('[aria-label="Previous"]')!)
+  expect(
+    container.querySelector('[aria-label="Select Drafts"]')?.closest('[inert]'),
+  ).toBeNull()
+  expect(container.textContent).toContain('1 selected')
+})
+
+it('reads the last valid page when deleting the only base on a trailing page', async () => {
+  let deleted = false
+  mocks.list.mockImplementation(({ page: current }) => ({
+    knowledgeBases: current === 1 ? page : deleted ? [] : [base('Latest')],
+    total: deleted ? 12 : 13,
+    isLoading: false,
+    isFetching: false,
+    isPrevious: false,
+    isError: false,
+  }))
+  mocks.deleteKnowledge.mockImplementationOnce(async () => {
+    deleted = true
+  })
+  await render()
+  await click(container.querySelector('[aria-label="Next"]')!)
+  await click(container.querySelector('[aria-label="Select Latest"]')!)
+  await click(
+    buttonByText(
+      'Delete',
+      container.querySelector('[data-slot="bulk-action-bar"]')!,
+    )!,
+  )
+  await click(
+    buttonByText('Delete', document.querySelector('[role="alertdialog"]')!)!,
+  )
+  expect(mocks.deleteKnowledge).toHaveBeenCalledExactlyOnceWith('Latest')
+  expect(mocks.list.mock.lastCall?.[0].page).toBe(1)
+  expect(container.textContent).toContain('Manuals')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+})
+
+it('offers retry instead of setup actions when the first page could not be read', async () => {
+  const refetch = vi.fn()
+  mocks.list.mockReturnValue({
+    knowledgeBases: [],
+    total: 0,
+    isLoading: false,
+    isError: true,
+    refetch,
+  })
+  await render()
+  expect(container.textContent).toContain("Couldn't load knowledge bases")
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  await click(buttonByText('Retry', container)!)
+  expect(refetch).toHaveBeenCalledOnce()
+})
+
+it('keeps stale selections removable when the owner request fails and retries in place', async () => {
+  const retry = vi.fn()
+  await render()
+  await click(buttonByText('Owner')!)
+  const option = [...document.querySelectorAll('[role=menuitemcheckbox]')].find(
+    (el) => el.textContent === 'Luna1',
+  )!
+  mocks.owners.mockReturnValue({ isError: true, refetch: retry })
+  await click(option)
+  expect(document.body.textContent).toContain('luna')
+  expect(container.textContent).toContain('Manuals')
+  await click(buttonByText('Owner · Retry')!)
+  expect(retry).toHaveBeenCalledTimes(1)
+  await click(document.querySelector('[role=menuitemcheckbox]')!)
+  expect(mocks.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
+})
+
+it('distinguishes duplicate labels and uses the tenant ID for missing names', async () => {
+  mocks.owners.mockReturnValue({
+    data: [
+      { id: 'tenant-a', label: 'Atlas', count: 3 },
+      { id: 'tenant-b', label: 'Atlas', count: 2 },
+      { id: 'unlabelled', label: '', count: 1 },
+    ],
+  })
+  await render()
+  await click(buttonByText('Owner')!)
+  expect(
+    [...document.querySelectorAll('[role=menuitemcheckbox]')].map(
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Atlas · tenant-a3', 'Atlas · tenant-b2', 'unlabelled1'])
 })

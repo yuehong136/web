@@ -258,9 +258,32 @@ test('Go writes parser_id and accepts explicit canvas mode without a builtin', a
   const result = await updateDocumentParser(req, 'go')
   assert.equal(result.parser_id, 'book')
   assert.deepEqual(patch.mock.calls[0].arguments[1], {
+    parse_type: 1,
     parser_id: 'book',
-    pipeline_id: '',
   })
+  const pipeline_id = 'c'.repeat(32)
+  await updateDocumentParser(
+    captureDocumentParserRequest('kb/1%', 'doc/1%', { pipeline_id }),
+    'go',
+  )
+  assert.deepEqual(patch.mock.calls[1].arguments[1], {
+    parse_type: 2,
+    pipeline_id,
+  })
+  const parser_config = { metadata: [] }
+  await updateDocumentParser(
+    captureDocumentParserRequest('kb/1%', 'doc/1%', { parser_config }),
+    'go',
+  )
+  assert.deepEqual(patch.mock.calls[2].arguments[1], { parser_config })
+  await assert.rejects(
+    updateDocumentParser(
+      captureDocumentParserRequest('kb/1%', 'doc/1%', { pipeline_id: '' }),
+      'go',
+    ),
+    /parser/i,
+  )
+  assert.equal(patch.mock.calls.length, 3)
   assert.equal(req.patch.chunk_method, 'book')
   assert.throws(() =>
     requireParserDocument({ ...goDoc, parser_id: '' }, 'kb/1%', 'doc/1%'),

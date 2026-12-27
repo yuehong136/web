@@ -66,12 +66,12 @@
 
 ## 父子分块
 
-- 详情含 `parser_config.parent_child` 时，以其中的 `use_parent_child` 和
-  `children_delimiter` 初始化已有的扁平表单控件；空对象表示关闭。
-- 只有扁平 `enable_children` / `children_delimiter` 的旧配置仍可读取。
-- 保存时生成与表单一致的嵌套 `parent_child`，避免嵌套旧值覆盖本次编辑。
-  后端负责同步执行层扁平字段；关闭后返回空 `parent_child`、
-  `enable_children=false`、`children_delimiter=""`，完整重载后仍保持关闭。
+- 详情优先读取 `parent_child` 中明确提供的开关和分隔符，缺少的字段从
+  `enable_children` 和 `children_delimiter` 回填。空对象仍允许读取旧扁平配置。
+- 保存时嵌套与扁平开关一致。关闭时发送 `parent_child.use_parent_child=false`、
+  `enable_children=false` 和 `children_delimiter=""`，避免合并时复用上一次的开关或分隔符。
+  后端保存后返回空 `parent_child`、关闭的扁平开关和空分隔符。重新打开时开关保持关闭，
+  表单用换行符作为下一次启用的初始值。
 - 配置默认值保留明确的 `false`，包括 RAPTOR、GraphRAG 和自动元数据开关。
 
 ## GraphRAG NER
@@ -133,6 +133,12 @@ Pipeline 模式的 `parser_config` 由两部分组成，后端把它们合并到
 文档在加入时复制一份分块配置，之后与知识库设置无关。分块方法或参数保存后，页面顶部说明
 新设置只用于之后添加的文档，并链接到文档页；全局索引（GraphRAG、RAPTOR 及其模型）的修改
 不显示该说明。这里不提供「全部重新解析」：现有解析接口沿用每份文档自己的旧参数。
+
+单份文档可在文档列表打开切分方式，展开数据管道参数，再按算子修改。弹窗只提交本次修改的字段，
+保存走 `PATCH /api/v1/datasets/{id}/documents/{document_id}`，再按文档 ID 独立读取列表确认。
+选择另一条管道会丢弃上一条管道的算子草稿，即使两条管道的节点同名也不会复用。
+数据管道与知识库默认设置保持不变。自定义管道从授权画布加载，模板列表不包含算子详情。
+Go 从内置模板详情加载可执行的算子。Python 内置分块方法继续使用原生的配置项。
 
 ## 回归与运行验收
 

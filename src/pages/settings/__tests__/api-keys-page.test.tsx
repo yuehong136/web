@@ -162,6 +162,11 @@ it('names the day a key was created on where it is read', async () => {
     // Half past midnight on the second of January in Shanghai.
     mocks.getTokenList.mockResolvedValue([
       { ...apiKey('Night key', 'n'), create_date: '2026-01-01T16:30:00' },
+      {
+        ...apiKey('Offset key', 'o'),
+        create_date: '2026-01-01T23:30:00+08:00',
+        update_date: '2026-01-04T12:00:00Z',
+      },
     ])
     await requestAction('删除')
     await click(textButton('确认删除'))
@@ -169,6 +174,11 @@ it('names the day a key was created on where it is read', async () => {
       rows().find((item) => item.textContent?.includes('Night key')),
     )
     expect(row.textContent).toContain('2026年1月2日')
+    const offset = rows().find((item) =>
+      item.textContent?.includes('Offset key'),
+    )
+    expect(offset?.textContent).toContain('2026年1月1日')
+    expect(offset?.textContent).not.toContain('2026年1月4日')
   } finally {
     vi.unstubAllEnvs()
   }

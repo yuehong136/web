@@ -1,6 +1,9 @@
 import {
   mcpServerFormDefaults,
-  type MCPServerFormData as FormData,
+  mcpConnectionPayload,
+  mcpOrigin,
+  removeMcpEntry,
+  type MCPConnectionDraft,
 } from './mcp-server-form-state'
 import * as React from 'react'
 import { useState } from 'react'
@@ -63,8 +66,14 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
   const isEditing = Boolean(server)
   const [activeTab, setActiveTab] = useState<TabType>('basic')
 
-  const [initialForm] = useState(() => mcpServerFormDefaults(server))
-  const [formData, setFormData] = useState<FormData>(initialForm.formData)
+  const [{ fields, drafts }, setDraft] = useState(() =>
+    mcpServerFormDefaults(server),
+  )
+  const origin = mcpOrigin(fields.url)
+  const differentOrigin = server && mcpOrigin(server.url) !== origin
+  const connection = drafts.get(origin) ?? { headers: [], variables: [] }
+  const { variables: variableEntries, headers: headerEntries } = connection
+  const formData = { ...fields, ...mcpConnectionPayload(connection, server) }
 
   const [loading, setLoading] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -74,102 +83,49 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
     error?: string
   } | null>(null)
 
-  const [variableEntries, setVariableEntries] = useState(
-    initialForm.variableEntries,
-  )
-  const [headerEntries, setHeaderEntries] = useState(initialForm.headerEntries)
   const [previousServer, setPreviousServer] = useState(server)
   if (previousServer !== server) {
     setPreviousServer(server)
-    const next = mcpServerFormDefaults(server)
-    setFormData(next.formData)
-    setVariableEntries(next.variableEntries)
-    setHeaderEntries(next.headerEntries)
+    setDraft(mcpServerFormDefaults(server))
+    setTestResult(null)
+    setActiveTab('basic')
   }
 
-  const handleInputChange = <K extends keyof FormData>(
-    field: K,
-    value: FormData[K],
-  ) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
+  const handleInputChange = (field: keyof typeof fields, value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      fields: { ...prev.fields, [field]: value },
+    }))
+    setTestResult(null)
   }
 
-  const handleVariableChange = (
-    index: number,
-    field: 'key' | 'value',
-    value: string,
-  ) => {
-    const newEntries = [...variableEntries]
-    newEntries[index][field] = value
-    setVariableEntries(newEntries)
-
-    const variables: Record<string, any> = {}
-    newEntries.forEach(({ key, value }) => {
-      if (key.trim()) {
-        try {
-          variables[key] = JSON.parse(value)
-        } catch {
-          variables[key] = value
-        }
-      }
-    })
-    handleInputChange('variables', variables)
-  }
-
-  const handleHeaderChange = (
-    index: number,
-    field: 'key' | 'value',
-    value: string,
-  ) => {
-    const newEntries = [...headerEntries]
-    newEntries[index][field] = value
-    setHeaderEntries(newEntries)
-
-    const headers: Record<string, string> = {}
-    newEntries.forEach(({ key, value }) => {
-      if (key.trim()) {
-        headers[key] = value
-      }
-    })
-    handleInputChange('headers', headers)
-  }
-
-  const addVariableEntry = () => {
-    setVariableEntries([...variableEntries, { key: '', value: '' }])
-  }
-
-  const removeVariableEntry = (index: number) => {
-    const newEntries = variableEntries.filter((_, i) => i !== index)
-    setVariableEntries(newEntries)
-
-    const variables: Record<string, any> = {}
-    newEntries.forEach(({ key, value }) => {
-      if (key.trim()) {
-        try {
-          variables[key] = JSON.parse(value)
-        } catch {
-          variables[key] = value
-        }
-      }
-    })
-    handleInputChange('variables', variables)
-  }
-
-  const addHeaderEntry = () => {
-    setHeaderEntries([...headerEntries, { key: '', value: '' }])
-  }
-
-  const removeHeaderEntry = (index: number) => {
-    const newEntries = headerEntries.filter((_, i) => i !== index)
-    setHeaderEntries(newEntries)
-
-    const headers: Record<string, string> = {}
-    newEntries.forEach(({ key, value }) => {
-      if (key.trim()) {
-        headers[key] = value
-      }
-    })
-    handleInputChange('headers', headers)
+  const editEntries = (section: keyof MCPConnectionDraft) => {
+    const entries = connection[section]
+    const update = (next: MCPConnectionDraft) => {
+      setDraft((prev) => ({
+        ...prev,
+        drafts: new Map(prev.drafts).set(origin, next),
+      }))
+      setTestResult(null)
+    }
+    return {
+      entries,
+      onChange: (index: number, field: 'key' | 'value', value: string) => {
+        const rows = entries.map((entry, i) => {
+          if (i !== index) return entry
+          if (field === 'key') return { ...entry, key: value }
+          return { key: entry.key, value, savedToken: entry.savedToken }
+        })
+        update({ ...connection, [section]: rows })
+      },
+      onAdd: () =>
+        update({
+          ...connection,
+          [section]: [...entries, { key: '', value: '' }],
+        }),
+      onRemove: (index: number) =>
+        update(removeMcpEntry(connection, section, index)),
+    }
   }
 
   const handleTestConnection = async () => {
@@ -178,6 +134,10 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
       return
     }
 
+    if (!origin) {
+      toast.error(t('mcp.errors.invalidUrl'))
+      return
+    }
     try {
       setTesting(true)
       setTestResult(null)
@@ -212,6 +172,10 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
       return
     }
 
+    if (!origin) {
+      toast.error(t('mcp.errors.invalidUrl'))
+      return
+    }
     try {
       setLoading(true)
 
@@ -338,6 +302,11 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
                     onChange={(e) => handleInputChange('url', e.target.value)}
                     placeholder="http://localhost:3000/mcp"
                     leftIcon={<Link2 className="h-4 w-4" />}
+                    helpText={
+                      differentOrigin && origin
+                        ? t('mcp.form.changedOrigin')
+                        : undefined
+                    }
                     className="font-mono text-sm"
                   />
                 </div>
@@ -379,10 +348,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
                   </p>
                 </div>
                 <MCPFormKeyValues
-                  entries={headerEntries}
-                  onChange={handleHeaderChange}
-                  onRemove={removeHeaderEntry}
-                  onAdd={addHeaderEntry}
+                  {...editEntries('headers')}
                   keyPlaceholder={t('mcp.form.headerKey')}
                   valuePlaceholder={t('mcp.form.headerValue')}
                   emptyText={t('mcp.form.headersEmpty')}
@@ -403,10 +369,8 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
                   </p>
                 </div>
                 <MCPFormKeyValues
-                  entries={variableEntries}
-                  onChange={handleVariableChange}
-                  onRemove={removeVariableEntry}
-                  onAdd={addVariableEntry}
+                  {...editEntries('variables')}
+                  variables
                   keyPlaceholder={t('mcp.form.variableKey')}
                   valuePlaceholder={t('mcp.form.variableValue')}
                   emptyText={t('mcp.form.variablesEmpty')}

@@ -3,9 +3,9 @@ export default {
     retrievalDepth: {
       next: 'Next question only',
       label: 'Search depth',
-      hint: 'Choose how deeply to search the knowledge base for the next question. Off keeps standard search.',
+      hint: 'Choose how deeply to search the knowledge base for the next question.',
       inherit: 'App default',
-      off: 'Off',
+      off: 'Standard',
       low: 'Low',
       medium: 'Medium',
       high: 'High',
@@ -481,7 +481,7 @@ export default {
       refineMultiturnTip: 'Use the conversation context to refine follow-ups',
       useKnowledgeGraph: 'Use knowledge graph',
       useKnowledgeGraphTip:
-        'Use the knowledge graph to improve retrieval and reasoning',
+        'Look up entities and relationships in the knowledge graph to answer questions that require multiple steps. The extra searches may take longer.',
       reasoning: 'Deep knowledge search',
       reasoningTip:
         'By default, search the knowledge base in multiple rounds for each question.',

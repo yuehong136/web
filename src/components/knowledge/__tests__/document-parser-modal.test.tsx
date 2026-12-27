@@ -18,6 +18,7 @@ let container: HTMLDivElement
 let client: QueryClient
 let modal: ReturnType<typeof useDocumentParserModal>
 let datasetId: string
+let runtime: 'python' | 'go'
 let wire: ReturnType<typeof canonical>
 let calls: { method: string; url: URL; body: unknown }[]
 let tenantModels: TenantModel[]
@@ -180,6 +181,7 @@ beforeEach(async () => {
   apiClient.setAuthToken('actor-one')
   tenantModels = []
   datasetId = 'kb-1'
+  runtime = 'python'
   wire = canonical()
   calls = []
   respond = async (url, init) => {
@@ -210,7 +212,7 @@ beforeEach(async () => {
     const method = init?.method ?? 'GET'
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/language')) {
       expect(new Headers(init?.headers).has('Authorization')).toBe(false)
-      return response({ code: 0, data: { language: 'python' } })
+      return response({ code: 0, data: { language: runtime } })
     }
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/pipelines')) {
       expect(parsed.searchParams.get('type')).toBe('builtin')
@@ -221,7 +223,9 @@ beforeEach(async () => {
           canvas: ['general', 'qa', 'picture', 'table', 'tag'].map((id) => ({
             id,
             title: id,
-            enabled: id !== 'tag',
+            // A stale catalog cannot restore tag. A supported but disabled
+            // method should still be visible in the Go reader.
+            enabled: runtime === 'go' ? id !== 'table' : id !== 'tag',
           })),
         },
       })
@@ -271,6 +275,49 @@ afterEach(async () => {
   Element.prototype.scrollIntoView = originalScrollIntoView
 })
 
+it('loads the Go canvas catalog, saves its parser ID, and reads the document back', async () => {
+  runtime = 'go'
+  const { chunk_method, ...fields } = wire
+  const stored = { ...fields, parser_id: chunk_method }
+  respond = async (url, init) => {
+    if (init?.method === 'PATCH') {
+      stored.parser_id = JSON.parse(String(init.body)).parser_id
+      return response({ code: 0, message: 'success', data: stored })
+    }
+    expect(url.searchParams.get('id')).toBe(wire.id)
+    return response({ code: 0, message: 'success', data: { docs: [stored] } })
+  }
+  await open(stored)
+  await waitForCatalog()
+  const selector = document.querySelector<HTMLButtonElement>(
+    '[role="combobox"][aria-label="Chunk method"]',
+  )!
+  expect(selector.textContent).toContain('General')
+  await act(async () => selector.click())
+  const options = () => [
+    ...document.querySelectorAll<HTMLElement>('[role="option"][data-value]'),
+  ]
+  await waitForState(() => {
+    expect(options().map((option) => option.dataset.value)).toEqual([
+      'naive',
+      'qa',
+      'table',
+    ])
+  })
+  expect(options().some((option) => option.dataset.value === 'tag')).toBe(false)
+  expect(options().at(-1)?.getAttribute('aria-disabled')).toBe('true')
+  await act(async () =>
+    options()
+      .find((option) => option.dataset.value === 'qa')!
+      .click(),
+  )
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(calls.map(({ method }) => method)).toEqual(['PATCH', 'GET'])
+  expect(writes()[0].body).toEqual({ parse_type: 1, parser_id: 'qa' })
+  expect(stored.parser_id).toBe('qa')
+})
+
 it('opens actual nested children and percent units; no-op mounts no defaults into a PATCH', async () => {
   await open()
   const overlap = numeric('Overlap percentage')
@@ -285,7 +332,13 @@ it('opens actual nested children and percent units; no-op mounts no defaults int
       (input) => input.value === '\\n#',
     ),
   ).not.toBeNull()
-  await save()
+  // Submission is gated until the API runtime has been resolved.
+  await waitForCatalog()
+  const submit = document.querySelector<HTMLButtonElement>(
+    'button[type="submit"][form="document-parser-draft"]',
+  )!
+  expect(submit.disabled).toBe(false)
+  await act(async () => submit.click())
   expect(writes()).toHaveLength(0)
   expect(modal.open).toBe(false)
 })
@@ -650,4 +703,198 @@ it('a background refresh of the same document does not replace the open snapshot
   await render()
   expect(numeric('Overlap percentage').value).toBe('20')
   expect(modal.document?.parser_config?.overlapped_percent).toBe(10)
+})
+
+const flowRows = [pipelineId, 'b'.repeat(32)].map((id, i) => ({
+  id,
+  title: i ? 'Other pipeline' : 'My pipeline',
+  tenant_id: 'owner',
+  canvas_category: 'dataflow_canvas',
+}))
+function graph(size: number) {
+  return {
+    components: {
+      File: { obj: { component_name: 'File', params: {} } },
+      split: {
+        obj: {
+          component_name: 'TokenChunker',
+          params: { chunk_token_size: size, outputs: { text: 'x' } },
+        },
+      },
+    },
+  }
+}
+async function openParameters() {
+  const summary = [...document.querySelectorAll('summary')].find(
+    (s) => s.textContent === 'Pipeline parameters',
+  )
+  expect(summary).toBeDefined()
+  await act(async () => summary!.click())
+}
+const tokenSize = () =>
+  document.querySelector<HTMLInputElement>('details input[type=number]')
+async function selectOther() {
+  const field = document.querySelector<HTMLInputElement>(
+    'input[role=combobox]',
+  )!
+  await act(async () => {
+    field.focus()
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  const other = () =>
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (row) => row.textContent === 'Other pipeline',
+    )
+  await waitForState(() => expect(other()).toBeTruthy())
+  await act(async () => other()!.click())
+}
+function mockFlows(first: () => Promise<Response>) {
+  const original = respond
+  respond = async (url, init) => {
+    if (url.pathname.endsWith('/agents'))
+      return response({ code: 0, data: { canvas: flowRows, total: 2 } })
+    if (url.pathname.endsWith('/agents/' + pipelineId)) return first()
+    if (url.pathname.endsWith('/agents/' + flowRows[1].id))
+      return response({ code: 0, data: { ...flowRows[1], dsl: graph(501) } })
+    return original(url, init)
+  }
+}
+
+it('lazily resolves a document graph, retries rejected ownership and saves only changed node fields', async () => {
+  let tenant = 'foreign'
+  mockFlows(async () =>
+    response({
+      code: 0,
+      data: { ...flowRows[0], tenant_id: tenant, dsl: graph(321) },
+    }),
+  )
+  wire = canonical({
+    pipeline_id: pipelineId,
+    parser_config: {
+      split: { chunk_token_size: 213 },
+      hidden: { history: 'keep' },
+    },
+  })
+  await open(wire)
+  await waitForCatalog()
+  expect(calls.every((c) => c.url.pathname.endsWith('/agents'))).toBe(true)
+  await openParameters()
+  await waitForState(() =>
+    expect(document.querySelector('details [role=alert]')).toBeTruthy(),
+  )
+  expect(tokenSize()).toBeNull()
+  tenant = 'owner'
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('details [role=alert] button')!
+      .click(),
+  )
+  await waitForState(() => expect(tokenSize()?.value).toBe('213'))
+  await input(tokenSize()!, '109')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    { parser_config: { split: { chunk_token_size: 109 } } },
+  ])
+  expect(wire.parser_config.hidden).toEqual({ history: 'keep' })
+  expect(calls.at(-1)?.url.searchParams.get('id')).toBe(wire.id)
+})
+
+it('discards a changed node on graph switch and ignores a superseded detail response', async () => {
+  let resolve!: (r: Response) => void
+  const waiting = new Promise<Response>((done) => {
+    resolve = done
+  })
+  mockFlows(() => waiting)
+  wire = canonical({
+    pipeline_id: pipelineId,
+    parser_config: { split: { chunk_token_size: 211 } },
+  })
+  await open(wire)
+  await waitForCatalog()
+  await openParameters()
+  await waitForState(() =>
+    expect(calls.some((c) => c.url.pathname.endsWith(pipelineId))).toBe(true),
+  )
+  await selectOther()
+  await openParameters()
+  await waitForState(() => expect(tokenSize()?.value).toBe('501'))
+  await act(async () =>
+    resolve(response({ code: 0, data: { ...flowRows[0], dsl: graph(341) } })),
+  )
+  await waitForCatalog()
+  expect(tokenSize()?.value).toBe('501')
+  await input(tokenSize()!, '182')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    {
+      pipeline_id: flowRows[1].id,
+      parser_config: { split: { chunk_token_size: 182 } },
+    },
+  ])
+})
+
+it('loads executable Go builtins on demand and keeps native Python document controls', async () => {
+  await open()
+  await waitForCatalog()
+  expect(document.querySelector('details')).toBeNull()
+  await act(async () => modal.close())
+  client.clear()
+  runtime = 'go'
+  const original = respond
+  respond = async (url, init) => {
+    if (url.pathname.endsWith('/pipelines/naive'))
+      return response({ code: 0, data: { dsl: graph(301) } })
+    return original(url, init)
+  }
+  await open()
+  await waitForCatalog()
+  expect(calls.some((c) => c.url.pathname.endsWith('/pipelines/naive'))).toBe(
+    false,
+  )
+  await openParameters()
+  await waitForState(() => expect(tokenSize()?.value).toBe('512'))
+  await input(tokenSize()!, '117')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    { parser_config: { split: { chunk_token_size: 117 } } },
+  ])
+})
+
+it('previews both delimiter inputs and sends the original unmodified sequences', async () => {
+  await open()
+  const preview = () =>
+    [
+      ...document.querySelectorAll('output[aria-label="Delimiter preview"]'),
+    ].map((preview) =>
+      [...preview.querySelectorAll('code')].map((chip) => chip.textContent),
+    )
+  expect(preview()).toEqual([['↵'], ['↵', '#']])
+  const field = (value: string) =>
+    [...document.querySelectorAll<HTMLInputElement>('input')].find(
+      (input) => input.value === value,
+    )!
+  await input(field('\\n'), '\\n`##`;;')
+  await input(field('\\n#'), '\\t`END`🍀')
+  expect(preview()).toEqual([
+    ['↵', '##', ';'],
+    ['⇥', 'END', '🍀'],
+  ])
+  await save()
+  await waitForSaveSettled()
+  expect(writes()).toHaveLength(1)
+  expect(writes()[0].body).toEqual({
+    parser_config: {
+      delimiter: '\n`##`;;',
+      children_delimiter: '\t`END`🍀',
+    },
+  })
 })

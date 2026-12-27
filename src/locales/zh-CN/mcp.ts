@@ -79,7 +79,19 @@ export default {
       deleteDescription_other:
         '这些服务器及其配置和已保存的工具将被删除，且无法撤销。',
       import: '导入',
-      importHint: '粘贴以服务器名称为键的 JSON 对象，每项包含 type 和 url。',
+      importHint:
+        '选择 JSON 文件，或粘贴以服务器名称为键、包含 type 和 url 的配置。文件也可使用 mcpServers 外层字段。',
+      chooseFiles: '选择文件',
+      chooseFolder: '选择文件夹',
+      clearFiles: '清空文件',
+      reading: '正在检查文件…',
+      noJson: '请至少选择一个 JSON 文件。',
+      readFailed: '无法读取文件，请检查权限后重试。',
+      invalidConfig: 'JSON 配置无效，请检查每个服务器的类型和地址。',
+      fileSummary: 'JSON 文件 {{files}} 个 · 待导入 {{servers}} 个服务器',
+      replaced: '遇到 {{total}} 个同名配置，导入时使用最后一个。',
+      skipped: '已跳过 {{total}} 个非 JSON 文件。',
+      unconfirmed: '部分导入结果无法确认，请先核对服务器列表再重试。',
       importLabel: '要导入的配置',
       importPlaceholder:
         '{\n  "my-server": {\n    "type": "streamable-http",\n    "url": "https://example.com/mcp"\n  }\n}',
@@ -128,6 +140,12 @@ export default {
       httpDescription: '流式 HTTP 传输协议',
       sseDescription: '服务器发送事件',
       stdioDescription: '标准输入输出',
+      token: '授权令牌',
+      savedToken: '已保存令牌',
+      keepToken:
+        '留空可保留已保存的令牌。输入新值可替换，删除此行会一并移除引用它的请求头。',
+      changedOrigin:
+        '服务器地址已跨域。请为新地址单独填写请求头和变量，原设置不会发送到这里。',
       key: '名称',
       value: '值',
       removeRow: '删除第 {{index}} 行',

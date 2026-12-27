@@ -46,7 +46,10 @@ export function availableModelFilters(
       ).join(','),
     })
   }
-  const available = [...providers.values()]
+  const available = [...providers.values()].sort(
+    (a, b) =>
+      Number(b.name === 'aimlapi.com') - Number(a.name === 'aimlapi.com'),
+  )
   const allTags = sortProviderTags(
     available.map((factory) => factory.tags).join(','),
   )

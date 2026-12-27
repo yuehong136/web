@@ -90,6 +90,9 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   const row = container.querySelector('[data-slot="resource-row"]')!
   expect(row.textContent).toContain('Support memory')
   expect(row.textContent).toContain('Team')
+  expect(
+    row.querySelector('[data-slot="resource-caption"]')?.textContent,
+  ).toContain('Support Chat')
   expect(row.textContent).toContain('Support Chat')
   expect(row.textContent).toContain('Support Embedding')
   expect(
@@ -98,6 +101,42 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   expect(container.textContent).toContain('1–12 / 25')
   await act(async () => button('Support memory')!.click())
   expect(router.state.location.pathname).toBe('/memory/m1')
+})
+
+it('shows display references without exposing registration IDs on cards', async () => {
+  const opaque = '0123456789abcdef0123456789abcdef'
+  list(
+    [{ ...memories[0], llm_id: 'research@q4@alpha@Example', embd_id: opaque }],
+    1,
+  )
+  await render()
+  const card = container.querySelector('[data-slot="resource-card"]')!
+  expect(card.textContent).toContain('research@q4')
+  expect(card.textContent).toContain('alpha')
+  expect(card.textContent).not.toContain(opaque)
+})
+
+it('keeps an edited bank in its creation order after refreshing cards', async () => {
+  const newest = { ...memories[0], id: 'new', name: 'Newer', create_time: 200 }
+  const oldest = { ...memories[0], id: 'old', name: 'Older', create_time: 100 }
+  list([newest, oldest], 2)
+  await render()
+  const labels = () =>
+    [...container.querySelectorAll('[data-slot="resource-card"]')].map(
+      (card) => card.textContent,
+    )
+  expect(labels()).toEqual([
+    expect.stringContaining('Newer'),
+    expect.stringContaining('Older'),
+  ])
+  list([newest, { ...oldest, name: 'Edited', update_time: 300 }], 2)
+  await act(async () => {
+    useMemoryStore.setState({ pageSize: 24 })
+  })
+  expect(labels()).toEqual([
+    expect.stringContaining('Newer'),
+    expect.stringContaining('Edited'),
+  ])
 })
 
 it('shows memory types as neutral badges on cards', async () => {
@@ -170,3 +209,39 @@ it('sends the selected tenant alongside memory type and storage filters', async 
   )
   expect(mock.list.mock.lastCall?.[0].tenant_id).toBeUndefined()
 })
+
+it.each([
+  [0, 1],
+  [1, 1],
+  [24, 2],
+])(
+  'shows the last available page after deletion (%i left)',
+  async (total, expected) => {
+    useMemoryStore.getState().setFilter({ keywords: 'Mars' })
+    useMemoryStore.getState().setPage(3)
+    list([], total)
+    await render()
+    expect(useMemoryStore.getState().page).toBe(expected)
+    expect(mock.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        page: expected,
+        page_size: 12,
+        keywords: 'Mars',
+      }),
+    )
+  },
+)
+
+it.each(['isPending', 'isFetching', 'isPlaceholderData', 'isError'])(
+  'preserves the requested memory page during %s',
+  async (flag) => {
+    useMemoryStore.getState().setPage(2)
+    mock.list.mockReturnValue({
+      data: { memory_list: [], total_count: 0 },
+      [flag]: true,
+      refetch: vi.fn(),
+    })
+    await render()
+    expect(useMemoryStore.getState().page).toBe(2)
+  },
+)

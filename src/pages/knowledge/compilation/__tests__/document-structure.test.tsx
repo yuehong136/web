@@ -3,6 +3,10 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { compilationAPI, RAPTOR_DATASET_DOC } from '@/api/knowledge-compilation'
+import {
+  findOption,
+  installFloatingDom,
+} from '@/components/ui/__tests__/helpers/floating-dom'
 import { setProductLanguage } from '@/locales/i18n'
 import { DocumentStructure } from '../document-structure'
 import { buildGraphRenderData } from '../../graph/graph-data'
@@ -97,7 +101,35 @@ it('resolves edges by ID and refuses foreign sources and cross-document drill-do
     expect(container.textContent).not.toContain('foreign text')
     await act(async () => button('Planets')!.click())
     expect(container.textContent).toContain('Orbits')
+    const input = container.querySelector<HTMLInputElement>(
+      'form[role=search] input',
+    )!
+    const pending = vi
+      .mocked(compilationAPI.structure)
+      .mockImplementationOnce(() => new Promise(() => {}))
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, 'Moon')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[type=submit]')!
+        .click(),
+    )
+    const latest = pending.mock.calls.at(-1)!
+    expect(latest[2]).toBe('Moon')
     await render(RAPTOR_DATASET_DOC)
+    expect(latest[3]?.aborted).toBe(true)
+    expect(container.querySelector('[role=search]')).toBeNull()
+    expect(pending).toHaveBeenLastCalledWith(
+      'kb',
+      RAPTOR_DATASET_DOC,
+      '',
+      expect.any(AbortSignal),
+    )
     expect(container.textContent).toContain('Orbits')
     expect(source()).toBeNull()
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -192,6 +224,84 @@ it('calls an entity something where it came without a name', async () => {
     host.remove()
     vi.unstubAllGlobals()
   }
+})
+
+it('finds a wiki page by alias and keeps its pin across ranking changes until cleared', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const restore = installFloatingDom()
+  await setProductLanguage('en-US')
+  const { Representation } = await import('../representation')
+  const page = {
+    slug: 'entity/blue',
+    name: 'Blue planet',
+    type: 'entity',
+    aliases: ['Terra'],
+  }
+  const other = { slug: 'entity/red', name: 'Red planet', type: 'entity' }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const render = (entities: (typeof other)[]) =>
+    act(async () =>
+      root.render(
+        <Representation
+          graph={{ entities, relations: [] }}
+          details={(entity) => <output>{entity.slug}</output>}
+        />,
+      ),
+    )
+  try {
+    await render([page, other])
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('button[role="combobox"]')!.click(),
+    )
+    const search = document.querySelector<HTMLInputElement>('input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(search, 'terra')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(findOption('Red planet')).toBeUndefined()
+    await act(async () => findOption('Blue planet')!.click())
+    expect(host.querySelector('output')?.textContent).toBe(page.slug)
+    await render([other, page])
+    expect(host.querySelector('output')?.textContent).toBe(page.slug)
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label^="Clear"]')!
+        .click(),
+    )
+    expect(host.querySelector('output')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+    restore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('connects wiki pages only by unambiguous loaded slugs, even when IDs or labels collide', () => {
+  const graph = {
+    entities: [
+      { id: 'row-a', slug: 'entity/a', name: 'Alpha' },
+      { id: 'row-b', slug: 'entity/b', name: 'entity/missing' },
+      { id: 'row-c', slug: 'entity/c', name: 'Gamma' },
+      { id: 'row-d', slug: 'entity/c', name: 'Delta' },
+    ],
+    relations: [
+      { from: 'entity/a', to: 'entity/b' },
+      { from: 'entity/b', to: 'entity/missing' },
+      { from: 'row-a', to: 'entity/b' },
+      { from: 'entity/c', to: 'entity/a' },
+      { from: 'entity/b', to: 'entity/c' },
+    ],
+  }
+  const { nodes, edges } = indexGraph(graph, undefined, '?').data
+  expect(edges).toEqual([
+    expect.objectContaining({ source: nodes[0].id, target: nodes[1].id }),
+  ])
 })
 
 it('sizes wiki nodes by relative outlinks and drops edges outside the loaded slice', () => {
@@ -314,7 +424,7 @@ const concepts = {
     {
       id: 'field',
       name: 'Fieldwork',
-      discription: 'First site',
+      description: 'First site',
       source_chunk_ids: ['chunk-1', '', 'chunk-2'],
     },
   ],
@@ -471,4 +581,38 @@ it('keeps session graph links while building an acyclic session essence tree', (
   expect(
     indexGraph({ entities: [], relations: [] }, 'empty', '?').data.nodes,
   ).toEqual([])
+})
+
+it('drops self loops and missing tree children but keeps each original source attached to its leaf', () => {
+  const tree = indexGraph(
+    {
+      entities: [
+        { id: 'root', name: 'Price' },
+        {
+          id: 'paid',
+          name: 'Price (2)',
+          source_chunk_ids: ['paid-1', 'paid-2'],
+        },
+        { id: 'free', name: 'Price (3)', source_chunk_ids: ['free-1'] },
+      ],
+      relations: [
+        { from: 'root', to: 'root', type: 'child' },
+        { from: 'root', to: 'paid', type: 'child' },
+        { from: 'root', to: 'free', type: 'child' },
+        { from: 'paid', to: 'missing', type: 'child' },
+        { from: 'free', to: 'paid', type: 'mentions' },
+      ],
+    },
+    'tree',
+    '?',
+  )
+  expect(tree.order.map((row) => row.depth)).toEqual([0, 1, 1])
+  expect(tree.children.size).toBe(1)
+  expect(tree.children.get('node-0')).toEqual(['node-1', 'node-2'])
+  expect(tree.data.edges).toHaveLength(2)
+  expect(tree.entries.get('node-1')?.source_chunk_ids).toEqual([
+    'paid-1',
+    'paid-2',
+  ])
+  expect(tree.entries.get('node-2')?.source_chunk_ids).toEqual(['free-1'])
 })

@@ -95,7 +95,8 @@ export function useSearchRetrieval(
       } catch {
         if (retrievals.get(turnId) !== own || own.controller!.signal.aborted)
           return
-        updateTurn(turnId, { chunks: [], total: 0, docAggs: [] })
+        // A failed refinement is not an empty result. Keep the last confirmed
+        // response for retries. The view still filters it by the selected IDs.
         setFor(session, 'errors', turnId, true)
       } finally {
         if (retrievals.get(turnId) === own)

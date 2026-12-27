@@ -6,6 +6,39 @@ export default {
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      aimlapi: {
+        name: 'AIMLAPI',
+        recommended: 'Recommended',
+        connect: 'Connect account',
+        open: 'Open approval page',
+        idle: 'Approve access on aimlapi.com to fill in an API key, or paste your own below.',
+        starting: 'Requesting an approval link…',
+        waiting:
+          'Review the requested spending limit of {{amount}} on aimlapi.com. This page will update after approval.',
+        blocked:
+          'Open the approval page to review the requested spending limit of {{amount}}.',
+        check: 'Check approval',
+        stop: 'Stop waiting',
+        ready: 'Key filled in. Find models to choose what to add.',
+        disabled: 'Account linking is off. Paste your AIMLAPI key below.',
+        failed: 'Could not check access. Try again or paste your key below.',
+        denied: 'Access declined. Reconnect or paste your key below.',
+        expired: 'Approval link expired. Reconnect to request a new one.',
+        cancelled: 'Approval closed. Reconnect or paste your key below.',
+        custom:
+          'Use a key for this address. Account linking is available only at the default address.',
+      },
+      mistralOcr: {
+        html: 'HTML',
+        markdown: 'Markdown',
+        description:
+          'Extract text and tables from PDF files. Checking the connection does not upload a document.',
+        keyRequired: 'Paste a Mistral API key.',
+        invalidUrl:
+          'Use an HTTP or HTTPS URL without credentials, query parameters or a fragment.',
+        tables: 'Table format',
+        headers: 'Keep page headers and footers',
+      },
       somark: {
         mainland: 'Mainland China',
         international: 'International',
@@ -69,6 +102,8 @@ export default {
       regions: {
         cn: 'China',
         intl: 'International',
+        cnBackup: 'China (backup)',
+        intlBackup: 'International (backup)',
         endpointHint:
           'Leave Base URL empty to use the official endpoint for this region. A custom Base URL takes priority.',
       },
@@ -83,10 +118,11 @@ export default {
         searchPage: 'Search models on this page',
         selectPage: 'Select page results',
         clearSelection: 'Clear selection',
+        removeSelection: 'Remove {{name}} from selection',
 
         title: 'Add {{provider}} connection',
         description:
-          'Find models, select up to 100 candidates, then test and save this connection. Found models are available for use after saving succeeds.',
+          'Newly discovered models are selected automatically, up to 100. Review your selection before testing.',
         find: 'Find models',
         loading: 'Finding models…',
         failed:
@@ -116,6 +152,9 @@ export default {
         modelType: 'Model type',
         modelName: 'Model name',
         maxTokens: 'Maximum tokens (0 is allowed)',
+        mistralVoiceId: 'Voice ID (required for speech synthesis)',
+        mistralVoiceHint:
+          'Enter a new API key to change the voice or endpoint. Leave the voice blank to keep it on the same endpoint.',
         apiKey: 'API Key',
         baseUrl: 'Base URL',
         vision: 'Enable vision',
@@ -513,6 +552,7 @@ export default {
       defaultsSaved: 'Default models saved.',
       defaultsSaveFailed:
         'Could not save default models. Your selections are kept. Try again.',
+      defaultsGuide: 'RAGFlow model setup guide',
       defaultsAutosave: 'Choices are saved as you make them.',
       defaultsUndo: 'Undo last change',
       defaultsSelect: 'Select a model',

@@ -10,7 +10,7 @@ import {
   prepareDataSourceValues,
 } from '../constants/form-values'
 import { DataSourceKey } from '../types'
-import i18n from '@/locales/i18n'
+import i18n, { setProductLanguage } from '@/locales/i18n'
 
 let root: Root
 let container: HTMLDivElement
@@ -48,7 +48,7 @@ beforeEach(async () => {
     },
   )
   submit.mockReset().mockResolvedValue(undefined)
-  await i18n.changeLanguage('en-US')
+  await setProductLanguage('en-US')
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -141,3 +141,38 @@ it.each([
     expect(config).toEqual(before)
   },
 )
+
+it('changes field language in the open dialog without resetting the draft', async () => {
+  await act(async () =>
+    root.render(
+      <AddDataSourceModal
+        visible
+        loading={false}
+        hideModal={() => {}}
+        onOk={submit}
+        sourceData={{ id: source, name: 'GitHub', description: '', icon: null }}
+      />,
+    ),
+  )
+  await change('name', '团队仓库')
+  await change('config.repository_owner', 'fixture')
+  await change('config.repository_name', 'archive')
+  await change('config.credentials.github_access_token', 'synthetic')
+  await click(label('Include Issues'))
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(label('包含议题').control?.getAttribute('aria-checked')).toBe('false')
+  await click(button(i18n.t('common.confirm')))
+  expect(submit).toHaveBeenCalledTimes(1)
+  expect(submit.mock.calls[0][0]).toMatchObject({
+    name: '团队仓库',
+    source,
+    config: {
+      repository_owner: 'fixture',
+      repository_name: 'archive',
+      include_issues: false,
+      credentials: { github_access_token: 'synthetic' },
+    },
+  })
+})

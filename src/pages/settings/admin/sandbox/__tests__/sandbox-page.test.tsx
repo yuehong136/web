@@ -441,3 +441,73 @@ it('clears the last receipt before saving and hides any untrusted save error', a
       .some(({ state }) => String(state.error).includes('owned-credential')),
   ).toBe(false)
 })
+
+it('binds a Tenki key to its endpoint, preserves explicit false and drops an old draft before retry', async () => {
+  const account = {
+    ...config,
+    provider_type: 'tenki',
+    config: {
+      base_url: 'https://one.example',
+      allow_outbound: false,
+      timeout: 30,
+    },
+    configured_secrets: ['api_key'],
+  }
+  vi.mocked(adminAPI.getSandboxConfig).mockResolvedValue(account)
+  vi.mocked(adminAPI.getSandboxSchema).mockResolvedValue({
+    base_url: { type: 'string' },
+    api_key: { type: 'string', required: true, secret: true },
+    allow_outbound: { type: 'boolean' },
+    timeout: { type: 'integer', min: 1, max: 600 },
+  })
+  await act(async () => {
+    client.setQueryData(
+      ['admin', 'sandbox', 'providers'],
+      [
+        { id: 'ssh', name: 'SSH', available: true },
+        { id: 'tenki', name: 'Tenki', available: true },
+      ],
+    )
+  })
+  await tick()
+  await click('Tenki')
+  await tick()
+  expect(input('api_key').required).toBe(false)
+  expect(input('allow_outbound').getAttribute('aria-checked')).toBe('false')
+  const probe = vi
+    .spyOn(adminAPI, 'testSandboxConnection')
+    .mockRejectedValueOnce(new Error('untrusted'))
+    .mockResolvedValue(result)
+  await fill('api_key', 'old-draft')
+  await fill('base_url', 'https://two.example')
+  expect(input('api_key').value).toBe('')
+  expect(input('api_key').required).toBe(true)
+  expect(button('Test connection').disabled).toBe(true)
+  expect(button('Save configuration').disabled).toBe(true)
+  await fill('api_key', 'replacement')
+  await click('Test connection')
+  await tick()
+  expect(input('api_key').value).toBe('replacement')
+  await click('Test connection')
+  await tick()
+  expect(probe).toHaveBeenCalledTimes(2)
+  expect(probe).toHaveBeenLastCalledWith('tenki', {
+    base_url: 'https://two.example',
+    allow_outbound: false,
+    timeout: 30,
+    api_key: 'replacement',
+  })
+  expect(cacheState()).not.toContain('replacement')
+  vi.mocked(adminAPI.saveSandboxConfig).mockResolvedValue({
+    ...account,
+    config: { ...account.config, base_url: 'https://two.example' },
+  })
+  await click('Save configuration')
+  await tick()
+  expect(adminAPI.saveSandboxConfig).toHaveBeenCalledWith(
+    'tenki',
+    expect.objectContaining({ api_key: 'replacement', allow_outbound: false }),
+    false,
+  )
+  expect(input('api_key').value).toBe('')
+})

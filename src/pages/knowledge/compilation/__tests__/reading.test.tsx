@@ -11,7 +11,7 @@ import {
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeIndexAPI, type IndexTrace } from '@/api/knowledge-index'
 import * as download from '@/lib/download'
-import i18n from '@/locales/i18n'
+import { changeLanguage } from '@/locales/i18n'
 import { KnowledgeCompilationPage } from '..'
 
 vi.mock('@/hooks/use-knowledge-request', () => ({
@@ -94,7 +94,7 @@ beforeEach(async () => {
     },
   )
   Element.prototype.scrollIntoView = vi.fn()
-  await i18n.changeLanguage('en-US')
+  await changeLanguage('en-US')
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -112,6 +112,14 @@ beforeEach(async () => {
     async () => trace as IndexTrace,
   )
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue({ groups: [], total: 0 })
+  vi.spyOn(compilationAPI, 'wikiAlteration').mockResolvedValue({
+    newly_uploaded: 0,
+    removed: 0,
+    newly_uploaded_doc_ids: [],
+    removed_doc_ids: [],
+    eligible_doc_ids: ['page-source'],
+    involved_doc_ids: ['page-source'],
+  })
   vi.spyOn(compilationAPI, 'allArticles').mockResolvedValue(items)
   vi.spyOn(compilationAPI, 'article').mockImplementation(async (_id, page) => {
     const found = items.find(({ slug }) => slug === page.slug)
@@ -190,6 +198,29 @@ async function type(
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+
+it('reads a concept and an entity under the same topic without changing their kinds', async () => {
+  const entity = { ...items[1], page_type: 'entity', slug: 'entity/recall' }
+  vi.mocked(compilationAPI.allArticles).mockResolvedValue([items[0], entity])
+  vi.mocked(compilationAPI.article).mockImplementation(async (_id, page) => ({
+    ...page,
+    id: 'row',
+    content_md_rendered: text(page.title),
+    source_doc_ids: [],
+    source_chunk_ids: [],
+  }))
+  await open('?page=concept%2Fchunking')
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('nav a', 'Recall'))
+  await settle(() => expect(title()).toBe('Recall'))
+  expect(new URLSearchParams(router.state.location.search).get('page')).toBe(
+    'entity/recall',
+  )
+  expect(compilationAPI.article).toHaveBeenLastCalledWith(
+    'kb',
+    expect.objectContaining({ page_type: 'entity', slug: 'entity/recall' }),
+  )
+})
 
 it('opens the first page, then the one in the address, and keeps other parameters', async () => {
   await open('?method=abc')
@@ -649,4 +680,163 @@ it('says under the title what a page is about, unless the text does', async () =
   await click(byText('nav a', 'Rerank'))
   await settle(() => expect(title()).toBe('Rerank'))
   expect(about()).toBeUndefined()
+})
+
+it('keeps navigation separate from article and skills builds, including a read-only server', async () => {
+  const navigation = vi.spyOn(compilationAPI, 'navigation').mockResolvedValue({
+    clusters: [],
+    documents: [
+      {
+        id: 'node',
+        name: 'Harvest',
+        doc_id: 'doc',
+        md_with_weight: 'Tree crops',
+        parent_kwd: 'root',
+        depth_int: 0,
+      },
+    ],
+  })
+  await open('?view=navigation')
+  await settle(() => expect(host.textContent).toContain('Tree crops'))
+  expect(byText('button', 'Clear outline')).toBeUndefined()
+  expect(byText('button', 'Remove Harvest from outline')).toBeUndefined()
+  expect(byText('button', 'Delete results')).toBeUndefined()
+  expect(host.querySelector('a[href*="/doc/chunks"]')).not.toBeNull()
+  await click(byText('button', 'Wiki'))
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('button', 'Outline & page index'))
+  await settle(() => expect(host.textContent).toContain('Tree crops'))
+  expect(router.state.location.search).toContain('view=navigation')
+  expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
+})
+
+it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {
+  vi.mocked(compilationAPI.wikiAlteration)
+    .mockRejectedValueOnce(new Error('hidden detail'))
+    .mockResolvedValue({
+      newly_uploaded: 2,
+      removed: 1,
+      newly_uploaded_doc_ids: ['pipeline-doc', 'late-page'],
+      removed_doc_ids: ['retired'],
+      eligible_doc_ids: ['pipeline-doc', 'late-page'],
+      involved_doc_ids: ['retired'],
+    })
+  await open()
+  await settle(() =>
+    expect(host.textContent).toContain('Could not check the documents'),
+  )
+  expect(host.textContent).not.toContain('hidden detail')
+  await click(byText('button', 'Retry'))
+  await settle(() => expect(host.textContent).toContain('Added 2, removed 1'))
+  expect(host.textContent).toContain('Intro to Chunking')
+  await click(byText('button', 'Regenerate'))
+  expect(run).not.toHaveBeenCalled()
+  expect(
+    document.querySelector('[role=dialog], [role=alertdialog], dialog'),
+  ).not.toBeNull()
+})
+
+it('keeps Wiki graph queries separate from the article list and can reset an empty neighbourhood', async () => {
+  const fetch = vi
+    .spyOn(compilationAPI, 'graph')
+    .mockResolvedValue({ entities: [], relations: [] })
+  await open('?view=graph')
+  await settle(() => expect(fetch).toHaveBeenCalledOnce())
+  await type(
+    host.querySelector<HTMLInputElement>(
+      'form[aria-label="Search graph"] input[type=search]',
+    )!,
+    '  Atlas  ',
+  )
+  expect(fetch).toHaveBeenCalledOnce()
+  await click(byText('button', 'Search graph'))
+  await settle(() => expect(host.textContent).toContain('No connected results'))
+  expect(fetch).toHaveBeenLastCalledWith(
+    'kb',
+    { keywords: 'Atlas', top_n: 512 },
+    expect.any(AbortSignal),
+  )
+  await click(byText('button', 'Back to overview'))
+  await settle(() =>
+    expect(fetch).toHaveBeenLastCalledWith(
+      'kb',
+      { top_n: 512 },
+      expect.any(AbortSignal),
+    ),
+  )
+  expect(compilationAPI.allArticles).toHaveBeenCalledOnce()
+  expect(compilationAPI.article).not.toHaveBeenCalled()
+})
+
+it('follows the latest update without replacing the page or starting a second task', async () => {
+  trace = {
+    ...trace,
+    progress: 0.1,
+    progress_msg: 'created task artifact\n12:50:00 Compiling artifact',
+  }
+  const stop = vi.spyOn(knowledgeIndexAPI, 'delete').mockResolvedValue({})
+  await open()
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('button', 'View update log'))
+  await settle(() =>
+    expect(document.querySelector('[role=dialog] ol')?.textContent).toContain(
+      '12:50:00',
+    ),
+  )
+  expect(title()).toBe('Chunking')
+  expect(run).not.toHaveBeenCalled()
+  trace = {
+    ...trace,
+    progress: 0.55,
+    progress_msg:
+      '12:52:00 wiki REFINE: 6/10 pages written (private-page)\n[ERROR] secret',
+  }
+  await act(async () => client.invalidateQueries())
+  await settle(() =>
+    expect(document.querySelector('[role=dialog] ol')?.textContent).toContain(
+      '6 of 10',
+    ),
+  )
+  expect(document.body.textContent).not.toMatch(/private-page|secret|12:50:00/)
+  await click(byText('[role=dialog] button', 'Close'))
+  await settle(() => expect(document.querySelector('[role=dialog]')).toBeNull())
+  expect(stop).not.toHaveBeenCalled()
+  await click(byText('button', 'View update log'))
+  await settle(() =>
+    expect(byText('[role=dialog] button', 'Stop')).toBeDefined(),
+  )
+  await click(byText('[role=dialog] button', 'Stop'))
+  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'artifact', {
+    wipe: false,
+    taskId: 'task',
+  })
+  expect(run).not.toHaveBeenCalled()
+  trace = { ...trace, id: 'new-task', progress: 0, progress_msg: '' }
+  await act(async () => client.invalidateQueries())
+  await settle(() => expect(document.querySelector('[role=dialog]')).toBeNull())
+  expect(title()).toBe('Chunking')
+})
+
+it('reports first-build events and replaces errors with a clean retry', async () => {
+  vi.mocked(compilationAPI.allArticles).mockResolvedValue([])
+  trace = {
+    ...trace,
+    progress: 0,
+    progress_msg: 'created task artifact\n\n[ERROR] Traceback: secret detail',
+  }
+  await open()
+  await settle(() =>
+    expect(host.querySelector('.wiki-build-log')?.textContent).toContain(
+      'Request submitted',
+    ),
+  )
+  expect(host.textContent).not.toContain('secret detail')
+  expect(host.querySelector('progress')?.value).toBe(0)
+  expect(byText('button', 'View update log')).toBeUndefined()
+  trace = { ...trace, progress: -1 }
+  await act(async () => client.invalidateQueries())
+  await settle(() => expect(byText('button', 'Retry')).toBeDefined())
+  expect(host.querySelector('.wiki-build-log')).toBeNull()
+  await click(byText('button', 'Retry'))
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
 })

@@ -85,7 +85,7 @@ test('canonical document downloads preserve JSON bytes and reject HTTP errors', 
     assert.equal(clicks, 6)
     for (const status of [403, 404, 500]) {
       globalThis.fetch = async () =>
-        new Response('{"code":109,"message":"No authorization."}', {
+        new Response('{"code":109,"message":"no authorization"}', {
           status,
           headers: { 'content-type': 'application/json' },
         })

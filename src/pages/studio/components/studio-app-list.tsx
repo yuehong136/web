@@ -1,4 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import {
+  AppByline,
+  AppDescription,
+  AppOwner,
+} from '@/components/studio/app-owner'
 import { useOwnerFilter } from '@/hooks/use-owner-filter'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -186,7 +191,11 @@ export function StudioAppList({
                 <AppKnowledgeChip app={app} />
               </>
             }
-            meta={<AppMetadata app={app} timeFormat={timeFormat} card />}
+            meta={
+              <AppByline app={app}>
+                <AppMetadata app={app} timeFormat={timeFormat} card />
+              </AppByline>
+            }
           />
         ))}
         {onCreate ? (
@@ -219,6 +228,15 @@ export function StudioAppList({
         <ResourceRow
           key={app.id}
           {...item(app)}
+          caption={
+            app.nickname || app.tenant_id ? <AppOwner app={app} /> : undefined
+          }
+          description={
+            <AppDescription
+              app={app}
+              description={app.description || t('studio.card.noDescription')}
+            />
+          }
           meta={<AppMetadata app={app} timeFormat={timeFormat} compact />}
         />
       ))}

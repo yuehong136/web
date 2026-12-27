@@ -1,3 +1,4 @@
+import type { AppOwnerInfo } from '@/types/app-owner'
 import type { ReferenceMetadataConfig } from '@/types/reference-metadata'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 export enum SearchExecutionPhase {
@@ -69,7 +70,7 @@ export interface SearchApp {
   update_time: number
 }
 
-export interface SearchAppListItem {
+export interface SearchAppListItem extends Partial<AppOwnerInfo> {
   id: string
   name: string
   description?: string

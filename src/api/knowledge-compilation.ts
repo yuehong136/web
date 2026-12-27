@@ -1,6 +1,23 @@
 import { APIError, apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 
+export interface WikiAlteration {
+  newly_uploaded: number
+  removed: number
+  newly_uploaded_doc_ids: string[]
+  removed_doc_ids: string[]
+  involved_doc_ids: string[]
+  eligible_doc_ids: string[]
+}
+
+function sourceIds(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && id.trim()) &&
+    new Set(value).size === value.length
+  )
+}
+
 export interface WikiPreset {
   id: string
   topic: string
@@ -22,20 +39,50 @@ export interface CompilationGroup {
   scope: 'file' | 'dataset'
   templates: CompilationTemplate[]
 }
+export interface GroupDraft {
+  id?: string
+  name: string
+  templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
+  description?: string
+}
+
+export function groupPayload(group: GroupDraft) {
+  return {
+    name: group.name.trim(),
+    description: group.description ?? '',
+    templates: group.templates.map(
+      ({ id, name, display_name, kind, config, description }) => ({
+        ...(group.id && id ? { id } : {}),
+        name: display_name || name,
+        kind,
+        config,
+        description: description ?? '',
+      }),
+    ),
+  }
+}
+
 export interface CompilationGraph {
   entities: {
     id?: string
     slug?: string
+    aliases?: string[]
     name: string
     description?: string
-    /** Structure rows use this spelling, wiki and RAPTOR rows use description. */
-    discription?: string
+    mention_count?: number
     type?: string
     weight?: number
     source_chunk_ids?: string[]
+    sources?: {
+      document_id: string
+      document_name?: string
+      chunk_ids: string[]
+    }[]
   }[]
   relations: { from: string; to: string; type?: string; description?: string }[]
 }
+export type DatasetStructureKind =
+  'graph' | 'mindmap' | 'timeline' | 'session_graph' | 'session_essence'
 export interface StructureGraph extends CompilationGraph {
   kind?: string
   template_id: string
@@ -81,6 +128,7 @@ export interface CompilationHit {
   page_type_kwd: string
 }
 interface NavigationRow {
+  id?: string
   name: string
   parent_kwd: string
   depth_int: number
@@ -88,6 +136,8 @@ interface NavigationRow {
 }
 
 export interface CompilationNavigation {
+  revision?: string
+  can_delete?: boolean
   clusters: Array<NavigationRow & { doc_ids_kwd: string[] }>
   documents: Array<NavigationRow & { doc_id: string }>
 }
@@ -163,6 +213,30 @@ export const compilationAPI = {
       ...config,
       signal,
     }),
+  deleteNavigation: (
+    id: string,
+    revision: string,
+    target: { node: string } | { all: true },
+  ) => {
+    if (!/^[0-9a-f]{64}$/.test(revision))
+      throw new APIError(400, 'INVALID_REVISION', 'Missing navigation revision')
+    const base = '/v1/datasets/' + segment(id) + '/navigation'
+    const path =
+      'all' in target && target.all === true
+        ? base
+        : base + '/' + segment('node' in target ? target.node : '')
+    return apiClient
+      .delete<{ deleted: number }>(path, { ...config, params: { revision } })
+      .then((result) => {
+        if (!Number.isSafeInteger(result?.deleted) || result.deleted < 0)
+          throw new APIError(
+            502,
+            'INVALID_NAVIGATION_DELETION',
+            'Unconfirmed navigation deletion',
+          )
+        return result
+      })
+  },
   search: (id: string, q: string, limit = 10, signal?: AbortSignal) =>
     apiClient.get<{ items: CompilationHit[] }>(
       datasetPath(id) + '/compilation/search',
@@ -183,25 +257,17 @@ export const compilationAPI = {
       groupsPath,
       config,
     ),
-  saveGroup: (group: {
-    id?: string
-    name: string
-    templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
-    description?: string
-  }) => {
-    const payload = {
-      name: group.name.trim(),
-      description: group.description ?? '',
-      templates: group.templates.map(
-        ({ id, name, display_name, kind, config, description }) => ({
-          ...(group.id && id ? { id } : {}),
-          name: display_name || name,
-          kind,
-          config,
-          description: description ?? '',
-        }),
-      ),
-    }
+  group: async (id: string, signal?: AbortSignal) => {
+    const group = await apiClient.get<CompilationGroup>(
+      groupsPath + '/' + segment(id),
+      { ...config, signal },
+    )
+    if (group?.id !== id || !Array.isArray(group.templates))
+      throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
+    return group
+  },
+  saveGroup: (group: GroupDraft) => {
+    const payload = groupPayload(group)
     return group.id
       ? apiClient.put<CompilationGroup>(
           groupsPath + '/' + segment(group.id),
@@ -212,8 +278,28 @@ export const compilationAPI = {
   },
   removeGroup: (group: string) =>
     apiClient.delete(groupsPath + '/' + segment(group), config),
-  structure: (id: string, doc: string) =>
-    apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), config),
+  datasetStructure: (
+    id: string,
+    kind: DatasetStructureKind,
+    signal?: AbortSignal,
+    keywords = '',
+  ) =>
+    apiClient.get<{
+      templates: StructureGraph[]
+      kind: string
+      can_write: boolean
+      stale: boolean
+    }>(datasetPath(id) + '/artifacts/structure', {
+      params: keywords ? { kind, keywords } : { kind },
+      ...config,
+      signal,
+    }),
+  structure: (id: string, doc: string, keywords = '', signal?: AbortSignal) =>
+    apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), {
+      ...config,
+      signal,
+      params: keywords ? { keywords } : undefined,
+    }),
   deleteRaptorTree: async (id: string, doc: string) => {
     const result = await apiClient.delete<{ deleted: number }>(
       graphPath(id, doc),
@@ -221,6 +307,26 @@ export const compilationAPI = {
     )
     if (result?.deleted !== 1)
       throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
+  },
+  async wikiAlteration(id: string, signal?: AbortSignal) {
+    const data = await apiClient.get<WikiAlteration>(
+      datasetPath(id) + '/artifacts/alteration',
+      { ...config, signal },
+    )
+    if (
+      !sourceIds(data?.newly_uploaded_doc_ids) ||
+      !sourceIds(data?.removed_doc_ids) ||
+      !sourceIds(data?.eligible_doc_ids) ||
+      !sourceIds(data?.involved_doc_ids) ||
+      data.newly_uploaded !== data.newly_uploaded_doc_ids.length ||
+      data.removed !== data.removed_doc_ids.length
+    )
+      throw new APIError(
+        502,
+        'INVALID_WIKI_SOURCES',
+        'Incomplete wiki source comparison',
+      )
+    return data
   },
   artifactTopics: (
     id: string,
@@ -274,11 +380,16 @@ export const compilationAPI = {
       { content_md: content, comments },
       config,
     ),
-  graph: (id: string) =>
-    apiClient.get<CompilationGraph>(
-      datasetPath(id) + '/artifacts/graph',
-      config,
-    ),
+  graph: (
+    id: string,
+    params?: { keywords?: string; node?: string; top_n?: number },
+    signal?: AbortSignal,
+  ) =>
+    apiClient.get<CompilationGraph>(datasetPath(id) + '/artifacts/graph', {
+      ...config,
+      params,
+      signal,
+    }),
   revisions: async (
     id: string,
     slug: string,

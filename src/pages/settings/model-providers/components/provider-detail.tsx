@@ -29,6 +29,7 @@ import { ProviderModels } from './provider-models'
 export function ProviderDetail({
   batch,
   name,
+  urls,
   models,
   modelsFailed,
   defaults,
@@ -41,6 +42,7 @@ export function ProviderDetail({
 }: {
   batch?: ConnectionBatch
   gatewayDefault?: boolean
+  urls?: Record<string, string>
   name: string
   /** This provider's models; undefined while the inventory loads. */
   models: TenantModel[] | undefined
@@ -223,6 +225,7 @@ export function ProviderDetail({
               )
               return (
                 <ConnectionRow
+                  urls={urls}
                   gatewayDefault={gatewayDefault}
                   batch={batch}
                   key={

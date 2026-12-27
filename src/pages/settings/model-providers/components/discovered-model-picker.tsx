@@ -7,6 +7,7 @@ import type {
 import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Pencil } from 'lucide-react'
 import {
@@ -73,15 +74,6 @@ export function DiscoveredModelPicker({
         >
           {t('settings.models.discovery.selectPage')}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!selected.size}
-          onClick={() => changeSelection(new Map())}
-        >
-          {t('settings.models.discovery.clearSelection')}
-        </Button>
       </div>
       {models.length ? (
         <ul className="max-h-96 overflow-auto rounded-radius-md border border-line">
@@ -90,9 +82,9 @@ export function DiscoveredModelPicker({
               key={model.model_name}
               className="flex items-start gap-space-xs border-b border-line-subtle p-space-sm last:border-0"
             >
-              <label
+              <Label
                 htmlFor={`${id}-${encodeURIComponent(model.model_name)}`}
-                className="flex min-w-0 flex-1 cursor-pointer items-start gap-space-sm"
+                className="flex min-w-0 flex-1 cursor-pointer items-start gap-space-sm leading-normal font-normal"
               >
                 <Checkbox
                   id={`${id}-${encodeURIComponent(model.model_name)}`}
@@ -112,9 +104,11 @@ export function DiscoveredModelPicker({
                   <span className="block font-medium">
                     {model.display_name}
                   </span>
-                  <span className="block text-xs text-fg-muted">
-                    {model.model_name}
-                  </span>
+                  {model.display_name !== model.model_name && (
+                    <span className="block text-xs text-fg-muted">
+                      {model.model_name}
+                    </span>
+                  )}
                   <ModelCapabilities
                     types={model.model_types}
                     tools={model.is_tools}
@@ -125,7 +119,7 @@ export function DiscoveredModelPicker({
                     </span>
                   )}
                 </span>
-              </label>
+              </Label>
               <Button
                 type="button"
                 variant="ghost"

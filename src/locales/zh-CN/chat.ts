@@ -3,9 +3,9 @@ export default {
     retrievalDepth: {
       next: '仅下一次提问',
       label: '检索深度',
-      hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。关闭后仍使用常规检索。',
+      hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。',
       inherit: '跟随应用',
-      off: '关闭',
+      off: '常规检索',
       low: '低',
       medium: '中',
       high: '高',
@@ -458,7 +458,8 @@ export default {
       refineMultiturn: '多轮对话优化',
       refineMultiturnTip: '优化多轮对话的上下文理解',
       useKnowledgeGraph: '使用知识图谱',
-      useKnowledgeGraphTip: '利用知识图谱增强检索和推理',
+      useKnowledgeGraphTip:
+        '在知识图谱中查找实体和关系，帮助回答需要多步推理的问题。额外检索可能会延长响应时间。',
       reasoning: '深度检索',
       reasoningTip: '默认针对每个问题进行多轮知识库检索。',
       topK: '候选片段数（Top K）',

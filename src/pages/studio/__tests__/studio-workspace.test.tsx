@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { dialogKeys } from '@/hooks/use-dialog-apps'
 import { StudioPage } from '../StudioPage'
 import { useStudioStore } from '@/stores/studio'
 import { useCollectionViewStore } from '@/stores/collection-view'
@@ -51,6 +52,9 @@ const apps = [
   {
     id: 'one',
     name: 'Alpha',
+    tenant_id: 'blue',
+    nickname: 'Ocean group',
+    tenant_avatar: '/team.png',
     description: 'First app',
     status: '1',
     icon: '',
@@ -186,6 +190,20 @@ it('uses a real error state and retries without exposing backend content or pret
   expect(container.textContent).toContain('Apps: 20')
   expect(container.textContent).not.toContain('Recently updated')
 })
+it('keeps owner identity separate from the chat icon in both layouts', async () => {
+  await render()
+  const owner = () => container.querySelector('[title="Ocean group"]')
+  expect(owner()?.textContent).toContain('Ocean group')
+  expect(
+    container.querySelector('[data-slot="resource-caption"]')?.textContent,
+  ).toContain('Ocean group')
+  await click(labelled('Grid view'))
+  expect(
+    owner()?.closest('[data-slot="resource-card"]')?.textContent,
+  ).toContain('Ocean group')
+  expect(owner()).not.toBeNull()
+})
+
 it('keeps selected IDs through status filters, view, appearance, and locale changes', async () => {
   await render()
   await click(
@@ -586,4 +604,38 @@ it('scopes the studio query to selected teams and clears off-scope bulk actions'
   expect(
     container.querySelector('[data-filter-key="owner"]')?.textContent,
   ).toBe('Owner')
+})
+
+it('waits for a stale empty page to refresh before showing the first-use actions', async () => {
+  const key = dialogKeys.list({ keywords: '', page: 1, page_size: 12 })
+  client.setQueryData(key, { dialogs: [], total: 0 }, { updatedAt: 1 })
+  let release!: () => void
+  api.list.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = () => resolve({ dialogs: apps, total: apps.length })
+    }),
+  )
+  await render()
+  expect(api.list).toHaveBeenCalledOnce()
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(
+    container.querySelector('[data-slot="collection-skeleton"]'),
+  ).not.toBeNull()
+  await act(async () => release())
+  await settle()
+  expect(container.textContent).toContain('Alpha')
+})
+
+it('returns to the last available page when the page being read has disappeared', async () => {
+  api.list
+    .mockResolvedValueOnce({ dialogs: apps, total: 13 })
+    .mockResolvedValueOnce({ dialogs: [], total: 12 })
+    .mockResolvedValue({ dialogs: apps, total: 12 })
+  await render()
+  await click(labelled('Next'))
+  await settle()
+  expect(api.list.mock.calls.map(([query]) => query.page)).toEqual([1, 2])
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(container.textContent).toContain('Alpha')
+  expect(labelled('Previous').disabled).toBe(true)
 })

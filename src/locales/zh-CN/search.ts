@@ -6,6 +6,7 @@ export default {
     ...searchWorkspaceResource,
     ...searchSettingsResource,
     feedback: {
+      rerankRequired: '请选择重排模型，或关闭重排。',
       knowledgeRequired: '请至少选择一个知识库。',
       nameRequired: '请输入搜索应用名称。',
       createSuccess: '搜索应用已创建。',

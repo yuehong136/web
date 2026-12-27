@@ -58,6 +58,7 @@ export class GraphStage {
   private readonly graph: Graph
   private readonly camera: GraphCamera
   private ready = false
+  private focusOnStart = false
   private settled = false
   private leaving = false
   private selection: GraphSelection | null = null
@@ -135,12 +136,19 @@ export class GraphStage {
 
   select(selection: GraphSelection | null) {
     this.selection = selection && this.props.numbers.numbered(selection)
+    if (!this.selection) this.focusOnStart = false
     if (this.ready) this.redraw(this.updateLabels())
   }
 
   /** Brings the selection and its neighbours into view. */
   showSelection() {
     if (!this.selection) return
+    // The picker can select a node before the lazy canvas has a viewport.
+    // Keep the intent only. The current selection may change before start.
+    if (!this.ready) {
+      this.focusOnStart = true
+      return
+    }
     this.camera.showAround(litBy(this.props.index, this.selection).nodes)
   }
 
@@ -234,6 +242,10 @@ export class GraphStage {
     this.hideTypes(this.hidden)
     this.redraw(this.updateLabels())
     this.camera.start(!this.props.arrangement?.settled)
+    if (this.focusOnStart) {
+      this.focusOnStart = false
+      this.showSelection()
+    }
     this.scheduleLabels()
   }
 

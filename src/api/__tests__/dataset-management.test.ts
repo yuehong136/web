@@ -133,6 +133,14 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     assert.equal(result.total, 205)
     assert.equal(result.kbs.length, 205)
     assert.equal(result.kbs.at(-1)?.id, '204')
+    assert.deepEqual(
+      result.kbs.map((item) => item.id),
+      Array.from({ length: 205 }, (_, i) => String(i)),
+    )
+    assert.deepEqual(
+      requests.map((url) => url.searchParams.get('page')),
+      ['1', '2', '3'],
+    )
     assert.equal(requests.length, 3)
     for (const url of requests) {
       assert.equal(url.searchParams.get('page_size'), '100')
@@ -574,4 +582,43 @@ test('memory selectors collect the entire inventory beyond 1000 with bounded req
     pages,
     Array.from({ length: 11 }, (_, i) => i + 1),
   )
+})
+
+test('dataset owner counts use the complete catalog with a separate total', async (t) => {
+  const entries = [
+    { id: 'one', label: 'Same', count: 201 },
+    { id: 'two', label: 'Same', count: 13 },
+    { id: 'three', label: '', count: 1 },
+  ]
+  const values: unknown[] = [
+    { filter: { owner: entries }, total: 215 },
+    { filter: { owner: [] }, total: 0 },
+    { filter: { owner: entries }, total: 3 },
+    { filter: { owner: [entries[0], entries[0]] }, total: 402 },
+    {
+      filter: { owner: [{ id: 'test', label: 'Wrong', count: '1' }] },
+      total: 1,
+    },
+    [],
+  ]
+  const signal = new AbortController().signal
+  t.mock.method(
+    apiClient,
+    'get',
+    async (path: string, config: RequestConfig) => {
+      assert.equal(path, '/v1/datasets')
+      assert.deepEqual(config.params, { type: 'filter' })
+      assert.equal(config.signal, signal)
+      return values.shift()
+    },
+  )
+  assert.deepEqual(await knowledgeAPI.knowledgeBase.owners(signal), entries)
+  assert.deepEqual(await knowledgeAPI.knowledgeBase.owners(signal), [])
+  for (let i = 0; i < 4; i++)
+    await assert.rejects(
+      knowledgeAPI.knowledgeBase.owners(signal),
+      (error: unknown) =>
+        error instanceof APIError && error.code === 'INVALID_OWNER_RESPONSE',
+    )
+  assert.equal(values.length, 0)
 })

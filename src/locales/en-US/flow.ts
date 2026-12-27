@@ -212,6 +212,17 @@ export default {
     removeHeaderFooter: 'Remove headers and footers',
     removeHeaderFooterTip:
       'Remove identified header and footer regions. Plain-text PDF parsing cannot identify these regions.',
+    pdfPageRanges: 'PDF page ranges',
+    pdfPageRangesHint:
+      'Page numbers start at 1. Both ends are included. Remove all ranges to parse every page.',
+    pdfPageFrom: 'Start page of range {{number}}',
+    pdfPageTo: 'End page of range {{number}}',
+    pdfPageAdd: 'Add page range',
+    pdfPageRemove: 'Remove page range {{number}}',
+    pdfPageInvalid:
+      'Enter positive whole numbers. The end page must be at least the start page.',
+    pdfPageUnsupported:
+      'This parser uploads the entire file. Remove the ranges or choose a different parser.',
     removeToc: 'Remove table of contents',
     flattenMediaToText: 'Treat media as text',
     flattenMediaToTextTip:
@@ -396,6 +407,13 @@ export default {
     field: 'Field',
     extractorKeywordCount: 'Keywords per chunk',
     extractorQuestionCount: 'Questions per chunk',
+    extractorTagCount: 'Tags per chunk',
+    extractorTagFile: 'Tag file',
+    extractorTagPick: 'Choose tag file',
+    extractorTagHint:
+      'Set a count above zero and choose a TXT, CSV or XLSX file with text and comma-separated tags in two columns. A chat model can suggest tags for unmatched chunks.',
+    extractorTagFilesEmpty: 'No supported tag files on this page.',
+    extractorTagFilesFailed: 'Could not load the file list.',
     extractorAutoHint:
       'Set a count to 0 to turn it off. Existing terms and questions are kept.',
     extractorNoCustomField: 'No custom prompt',
@@ -419,8 +437,6 @@ export default {
     includeAnswer: 'Include answer',
     includeDomains: 'Include domains',
     includeImageDescriptions: 'Include image descriptions',
-    includeImages: 'Include images',
-    includeRawContent: 'Include raw content',
     info: 'Info',
     input: 'Input',
     integer: 'Number',
@@ -660,8 +676,9 @@ export default {
     extractor: 'Transformer',
     tavilyUrlsHint:
       'Separate URLs with commas or new lines, or enter a variable such as {sys.query}. Leave blank to use the query.',
+    compilerModelFallback: 'Use the template or default model',
     compilerRequired:
-      'Select a chat model and a file template group for each knowledge compiler.',
+      'Select a file template group for each knowledge compiler.',
     compiler: 'Knowledge compiler',
     compilerDescription:
       'Use knowledge compilation templates to extract structured information from document chunks. Pass the original chunks to the next step.',

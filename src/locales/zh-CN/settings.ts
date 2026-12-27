@@ -5,6 +5,35 @@ export default {
     title: '设置',
     description: '统一管理工作空间配置、团队能力和开发者接入能力。',
     models: {
+      aimlapi: {
+        name: 'AIMLAPI',
+        recommended: '推荐',
+        connect: '连接账户',
+        open: '打开授权页',
+        idle: '在 aimlapi.com 上授权后自动填入密钥，也可以在下面手动粘贴。',
+        starting: '正在获取授权链接…',
+        waiting:
+          '请在 aimlapi.com 核对本次申请的消费上限 {{amount}}。授权后，此页会自动更新。',
+        blocked: '弹窗未打开，请打开授权页核对本次申请的消费上限 {{amount}}。',
+        check: '检查授权状态',
+        stop: '停止等待',
+        ready: '已填入密钥。请查找模型并选择要添加的项。',
+        disabled: '此处未启用账户授权，请在下面粘贴 AIMLAPI 密钥。',
+        failed: '无法确认授权。请重试或在下面粘贴密钥。',
+        denied: '授权被拒绝。可重新连接或在下面粘贴密钥。',
+        expired: '授权链接已过期。请重新连接以获取新链接。',
+        cancelled: '授权已关闭。可重新连接或在下面粘贴密钥。',
+        custom: '请使用此地址专用的密钥。只有默认地址支持账户授权。',
+      },
+      mistralOcr: {
+        html: 'HTML',
+        markdown: 'Markdown',
+        description: '从 PDF 提取文本和表格。验证连接时不会上传文档。',
+        keyRequired: '请粘贴 Mistral API 密钥。',
+        invalidUrl: '请输入不含凭据、查询参数或片段的 HTTP 或 HTTPS 地址。',
+        tables: '表格格式',
+        headers: '保留页眉和页脚',
+      },
       somark: {
         mainland: '中国大陆',
         international: '国际站',
@@ -65,6 +94,8 @@ export default {
       regions: {
         cn: '中国',
         intl: '国际',
+        cnBackup: '中国（备用）',
+        intlBackup: '国际（备用）',
         endpointHint:
           '服务地址留空时使用所选区域的官方端点；自定义服务地址优先。',
       },
@@ -79,10 +110,11 @@ export default {
         searchPage: '搜索本页模型',
         selectPage: '选择本页结果',
         clearSelection: '清空选择',
+        removeSelection: '从选择中移除 {{name}}',
 
         title: '添加 {{provider}} 连接',
         description:
-          '发现模型后，最多选择 100 个候选，测试并保存此连接。保存成功后，发现的模型才可使用。',
+          '自动选中新发现的模型，最多 100 个。测试前请核对已选模型。',
         find: '发现模型',
         loading: '正在发现模型…',
         failed: '无法发现模型，请检查连接信息后重试。',
@@ -108,6 +140,9 @@ export default {
         modelType: '模型类型',
         modelName: '模型名称',
         maxTokens: '最大 Token 数（允许 0）',
+        mistralVoiceId: '声音 ID（语音合成必填）',
+        mistralVoiceHint:
+          '更改声音或服务地址时，请重新填写 API 密钥。地址不变时，声音留空可保留原设置。',
         apiKey: 'API 密钥',
         baseUrl: '基础 URL',
         vision: '启用视觉能力',
@@ -467,6 +502,7 @@ export default {
       defaultsBuiltin: '内置默认模型：{{model}} · {{instance}}（只读）',
       defaultsSaved: '默认模型已保存。',
       defaultsSaveFailed: '默认模型保存失败，已保留你的选择，请重试。',
+      defaultsGuide: 'RAGFlow 模型配置指南',
       defaultsAutosave: '选择后立即保存。',
       defaultsUndo: '撤销上次更改',
       defaultsSelect: '选择模型',

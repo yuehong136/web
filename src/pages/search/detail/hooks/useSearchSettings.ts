@@ -225,6 +225,11 @@ export const useSearchSettings = (searchApp: SearchApp | null) => {
       return
     }
 
+    if (config.use_rerank && !config.rerank_id) {
+      toast.error(t('searchPage.feedback.rerankRequired'))
+      return
+    }
+
     const ownSave = {}
     const saveId = ++requestRevision.current
     activeSave.current = ownSave

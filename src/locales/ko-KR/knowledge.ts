@@ -4,6 +4,34 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  views: '컴파일 결과',
+  setup: '문서 및 규칙',
+  topicList: '주제',
+  skillList: '스킬',
+  pageIndexHeading: '제목',
+  pageIndexFact: '사실',
+  pageIndexConclusion: '결론',
+  graphSearch: '그래프 검색',
+  graphKeyword: '전체 노드 검색',
+  graphOverview: '개요로 돌아가기',
+  graphLimit: '노드 제한',
+  graphNeighbours: '인접 노드 보기',
+  graphNoMatch: '관련 노드가 없습니다. 다른 검색어를 입력하세요.',
+  structureTab: '전체 구조',
+  structureKind: '구조 유형',
+  structureGraph: '지식 그래프',
+  structureChat: '세션 그래프',
+  structureAll: '모든 유형 생성',
+  structureEmpty: '해당 템플릿으로 문서를 컴파일한 후 이 보기를 생성하세요.',
+  structureStale:
+    '일부 원본 문서가 변경되었습니다. 변경 사항을 포함하려면 다시 생성하세요.',
+  structureClear: '{{type}} 결과를 모두 삭제할까요?',
+  structureClearNote:
+    '이 유형의 모든 템플릿 결과를 삭제합니다. 원본 문서와 각 문서의 구조는 유지됩니다.',
+  structureRunAll: '모든 구조 유형을 생성하는 중입니다.',
+  wikiChanges:
+    '위키 출처가 변경되었습니다. 추가 {{added}}건, 삭제 {{removed}}건.',
+  wikiSourcesFailed: '위키에 사용한 문서를 확인하지 못했습니다.',
   methodEvidence: '근거 및 테스트 결과',
   methodManage: '이 스킬 관리',
   methodNotCurrent:
@@ -112,6 +140,23 @@ const compilation = {
   methodWithdrawn: '철회되었습니다. 이전 버전을 선택할 수 없습니다.',
   methodEmpty: '규칙을 작성하고 테스트한 후 버전을 검토하세요.',
   datasetTree: '지식 베이스 RAPTOR 트리',
+  navigationTab: '목차 및 페이지 색인',
+  navigationTitle: '목차 및 페이지 색인({{n}}개)',
+  navigationClear: '목차 비우기',
+  navigationClearNote_one:
+    '모든 그룹과 문서 {{count}}개의 링크를 목차에서 삭제합니다. 원본 문서, 위키 페이지와 스킬은 유지됩니다.',
+  navigationClearNote_other:
+    '모든 그룹과 문서 {{count}}개의 링크를 목차에서 삭제합니다. 원본 문서, 위키 페이지와 스킬은 유지됩니다.',
+  navigationRemove: '목차에서 {{name}} 삭제',
+  navigationRemoveTitle: '목차에서 삭제할까요?',
+  navigationRemoveNote_one:
+    '이 항목과 하위 항목 전체를 문서 링크 {{count}}개와 함께 목차에서 삭제합니다. 원본 문서는 유지됩니다.',
+  navigationRemoveNote_other:
+    '이 항목과 하위 항목 전체를 문서 링크 {{count}}개와 함께 목차에서 삭제합니다. 원본 문서는 유지됩니다.',
+  navigationEmpty:
+    '문서 목차가 아직 없습니다. 문서 구조를 컴파일하면 목차와 페이지 색인이 표시됩니다.',
+  navigationConflict:
+    '목차가 변경되었거나 문서가 처리 중입니다. 이 창을 닫고 새로 고친 목차를 확인하세요.',
   treeNode: '요약 노드',
   treeParent: '상위 노드',
   treeChildren: '하위 노드',
@@ -154,6 +199,27 @@ const compilation = {
   clear: '결과 삭제',
   clearNote:
     '지식 베이스 전체에서 이 유형의 결과를 삭제할까요? 되돌릴 수 없습니다.',
+  taskLog: '컴파일 로그',
+  viewUpdateLogs: '업데이트 로그 보기',
+  viewLog: '로그 보기',
+  logHidden: '추가 작업 세부 정보 숨김',
+  logMissing: '첫 진행 상황을 기다리는 중…',
+  logBatch: '{{number}}번째 배치 처리 중',
+  logPages: '페이지 작성 완료 {{done}} / {{total}}',
+  logMap: '원문에서 정보 추출 중',
+  logReduce: '관련 자료 병합 중',
+  logPlan: '페이지 구조 계획 중',
+  logRefine: '페이지 작성 중',
+  buildRunning: '문서에서 콘텐츠 생성 중',
+  buildUpdating: '업데이트 중입니다. 아래에는 이전 버전이 표시됩니다.',
+  buildStopped: '생성을 중지했습니다. 새로 저장된 내용이 없습니다.',
+  buildFailed: '생성에 실패했습니다.',
+  buildFailedKept: '업데이트에 실패했습니다. 아래에는 이전 버전이 표시됩니다.',
+  buildNoSources:
+    '준비된 문서가 없습니다. 위키 템플릿을 선택한 후 문서를 분석하세요.',
+  runWiki: '위키 생성',
+  runSkills: '스킬 생성',
+  regenerate: '다시 생성',
   running: '처리 중',
   queued: '요청 제출됨',
   complete: '완료',

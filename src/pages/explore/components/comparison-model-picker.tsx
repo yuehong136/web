@@ -243,13 +243,15 @@ export function ComparisonModelPicker({
       />
     </div>
   )
-  const remove = comparison.canRemove && index === 2 && (
+  const remove = comparison.canRemove && (
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={t('explore.comparison.remove')}
+      aria-label={[t('explore.comparison.remove'), column.model.label].join(
+        ' · ',
+      )}
       disabled={comparison.running}
-      onClick={comparison.requestRemoval}
+      onClick={() => comparison.requestRemoval(index)}
     >
       <X aria-hidden />
     </Button>

@@ -4,6 +4,7 @@
 // ============================================================================
 
 import type { ModelType } from '@/api/llm-provider-types'
+import type { AppOwnerInfo } from './app-owner'
 import type { MetadataCondition, MetadataFieldDefinition } from './metadata'
 
 export * from './metadata'
@@ -375,9 +376,8 @@ export interface TestConnectionRequest {
 // 对话应用管理模块
 // ============================================================================
 
-export interface DialogApp {
+export interface DialogApp extends AppOwnerInfo {
   id: string
-  tenant_id: string
   name: string
   description: string
   icon: string
@@ -557,7 +557,7 @@ export interface MindmapResponse {
 // 知识库和文档模块
 // ============================================================================
 
-export interface KnowledgeBase {
+export interface KnowledgeBase extends Pick<DatasetDTO, 'embedding_model'> {
   id: string
   avatar?: string | null
   name: string
@@ -636,7 +636,7 @@ export interface CreateKBRequest {
   pagerank?: number
 }
 
-export interface UpdateKBRequest {
+export interface UpdateKBRequest extends Pick<KnowledgeBase, 'language'> {
   kb_id: string
   name: string
   description?: string | null

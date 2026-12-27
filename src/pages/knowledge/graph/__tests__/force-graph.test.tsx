@@ -16,6 +16,10 @@ type Handler = (event: { target: { id?: string } }) => void
 const g6 = vi.hoisted(() => ({
   drawn: {} as Record<string, Drawn>,
   handlers: new Map<string, Handler>(),
+  behaviors: [] as unknown[],
+  showAround: vi.fn(),
+  hold: false,
+  render: () => {},
 }))
 vi.mock('@antv/g', () => ({ CustomEvent: Event }))
 vi.mock('../components/graph-camera', () => ({
@@ -25,7 +29,7 @@ vi.mock('../components/graph-camera', () => ({
     adjust() {}
     release() {}
     reveal() {}
-    showAround() {}
+    showAround = g6.showAround
     destroy() {}
   },
 }))
@@ -39,8 +43,11 @@ vi.mock('@antv/g6', () => ({
   Graph: class {
     destroyed = false
     private ready = () => {}
-    constructor(private options: { data: Record<string, Drawn[]> }) {
+    constructor(
+      private options: { data: Record<string, Drawn[]>; behaviors: unknown[] },
+    ) {
       g6.drawn = {}
+      g6.behaviors = options.behaviors
     }
     once(_: string, ready: () => void) {
       this.ready = ready
@@ -55,10 +62,12 @@ vi.mock('@antv/g6', () => ({
         if (current) current.update(element)
         else g6.drawn[element.id] = { ...element, states: [], update() {} }
       }
-      this.ready()
+      if (g6.hold) g6.render = this.ready
+      else this.ready()
     }
     getZoom = () => 1
-    getNodeData = () => this.options.data.nodes
+    getNodeData = (id?: string) => (id ? g6.drawn[id] : this.options.data.nodes)
+    getElementType = () => 'node'
     getElementData = (id: string) => g6.drawn[id]
     getElementState = (id: string) => g6.drawn[id].states
     async setElementState(patch: Record<string, string[]>) {
@@ -105,6 +114,8 @@ beforeEach(() => {
     addEventListener() {},
     removeEventListener() {},
   }))
+  g6.hold = false
+  g6.showAround.mockClear()
   root = createRoot(container)
 })
 afterEach(async () => {
@@ -129,6 +140,13 @@ it('draws entities that are called like the insides of an object', async () => {
       ),
     )
   await show({ type: 'node', id: '__proto__' })
+  expect(g6.behaviors).toContainEqual(
+    expect.objectContaining({
+      type: 'hover-activate',
+      degree: 1,
+      inactiveState: 'hover-inactive',
+    }),
+  )
   expect(errors).not.toHaveBeenCalled()
   // Everything is there, by its own name.
   for (const name of [...names, 'knows']) expect(drawn(name)).toBeDefined()
@@ -146,4 +164,73 @@ it('draws entities that are called like the insides of an object', async () => {
   expect(onNodeClick).toHaveBeenLastCalledWith('constructor')
   g6.handlers.get('edge:click')!({ target: { id: drawn('knows').id } })
   expect(onEdgeClick).toHaveBeenLastCalledWith('valueOf')
+})
+
+it.each(['replace', 'clear', 'leave'])(
+  'defers the initial selection until the viewport exists (%s)',
+  async (action) => {
+    g6.hold = true
+    const show = (id: string | null) =>
+      act(async () =>
+        root.render(
+          <ForceGraph
+            data={data}
+            selection={id ? { type: 'node', id } : null}
+            onNodeClick={vi.fn()}
+            onEdgeClick={vi.fn()}
+            onCanvasClick={vi.fn()}
+          />,
+        ),
+      )
+    await show('constructor')
+    expect(g6.showAround).not.toHaveBeenCalled()
+    await show('__proto__')
+    await show('Plain')
+    if (action === 'clear') await show(null)
+    if (action === 'leave') await act(async () => root.render(null))
+    expect(g6.showAround).not.toHaveBeenCalled()
+    await act(async () => g6.render())
+    if (action === 'replace') {
+      expect(g6.showAround).toHaveBeenCalledExactlyOnceWith(
+        new Set([drawn('Plain').id]),
+      )
+      await show('constructor')
+      expect(g6.showAround).toHaveBeenLastCalledWith(
+        new Set([drawn('constructor').id, drawn('__proto__').id]),
+      )
+    } else expect(g6.showAround).not.toHaveBeenCalled()
+  },
+)
+
+it('renders a node description as text and discards the tooltip on exit', async () => {
+  const note = '<img src=x onerror=alert()> 可读说明'
+  await act(async () =>
+    root.render(
+      <ForceGraph
+        data={{
+          nodes: [
+            {
+              id: 'isolated',
+              type: 'Product',
+              label: 'Name',
+              properties: { description: note },
+            },
+          ],
+          edges: [],
+        }}
+        selection={null}
+        onCanvasClick={vi.fn()}
+        onNodeClick={vi.fn()}
+        onEdgeClick={vi.fn()}
+      />,
+    ),
+  )
+  await act(async () =>
+    g6.handlers.get('node:pointerover')!({ target: { id: drawn('Name').id } }),
+  )
+  const tip = container.querySelector('[role=tooltip]')
+  expect(tip?.textContent).toContain(note)
+  expect(tip?.querySelector('img')).toBeNull()
+  await act(async () => g6.handlers.get('canvas:pointermove')!({ target: {} }))
+  expect(container.querySelector('[role=tooltip]')).toBeNull()
 })

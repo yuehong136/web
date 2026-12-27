@@ -125,7 +125,9 @@ export function KnowledgeCardChips({
   const { t } = useTranslation()
   return (
     <>
-      <EmbeddingModelChip modelId={knowledgeBase.embd_id} />
+      <EmbeddingModelChip
+        modelId={knowledgeBase.embedding_model || knowledgeBase.embd_id}
+      />
       <ResourceChip icon={<FileText aria-hidden="true" />}>
         {t('knowledge.common.documentsCount', {
           count: knowledgeBase.doc_num || 0,

@@ -39,6 +39,7 @@ const PARSERS = [
   DocumentParserType.Audio,
   DocumentParserType.Email,
   DocumentParserType.One,
+  // These two names still appear on historical datasets.
   DocumentParserType.KnowledgeGraph,
   DocumentParserType.Tag,
 ] as const
@@ -75,7 +76,9 @@ export function ParserPicker({
   const { t } = useTranslation()
   const id = useId()
   const { control } = useFormContext()
-  const offered = arrange(parsers.options)
+  const offered = arrange(
+    parsers.options.filter(({ value }) => isBuiltinParser(value)),
+  )
   const nameOf = (parser: string) =>
     offered.find(({ value }) => value === parser)?.label ??
     (isKnown(parser) ? t(`knowledge.documents.parserNames.${parser}`) : parser)

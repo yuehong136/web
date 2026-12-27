@@ -177,6 +177,21 @@ it('loads subsequent pages using the server total', async () => {
   await flush(20)
   expect(option('page-one')).toBeTruthy()
   expect(option('page-two')).toBeTruthy()
+  const pages = vi
+    .mocked(knowledgeAPI.knowledgeBase.list)
+    .mock.calls.map(([params]) => params)
+  expect(pages.map((p) => p?.page)).toEqual([1, 2])
+  for (const params of pages) {
+    expect(params?.page_size).toBeGreaterThan(0)
+    expect(params?.page_size).toBeLessThanOrEqual(100)
+  }
+  expect(
+    [...document.querySelectorAll('button')].some(
+      (el) => el.textContent === 'More',
+    ),
+  ).toBe(false)
+  await click(option('page-two'))
+  expect(selected).toEqual(['page-two'])
 })
 
 it('retries server failures and refreshes the selector when dataset lists are invalidated', async () => {
@@ -313,4 +328,86 @@ it('offers tag sets by the server filter and lets their models differ', async ()
   await click(option('topics'))
   await click(option('regions'))
   expect(selected).toEqual(['topics', 'regions'])
+})
+
+it('fills a short menu, retries a failed page on demand, and keeps the later choice', async () => {
+  const previousObserver = ResizeObserver
+  globalThis.ResizeObserver = class extends previousObserver {
+    private readonly report: ResizeObserverCallback
+    constructor(report: ResizeObserverCallback) {
+      super(report)
+      this.report = report
+    }
+    override observe(target: Element) {
+      if (target.matches('[role=listbox]')) this.report([], this)
+    }
+  }
+  const height = vi
+    .spyOn(Element.prototype, 'clientHeight', 'get')
+    .mockImplementation(function (this: Element) {
+      return this.matches('[role=listbox]') ? 180 : 0
+    })
+  const scroll = vi
+    .spyOn(Element.prototype, 'scrollHeight', 'get')
+    .mockImplementation(function (this: Element) {
+      return this.matches('[role=listbox]')
+        ? this.querySelectorAll('[role=option]').length * 52
+        : 0
+    })
+  let tried = false
+  const pages: number[] = []
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockImplementation(
+    async ({ page = 1, keywords } = {}) => {
+      if (keywords) return { kbs: [kb('filtered')], total: 1 }
+      pages.push(page)
+      if (page === 2 && !tried) {
+        tried = true
+        throw new Error('private service detail')
+      }
+      const rows = Array.from({ length: 20 }, (_, i) => ({
+        ...kb('tag-' + page + '-' + i),
+        parser_id: 'tag',
+      }))
+      if (page === 1 || page === 2) rows[0] = kb('first')
+      if (page === 3)
+        return {
+          kbs: [kb('first'), kb('later'), kb('wrong', 'embedding@B')],
+          total: 43,
+        }
+      return { kbs: rows, total: 43 }
+    },
+  )
+  try {
+    await open()
+    await flush(25)
+    expect(pages).toEqual([1, 2])
+    expect(options()).toEqual(['first'])
+    expect(document.body.textContent).not.toContain('private service detail')
+    await click(
+      [...document.querySelectorAll('button')].find(
+        (el) => el.textContent === 'Retry',
+      ),
+    )
+    await flush(25)
+    await flush(25)
+    expect(pages).toEqual([1, 2, 2, 3])
+    expect(options()).toEqual(['first', 'later', 'wrong'])
+    await click(option('later'))
+    expect(selected).toEqual(['later'])
+    expect(option('wrong')?.getAttribute('aria-disabled')).toBe('true')
+    await search('filtered')
+    expect(options()).toEqual(['filtered'])
+    expect(container.textContent).toContain('later')
+    const trigger = container.querySelector('button[aria-expanded]')
+    await click(trigger)
+    await click(trigger)
+    await flush(25)
+    expect(selected).toEqual(['later'])
+    expect(container.textContent).toContain('later')
+    expect(knowledgeAPI.knowledgeBase.get).not.toHaveBeenCalled()
+  } finally {
+    globalThis.ResizeObserver = previousObserver
+    height.mockRestore()
+    scroll.mockRestore()
+  }
 })

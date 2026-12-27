@@ -20,7 +20,9 @@ import {
 import { ChunkMethodForm } from '../ChunkMethodForm'
 import { GeneralForm } from '../GeneralForm'
 import {
+  buildKnowledgeSettingsFormValues,
   buildKnowledgeSettingsUpdate,
+  type KnowledgeBaseWithPipeline,
   hasChunkingChanges,
   hasSettingsChanges,
 } from '../knowledge-settings-form-values'
@@ -287,11 +289,26 @@ const nameOf = (element: Element, attribute = 'aria-labelledby') =>
 
 it('offers every chunk method by its documents, with the name of the method', async () => {
   await render(<ParserPicker parsers={offer()} />)
-  expect(
-    cards()
-      .map((card) => card.getAttribute('value'))
-      .sort(),
-  ).toEqual(Object.values(DocumentParserType).sort())
+  // Older rows can have a retired method. Even if the workspace still
+  // offers one, it must not be a choice for a new configuration.
+  const available = cards().map((card) => card.getAttribute('value'))
+  expect(available).toEqual([
+    'naive',
+    'paper',
+    'presentation',
+    'table',
+    'qa',
+    'book',
+    'manual',
+    'laws',
+    'resume',
+    'picture',
+    'audio',
+    'email',
+    'one',
+  ])
+  expect(available).not.toContain('tag')
+  expect(available).not.toContain('knowledge_graph')
   const qa = cards().find((card) => card.getAttribute('value') === 'qa')!
   expect(nameOf(qa)).toBe('Question pairs Q&A')
   expect(nameOf(qa, 'aria-describedby')).toBe(
@@ -440,3 +457,81 @@ it.each([1, 2] as const)(
     expect(hasChunkingChanges(tagged, stored)).toBe(false)
   },
 )
+
+it('hydrates flat or nested child settings and sends a consistent disabled patch', async () => {
+  const fromSaved = (config: Config) =>
+    buildKnowledgeSettingsFormValues(
+      {
+        name: 'Docs',
+        parser_id: 'naive',
+        embd_id: 'embedding@Builtin',
+        parser_config: config,
+      } as KnowledgeBaseWithPipeline,
+      (id) => id,
+    )
+  const active = { enable_children: true, children_delimiter: '。\n' }
+  for (const config of [
+    active,
+    { ...active, parent_child: {} },
+    { parent_child: { use_parent_child: true, children_delimiter: '。\n' } },
+  ]) {
+    const data = fromSaved(config)
+    expect(data.parser_config).toMatchObject(active)
+    expect(
+      buildKnowledgeSettingsUpdate('id', data).parser_config,
+    ).toMatchObject({
+      ...active,
+      parent_child: { use_parent_child: true, children_delimiter: '。\n' },
+    })
+  }
+  await render(<ChunkMethodForm />, { config: active })
+  await act(async () => form.setValue('parser_config.enable_children', false))
+  await submit()
+  const patch = buildKnowledgeSettingsUpdate(
+    'id',
+    saved.mock.calls[0][0],
+  ).parser_config
+  expect(patch).toMatchObject({
+    enable_children: false,
+    children_delimiter: '',
+  })
+  expect(patch?.parent_child).toEqual({ use_parent_child: false })
+  const reopened = fromSaved({ ...patch, parent_child: {} } as Config)
+  expect(reopened.parser_config).toMatchObject({
+    enable_children: false,
+    children_delimiter: '\n',
+  })
+})
+
+it('previews the current delimiters without changing stored escapes, order or repeats', async () => {
+  const delimiter = '\n`##`;`##`'
+  await render(<ChunkMethodForm />, {
+    config: { delimiter, enable_children: true, children_delimiter: '\r\n\t ' },
+  })
+  await click(row())
+  const previews = () =>
+    [
+      ...document.querySelectorAll('output[aria-label="Delimiter preview"]'),
+    ].map((preview) =>
+      [...preview.querySelectorAll('code')].map((chip) => chip.textContent),
+    )
+  expect(previews()).toEqual([
+    ['↵', '##', ';'],
+    ['␍', '↵', '⇥', '␣'],
+  ])
+  const input = labelled('Text segmentation delimiter')
+    .control as HTMLInputElement
+  expect(input.value).toBe('\\n`##`;`##`')
+  await act(async () => form.setValue('parser_config.delimiter', ''))
+  expect(document.body.textContent).toContain('No delimiters entered.')
+  await act(async () => form.setValue('parser_config.delimiter', delimiter))
+  await submit()
+  expect(
+    buildKnowledgeSettingsUpdate('id', saved.mock.calls[0][0]).parser_config,
+  ).toMatchObject({
+    delimiter,
+    parent_child: { use_parent_child: true, children_delimiter: '\r\n\t ' },
+  })
+  await act(async () => form.setValue('parser_config.enable_children', false))
+  expect(previews()).toEqual([['↵', '##', ';']])
+})

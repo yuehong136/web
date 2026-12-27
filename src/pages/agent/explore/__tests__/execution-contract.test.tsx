@@ -257,3 +257,35 @@ it('missing published version blocks creation instead of falling back to draft',
   await act(async () => harness.chat.handleSendMessage({ content: 'hello' }))
   expect(api.createSession).not.toHaveBeenCalled()
 })
+
+it('displays generated document descriptors after the last stream frame without moving them to the next turn', async () => {
+  harness = await mountChat()
+  for (const downloads of [
+    [{ doc_id: 'a', filename: 'report.txt', size: 6 }],
+    [],
+  ]) {
+    const body = stream()
+    api.runAgentSession.mockResolvedValueOnce(body.response)
+    const run = await harness.start()
+    await act(async () => {
+      body.emit({ event: 'message', data: { content: 'answer' } })
+      body.emit({ event: 'message_end', data: { downloads } })
+      body.emit({
+        event: 'workflow_finished',
+        data: { outputs: { content: 'answer' } },
+      })
+      body.done()
+      await run.pending
+    })
+    const messages = harness.chat.rows.getMessages()
+    expect(messages.at(-1)?.files?.map((f) => f.doc_id) ?? []).toEqual(
+      downloads.map((f) => f.doc_id),
+    )
+  }
+  expect(
+    harness.chat.rows
+      .getMessages()
+      .filter((m) => m.files?.length)
+      .map((m) => m.files?.[0]?.name),
+  ).toEqual(['report.txt'])
+})

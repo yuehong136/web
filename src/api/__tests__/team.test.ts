@@ -128,7 +128,7 @@ test('business errors are not swallowed by the legacy fallback', async () => {
     'get',
     async (endpoint: string, config?: RequestConfig) => {
       calls.push({ endpoint, config })
-      throw new APIError(200, '109', 'No authorization.')
+      throw new APIError(200, '109', 'no authorization')
     },
   )
 

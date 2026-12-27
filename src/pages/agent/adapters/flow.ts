@@ -1,5 +1,9 @@
 import type { AgentFlow, AgentListResponse, AgentTemplate } from '@/types/agent'
-import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
+import {
+  AgentCanvasCategory,
+  AgentCanvasType,
+  COMPILATION_GROUP,
+} from '@/types/agent'
 import { buildDefaultDslGlobals, deserializeDslToGraph } from '../operators'
 import { stripDeepLKeys } from '../utils/dsl-bridge'
 
@@ -63,7 +67,9 @@ export function adaptAgentListResponse(
   payload: AgentListResponse | undefined,
 ): AgentListResponse {
   return {
-    canvas: (payload?.canvas || []).map(adaptAgentFlow),
+    canvas: (payload?.canvas || []).map((item) =>
+      item.type === COMPILATION_GROUP ? item : adaptAgentFlow(item),
+    ),
     total: payload?.total || 0,
   }
 }

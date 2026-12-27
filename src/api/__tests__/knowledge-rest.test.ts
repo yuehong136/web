@@ -788,3 +788,70 @@ test('runtime probe uses the public REST endpoint and only accepts the Go marker
     apiClient.get = get
   }
 })
+
+test('dataset content language round-trips through ext in both runtimes', async (t) => {
+  const puts: unknown[] = []
+  t.mock.method(apiClient, 'put', async (path: string, body: unknown) => {
+    assert.equal(path, '/v1/datasets/kb')
+    puts.push(body)
+    return { id: 'kb', name: 'Library', language: 'English' }
+  })
+  for (const runtime of ['python', 'go'] as const) {
+    const data = { kb_id: 'kb', name: 'Library' }
+    const saved = await knowledgeAPI.knowledgeBase.update(
+      { ...data, language: 'English' },
+      runtime,
+    )
+    assert.equal(saved.language, 'English')
+    assert.deepEqual(puts.pop(), {
+      name: 'Library',
+      ext: { language: 'English' },
+    })
+    await knowledgeAPI.knowledgeBase.update(data, runtime)
+    assert.deepEqual(puts.pop(), { name: 'Library' })
+  }
+})
+
+test('document keyword windows carry the canonical weighted text, image and position projection', async () => {
+  const original = apiClient.get
+  const positions = [[2, 5, 7, 9, 15]]
+  apiClient.get = (async (path: string, config?: RequestConfig) => {
+    assert.equal(path, '/datasets/kb/documents/doc/chunks')
+    assert.deepEqual(config?.params, {
+      page: 3,
+      page_size: 7,
+      keywords: '  fixture  ',
+      available: true,
+    })
+    return {
+      total: 15,
+      doc: { id: 'doc', dataset_id: 'kb' },
+      chunks: [
+        {
+          id: 'last',
+          document_id: 'doc',
+          content: '**weighted**',
+          image_id: 'kb/image',
+          positions,
+          available: true,
+        },
+      ],
+    }
+  }) as typeof apiClient.get
+  try {
+    const result = await knowledgeDocumentAPI.listChunks({
+      kb_id: 'kb',
+      doc_id: 'doc',
+      keywords: '  fixture  ',
+      page: 3,
+      size: 7,
+      available_int: 1,
+    })
+    assert.equal(result.total, 15)
+    assert.equal(result.chunks[0]?.content_with_weight, '**weighted**')
+    assert.equal(result.chunks[0]?.img_id, 'kb/image')
+    assert.deepEqual(result.chunks[0]?.positions, positions)
+  } finally {
+    apiClient.get = original
+  }
+})

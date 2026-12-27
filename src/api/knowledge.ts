@@ -3,6 +3,7 @@ import { isBuiltinParser, parserFormId } from '../types/document-parser'
 import { APIError, apiClient, type ApiEnvelope } from './client'
 import { knowledgeRestConfig as sdkBase } from './knowledge-config'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
+import { modelIdSchema } from './llm-provider-types'
 import { knowledgeDocumentAPI } from './knowledge-documents'
 import { knowledgeMetadataAPI } from './knowledge-metadata'
 import { knowledgeIndexAPI } from './knowledge-index'
@@ -30,7 +31,11 @@ export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
     doc_num: dto.document_count ?? 0,
     chunk_num: dto.chunk_count ?? 0,
     parser_id: dto.parser_id ?? dto.chunk_method ?? 'naive',
-    embd_id: dto.embedding_model ?? '',
+    // A list may return model@instance@provider alongside the registered ID.
+    embd_id:
+      modelIdSchema.safeParse(dto.tenant_embd_id).data ??
+      dto.embedding_model ??
+      '',
     // Projections can omit model fields. Only an explicitly unbound dataset is text-only.
     ...(dto.embedding_model !== undefined &&
     !dto.embedding_model?.trim() &&
@@ -79,8 +84,8 @@ const toDatasetBody = (
     } else if (data.parser_id) {
       body.parse_type = 1
       body.parser_id = data.parser_id
-    } else if (data.pipeline_id === '') {
-      body.pipeline_id = ''
+    } else if (data.pipeline_id === '' || data.parser_id === '') {
+      throw new APIError(400, 'INVALID_PARSER', 'Choose a parser or pipeline')
     }
   } else if (data.parser_id != null) {
     body.chunk_method = data.parser_id
@@ -146,10 +151,70 @@ async function builtinParsers(signal?: AbortSignal) {
   return [...methods.values()]
 }
 
+async function builtinPipeline(id: string, signal?: AbortSignal) {
+  if (!isBuiltinParser(id))
+    throw new APIError(400, 'INVALID_PARSER', 'Unknown built-in template')
+  const result = z
+    .object({
+      dsl: z.looseObject({ components: z.record(z.string(), z.unknown()) }),
+    })
+    .safeParse(
+      await apiClient.get<unknown>('/v1/pipelines/' + encodeURIComponent(id), {
+        ...sdkBase,
+        signal,
+      }),
+    )
+  if (!result.success)
+    throw new APIError(
+      502,
+      'INVALID_PARSER_RESPONSE',
+      'Invalid built-in template',
+    )
+  return result.data.dsl
+}
+
+const datasetOwners = z.object({
+  total: z.int().check(z.nonnegative()),
+  filter: z.object({
+    owner: z.array(
+      z.object({
+        id: z.string().check(z.minLength(1)),
+        label: z.string(),
+        count: z.int().check(z.positive()),
+      }),
+    ),
+  }),
+})
+
+async function owners(signal?: AbortSignal) {
+  const result = datasetOwners.safeParse(
+    await apiClient.get<unknown>('/v1/datasets', {
+      ...sdkBase,
+      params: { type: 'filter' },
+      signal,
+    }),
+  )
+  const rows = result.data?.filter.owner
+  if (
+    !rows ||
+    new Set(rows.map((row) => row.id)).size !== rows.length ||
+    rows.reduce((count, row) => count + row.count, 0) !== result.data?.total
+  ) {
+    throw new APIError(
+      502,
+      'INVALID_OWNER_RESPONSE',
+      'Invalid dataset owner list',
+    )
+  }
+  return rows
+}
+
 export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
+    owners,
     builtinParsers,
+    builtinPipeline,
     backendLanguage: async (): Promise<'go' | 'python'> => {
       const data = await apiClient.get<{ language?: unknown } | null>(
         '/v1/language',

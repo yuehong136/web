@@ -37,6 +37,9 @@ const apps: SearchAppListItem[] = [
   {
     id: 'a',
     name: 'Handbook search',
+    tenant_id: 'docs',
+    nickname: 'Library team',
+    tenant_avatar: '/team.png',
     description: 'Policies',
     kb_ids: ['kb-1', 'kb-2'],
     summary: true,
@@ -47,6 +50,8 @@ const apps: SearchAppListItem[] = [
   {
     id: 'b',
     name: 'Unlinked search',
+    tenant_id: 'archive',
+    nickname: '  ',
     kb_ids: [],
     summary: false,
     related_search: true,
@@ -100,6 +105,8 @@ it('lists search apps as rows with knowledge status, page-scoped feature counts 
   const router = await render()
   const rows = container.querySelectorAll('[data-slot="resource-row"]')
   expect(rows).toHaveLength(2)
+  expect(rows[0].textContent).toContain('Library team')
+  expect(rows[1].textContent).toContain('archive')
   expect(rows[0].textContent).toContain('2 knowledge bases')
   expect(rows[1].textContent).toContain('No knowledge base')
   expect(
@@ -122,6 +129,8 @@ it('opens a small collection as search-badged cards and remembers a switch to ro
   await render()
   const cards = container.querySelectorAll('[data-slot="resource-card"]')
   expect(cards).toHaveLength(2)
+  expect(cards[0].textContent).toContain('Library team')
+  expect(cards[1].textContent).toContain('archive')
   expect(cards[0].textContent).toContain('2 knowledge bases')
   expect(cards[1].textContent).toContain('No knowledge base')
   expect(
@@ -240,4 +249,62 @@ it('retains the owner scope during a page load and clears it from an empty match
   await act(async () => button('Clear search and filters')!.click())
   expect(mock.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
   expect(container.textContent).toContain('Handbook search')
+})
+
+it.each([0, 12])(
+  'returns to the first search page when only %i apps remain',
+  async (total) => {
+    list(apps, 13)
+    await render()
+    list([], total)
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Next"]')!
+        .click()
+    })
+    expect(mock.list.mock.calls.some(([params]) => params.page === 2)).toBe(
+      true,
+    )
+    expect(mock.list.mock.lastCall?.[0]).toMatchObject({
+      page: 1,
+      page_size: 12,
+    })
+  },
+)
+
+it('keeps the summary filter while the last locally paged match disappears', async () => {
+  const matches = Array.from({ length: 13 }, (_, i) => ({
+    ...apps[0],
+    id: String(i),
+    name: 'Handbook ' + i,
+  }))
+  list([...matches, apps[1]], 14)
+  await render()
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('[data-filter-key="summary"]')!
+      .click(),
+  )
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]
+      .find((el) => el.textContent?.trim() === 'Enabled')!
+      .click(),
+  )
+  expect(container.textContent).toContain('1–12 / 13')
+  list([...matches.slice(0, 12), apps[1]], 13)
+  await act(async () =>
+    container
+      .querySelector<HTMLButtonElement>('button[aria-label="Next"]')!
+      .click(),
+  )
+  expect(container.textContent).toContain('1–12 / 12')
+  const active = [
+    ...container.querySelectorAll('[data-slot="resource-row"]:not([inert])'),
+  ]
+  expect(active).toHaveLength(12)
+  expect(
+    active.some((row) => row.textContent?.includes('Unlinked search')),
+  ).toBe(false)
+  expect(mock.list.mock.lastCall?.[0].page).toBe(1)
+  expect(mock.list.mock.lastCall?.[0].page_size).toBeGreaterThan(12)
 })

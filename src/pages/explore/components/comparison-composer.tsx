@@ -16,6 +16,7 @@ interface Props {
   inputRef: Ref<ChatComposerRef>
   comparison: ModelComparison
   canSearch: boolean
+  defaultDepth?: RetrievalDepth
   internetAvailable: boolean
   onDraftChange: (dirty: boolean) => void
 }
@@ -24,18 +25,22 @@ export function ComparisonComposer({
   inputRef,
   comparison,
   canSearch,
+  defaultDepth,
   internetAvailable,
   onDraftChange,
 }: Props) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
-  const [depth, setDepth] = useState<RetrievalDepth>()
+  const [choice, setDepth] = useState<RetrievalDepth | null>()
+  const depth = choice === undefined ? defaultDepth : (choice ?? undefined)
   const [internet, setInternet] = useState(false)
   const [tray, setTray] = useState(false)
   const uploads = useChatUpload()
   const files = uploads.getUploadedFiles()
   const { focus, columns } = comparison
   const focused = focus === undefined ? undefined : columns[focus].model
+  const target =
+    focused ?? (columns.length === 1 ? columns[0].model : undefined)
   const dirty = !!(text || uploads.files.length)
   useEffect(() => onDraftChange(dirty), [dirty, onDraftChange])
   const add = (file: File) => {
@@ -104,13 +109,13 @@ export function ComparisonComposer({
         onChange={setText}
         onSubmit={submit}
         placeholder={
-          focused
-            ? t('explore.comparison.continuePrompt', { model: focused.label })
+          target
+            ? t('explore.comparison.continuePrompt', { model: target.label })
             : t('explore.comparison.comparePrompt')
         }
         isStreaming={comparison.running}
         stopLabel={
-          focused ? t('explore.sender.stop') : t('explore.comparison.stopAll')
+          target ? t('explore.sender.stop') : t('explore.comparison.stopAll')
         }
         onStop={comparison.stopAll}
         canSubmit={canSubmit}
@@ -128,7 +133,9 @@ export function ComparisonComposer({
         onAttachmentsOpenChange={setTray}
         dragging={isDragging}
         retrievalDepth={canSearch ? depth : undefined}
-        onRetrievalDepthChange={canSearch ? setDepth : undefined}
+        onRetrievalDepthChange={
+          canSearch ? (value) => setDepth(value ?? null) : undefined
+        }
         internet={internet}
         onInternetChange={setInternet}
         internetAvailable={internetAvailable}

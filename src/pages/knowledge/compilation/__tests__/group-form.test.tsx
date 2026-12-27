@@ -367,6 +367,106 @@ describe('template field editing', () => {
       fields: [{ type: 'City', description: 'Settlement', rule: '' }],
     })
   })
+  it('hides session-only choices, remembers edits and previews the exact public payload', async () => {
+    vi.mocked(compilationAPI.templates).mockResolvedValue([
+      { ...template, id: 'graph' },
+      { ...template, id: 'legacy', kind: 'session_graph' },
+      { ...template, id: 'legacy2', kind: 'session_essence' },
+    ])
+    await mount()
+    await fill(document.querySelector('input')!, '  Roadmap  ')
+    await submit()
+    const choices = () =>
+      document.querySelectorAll<HTMLElement>('[role="checkbox"]')
+    await until(() => expect(choices()).toHaveLength(1))
+    await click(choices()[0])
+    await fill(
+      document.querySelector<HTMLInputElement>('section input')!,
+      'My places',
+    )
+    await click(choices()[0])
+    await click(choices()[0])
+    expect(
+      document.querySelector<HTMLInputElement>('section input')!.value,
+    ).toBe('My places')
+    const preview = JSON.parse(
+      document.querySelector('form > details pre')!.textContent!,
+    )
+    expect(preview).toEqual({
+      name: 'Roadmap',
+      description: '',
+      templates: [
+        {
+          name: 'My places',
+          config: template.config,
+          description: '',
+          kind: 'knowledge_graph',
+        },
+      ],
+    })
+    await submit()
+    await until(() => expect(done).toHaveBeenCalledOnce())
+    expect(
+      vi.mocked(compilationAPI.saveGroup).mock.calls[0][0].templates[0],
+    ).not.toHaveProperty('id')
+  })
+
+  it('validates UTF-8 length of group and template names before submitting', async () => {
+    await mount()
+    const field = document.querySelector('input')!
+    await fill(field, '廊'.repeat(43))
+    await submit()
+    expect(document.body.textContent).toContain('128 UTF-8')
+    await fill(field, '廊'.repeat(42))
+    await submit()
+    const choice = () =>
+      document.querySelector<HTMLElement>('[role="checkbox"]')
+    await until(() => expect(choice()).not.toBeNull())
+    await click(choice()!)
+    await fill(
+      document.querySelector<HTMLInputElement>('section input')!,
+      '廊'.repeat(43),
+    )
+    await submit()
+    expect(document.body.textContent).toContain('128 UTF-8')
+    expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+  })
+
+  it('names new templates without overwriting earlier edits or the cached choices', async () => {
+    const long = '城'.repeat(42)
+    const builtins: CompilationTemplate[] = [
+      { ...template, id: 'graph', display_name: ' ', name: '' },
+      { id: 'tree', name: long, kind: 'tree', config: {} },
+    ]
+    vi.mocked(compilationAPI.templates).mockResolvedValue(builtins)
+    await mount()
+    await fill(document.querySelector('input')!, 'Places')
+    await submit()
+    const choices = () =>
+      document.querySelectorAll<HTMLElement>('[role="checkbox"]')
+    const names = () =>
+      document.querySelectorAll<HTMLInputElement>(
+        'section input[maxlength="128"]',
+      )
+    await until(() => expect(choices()).toHaveLength(2))
+    await click(choices()[0])
+    expect(names()[0].value).toBe('Knowledge graph')
+    await fill(names()[0], long)
+    await click(choices()[1])
+    expect(names()[0].value).toBe(long)
+    expect(names()[1].value).toBe(long + ' 2')
+    expect(new TextEncoder().encode(names()[1].value)).toHaveLength(128)
+    await submit()
+    await until(() => expect(done).toHaveBeenCalledTimes(1))
+    const saved = vi.mocked(compilationAPI.saveGroup).mock.calls[0][0]
+    expect(saved.templates.map((child) => child.display_name)).toEqual([
+      long,
+      long + ' 2',
+    ])
+    expect(builtins[0].display_name).toBe(' ')
+    expect(builtins[1].name).toBe(long)
+  })
+
   it('blocks duplicate template names, accepts a new custom name and does not persist choice IDs', async () => {
     await mount()
     await fill(document.querySelector('input')!, 'Fresh')

@@ -1,6 +1,21 @@
-import { memo, type ReactNode } from 'react'
-import XMarkdown, { type ComponentProps } from '@ant-design/x-markdown'
+import { lazy, memo, Suspense, type ReactNode } from 'react'
+import type { ComponentProps } from '@ant-design/x-markdown'
 import { cn } from '@/lib/utils'
+
+const XMarkdown = lazy(() => import('@ant-design/x-markdown'))
+
+// A horizontal rule, a fenced example and an incomplete header are prose.
+export function descriptionBody(text: string): string {
+  if (!/^\uFEFF?---[ \t]*\r?\n/.test(text)) return text
+  const lines = text.split(/\r?\n/)
+  const end = lines.findIndex((line, i) => i > 0 && /^---[ \t]*$/.test(line))
+  if (end < 0) return text
+  const first = lines
+    .slice(1, end)
+    .find((line) => line.trim() && !line.trimStart().startsWith('#'))
+  if (!first || !/^[\w.-]+:(?:\s|$)/.test(first)) return text
+  return lines.slice(end + 1).join('\n')
+}
 
 const SAFE_LINK = /^(https?:|mailto:)/i
 
@@ -36,14 +51,26 @@ export const DocMarkdown = memo(function DocMarkdown({
   content: string
   className?: string
 }) {
+  const body = descriptionBody(content)
+  if (!body) return null
   return (
-    <XMarkdown
-      className={cn('text-sm text-fg-muted', className)}
-      components={COMPONENTS}
-      streaming={STATIC}
-      escapeRawHtml
+    <Suspense
+      fallback={
+        <p
+          className={cn('text-sm whitespace-pre-wrap text-fg-muted', className)}
+        >
+          {body}
+        </p>
+      }
     >
-      {content}
-    </XMarkdown>
+      <XMarkdown
+        className={cn('text-sm text-fg-muted', className)}
+        components={COMPONENTS}
+        streaming={STATIC}
+        escapeRawHtml
+      >
+        {body}
+      </XMarkdown>
+    </Suspense>
   )
 })

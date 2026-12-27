@@ -627,3 +627,139 @@ test('base_url is the only form address and never becomes credential data', () =
   assert.equal(stale.base_url, '')
   assert.equal(stale.api_key, 'synthetic')
 })
+
+test('OpenRouter embedding candidates preserve the routing order without tools or dimensions', () => {
+  const provider = 'OpenRouter'
+  const result = buildProviderFormCandidate(
+    provider,
+    {
+      ...createProviderDraft(provider),
+      apiKey: ' token ',
+      providerOrder: 'provider-a,provider-b',
+      modelName: ' vendor/encoder ',
+      modelType: 'embedding',
+      maxTokens: 8191,
+      isTools: false,
+    },
+    true,
+    true,
+  )
+  assert.ok(result.ok)
+  const candidate = buildConnectionCandidate(
+    provider,
+    result.apiKey,
+    result.baseUrl,
+    result.fields,
+    '',
+  )
+  assert.deepEqual(JSON.parse(candidate.api_key), {
+    api_key: 'token',
+    provider_order: 'provider-a,provider-b',
+  })
+  assert.deepEqual(candidate.custom_model, {
+    model_name: 'vendor/encoder',
+    model_types: ['embedding'],
+    max_tokens: 8191,
+    is_tools: false,
+  })
+  assert.deepEqual(candidate.model_ids, [])
+})
+
+test('tool-capable providers send only the chosen credential, region and base URL', () => {
+  for (const [provider, region] of [
+    ['HuaweiCloud', 'ap-southeast-1'],
+    ['Qiniu', ''],
+    ['Jina', ''],
+    ['SILICONFLOW', 'intl'],
+    ['Tongyi-Qianwen', 'cn'],
+  ] as const) {
+    const candidate = buildConnectionCandidate(
+      provider,
+      'fixture',
+      'https://owned.invalid',
+      {},
+      region,
+    )
+    assert.deepEqual(candidate, {
+      api_key: 'fixture',
+      base_url: 'https://owned.invalid',
+      region,
+    })
+    assert.equal(
+      buildConnectionCandidate(provider, 'fixture', '', {}, region).region,
+      region,
+    )
+  }
+})
+
+test('Mistral keeps an optional speech voice on one connection and leaves a plain text key intact', () => {
+  const build = (provider: string, mistralVoiceId: string) => {
+    const draft = {
+      ...createProviderDraft(provider),
+      apiKey: 'local-credential',
+      mistralVoiceId,
+      baseUrl: 'https://private.example/v1',
+    }
+    const result = buildProviderFormCandidate(provider, draft, false, true)
+    assert.ok(result.ok)
+    return buildConnectionCandidate(
+      provider,
+      result.apiKey,
+      result.baseUrl,
+      result.fields,
+      '',
+    )
+  }
+  const speech = build('Mistral', '  voice-one ')
+  assert.deepEqual(JSON.parse(speech.api_key), {
+    api_key: 'local-credential',
+    voice_id: 'voice-one',
+  })
+  assert.equal(speech.base_url, 'https://private.example/v1')
+  assert.equal(build('Mistral', '  ').api_key, 'local-credential')
+  assert.equal(build('OpenAI', 'voice-one').api_key, 'local-credential')
+})
+
+test('one Azure model probe reads the current deployment, version and key without mutating the earlier receipt', () => {
+  const draft = {
+    ...createProviderDraft('Azure-OpenAI'),
+    modelName: 'first',
+    baseUrl: 'https://azure.invalid',
+    apiKey: 'fixture-one',
+    modelType: 'chat',
+    vision: true,
+  }
+  const probe = () => {
+    const result = buildProviderFormCandidate(
+      'Azure-OpenAI',
+      draft,
+      false,
+      true,
+    )
+    assert.ok(result.ok)
+    const fields = [result.apiKey, result.baseUrl, result.fields, ''] as const
+    const candidate = buildConnectionCandidate('Azure-OpenAI', ...fields)
+    assert.deepEqual(
+      buildInstancePayload('Azure-OpenAI', 'azure', ...fields).instance,
+      { ...candidate, instance_name: 'azure' },
+    )
+    return candidate
+  }
+  const before = probe()
+  draft.modelName = 'second'
+  draft.apiKey = 'fixture-two'
+  draft.azureApiVersion = '2025-01-01-preview'
+  const after = probe()
+  assert.deepEqual(JSON.parse(before.api_key), {
+    api_key: 'fixture-one',
+    api_version: '2024-02-01',
+  })
+  assert.deepEqual(JSON.parse(after.api_key), {
+    api_key: 'fixture-two',
+    api_version: '2025-01-01-preview',
+  })
+  assert.equal(before.custom_model?.model_name, 'first')
+  assert.equal(after.custom_model?.model_name, 'second')
+  assert.deepEqual(after.custom_model?.model_types, ['chat', 'image2text'])
+  assert.deepEqual(after.model_ids, [])
+})

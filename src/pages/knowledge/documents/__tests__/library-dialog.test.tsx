@@ -37,14 +37,14 @@ const click = async (element: HTMLElement) => {
     await new Promise((resolve) => setTimeout(resolve, 12))
   })
 }
-const render = async () => {
+const render = async (datasetId = 'kb') => {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
         <LibraryDialog
           trigger={createRef()}
           close={vi.fn()}
-          dataset={{ id: 'kb', name: 'Demo' }}
+          dataset={{ id: datasetId, name: 'Demo' }}
         />
       </QueryClientProvider>,
     ),
@@ -138,4 +138,20 @@ it('only moves unlinked files to a different ordinary folder', async () => {
   await click(action('Move here'))
   expect(move).toHaveBeenCalledExactlyOnceWith('Report.pdf', 'Archive')
   expect(destination()).toBeNull()
+})
+
+it('links to the open dataset beyond the first hundred without replacing another link', async () => {
+  const row = { ...file('shared.pdf'), kbs_info: [{ kb_id: 'other' }] }
+  const list = vi.spyOn(knowledgeFiles, 'list').mockResolvedValue(contents(row))
+  const link = vi.spyOn(knowledgeFiles, 'link').mockResolvedValue()
+  await render('kb101')
+  await click(named('shared.pdf'))
+  await click(action('Add (1)'))
+  expect(link).toHaveBeenCalledExactlyOnceWith(['shared.pdf'], 'kb101')
+  list.mockResolvedValue(
+    contents({ ...row, kbs_info: [...row.kbs_info, { kb_id: 'kb101' }] }),
+  )
+  await click(action('Refresh'))
+  expect(named('shared.pdf').hasAttribute('disabled')).toBe(true)
+  expect(document.body.textContent).toContain('Already added')
 })

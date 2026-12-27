@@ -1,4 +1,13 @@
 export const compilation = {
+  pageIndexHeading: 'Heading',
+  pageIndexFact: 'Fact',
+  pageIndexConclusion: 'Conclusion',
+  graphSearch: 'Search graph',
+  graphKeyword: 'Search all nodes',
+  graphOverview: 'Back to overview',
+  graphLimit: 'Node limit',
+  graphNeighbours: 'Show neighbours',
+  graphNoMatch: 'No connected results. Try another search.',
   methodEvidence: 'Evidence and test results',
   methodManage: 'Manage this skill',
   methodNotCurrent:
@@ -161,6 +170,23 @@ export const compilation = {
     'Session graph · Connect people, decisions and events in conversations',
   synopsis: 'Session essence · Summarize each entity across conversations',
   datasetTree: 'Knowledge base RAPTOR tree',
+  navigationTab: 'Outline & page index',
+  navigationTitle: 'Outline & page index ({{n}})',
+  navigationClear: 'Clear outline',
+  navigationClearNote_one:
+    'All groups and the link to {{count}} document will be removed from this outline. Source documents, wiki pages and skills will stay available.',
+  navigationClearNote_other:
+    'All groups and links to {{count}} documents will be removed from this outline. Source documents, wiki pages and skills will stay available.',
+  navigationRemove: 'Remove {{name}} from outline',
+  navigationRemoveTitle: 'Remove from outline?',
+  navigationRemoveNote_one:
+    'This entry and everything beneath it will be removed, including {{count}} document link. Source documents will stay available.',
+  navigationRemoveNote_other:
+    'This entry and everything beneath it will be removed, including {{count}} document links. Source documents will stay available.',
+  navigationEmpty:
+    'No document outline yet. Compile document structures to build the outline and page index.',
+  navigationConflict:
+    'The outline changed or documents are being processed. Close this dialog and review the refreshed outline.',
   treeNode: 'Summary node',
   treeParent: 'Parent',
   treeChildren: 'Children',
@@ -246,6 +272,17 @@ export const compilation = {
   clear: 'Delete results',
   clearNote:
     'Delete the generated results for this entire knowledge base? This cannot be undone.',
+  taskLog: 'Compilation log',
+  viewUpdateLogs: 'View update log',
+  viewLog: 'View log',
+  logHidden: 'Additional task details hidden',
+  logMissing: 'Waiting for the first update…',
+  logBatch: 'Processing batch {{number}}',
+  logPages: 'Pages written · {{done}} of {{total}}',
+  logMap: 'Extracting source material',
+  logReduce: 'Merging related material',
+  logPlan: 'Planning the page outline',
+  logRefine: 'Writing pages',
   running: 'Processing',
   queued: 'Request submitted',
   complete: 'Complete',
@@ -305,6 +342,21 @@ export const compilation = {
     'The skills are organized again from the documents as they are now, which uses the model.',
   buildRunning: 'Generating from your documents',
   buildUpdating: 'Updating. Below is the previous version',
+  structureTab: 'Structures',
+  structureKind: 'Structure type',
+  structureGraph: 'Knowledge graph',
+  structureChat: 'Session graph',
+  structureAll: 'Generate all types',
+  structureEmpty:
+    'Compile a document with a matching template, then generate this view.',
+  structureStale:
+    'Some source documents changed. Generate again to include them.',
+  structureClear: 'Delete all {{type}} results?',
+  structureClearNote:
+    'This removes the results for every template of this type. Individual documents and their structures stay intact.',
+  structureRunAll: 'Generating all structure types',
+  wikiChanges: 'Wiki sources changed. Added {{added}}, removed {{removed}}.',
+  wikiSourcesFailed: 'Could not check the documents used for this wiki.',
   buildFailed: 'The last attempt to generate did not succeed.',
   buildFailedKept:
     'The last update did not succeed. Below is the previous version.',

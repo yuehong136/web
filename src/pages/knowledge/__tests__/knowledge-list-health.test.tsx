@@ -6,16 +6,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
 import { KnowledgeListPage } from '../KnowledgeListPage'
 import type { KnowledgeListItem } from '../list/types'
+import { knowledgeKeys } from '@/hooks/use-knowledge-request'
 import { getParsingHealth } from '../list/utils'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn() }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), owners: vi.fn() }))
 vi.mock('@/hooks/use-team-request', () => ({
   useFetchJoinedTeams: () => ({
     joinedTeams: [{ tenant_id: 'luna', nickname: 'Luna', role: 'normal' }],
   }),
 }))
 vi.mock('@/api/knowledge', () => ({
-  knowledgeAPI: { knowledgeBase: { list: mocks.list } },
+  knowledgeAPI: { knowledgeBase: { list: mocks.list, owners: mocks.owners } },
 }))
 
 const base = (id: string, counts: Partial<KnowledgeListItem> = {}) =>
@@ -85,6 +86,9 @@ beforeEach(async () => {
   await changeLanguage('en-US')
   vi.useFakeTimers()
   mocks.list.mockReset()
+  mocks.owners
+    .mockReset()
+    .mockResolvedValue([{ id: 'luna', label: 'Luna', count: 1 }])
   visibility = 'visible'
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
     () => visibility,
@@ -186,4 +190,19 @@ it('treats partly missing or malformed counts as unknown', () => {
     waiting: 5,
     total: 10,
   })
+})
+
+it('refreshes owner counts on list invalidation, not each document poll', async () => {
+  answer(base('Reading', counts(6, 1, 0)))
+  await render()
+  expect(mocks.owners).toHaveBeenCalledTimes(1)
+  await wait(5000)
+  expect(mocks.list).toHaveBeenCalledTimes(2)
+  expect(mocks.owners).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: knowledgeKeys.lists() })
+  })
+  await wait(10)
+  expect(mocks.owners).toHaveBeenCalledTimes(2)
+  expect(knowledgeKeys.owners('one')).not.toEqual(knowledgeKeys.owners('two'))
 })

@@ -20,7 +20,8 @@ const fixtures = vi.hoisted(() => ({
     settings: {
       llmId: 'b',
       quote: true,
-      kbIds: [],
+      kbIds: [] as string[],
+      systemPrompt: '',
       tavilyApiKey: '',
       temperature: 0.4,
     },
@@ -40,7 +41,11 @@ const fixtures = vi.hoisted(() => ({
         tags: '',
       },
     },
-    modelRequest: { loading: false },
+    modelRequest: { loading: false } as {
+      loading: boolean
+      error?: string
+      onRetry?: () => void
+    },
   },
 }))
 vi.mock('@/hooks/use-model-selector-request', () => ({
@@ -188,7 +193,7 @@ it('does not send the original draft, asks only the chosen model next, then rest
   expect(compare).not.toHaveBeenCalled()
   await click('Add model')
   expect(host.querySelectorAll('.comparison-heading fieldset')).toHaveLength(3)
-  await click('Remove model')
+  await click('Remove model · Model c')
   await ask('first')
   expect(compare.mock.calls.map(([r]) => r.llm_id)).toEqual(['b', 'a'])
   expect(compare.mock.calls[0][0].messages.map((m) => m.content)).toEqual([
@@ -281,11 +286,12 @@ it('confirms removing a model with replies even when that model is no longer ava
   await render()
   expect(host.querySelector('[role="alert"]')).toBeTruthy()
   const dialog = () => document.querySelector('[role="alertdialog"]')!
-  await click('Remove model')
-  expect(dialog().textContent).toContain('Remove the third model?')
+  await click('Remove model · Model c')
+  expect(dialog().textContent).toContain('Remove this model?')
+  expect(dialog().textContent).toContain('Model c')
   await click('Cancel', dialog())
   expect(host.textContent).toContain('Answer c')
-  await click('Remove model')
+  await click('Remove model · Model c')
   await click('Remove model', dialog())
   expect(host.textContent).not.toContain('Answer c')
   expect(host.textContent).toContain('Answer a')
@@ -513,4 +519,116 @@ it('aborts an active single chat and ignores its late response after the app is 
   expect(requests[0].body.session_id).toBe('session-other')
   expect(host.textContent).not.toContain('late answer')
   expect(host.textContent).toContain('Saved answer')
+})
+
+it('allows a failed owner catalogue to retry and initializes from the saved model on success', async () => {
+  const initial = fixtures.models.myLLMs
+  const retry = vi.fn()
+  const compare = vi
+    .spyOn(conversationAPI, 'comparison')
+    .mockImplementation(
+      async () =>
+        new Response(
+          'data: {"data":{"answer":"yes","final":true}}\n\ndata: {"data":true}\n\n',
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    )
+  try {
+    fixtures.models.myLLMs = { Vendor: { ...initial.Vendor, llm: [] } }
+    fixtures.models.modelRequest = {
+      loading: false,
+      error: 'Catalogue unavailable',
+      onRetry: retry,
+    }
+    await render()
+    await click('Compare models')
+    expect(host.textContent).toContain('Catalogue unavailable')
+    expect(host.textContent).not.toContain('Enable at least two chat models')
+    expect(compare).not.toHaveBeenCalled()
+    await click('Retry')
+    expect(retry).toHaveBeenCalledTimes(1)
+    fixtures.models.modelRequest = { loading: false }
+    fixtures.models.myLLMs = initial
+    await render()
+    await ask('after retry')
+    expect(compare.mock.calls.map(([r]) => r.llm_id)).toEqual(['b', 'a'])
+  } finally {
+    fixtures.models.myLLMs = initial
+    fixtures.models.modelRequest = { loading: false }
+  }
+})
+
+it('keeps a comparison draft and the surviving conversation when the first column is removed', async () => {
+  const requests = captureChat()
+  await render()
+  await type('single chat draft')
+  await click('Compare models')
+  await ask('shared question')
+  await type('comparison draft')
+  await click('Remove model · Model b')
+  const dialog = () => document.querySelector('[role="alertdialog"]')!
+  expect(dialog().textContent).toContain('Model b')
+  await click('Cancel', dialog())
+  expect(field().value).toBe('comparison draft')
+  await click('Remove model · Model b')
+  await click('Remove model', dialog())
+  expect(field().value).toBe('comparison draft')
+  expect(host.querySelectorAll('.comparison-heading fieldset')).toHaveLength(1)
+  expect(host.querySelector('[aria-label^="Remove model"]')).toBeNull()
+  expect(host.textContent).not.toContain('Continue here')
+  expect(host.textContent).not.toContain('Enable at least two')
+  await ask('sole question')
+  expect(requests).toHaveLength(3)
+  expect(requests[2].body).toMatchObject({
+    llm_id: 'a',
+    store_history_messages: false,
+    pass_all_history_messages: true,
+  })
+  expect(requests[2].body.session_id).toBeUndefined()
+  expect(requests[2].body.messages.map((m) => m.content)).toEqual([
+    'shared question',
+    'Saved answer',
+    'sole question',
+  ])
+  await click('Add model')
+  await ask('together')
+  expect(requests).toHaveLength(5)
+  expect(requests[3].body.messages.map((m) => m.content)).toEqual([
+    'shared question',
+    'Saved answer',
+    'sole question',
+    'Saved answer',
+    'together',
+  ])
+  expect(requests[4].body).toMatchObject({
+    llm_id: 'b',
+    store_history_messages: false,
+  })
+  expect(requests[4].body.messages.map((m) => m.content)).toEqual(['together'])
+  await click('Exit comparison')
+  await click('Exit comparison', dialog())
+  expect(field().value).toBe('single chat draft')
+})
+
+it('sends the initial depth with each knowledge comparison but never persists it', async () => {
+  const requests = captureChat()
+  const old = fixtures.settings.settings
+  fixtures.settings.settings = {
+    ...old,
+    kbIds: ['kb'],
+    systemPrompt: 'Use {knowledge}',
+  }
+  try {
+    await render()
+    await click('Compare models')
+    await ask('search the documents')
+    expect(requests).toHaveLength(2)
+    for (const { body } of requests)
+      expect(body).toMatchObject({
+        reasoning: 1,
+        store_history_messages: false,
+      })
+  } finally {
+    fixtures.settings.settings = old
+  }
 })

@@ -24,6 +24,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'Bedrock',
     'Mistral',
     'Cohere',
+    'GreenPT',
     'Groq',
     'xAI',
     'Perplexity',
@@ -54,6 +55,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
   ],
   aggregator: [
     'New API',
+    'aimlapi.com',
     'OpenRouter',
     'SILICONFLOW',
     'TogetherAI',
@@ -86,7 +88,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
     'GPUStack',
     'Builtin',
   ],
-  parsing: ['MinerU', 'PaddleOCR', 'SoMark', 'OpenDataLoader'],
+  parsing: ['MinerU', 'Mistral OCR', 'PaddleOCR', 'SoMark', 'OpenDataLoader'],
 }
 
 const BY_NAME = new Map<string, ProviderCategory>(

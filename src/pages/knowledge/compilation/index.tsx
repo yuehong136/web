@@ -6,10 +6,20 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { KnowledgeSectionTemplate } from '@/pages/knowledge/components/knowledge-section-template'
 import { LinkedMethod } from './method-author'
 import { BuildMenu } from './wiki/build-status'
+import { NavigationView } from './wiki/navigation-view'
 import { SkillsView, useSkills } from './wiki/skills-view'
 import { useBuild } from './wiki/use-build'
 import { useReadingAddress } from './wiki/use-reading-address'
 import { useArticles, WikiView } from './wiki/wiki-view'
+
+const DatasetStructure = lazyPanel<{ id: string }>(
+  () =>
+    import('./dataset-structure').then(({ DatasetStructure }) => ({
+      default: DatasetStructure,
+    })),
+  undefined,
+  'p-space-lg',
+)
 
 const Setup = lazyPanel<{ id: string }>(
   () => import('./setup').then(({ Setup }) => ({ default: Setup })),
@@ -63,23 +73,33 @@ function Compilation({ id }: { id: string }) {
               options={[
                 { value: 'wiki', label: t('knowledge.compilation.artifact') },
                 { value: 'skills', label: t('knowledge.compilation.skill') },
+                {
+                  value: 'navigation',
+                  label: t('knowledge.compilation.navigationTab'),
+                },
+                {
+                  value: 'structure',
+                  label: t('knowledge.compilation.structureTab'),
+                },
                 { value: 'setup', label: t('knowledge.compilation.setup') },
               ]}
             />
           </div>
           <span className="flex-1" />
-          {view !== 'setup' && (
-            <BuildMenu
-              key={kind}
-              id={id}
-              build={build}
-              canClear={
-                kind === 'skill'
-                  ? skills.data?.can_delete === true
-                  : !!build.trace.data?.id
-              }
-            />
-          )}
+          {view !== 'setup' &&
+            view !== 'navigation' &&
+            view !== 'structure' && (
+              <BuildMenu
+                key={kind}
+                id={id}
+                build={build}
+                canClear={
+                  kind === 'skill'
+                    ? skills.data?.can_delete === true
+                    : !!build.trace.data?.id
+                }
+              />
+            )}
         </div>
       }
     >
@@ -87,6 +107,8 @@ function Compilation({ id }: { id: string }) {
       {(view === 'wiki' || view === 'graph') && (
         <WikiView id={id} articles={articles} build={build} address={address} />
       )}
+      {view === 'structure' && <DatasetStructure id={id} />}
+      {view === 'navigation' && <NavigationView id={id} />}
       {view === 'skills' && (
         <SkillsView id={id} skills={skills} build={build} address={address} />
       )}

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { agentAPI } from '@/api/agent'
 import { AgentLogStatus } from '../../types'
 import {
   buildAgentSessionServerParams,
   buildNextAgentLogSearchParams,
   filterAgentLogSessions,
+  fetchMatchingAgentLogs,
+  pageAgentLogs,
   readAgentLogParams,
 } from '../use-agent-log-list'
 
@@ -69,4 +72,47 @@ test('filterAgentLogSessions applies client-side status filtering', () => {
     ),
     ['run'],
   )
+})
+
+test('log user filtering keeps full sessions and paginates matching rows only', async (t) => {
+  const params = readAgentLogParams(
+    new URLSearchParams(
+      'canvas=demo&user=alice&source=agent&status=ok&page=2&pageSize=1',
+    ),
+  )
+  const session = {
+    id: 'first',
+    exp_user_id: 'alice',
+    status: 'success',
+    source: 'agent',
+    messages: [{ role: 'assistant', content: 'hello' }],
+  }
+  const request = t.mock.method(agentAPI, 'fetchSessions', async () => ({
+    sessions: [
+      session,
+      { ...session, id: 'other', user_id: 'alice', exp_user_id: 'bob' },
+      { ...session, id: 'API', source: 'api' },
+      { ...session, id: 'bad', status: 'error' },
+      { ...session, id: 'last' },
+    ],
+    total: 5,
+  }))
+  const filtered = await fetchMatchingAgentLogs('demo', params)
+  assert.equal(request.mock.calls.length, 1)
+  const [id, query, options] = request.mock.calls[0].arguments
+  assert.equal(id, 'demo')
+  assert.ok(query)
+  assert.equal(query.exp_user_id, '')
+  assert.deepEqual(options, { allPages: true })
+  const page = pageAgentLogs(filtered, params)
+  assert.equal(page.total, 2)
+  assert.deepEqual(
+    page.sessions.map((row) => row.id),
+    ['last'],
+  )
+  assert.equal(page.sessions[0].messages?.[0].content, 'hello')
+  assert.deepEqual(pageAgentLogs(filtered, { page: 3, pageSize: 1 }), {
+    sessions: [],
+    total: 2,
+  })
 })

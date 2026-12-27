@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { defaultModelStatus } from './default-model-status'
 import { DefaultModelRow } from './default-model-row'
+import { ModelHelp, MODEL_SETUP_GUIDE } from './model-help'
 import {
   AppScene,
   PageErrorState,
@@ -244,6 +245,7 @@ function DefaultModelsForm({
           {uncertain ? null : (
             <DefaultsProgress set={setCount} total={slots.length} />
           )}
+          <ModelHelp>{MODEL_SETUP_GUIDE}</ModelHelp>
           <span className="flex-1" aria-hidden="true" />
           <output className="text-xs text-fg-muted">
             {t(
@@ -288,18 +290,24 @@ function DefaultModelsForm({
                   </>
                 }
                 hint={
-                  builtin
-                    ? t('settings.models.defaultsBuiltin', {
-                        model: builtin.model_name,
-                        instance: builtin.model_instance,
-                      })
-                    : status === 'missing'
-                      ? t(
-                          `settings.models.defaultFields.${config.name}.missing`,
-                        )
-                      : status === 'unavailable'
-                        ? t('settings.models.defaultUnavailableHint')
-                        : t(`settings.models.defaultFields.${config.name}.hint`)
+                  builtin ? (
+                    t('settings.models.defaultsBuiltin', {
+                      model: builtin.model_name,
+                      instance: builtin.model_instance,
+                    })
+                  ) : (
+                    <ModelHelp>
+                      {status === 'missing'
+                        ? t(
+                            `settings.models.defaultFields.${config.name}.missing`,
+                          )
+                        : status === 'unavailable'
+                          ? t('settings.models.defaultUnavailableHint')
+                          : t(
+                              `settings.models.defaultFields.${config.name}.hint`,
+                            )}
+                    </ModelHelp>
+                  )
                 }
               >
                 <ModelSelect

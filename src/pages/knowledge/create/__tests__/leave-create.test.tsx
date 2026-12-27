@@ -113,6 +113,18 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('links to workspace defaults without leaving the draft when chat is missing', async () => {
+  await typeName('Reading list')
+  const status = document.querySelector('form output[id$="-defaults"]')
+  expect(status?.textContent).toContain(t('fields.missingChatDefault'))
+  const link = status?.querySelector('a')
+  expect(link?.getAttribute('href')).toBe('/settings/model-providers')
+  expect(link?.target).toBe('_blank')
+  expect(link?.textContent).toBe(t('fields.manageModelDefaults'))
+  expect(button(t('actions.submit')).disabled).toBe(false)
+  expect(createKnowledge).not.toHaveBeenCalled()
+})
+
 it('asks before chosen files or typed text are left behind', async () => {
   await addFile()
   await go('/agents')

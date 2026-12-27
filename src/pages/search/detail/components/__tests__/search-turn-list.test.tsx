@@ -489,3 +489,67 @@ it('keeps a focused source checkbox anchored through pending, failed and empty r
     'doc-one',
   ])
 })
+
+it('keeps the last confirmed total and visible passage count while updating a filter', async () => {
+  const docs = [round('one').docAggs[0], round('two').docAggs[0]]
+  const transcript = createSearchTranscript([
+    round('one', {
+      docAggs: docs,
+      chunks: [passage('one'), passage('two')],
+      total: 37,
+    }),
+  ])
+  const options = { sourceOptions: { one: docs } }
+  await act(async () => root.render(list(transcript, options)))
+  await openPassages()
+  const section = sectionsOf()[0]
+  const tab = section.querySelectorAll('[role="tab"]')[1]
+  expect(section.textContent).toContain('of 37 matches')
+  const filtered = { ...options, docFilterByTurnId: { one: ['doc-two'] } }
+  await act(async () =>
+    root.render(list(transcript, { ...filtered, refining: { one: true } })),
+  )
+  expect(section.getAttribute('aria-busy')).toBe('true')
+  expect(section.textContent).toContain('Retrieving')
+  expect(section.textContent).toContain('of 37 matches')
+  expect(tab.textContent).toBe('Passages1/2')
+  expect(section.textContent).not.toContain('Inspect chunk-one')
+  await act(async () => {
+    transcript.setMessages(() => [
+      round('one', { chunks: [passage('two')], total: 8 }),
+    ])
+    root.render(list(transcript, filtered))
+  })
+  expect(section.textContent).toContain('of 8 matches')
+  expect(tab.textContent).toBe('Passages1/1')
+  await act(async () => {
+    transcript.setMessages(() => [
+      round('one', { chunks: [], docAggs: [], total: 0 }),
+    ])
+  })
+  expect(section.textContent).toContain('of 0 matches')
+  expect(tab.textContent).toBe('Passages0/0')
+})
+
+it('keeps both controls outside a long answer and brings back its last line after reopening', async () => {
+  const summary = 'First paragraph.\n\n'.repeat(40) + 'Last line with a source.'
+  const transcript = createSearchTranscript([round('one', { summary })])
+  await act(async () => root.render(list(transcript)))
+  const control = button('Collapse round')
+  const title = button('Question one')
+  const panel = document.getElementById(control.getAttribute('aria-controls')!)!
+  expect(title.getAttribute('aria-controls')).toBe(panel.id)
+  for (const toggle of [control, title]) {
+    expect(panel.contains(toggle)).toBe(false)
+    expect(
+      toggle.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }
+  const closed = { expandedByTurnId: { one: false } }
+  await act(async () => root.render(list(transcript, closed)))
+  expect(panel.hidden).toBe(true)
+  expect(control.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => root.render(list(transcript)))
+  expect(panel.hidden).toBe(false)
+  expect(panel.querySelector('[data-summary]')?.textContent).toBe(summary)
+})

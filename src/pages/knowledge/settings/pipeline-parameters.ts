@@ -78,10 +78,15 @@ export type PipelineNode = {
   id: string
   name: PipelineOperator
   params: NodeValues
+  writable?: ReadonlySet<string>
 }
 
 /** Saved file families replace their entire counterpart in the canvas. */
-export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
+export function pipelineNodes(
+  dsl: unknown,
+  stored: NodeValues | undefined,
+  builtinId?: string,
+) {
   const nodes: PipelineNode[] = []
   const graph = isRecord(dsl) && isRecord(dsl.dsl) ? dsl.dsl : dsl
   const components =
@@ -90,7 +95,11 @@ export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
     ? orderedEntries(components, isRecord(graph) ? graph.graph : undefined)
     : Object.entries(stored ?? {})
   for (const [id, entry] of entries) {
-    if (!isRecord(entry)) continue
+    if (
+      !isRecord(entry) ||
+      ['File', 'Begin', '__proto__', 'prototype', 'constructor'].includes(id)
+    )
+      continue
     const obj = components && isRecord(entry.obj) ? entry.obj : undefined
     // Imported graphs do not necessarily use the editor's Operator:ID convention.
     const name = components
@@ -107,11 +116,60 @@ export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
         : {}),
       ...(isRecord(saved) ? saved : {}),
     }
+    // Go uses the flat values of historical documents when applying the builtin graph.
+    if (builtinId && stored) {
+      const aliases =
+        name === 'tokenchunker'
+          ? {
+              chunk_token_num: 'chunk_token_size',
+              overlapped_percent: 'overlapped_percent',
+              table_context_size: 'table_context_size',
+              image_context_size: 'image_context_size',
+            }
+          : id === 'Extractor:AutoExtractDefault'
+            ? {
+                auto_keywords: 'auto_keywords',
+                auto_questions: 'auto_questions',
+              }
+            : {}
+      for (const [key, field] of Object.entries(aliases)) {
+        if (field && Object.hasOwn(stored, key)) node[field] = stored[key]
+      }
+    }
     delete node.outputs
     if (name === 'parser') delete node.setups
-    nodes.push({ id, name, params: node })
+    const item: PipelineNode = { id, name, params: node }
+    if (builtinId) {
+      // Mirror Go's FilterPipelineParams and BuiltinDocumentDSL. A key that
+      // survives only in an old snapshot is not necessarily executable.
+      const writable = new Set(Object.keys(params))
+      if (name === 'parser' && isRecord(params.setups))
+        Object.keys(params.setups).forEach((family) => writable.add(family))
+      writable.delete('outputs')
+      writable.delete('setups')
+      if (name === 'extractor') writable.delete('llm_id')
+      if (
+        name === 'tokenchunker' &&
+        ['naive', 'general'].includes(builtinId) &&
+        hasChildSettings(stored)
+      )
+        writable.delete('children_delimiters')
+      item.writable = writable
+    }
+    nodes.push(item)
   }
   return nodes
+}
+
+function hasChildSettings(config?: NodeValues) {
+  const nested = config?.parent_child
+  return (
+    typeof config?.enable_children === 'boolean' ||
+    typeof config?.children_delimiter === 'string' ||
+    (isRecord(nested) &&
+      (typeof nested.use_parent_child === 'boolean' ||
+        typeof nested.children_delimiter === 'string'))
+  )
 }
 
 export function pipelineSettings(dsl: unknown, stored: NodeValues | undefined) {
@@ -127,8 +185,8 @@ export function changePipelineSetting(
   id: string,
   family: string | undefined,
   field: string,
-  value: number | boolean,
-  original: number | boolean,
+  value: number | boolean | string,
+  original: number | boolean | string,
 ): PipelineEdits | undefined {
   const patch = draft?.pipelineId === pipelineId ? { ...draft.patch } : {}
   const node = { ...patch[id] }
@@ -177,6 +235,18 @@ function editedFields(original: NodeValues, draft: NodeValues): NodeValues {
     } else changes[key] = value
   }
   return changes
+}
+
+export function readOnlyChanges(
+  node: PipelineNode,
+  initial: NodeValues,
+  next: NodeValues,
+) {
+  const { writable } = node
+  if (!writable) return []
+  return Object.keys(editedFields(initial, next)).filter(
+    (key) => !writable.has(key),
+  )
 }
 
 export function updateOperator(

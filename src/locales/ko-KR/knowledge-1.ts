@@ -1,5 +1,24 @@
 export const translations = {
+  'knowledge.settings.fields.delimiter': '텍스트 구분자',
+  'knowledge.settings.fields.delimiterHint':
+    '이 문자에서 나눕니다. \\n은 줄 바꿈을 나타냅니다.',
+  'knowledge.settings.fields.delimiterTooltip':
+    '문자 하나가 구분자 하나입니다. 여러 문자를 묶으려면 백틱으로 감싸세요. 예를 들어 \\n`##`;를 입력하면 줄 바꿈, ## 또는 세미콜론에서 나뉩니다.',
+  'knowledge.settings.fields.childDelimiter': '하위 청크 구분자',
+  'knowledge.settings.fields.childDelimiterHint':
+    '이 문자에서 상위 청크를 나눕니다.',
+  'knowledge.settings.fields.childDelimiterTooltip':
+    '줄 바꿈은 \\n, 탭은 \\t로 입력하세요. ##에서 나누려면 `##`를 입력하세요.',
+  'knowledge.settings.fields.delimiterPreview': '구분자 미리 보기',
+  'knowledge.settings.fields.delimiterPreviewEmpty':
+    '입력한 구분자가 없습니다.',
+  'knowledge.settings.fields.permissionHint':
+    '팀원은 공유 지식베이스를 편집할 수 있습니다. 공개 범위는 소유자만 변경할 수 있습니다.',
   'knowledge.settings.fields.pipelineParameters': '파이프라인 매개변수',
+  'knowledge.settings.fields.documentPipelineReadOnly':
+    '이 기본 파이프라인은 문서별로 {{fields}} 필드를 변경할 수 없습니다. 해당 필드를 원래 값으로 되돌린 후 다른 변경 사항을 저장하세요.',
+  'knowledge.settings.fields.documentPipelineParametersHint':
+    '다음에 이 문서를 분석할 때만 적용되며 공유 파이프라인은 변경되지 않습니다.',
   'knowledge.settings.fields.pipelineParametersHint':
     '이 설정은 현재 지식 베이스의 새 문서에만 적용됩니다. 공유 파이프라인은 변경되지 않습니다.',
   'knowledge.settings.fields.pipelineFilenameWeight': '파일 이름 임베딩 가중치',
@@ -61,6 +80,15 @@ export const translations = {
   'knowledge.create.fields.description': '설명',
   'knowledge.create.fields.language': '언어',
   'knowledge.create.fields.languagePlaceholder': '언어 선택',
+  'knowledge.create.fields.missingBothDefaults':
+    '이 워크스페이스에는 기본 채팅 모델과 임베딩 모델이 없습니다. 여기서 임베딩 모델을 선택할 수 있습니다.',
+  'knowledge.create.fields.missingEmbeddingDefault':
+    '이 워크스페이스에는 기본 임베딩 모델이 없습니다. 여기서 모델을 선택할 수 있습니다.',
+  'knowledge.create.fields.missingChatDefault':
+    '이 워크스페이스에는 기본 채팅 모델이 없습니다. 지식 베이스는 계속 만들 수 있습니다.',
+  'knowledge.create.fields.manageModelDefaults': '모델 설정',
+  'knowledge.create.fields.modelDefaultsUnavailable':
+    '기본 모델을 불러오지 못했습니다.',
   'knowledge.create.fields.permission': '권한',
   'knowledge.create.options.language.Chinese': '중국어',
   'knowledge.create.options.language.English': '영어',

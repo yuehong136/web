@@ -1,13 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { compilationAPI } from '@/api/knowledge-compilation'
-import { compilationKeys } from '@/hooks/use-knowledge-compilation'
-import { useSharedModelOwner } from '@/hooks/model-owner'
 import { Button } from '@/components/ui/button'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Form, FormField } from '@/components/ui/form'
-import { initialCompilerValues, pipelineGroups } from '../constant/compiler'
+import { initialCompilerValues } from '../constant/compiler'
+import { useCompilerGroups } from '../hooks/use-compiler-groups'
 import { useFormValues } from '../hooks/use-form-values'
 import { useWatchFormChange } from '../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../types'
@@ -16,21 +13,14 @@ import { LLMSelectField } from './components/llm-select-field'
 
 export function CompilerForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
-  const shared = useSharedModelOwner()
-  const groups = useQuery({
-    queryKey: compilationKeys.groups(),
-    queryFn: compilationAPI.groups,
-    enabled: !shared,
-    retry: false,
-  })
-  const options = pipelineGroups(groups.data?.groups ?? [])
+  const { shared, groups, options } = useCompilerGroups()
   const values = useFormValues(initialCompilerValues, node)
   const form = useForm<typeof initialCompilerValues>({ defaultValues: values })
   useWatchFormChange(node?.id, form)
   return (
     <Form {...form}>
       <FormWrapper>
-        <LLMSelectField />
+        <LLMSelectField placeholder={t('flow.compilerModelFallback')} />
         <FormField
           control={form.control}
           name="compilation_template_group_ids"

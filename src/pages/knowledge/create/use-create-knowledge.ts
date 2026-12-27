@@ -61,7 +61,8 @@ export const useCreateKnowledge = ({
   const { t } = useTranslation()
   const { createKnowledge } = useCreateKnowledgeRequest()
 
-  const { tenantInfo, builtinEmbedding } = useDefaultModelRequest()
+  const defaults = useDefaultModelRequest()
+  const { tenantInfo, builtinEmbedding } = defaults
   const parsers = useBuiltinParsers()
   const ownerId = parsers.tenantId ?? tenantInfo?.tenant_id
   const [modelTouched, setModelTouched] = useState(false)
@@ -271,7 +272,21 @@ export const useCreateKnowledge = ({
     formData.name.trim() && formData.embd_id && validParser && !nameError,
   )
 
+  // A disabled or absent default is different from a request still in flight.
+  const defaultModelHint = () => {
+    if (defaults.isError) return 'modelDefaultsUnavailable'
+    if (defaults.isLoading || !ownerId || tenantInfo?.tenant_id !== ownerId)
+      return undefined
+    if (!tenantInfo.embd_id)
+      return tenantInfo.llm_id
+        ? 'missingEmbeddingDefault'
+        : 'missingBothDefaults'
+    return tenantInfo.llm_id ? undefined : 'missingChatDefault'
+  }
+
   return {
+    defaultModelHint: defaultModelHint(),
+    retryDefaults: defaults.refetch,
     builtinEmbedding:
       builtinEmbedding && tenantInfo?.embd_id === builtinEmbedding + '@Builtin'
         ? builtinEmbedding

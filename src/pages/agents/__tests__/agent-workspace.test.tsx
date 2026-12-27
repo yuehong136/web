@@ -8,6 +8,7 @@ import AgentsPage from '../index'
 import { APIError } from '@/api/client-types'
 import '../components/import-agent-dialog'
 import { changeLanguage } from '@/locales/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useCollectionViewStore } from '@/stores/collection-view'
 import { DEFAULT_APPEARANCE, setAppearance } from '@/themes/appearance'
 import { AgentCanvasType, type AgentFlow } from '@/types/agent'
@@ -294,6 +295,54 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
   )
   expect(mock.setAgent.mock.calls[0][0].title).toBe('workflow')
 })
+it.each([
+  ['user-one', true],
+  ['team-reader', false],
+] as const)(
+  'limits shared agent changes to its owner (%s)',
+  async (id, mayEdit) => {
+    const before = useAuthStore.getState().user
+    useAuthStore.setState({
+      user: {
+        id,
+        tenant_id: id,
+        email: '',
+        username: id,
+        is_active: true,
+        created_at: '',
+        updated_at: '',
+      },
+    })
+    try {
+      mock.list.mockReturnValue({
+        agents: [{ ...flow, permission: 'team' }],
+        total: 1,
+        isLoading: false,
+        isError: false,
+        refetch: mock.refetch,
+      })
+      await render()
+      const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Actions for Research"]',
+      )!
+      await act(async () =>
+        trigger.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+        ),
+      )
+      await settle()
+      const actions = [...document.querySelectorAll('[role=menuitem]')].map(
+        (element) => element.textContent,
+      )
+      expect(actions).toContain('Open editor')
+      expect(actions.includes('Rename')).toBe(mayEdit)
+      expect(actions.includes('Delete')).toBe(mayEdit)
+    } finally {
+      await act(async () => useAuthStore.setState({ user: before }))
+    }
+  },
+)
+
 it('keeps the selected asset in the delete dialog when the existing delete mutation fails', async () => {
   mock.deleteAgent.mockRejectedValueOnce(new Error('private-delete-trace'))
   await render()
@@ -580,3 +629,96 @@ it('keeps a cached list visible while refetching on return', async () => {
   expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
   expect(container.textContent).not.toContain('Loading agents')
 })
+
+it.each([0, 1, 2])(
+  'opens a group at mixed position %i without asking for a canvas',
+  async (position) => {
+    const catalog: unknown[] = [
+      flow,
+      { ...flow, id: 'pipeline', canvas_category: 'dataflow_canvas' },
+    ]
+    catalog.splice(position, 0, {
+      id: 'group-a',
+      title: 'Reading rules',
+      description: 'Document structure',
+      type: 'compilation_template_group',
+      template_count: 2,
+      scope: 'file',
+    })
+    mock.list.mockReturnValue({
+      catalog,
+      agents: [flow],
+      total: position ? 22 : 3,
+    })
+    const router = await render('/agents?sort=name&q=rules')
+    expect(container.textContent).toContain('Template group')
+    await click(button('Reading rules'))
+    expect(router.state.location.pathname).toBe('/agents/compilation/group-a')
+    expect(router.state.location.search).toBe('?sort=name&q=rules')
+    expect(mock.setAgent).not.toHaveBeenCalled()
+    expect(mock.deleteAgent).not.toHaveBeenCalled()
+  },
+)
+
+it('carries the draft name into the template editor without creating an agent', async () => {
+  const router = await render('/agents?sort=name')
+  await click(button('New agent'))
+  await click(
+    document.querySelector<HTMLInputElement>(
+      'input[type=radio][value=compilation]',
+    )!,
+  )
+  await type(
+    document.querySelector<HTMLInputElement>('#new-agent-name')!,
+    '  My rules  ',
+  )
+  await click(button('Configure templates'))
+  expect(router.state.location.pathname).toBe('/agents/compilation')
+  expect(router.state.location.state).toMatchObject({ name: 'My rules' })
+  expect(router.state.location.search).toBe('?sort=name')
+  expect(mock.setAgent).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['agent', 0, 1],
+  ['compilation_template_group', 25, 2],
+  ['compilation_template_group', 0, 1],
+] as const)(
+  'replaces an empty %s page after deletion with %i remaining items',
+  async (type, total, expected) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    const router = await render(
+      '/agents?type=' + type + '&q=cv&tag=ops&size=24&page=9&from=team',
+    )
+    const params = new URLSearchParams(router.state.location.search)
+    expect(router.state.historyAction).toBe('REPLACE')
+    expect(params.get('from')).toBe('team')
+    expect(params.get('tag')).toBe('ops')
+    expect(params.get('q')).toBe('cv')
+    expect(params.get('type')).toBe(type)
+    expect(Number(params.get('page') ?? 1)).toBe(expected)
+    expect(mock.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: expected, page_size: 24 }),
+    )
+  },
+)
+
+it.each(['isFetching', 'isLoading', 'isError'])(
+  'keeps the desired agent page during %s',
+  async (flag) => {
+    mock.list.mockReturnValue({
+      agents: [],
+      total: 0,
+      [flag]: true,
+      refetch: mock.refetch,
+    })
+    const router = await render('/agents?page=2')
+    expect(router.state.location.search).toBe('?page=2')
+  },
+)

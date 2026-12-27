@@ -2,6 +2,8 @@ import { lazy, Suspense, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { knowledgeAPI } from '@/api/knowledge'
+import { isBuiltinParser } from '@/types/document-parser'
 import { agentAPI } from '@/api/agent'
 import { isRecord } from '@/components/knowledge/document-parser/draft'
 import { Button } from '@/components/ui/button'
@@ -9,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { documentParserPipelineKeys } from '@/hooks/use-document-parser-pipelines'
+import { maxAutoTags } from '@/pages/agent/form/extractor/utils'
+import { TagSource } from '@/pages/agent/form/extractor/tag-source'
 import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
 import {
   changePipelineSetting,
@@ -32,6 +36,8 @@ type Props = {
   pipelineId: string
   tenantId: string
   actorKey: number
+  documentId?: string
+  builtin?: boolean
   stored?: NodeValues
   disabled: boolean
 }
@@ -42,6 +48,8 @@ export function PipelineParameters({
   tenantId,
   actorKey,
   stored,
+  documentId,
+  builtin = false,
   disabled,
 }: Props) {
   const { t } = useTranslation()
@@ -55,13 +63,18 @@ export function PipelineParameters({
       ...documentParserPipelineKeys.scope(actorKey, datasetId, tenantId),
       'parameters',
       pipelineId,
+      ...(documentId ? [documentId, builtin] : []),
     ],
     enabled:
       open &&
       Boolean(tenantId && datasetId) &&
-      /^[0-9a-f]{32}$/.test(pipelineId),
+      (builtin
+        ? isBuiltinParser(pipelineId)
+        : /^[0-9a-f]{32}$/.test(pipelineId)),
     retry: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      if (builtin)
+        return knowledgeAPI.knowledgeBase.builtinPipeline(pipelineId, signal)
       const canvas = await agentAPI.fetchAgent(pipelineId)
       if (
         canvas.id !== pipelineId ||
@@ -69,17 +82,25 @@ export function PipelineParameters({
         canvas.canvas_category !== 'dataflow_canvas'
       )
         throw new Error('Unexpected dataset pipeline')
-      return canvas.dsl
+      const dsl = canvas.dsl
+      const graph = isRecord(dsl) && isRecord(dsl.dsl) ? dsl.dsl : dsl
+      if (!isRecord(graph) || !isRecord(graph.components))
+        throw new Error('Invalid pipeline definition')
+      return dsl
     },
   })
-  const nodes = pipelineNodes(detail.data, stored)
+  const nodes = pipelineNodes(
+    detail.data,
+    stored,
+    builtin ? pipelineId : undefined,
+  )
   const prefix = 'knowledge.settings.fields'
   const instance = useId()
   const change = (
     id: string,
     field: string,
-    value: number | boolean,
-    original: number | boolean,
+    value: number | boolean | string,
+    original: number | boolean | string,
     family?: string,
   ) => {
     const next = changePipelineSetting(
@@ -93,7 +114,7 @@ export function PipelineParameters({
     )
     form.setValue('pipeline_edits', next, { shouldDirty: true })
   }
-  function controls({ id, name, params }: PipelineNode) {
+  function controls({ id, name, params, writable }: PipelineNode) {
     function numeric(
       field: string,
       label: string,
@@ -102,6 +123,7 @@ export function PipelineParameters({
       max: number,
       step = 1,
     ) {
+      if (writable && !writable.has(field)) return null
       const saved = params[field]
       const original =
         typeof saved === 'number' && Number.isFinite(saved) ? saved : fallback
@@ -134,11 +156,24 @@ export function PipelineParameters({
       )
     }
     switch (name) {
-      case 'extractor':
+      case 'extractor': {
+        const original =
+          typeof params.tag_file_id === 'string' ? params.tag_file_id : ''
+        const selected = patch[id]?.tag_file_id
         return [
           numeric('auto_keywords', t(`${prefix}.autoKeywords`), 0, 0, 32),
           numeric('auto_questions', t(`${prefix}.autoQuestions`), 0, 0, 10),
+          numeric('auto_tags', t('flow.extractorTagCount'), 0, 0, maxAutoTags),
+          (!writable || writable.has('tag_file_id')) && (
+            <TagSource
+              key="tag_file_id"
+              value={typeof selected === 'string' ? selected : original}
+              disabled={disabled}
+              onChange={(fileId) => change(id, 'tag_file_id', fileId, original)}
+            />
+          ),
         ]
+      }
       case 'tokenchunker':
         return [
           numeric('chunk_token_size', t(`${prefix}.maxToken`), 512, 1, 8192),
@@ -156,6 +191,7 @@ export function PipelineParameters({
         ]
       case 'parser':
         return ['pdf', 'doc', 'docx', 'html', 'markdown'].flatMap((family) => {
+          if (writable && !writable.has(family)) return []
           const saved = params[family]
           if (!isRecord(saved)) return []
           const modified = patch[id]?.[family]
@@ -239,7 +275,11 @@ export function PipelineParameters({
       {open && (
         <div className="mt-space-md space-y-space-md">
           <p className="text-xs text-fg-muted">
-            {t(`${prefix}.pipelineParametersHint`)}
+            {t(
+              documentId
+                ? `${prefix}.documentPipelineParametersHint`
+                : `${prefix}.pipelineParametersHint`,
+            )}
           </p>
           {detail.isError ? (
             <div role="alert" className="space-y-space-sm text-sm">

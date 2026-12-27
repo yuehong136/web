@@ -1,4 +1,18 @@
 export const translations = {
+  'agents.groupNameLength': '이름은 UTF-8 기준 128바이트 이내로 입력하세요.',
+  'agents.groupPurpose':
+    '문서에서 그래프, 타임라인 또는 위키 페이지를 만드는 방법을 설정합니다',
+  'agents.configureGroup': '템플릿 설정',
+  'agents.templateCount': '템플릿 · {{count}}',
+  'agents.removeGroup': '템플릿 그룹 “{{name}}” 삭제',
+  'agents.groupInUse':
+    '먼저 지식 베이스에서 이 템플릿 그룹의 연결을 해제하세요.',
+  'agents.groupNameTaken': '그룹 세부 정보에서 다른 이름으로 변경하세요.',
+  'agents.groupPreview': '그룹 JSON 미리보기',
+  'agents.groupExample': '기본 필드 추가',
+  'agents.runLogs.user': '사용자',
+  'agents.runLogs.assistant': '어시스턴트',
+  'agents.runLogs.exported': '대화 내용이 포함된 CSV를 내보냈습니다.',
   'agents.tags': '태그',
   'agents.editTags': '태그 편집',
   'agents.editTagsDescription':

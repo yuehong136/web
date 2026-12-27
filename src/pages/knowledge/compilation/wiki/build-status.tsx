@@ -25,6 +25,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { formatDate, formatRelativeTime } from '@/lib/utils'
 import { Feedback } from '../common'
+import { BuildLogSheet, BuildProgress, progressPercent } from './build-progress'
 import type { Build } from './use-build'
 import type { ReadingAddress } from './use-reading-address'
 
@@ -53,21 +54,44 @@ export function BuildNotice({
     </div>
   )
   if (state === 'running') {
-    const percent = Math.round((build.progress ?? 0) * 100)
+    const progress = build.progress ?? 0
+    const percent = progressPercent(progress)
+    const title = t(
+      empty
+        ? 'knowledge.compilation.buildRunning'
+        : 'knowledge.compilation.buildUpdating',
+    )
+    const details = {
+      title,
+      progress,
+      message: trace.data?.progress_msg ?? '',
+      action: progress < 1 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          loading={submit.isPending}
+          onClick={() => submit.mutate('stop')}
+        >
+          {t('knowledge.compilation.stop')}
+        </Button>
+      ),
+    }
+    if (empty)
+      return (
+        <>
+          <BuildProgress key={trace.data?.id} {...details} />
+          {failure}
+        </>
+      )
     return (
       <>
-        <div className="wiki-notice" role="status">
+        <div className="wiki-notice">
           <LoaderCircle
             aria-hidden
             className="size-icon-sm shrink-0 animate-spin text-accent-fg motion-reduce:animate-none"
           />
-          <p className="min-w-0">
-            {t(
-              empty
-                ? 'knowledge.compilation.buildRunning'
-                : 'knowledge.compilation.buildUpdating',
-            )}
-          </p>
+          <output className="min-w-0">{title}</output>
           <span className="wiki-notice-progress">
             <TaskProgress
               value={percent}
@@ -79,21 +103,36 @@ export function BuildNotice({
               {percent}%
             </span>
           </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            loading={submit.isPending}
-            onClick={() => submit.mutate('stop')}
-          >
-            {t('knowledge.compilation.stop')}
-          </Button>
+          <BuildLogSheet key={trace.data?.id} {...details} update />
+          {details.action}
         </div>
         {failure}
       </>
     )
   }
-  if (state === 'none' || state === 'done') return failure || null
+  if (build.changes?.isError && state !== 'failed')
+    return (
+      <div className="wiki-notice" role="alert">
+        <CircleAlert
+          aria-hidden
+          className="size-icon-sm shrink-0 text-warning-fg"
+        />
+        <p className="min-w-0 flex-1">
+          {t('knowledge.compilation.wikiSourcesFailed')}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          loading={build.changes.isFetching}
+          onClick={() => void build.changes?.refetch()}
+        >
+          {t('knowledge.common.retry')}
+        </Button>
+      </div>
+    )
+  if ((state === 'none' || state === 'done') && !build.noSources)
+    return failure || null
   const failed = state === 'failed'
   const Icon = failed ? CircleAlert : FileClock
   return (
@@ -111,7 +150,12 @@ export function BuildNotice({
           {build.noSources
             ? t('knowledge.compilation.buildNoSources')
             : state === 'stale'
-              ? t('knowledge.compilation.buildStale', { count: changed })
+              ? build.delta
+                ? t('knowledge.compilation.wikiChanges', {
+                    added: build.delta.newly_uploaded,
+                    removed: build.delta.removed,
+                  })
+                : t('knowledge.compilation.buildStale', { count: changed })
               : failed
                 ? t(
                     empty
@@ -237,7 +281,7 @@ export function BuildMenu({
             <ActionMenuLabel className="md:hidden">{built}</ActionMenuLabel>
           )}
           <ActionMenuItem
-            disabled={busy}
+            disabled={busy || build.noSources || build.changes?.isError}
             onSelect={() => (empty ? submit.mutate('run') : ask('run'))}
           >
             <Sparkles aria-hidden className="size-icon-sm" />

@@ -483,3 +483,22 @@ it.each([
   expect(button('common.clear')).toBeUndefined()
   expect(button('settings.models.defaultsUndo')).toBeUndefined()
 })
+
+it('opens setup guidance independently of saved choices and provider credentials', async () => {
+  await render()
+  const links = container.querySelectorAll('a')
+  expect(links.length).toBe(1)
+  const guide = links[0]
+  expect(guide.textContent).toContain(i18n.t('settings.models.defaultsGuide'))
+  expect(guide.href).toBe('https://ragflow.io/docs/llm_api_key_setup')
+  expect(guide.closest('button')).toBeNull()
+  expect(guide.tabIndex).toBe(0)
+  guide.addEventListener('click', (event) => event.preventDefault())
+  guide.click()
+  expect(mocks.update).not.toHaveBeenCalled()
+  expect(select('chat').value).toBe(fixtureId(1))
+  expect(select('embedding').value).toBe('')
+  expect(
+    container.querySelector('[data-slot="default-model-row"] span[title]'),
+  ).toBeNull()
+})

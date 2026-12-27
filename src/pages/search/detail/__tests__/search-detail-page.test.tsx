@@ -743,6 +743,7 @@ it('retains drafts and active rounds across refetches and shares only the issued
   const dialog = await openShareDialog()
   expect(dialog.textContent).toContain('Research desk')
   expect(dialog.textContent).not.toMatch(/Unsent|A question|Final answer/)
+  expect(dialog.querySelector('a[target="_blank"]')).toBeNull()
   expect(create).not.toHaveBeenCalled()
   expect(writeText).not.toHaveBeenCalled()
   await shareAction(
@@ -761,7 +762,14 @@ it('retains drafts and active rounds across refetches and shares only the issued
     window.location.origin +
       '/search/share#shared_id=search-1&auth=issued-detail',
   )
+  const open = dialog.querySelector<HTMLAnchorElement>('a[target="_blank"]')!
+  expect(open.getAttribute('aria-label')).toBe('Open in a new tab')
+  expect(open.relList.contains('noopener')).toBe(true)
+  expect(open.relList.contains('noreferrer')).toBe(true)
+  expect(open.href).toBe(writeText.mock.calls[0][0])
+  expect(open.search).toBe('')
   await shareAction(dialog, 'Revoke link', 'Link revoked.')
+  expect(dialog.querySelector('a[target="_blank"]')).toBeNull()
   expect(revoke).toHaveBeenCalledExactlyOnceWith('search-1')
   expect(button('Copy link', dialog)).toBeUndefined()
   expect(input()).toBe(draft)
@@ -893,4 +901,133 @@ it('does not offer a private URL when the server denies issuing a detail link', 
   await renderPage()
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(input()).toBeNull()
+})
+
+it('submits multiline first and follow-up questions once, leaving a pending draft untouched', async () => {
+  await renderPage()
+  const question = 'Compare the notes\n\n  What changed?'
+  const followUp = 'Find source A\nand source B'
+  const enter = async (options: KeyboardEventInit = {}) => {
+    await act(async () => {
+      input().dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          ...options,
+        }),
+      )
+    })
+    await settle()
+  }
+  expect(input().rows).toBe(2)
+  await type('  ' + question + '  ')
+  await enter({ shiftKey: true })
+  await enter({ isComposing: true })
+  await enter({ keyCode: 229 })
+  expect(knowledgeAPI.retrievalTest.test).not.toHaveBeenCalled()
+  expect(streams).toHaveLength(0)
+  await enter()
+  expect(input().value).toBe('')
+  expect(input().rows).toBe(1)
+  await type(followUp)
+  await enter()
+  expect(input().value).toBe(followUp)
+  expect(streams).toHaveLength(1)
+  streams[0].finish('First answer')
+  await settle()
+  await enter()
+  expect(streams).toHaveLength(2)
+  expect(input().value).toBe('')
+  expect(
+    vi
+      .mocked(knowledgeAPI.retrievalTest.test)
+      .mock.calls.map(([query]) => query.question),
+  ).toEqual([question, followUp])
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([, request]) => JSON.parse(request!.body as string).question,
+      ),
+  ).toEqual([question, followUp])
+  streams[1].finish('Follow-up answer')
+  await settle()
+  expect(rounds().map((round) => round.question)).toEqual([question, followUp])
+})
+
+it('checks all sources for each new question while retaining the previous round’s selection', async () => {
+  const docs = [
+    { doc_id: 'doc-1', doc_name: 'First.pdf', count: 1 },
+    { doc_id: 'doc-2', doc_name: 'Second.pdf', count: 1 },
+  ]
+  const retrieval = vi.mocked(knowledgeAPI.retrievalTest.test)
+  const result = { total: 2, chunks: [], doc_aggs: docs, labels: {} }
+  retrieval.mockResolvedValue(result)
+  await renderPage()
+  await ask('First question')
+  streams[0].finish('First summary')
+  await settle()
+  const passages = async (i: number) => {
+    const turn = host.querySelectorAll('section[aria-busy]')[i]
+    await act(async () =>
+      turn.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click(),
+    )
+    await settle()
+  }
+  await passages(0)
+  const checks = (i: number) => {
+    const turn = host.querySelectorAll('section[aria-busy]')[i]
+    return [...turn.querySelectorAll<HTMLElement>('fieldset [role="checkbox"]')]
+  }
+  const selected = (i: number) =>
+    checks(i).map((box) => box.getAttribute('aria-checked'))
+  expect(selected(0)).toEqual(['true', 'true'])
+  await act(async () => checks(0)[0].click())
+  await settle()
+  expect(retrieval.mock.calls.at(-1)?.[0].doc_ids).toEqual(['doc-2'])
+  expect(selected(0)).toEqual(['false', 'true'])
+  retrieval.mockResolvedValue({
+    ...result,
+    total: 1,
+    doc_aggs: [{ doc_id: 'doc-new', doc_name: 'New.pdf', count: 1 }],
+  })
+  await ask('New question')
+  expect(retrieval.mock.calls.at(-1)?.[0].doc_ids).toBeNull()
+  streams[1].finish('Second summary')
+  await settle()
+  await passages(1)
+  expect(selected(1)).toEqual(['true'])
+  await click('Expand all')
+  expect(selected(0)).toEqual(['false', 'true'])
+  expect(selected(1)).toEqual(['true'])
+})
+
+it('clears only the question being drafted, keeping the current search and focus', async () => {
+  await renderPage()
+  const clear = () => button('Clear', input().closest('.search-composer')!)
+  expect(clear()).toBeUndefined()
+  await type('first line\nsecond line')
+  await act(async () => clear().click())
+  expect(clear()).toBeUndefined()
+  expect(input().value).toBe('')
+  expect(document.activeElement).toBe(input())
+  expect(streams).toHaveLength(0)
+  await ask('Keep this question')
+  await type('a different draft')
+  await act(async () => clear().click())
+  expect(input().value).toBe('')
+  expect(document.activeElement).toBe(input())
+  expect(clear()).toBeUndefined()
+  expect(rounds()[0]).toMatchObject({
+    question: 'Keep this question',
+    busy: true,
+  })
+  streams[0].finish('The expected answer')
+  await settle()
+  expect(rounds()[0]).toMatchObject({
+    summary: 'The expected answer',
+    busy: false,
+  })
+  expect(streams).toHaveLength(1)
 })

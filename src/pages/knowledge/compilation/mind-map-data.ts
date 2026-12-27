@@ -20,8 +20,7 @@ export function mindMapEntities(entities: Entity[]) {
     const previous = unique.get(key)
     unique.set(key, {
       ...(previous ?? entity),
-      description:
-        previous?.description || entity.description || entity.discription,
+      description: previous?.description || entity.description,
       source_chunk_ids: [
         ...new Set(
           [

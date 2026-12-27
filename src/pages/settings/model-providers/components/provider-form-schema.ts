@@ -1,3 +1,4 @@
+import { MISTRAL_OCR_URL } from './mistral-ocr-config'
 import type { MyLLMModel } from '@/stores/model'
 import {
   API_KEY_WITH_BASE_URL,
@@ -23,6 +24,9 @@ import {
 } from './paddleocr-config'
 
 export interface ProviderDraft {
+  mistralFormat: 'html' | 'markdown'
+  mistralKeepHeaders: boolean
+  mistralVoiceId: string
   somark: SoMarkOptions
   apiKey: string
   baseUrl: string
@@ -103,10 +107,15 @@ export function createProviderDraft(
 ): ProviderDraft {
   return {
     apiKey: '',
+    mistralFormat: 'html',
+    mistralKeepHeaders: false,
+    mistralVoiceId: '',
     baseUrl:
-      provider === 'SoMark'
-        ? initial?.base_url || defaultUrl || SOMARK_URL
-        : (initial?.base_url ?? DEFAULT_BASE_URLS[provider] ?? ''),
+      provider === 'Mistral OCR'
+        ? initial?.base_url || defaultUrl || MISTRAL_OCR_URL
+        : provider === 'SoMark'
+          ? initial?.base_url || defaultUrl || SOMARK_URL
+          : (initial?.base_url ?? DEFAULT_BASE_URLS[provider] ?? ''),
     somark: { ...SOMARK_DEFAULTS },
     modelType: initial?.model_types?.length
       ? initial.model_types.join(',')
@@ -340,7 +349,12 @@ export function getProviderFields(
   draft: ProviderDraft,
   local = isLocalProvider(provider),
 ): ProviderField[] {
-  if (provider === 'PaddleOCR' || provider === 'OpenDataLoader') return []
+  if (
+    provider === 'Mistral OCR' ||
+    provider === 'PaddleOCR' ||
+    provider === 'OpenDataLoader'
+  )
+    return []
   if (special[provider]) return special[provider](draft)
   if (local)
     return [
@@ -378,6 +392,9 @@ export function getProviderFields(
           },
           ...(draft.modelName.trim() ? [type(provider), tokens] : []),
         ]
+      : []),
+    ...(provider === 'Mistral'
+      ? [text('mistralVoiceId', 'mistralVoiceId', false)]
       : []),
     ...(provider === 'MiniMax' ? [text('groupId', 'groupId', false)] : []),
   ]

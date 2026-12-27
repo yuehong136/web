@@ -766,6 +766,18 @@ test('reserves a name, probes a selected ID and edits the same registration with
     })
   reply = { verified: true, model_name: 'wrong row', model_type: 'chat' }
   await assert.rejects(verify())
+  reply = {
+    verified: true,
+    model_name: registration.name,
+    model_type: 'image2text',
+  }
+  assert.equal((await verify()).model_type, 'image2text')
+  reply = {
+    verified: true,
+    model_name: registration.name,
+    model_type: 'embedding',
+  }
+  await assert.rejects(verify(), APIError)
   reply = { verified: true, model_name: registration.name, model_type: 'chat' }
   await verify()
   assert.deepEqual(calls.at(-1), {
@@ -920,4 +932,40 @@ test('requires a complete per-model verification receipt for explicit selections
     },
   ])
     await assert.rejects(verify(), APIError)
+})
+
+test('binds same-name connection checks to the selected registration with no credentials or request body', async (t) => {
+  const paths: string[] = []
+  const first = fixtureId(501)
+  const second = fixtureId(502)
+  const check = (registration: number, instance: string) =>
+    modelProvidersAPI.verifyInstance('Provider', instance, {
+      id: fixtureId(registration),
+      name: 'shared',
+      model_types: ['chat'],
+    })
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: URL | string | Request, init?: RequestInit) => {
+      const url = new URL(String(input))
+      assert.equal(init?.method, 'GET')
+      assert.equal(init?.body, undefined)
+      assert.equal(init?.cache, 'no-store')
+      paths.push(url.pathname + url.search)
+      return response({
+        verified: true,
+        model_name: 'shared',
+        model_type: paths.length === 2 ? 'embedding' : 'chat',
+      })
+    },
+  )
+  await check(31, first)
+  await assert.rejects(check(32, second))
+  await check(32, second)
+  assert.deepEqual(paths, [
+    `/api/v1/providers/Provider/instances/${first}/connection?model_id=${fixtureId(31)}`,
+    `/api/v1/providers/Provider/instances/${second}/connection?model_id=${fixtureId(32)}`,
+    `/api/v1/providers/Provider/instances/${second}/connection?model_id=${fixtureId(32)}`,
+  ])
 })

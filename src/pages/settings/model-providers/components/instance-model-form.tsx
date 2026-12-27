@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import type { TenantModel } from '@/api/llm-provider-types'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import {
   tenantModelsQueryOptions,
@@ -32,6 +32,7 @@ export function InstanceModelForm({
   model?: TenantModel
 }) {
   const { t } = useTranslation()
+  const client = useQueryClient()
   const mutation = useModelProviderMutation()
   const [open, setOpen] = useState(false)
   // A new model is offered from the provider's catalog, less what the connection already has.
@@ -75,16 +76,44 @@ export function InstanceModelForm({
           submitLabel={t('common.save')}
           onCancel={() => setOpen(false)}
           onSubmit={async (input) => {
-            await mutation.mutateAsync(() =>
-              model
-                ? modelProvidersAPI.editModel(
-                    provider,
-                    instance,
-                    model.id,
-                    input,
-                  )
-                : modelProvidersAPI.addModel(provider, instance, input),
-            )
+            await mutation.mutateAsync(async (isCurrent) => {
+              if (!model)
+                return modelProvidersAPI.addModel(provider, instance, input)
+              const saved = await modelProvidersAPI.editModel(
+                provider,
+                instance,
+                model.id,
+                input,
+              )
+              // The inventory drives all instances. Apply only the confirmed
+              // fields while the mutation refreshes inventory and defaults.
+              const sameRegistration = (row: TenantModel) =>
+                row.id === model.id &&
+                row.name === model.name &&
+                row.instance_id === model.instance_id &&
+                row.provider_name === provider &&
+                row.provider_id === model.provider_id &&
+                row.tenant_id === model.tenant_id
+              if (isCurrent() && sameRegistration(saved)) {
+                client.setQueryData(
+                  tenantModelsQueryOptions().queryKey,
+                  (rows) => {
+                    if (!rows?.some(sameRegistration)) return
+                    return rows.map((row) =>
+                      sameRegistration(row)
+                        ? {
+                            ...row,
+                            model_types: saved.model_types,
+                            max_tokens: saved.max_tokens,
+                            is_tools: saved.is_tools,
+                          }
+                        : row,
+                    )
+                  },
+                )
+              }
+              return saved
+            })
             setOpen(false)
           }}
         />

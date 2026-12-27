@@ -37,21 +37,19 @@ export function useAgentListState() {
   const { rows: agents, total } = useMemo(
     () =>
       ownerPage(
-        query.agents,
+        query.catalog ?? query.agents,
         query.total,
         params.owners,
         params.page,
         params.pageSize,
       ),
-    [query.agents, query.total, params],
+    [query.catalog, query.agents, query.total, params],
   )
 
   // The last agent of the last page is gone, or the address was too high.
-  // There are agents, only no rows to keep: that is loading, not empty.
   const lastPage = Math.max(1, Math.ceil(total / params.pageSize))
   const settled = !query.isLoading && !query.isFetching && !query.isError
-  const pastTheEnd =
-    settled && !agents.length && total > 0 && params.page > lastPage
+  const pastTheEnd = settled && !agents.length && params.page > lastPage
   useEffect(() => {
     if (pastTheEnd) update({ page: lastPage }, true)
   }, [pastTheEnd, lastPage, update])
