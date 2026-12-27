@@ -7,6 +7,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { MessageSquare, Plug, Workflow } from 'lucide-react'
+import { CANVAS_CATEGORIES, COMPILATION_GROUP } from '@/types/agent'
 import { agentAPI } from '@/api/agent'
 import { ROUTES } from '@/constants'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
@@ -74,7 +75,13 @@ export const usePaletteEntityItems = (
   const searching = query.trim().length > 0
   const { data: agentPage, isFetching: agentsLoading } = useQuery({
     queryKey: agentQueryKeys.names(keywords),
-    queryFn: () => agentAPI.listAgents({ keywords, page: 1, page_size: 8 }),
+    queryFn: () =>
+      agentAPI.listAgents({
+        keywords,
+        page: 1,
+        page_size: 8,
+        canvas_category: CANVAS_CATEGORIES,
+      }),
     enabled: searching && keywords.length > 0,
     placeholderData: keepPreviousData,
   })
@@ -219,6 +226,7 @@ export const usePaletteEntityItems = (
       }))
 
     const agentItems = (searching ? (agentPage?.canvas ?? []) : [])
+      .filter((agent) => agent.type !== COMPILATION_GROUP)
       .map((agent) => ({
         agent,
         title: resolveLocalizedText(agent.title, '', getCurrentLanguage()),

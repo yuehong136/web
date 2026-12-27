@@ -428,6 +428,11 @@ describe('CommandPalette', () => {
   it('finds agents and connectors by name and opens each', async () => {
     agents.mockResolvedValue({
       canvas: [
+        {
+          id: 'group',
+          type: 'compilation_template_group',
+          title: 'Tide template',
+        },
         { id: 'a-1', title: { en: 'Tide watcher' }, description: '' },
         {
           id: 'p-1',
@@ -442,6 +447,11 @@ describe('CommandPalette', () => {
     expect(agents).not.toHaveBeenCalled()
     await type('tide')
     await answered()
+    expect(agents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canvas_category: 'agent_canvas,dataflow_canvas',
+      }),
+    )
     expect(headings()).toEqual(['Agents', 'Connectors'])
     expect(rows()).toEqual(['agent a-1', 'agent p-1', 'connector mcp 1', 'ask'])
     const click = (value: string) =>

@@ -1,5 +1,6 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { agentQueryKeys } from './agent-query-keys'
 import { APIError } from '@/api/client'
 import {
   compilationAPI,
@@ -32,12 +33,12 @@ export const compilationKeys = {
   result: (id: string, kind: string, ...parts: (string | number)[]) =>
     [...compilationKeys.results(id), kind, ...parts] as const,
 }
-export function useTemplateGroups(enabled = true) {
+export function useTemplateGroups(enabled = true, list = enabled) {
   const client = useQueryClient()
   const groups = useQuery({
     queryKey: compilationKeys.groups(),
     queryFn: compilationAPI.groups,
-    enabled,
+    enabled: list,
     retry: false,
   })
   const templates = useQuery({
@@ -47,7 +48,10 @@ export function useTemplateGroups(enabled = true) {
     retry: false,
   })
   const refresh = () =>
-    client.invalidateQueries({ queryKey: compilationKeys.groups() })
+    Promise.all([
+      client.invalidateQueries({ queryKey: compilationKeys.groups() }),
+      client.invalidateQueries({ queryKey: agentQueryKeys.lists() }),
+    ])
   const save = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: compilationAPI.saveGroup,

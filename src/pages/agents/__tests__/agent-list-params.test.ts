@@ -70,3 +70,23 @@ describe('the address of the agent list', () => {
     expect(agentListRequest(read('owner=luna&page=2')).page).toBe(1)
   })
 })
+
+it('filters groups by category while retaining custom canvas labels and owners', () => {
+  const input = read(
+    'canvas_category=compilation_template_group&owner=user&sort=name',
+  )
+  expect(agentListRequest(input)).toMatchObject({
+    canvas_category: 'compilation_template_group',
+    canvas_type: undefined,
+    owner_ids: ['user'],
+    orderby: 'title',
+    desc: false,
+  })
+  expect(agentListRequest(read('type=compilation'))).toMatchObject({
+    canvas_category: undefined,
+    canvas_type: 'compilation',
+  })
+  expect(writeAgentListState(new URLSearchParams(), input).get('type')).toBe(
+    'compilation_template_group',
+  )
+})

@@ -356,6 +356,11 @@ function workbenchRoutes(): RouteObject[] {
       ),
     },
     {
+      path: ROUTES.AGENT_COMPILATION,
+      handle: routeMeta('agents', 'agents'),
+      ...lazyPage(() => import('@/pages/agents/compilation-editor'), 'default'),
+    },
+    {
       path: ROUTES.AGENT_LOGS,
       handle: routeMeta('agents', 'agentLogs'),
       ...lazyPage(() => import('@/pages/agents/log'), 'default'),

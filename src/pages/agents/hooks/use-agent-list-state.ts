@@ -37,13 +37,13 @@ export function useAgentListState() {
   const { rows: agents, total } = useMemo(
     () =>
       ownerPage(
-        query.agents,
+        query.catalog ?? query.agents,
         query.total,
         params.owners,
         params.page,
         params.pageSize,
       ),
-    [query.agents, query.total, params],
+    [query.catalog, query.agents, query.total, params],
   )
 
   // The last agent of the last page is gone, or the address was too high.

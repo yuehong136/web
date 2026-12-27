@@ -1,3 +1,4 @@
+import { COMPILATION_GROUP } from '@/types/agent'
 import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
@@ -97,7 +98,9 @@ export const useFetchAgentList = (params: AgentListParams = {}) => {
   })
 
   return {
-    agents: query.data?.canvas || [],
+    catalog: query.data?.canvas,
+    agents:
+      query.data?.canvas.filter((row) => row.type !== COMPILATION_GROUP) || [],
     data: query.data,
     total: query.data?.total || 0,
     /** Nothing to show yet (first load); see isFetching for refreshes. */

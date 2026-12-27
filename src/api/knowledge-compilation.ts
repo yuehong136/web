@@ -39,6 +39,29 @@ export interface CompilationGroup {
   scope: 'file' | 'dataset'
   templates: CompilationTemplate[]
 }
+export interface GroupDraft {
+  id?: string
+  name: string
+  templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
+  description?: string
+}
+
+export function groupPayload(group: GroupDraft) {
+  return {
+    name: group.name.trim(),
+    description: group.description ?? '',
+    templates: group.templates.map(
+      ({ id, name, display_name, kind, config, description }) => ({
+        ...(group.id && id ? { id } : {}),
+        name: display_name || name,
+        kind,
+        config,
+        description: description ?? '',
+      }),
+    ),
+  }
+}
+
 export interface CompilationGraph {
   entities: {
     id?: string
@@ -234,25 +257,17 @@ export const compilationAPI = {
       groupsPath,
       config,
     ),
-  saveGroup: (group: {
-    id?: string
-    name: string
-    templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
-    description?: string
-  }) => {
-    const payload = {
-      name: group.name.trim(),
-      description: group.description ?? '',
-      templates: group.templates.map(
-        ({ id, name, display_name, kind, config, description }) => ({
-          ...(group.id && id ? { id } : {}),
-          name: display_name || name,
-          kind,
-          config,
-          description: description ?? '',
-        }),
-      ),
-    }
+  group: async (id: string, signal?: AbortSignal) => {
+    const group = await apiClient.get<CompilationGroup>(
+      groupsPath + '/' + segment(id),
+      { ...config, signal },
+    )
+    if (group?.id !== id || !Array.isArray(group.templates))
+      throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
+    return group
+  },
+  saveGroup: (group: GroupDraft) => {
+    const payload = groupPayload(group)
     return group.id
       ? apiClient.put<CompilationGroup>(
           groupsPath + '/' + segment(group.id),
