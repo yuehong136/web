@@ -5,12 +5,16 @@ import '@/locales/i18n'
 import { ProviderRegionField } from '../provider-region-field'
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
-it('shows the effective Huawei endpoint, switches regions and keeps other providers independent', async () => {
+it('shows the effective Huawei and Hunyuan endpoints, switches regions and keeps other providers independent', async () => {
   const host = document.createElement('section')
   document.body.append(host)
   const root = createRoot(host)
   const onChange = vi.fn()
   const urls = {
+    default: 'https://tokenhub.tencentmaas.com/v1',
+    'default-backup': 'https://tokenhub.tencentmaas.cn/v1',
+    intl: 'https://tokenhub-intl.tencentmaas.com/v1',
+    'intl-backup': 'https://tokenhub-intl.tencentmaas.cn/v1',
     'cn-southwest-2': 'https://api.modelarts-maas.com',
     'ap-southeast-1': 'https://api-ap-southeast-1.modelarts-maas.com',
   }
@@ -37,6 +41,23 @@ it('shows the effective Huawei endpoint, switches regions and keeps other provid
     await render('HuaweiCloud', 'ap-southeast-1')
     expect(host.textContent).toContain(urls['ap-southeast-1'])
     expect(host.textContent).not.toContain(urls['cn-southwest-2'])
+    for (const region of [
+      '',
+      'default',
+      'default-backup',
+      'intl',
+      'intl-backup',
+    ] as const) {
+      await render('Tencent Hunyuan', region)
+      const select = host.querySelector<HTMLElement>('[role=combobox]')!
+      const hint = host.querySelector(
+        '#' + select.getAttribute('aria-describedby'),
+      )
+      expect(select.textContent?.trim()).toBeTruthy()
+      expect(hint?.querySelector('span')?.textContent).toBe(
+        urls[region || 'default'],
+      )
+    }
     await render('Tongyi-Qianwen', 'cn')
     expect(host.querySelector('[role=combobox]')).not.toBeNull()
     await render('Qiniu', 'private')

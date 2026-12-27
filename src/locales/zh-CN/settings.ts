@@ -65,6 +65,8 @@ export default {
       regions: {
         cn: '中国',
         intl: '国际',
+        cnBackup: '中国（备用）',
+        intlBackup: '国际（备用）',
         endpointHint:
           '服务地址留空时使用所选区域的官方端点；自定义服务地址优先。',
       },

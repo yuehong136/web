@@ -33,6 +33,7 @@ import { ModelMutationError } from './model-mutation-error'
 export function ConnectionRow({
   batch,
   instance,
+  urls,
   gatewayDefault,
   modelCount,
   mayProbeImage,
@@ -42,6 +43,7 @@ export function ConnectionRow({
 }: {
   batch?: ConnectionBatch
   gatewayDefault?: boolean
+  urls?: Record<string, string>
   instance: ModelInstance
   /** Models registered on this connection; undefined while they load. */
   modelCount: number | undefined
@@ -95,7 +97,9 @@ export function ConnectionRow({
   }
   const kling = instance.provider_name === 'Kling'
   const google = instance.provider_name === 'Google Cloud'
-  const huawei = instance.provider_name === 'HuaweiCloud'
+  const regional =
+    instance.provider_name === 'HuaweiCloud' ||
+    instance.provider_name === 'Tencent Hunyuan'
   const active = instance.status === 'active'
   const name =
     instance.instance_name === 'default'
@@ -412,9 +416,10 @@ export function ConnectionRow({
               />
             </div>
           )}
-          {huawei && (
+          {regional && (
             <div className="flex flex-col gap-space-xs">
               <ProviderRegionField
+                urls={urls}
                 id={`region-${instance.id}`}
                 provider={instance.provider_name}
                 value={region}
@@ -422,7 +427,7 @@ export function ConnectionRow({
               />
             </div>
           )}
-          {!kling && !huawei && (
+          {!kling && !regional && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`region-${instance.id}`}>
                 {t(
