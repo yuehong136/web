@@ -6,6 +6,15 @@ export default {
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      mistralOcr: {
+        description:
+          'Extract text and tables from PDF files. Checking the connection does not upload a document.',
+        keyRequired: 'Paste a Mistral API key.',
+        invalidUrl:
+          'Use an HTTP or HTTPS URL without credentials, query parameters or a fragment.',
+        tables: 'Table format',
+        headers: 'Keep page headers and footers',
+      },
       somark: {
         mainland: 'Mainland China',
         international: 'International',
