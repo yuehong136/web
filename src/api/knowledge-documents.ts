@@ -12,7 +12,6 @@ import {
   createEmptyDatasetDocument,
   createWebDatasetDocument,
   deleteDatasetDocuments,
-  deleteDocumentsLegacy,
   getDatasetDocumentFilter,
   listDatasetDocuments,
   uploadDatasetDocument,
@@ -158,16 +157,8 @@ export const knowledgeDocumentAPI = {
   createWeb: createWebDatasetDocument,
   createEmpty: createEmptyDatasetDocument,
 
-  /**
-   * 删除文档。
-   *
-   * TODO(2026-08-01): datasetId 可选是兼容期设计。待调用方与后端全部升级后，
-   * 改为必填参数并删除 legacy 分支。
-   */
-  delete: (docIds: string[], datasetId?: string): Promise<void> =>
-    datasetId
-      ? deleteDatasetDocuments(datasetId, docIds)
-      : deleteDocumentsLegacy(docIds),
+  delete: (docIds: string[], datasetId: string): Promise<void> =>
+    deleteDatasetDocuments(datasetId, docIds),
   ingest: ingestDatasetDocuments,
   parse: parseDatasetDocuments,
   stop: stopDatasetDocuments,
