@@ -271,3 +271,50 @@ it('avoids rendering the generated YAML as a heading while preserving ordinary M
   await click('Parent')
   await until(() => expect(host.textContent).toContain('name: Parent'))
 })
+
+it('refreshes only this Wiki on completion even if the old articles are still fresh', async () => {
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 300_000 } })
+  const key = compilationKeys.trace('kb', 'artifact')
+  const active = { id: 'rebuild', progress: 0.3 }
+  client.setQueryData(key, active)
+  const stale = [
+    compilationKeys.result('kb', 'article', 'topic', 'atlas'),
+    compilationKeys.result('kb', 'versions', 'atlas', 1),
+    compilationKeys.result('kb', 'graph'),
+    compilationKeys.result('kb', 'search', 'Roads'),
+  ]
+  const other = [
+    compilationKeys.result('other', 'articles', 1, ''),
+    compilationKeys.result('kb', 'skills'),
+  ]
+  for (const cached of [...stale, ...other])
+    client.setQueryData(cached, 'older')
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Results id="kb" />
+      </QueryClientProvider>,
+    ),
+  )
+  await until(() => expect(host.textContent).toContain('No results yet.'))
+  expect(knowledgeIndexAPI.trace).not.toHaveBeenCalled()
+  vi.mocked(compilationAPI.articles).mockResolvedValue({
+    items: [{ slug: 'atlas', page_type: 'topic', title: 'Roadside Atlas' }],
+    total: 1,
+  })
+  await act(async () => {
+    client.setQueryData(key, { ...active, progress: 1 })
+  })
+  await until(() => expect(detail('Roadside Atlas')).toBeTruthy())
+  expect(compilationAPI.articles).toHaveBeenCalledTimes(2)
+  expect(compilationAPI.artifactTopics).toHaveBeenCalledTimes(2)
+  for (const cached of stale)
+    expect(client.getQueryState(cached)?.isInvalidated).toBe(true)
+  for (const cached of other)
+    expect(client.getQueryState(cached)?.isInvalidated).toBe(false)
+  await act(async () => {
+    client.setQueryData(key, { ...active, progress: 1, refresh: true })
+  })
+  await settle()
+  expect(compilationAPI.articles).toHaveBeenCalledTimes(2)
+})

@@ -1,5 +1,5 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { wikiLink } from './wiki-link'
@@ -385,6 +385,27 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
   const { trace, submit } = useCompilationTask(id, kind)
   const [confirm, ask] = useState(false)
   const progress = trace.data?.progress
+  const completed =
+    progress !== undefined && progress >= 1 ? trace.data?.id : undefined
+  const previous = useRef(completed)
+  useEffect(() => {
+    // A fast build can complete before even the first page of cached results
+    // expires. The new trace alone does not invalidate those published pages.
+    if (kind === 'artifact' && completed && completed !== previous.current) {
+      for (const result of [
+        'articles',
+        'article',
+        'graph',
+        'search',
+        'versions',
+      ]) {
+        void client.invalidateQueries({
+          queryKey: compilationKeys.result(id, result),
+        })
+      }
+    }
+    previous.current = completed
+  }, [client, id, kind, completed])
   const active = typeof progress === 'number' && progress >= 0 && progress < 1
   const refresh = () =>
     void client.invalidateQueries({ queryKey: compilationKeys.dataset(id) })
@@ -468,15 +489,7 @@ function Task({ id, kind }: { id: string; kind: CompilationKind }) {
         {kind === 'artifact' ? (
           <Wiki key={id} id={id} />
         ) : (
-          <SkillsView
-            id={id}
-            busy={active || disabled}
-            completed={
-              progress !== undefined && progress >= 1
-                ? trace.data?.id
-                : undefined
-            }
-          />
+          <SkillsView id={id} busy={active || disabled} completed={completed} />
         )}
       </div>
     </>
