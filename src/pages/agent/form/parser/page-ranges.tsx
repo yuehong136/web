@@ -3,11 +3,10 @@ import { Input } from '@/components/ui/input'
 import { Plus, Trash2 } from 'lucide-react'
 import { useController, useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { allPdfPages, uploadsWholePdf } from './pdf-pages'
 import {
-  allPdfPages,
   hasCustomPdfPages,
   pdfPageRange,
-  uploadsWholePdf,
   type ParserFormValues,
   type PdfPageRange,
 } from './schema'

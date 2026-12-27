@@ -75,3 +75,24 @@ it('checks the whole range and never replaces an unsupported selection with the 
     expect(parse([], method)).toBe(true)
   }
 })
+
+it('uses the active MinerU layout when a saved PDF also names a local parser', () => {
+  const pdf = {
+    parse_method: 'deepdoc',
+    layout_recognizer: 'reader@MinerU',
+    pages: [[2, 2]],
+  }
+  expect(
+    parserSchema.safeParse({ setups: [{ ...pdf, fileFormat: 'pdf' }] }).success,
+  ).toBe(false)
+  const editor = normalizeParserFormForStore({ pdf })
+  expect(editor.setups[0]?.parse_method).toBe('mineru')
+  expect(parserSchema.safeParse(editor).success).toBe(false)
+  const local = {
+    setups: [{ ...editor.setups[0], parse_method: 'deepdoc' }],
+  }
+  expect(parserSchema.safeParse(local).success).toBe(true)
+  expect(serializeParserFormForDsl(local)).toMatchObject({
+    pdf: { parse_method: 'deepdoc', pages: [[2, 2]] },
+  })
+})

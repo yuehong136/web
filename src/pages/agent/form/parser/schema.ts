@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { allPdfPages, pdfMethod, uploadsWholePdf } from './pdf-pages'
 import { pdfProviderFields } from './pdf-provider-fields'
 
 const validators = {
@@ -15,25 +16,10 @@ function providerSchema<T extends Record<string, keyof typeof validators>>(
   ) as { [K in keyof T]: (typeof validators)[T[K]] }
 }
 
-export const allPdfPages = 100000
 export const pdfPageRange = z
   .tuple([z.number().int().positive(), z.number().int().positive()])
   .refine(([first, last]) => first <= last)
 export type PdfPageRange = z.infer<typeof pdfPageRange>
-
-export function uploadsWholePdf(method: string | undefined) {
-  const provider = method?.split('@').at(-1)?.trim().toLowerCase()
-  return [
-    'docling',
-    'tcadp',
-    'tcadp_parser',
-    'tcadp parser',
-    'mineru',
-    'somark',
-    'paddleocr',
-    'opendataloader',
-  ].includes(provider || '')
-}
 
 export function hasCustomPdfPages(pages: PdfPageRange[] | undefined) {
   return (
@@ -81,7 +67,9 @@ export const parserSchema = z.object({
         .refine(
           (setup) =>
             setup.fileFormat !== 'pdf' ||
-            !uploadsWholePdf(setup.parse_method) ||
+            !uploadsWholePdf(
+              pdfMethod(setup.parse_method, setup.layout_recognizer),
+            ) ||
             !hasCustomPdfPages(setup.pages),
           { path: ['pages'] },
         ),
