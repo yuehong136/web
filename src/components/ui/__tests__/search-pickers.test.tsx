@@ -286,3 +286,49 @@ it('lets an option match a normalized structured query without changing ordinary
   expect(findOption('Line 5')).toBeTruthy()
   expect(choose).not.toHaveBeenCalled()
 })
+
+it('continues multi-selection after pointer, filter and keyboard toggles without submitting', async () => {
+  const submitted = vi.fn()
+  function Field() {
+    const [value, setValue] = useState<string[]>([])
+    return (
+      <form onSubmit={submitted}>
+        <MultiSelectWithSearch
+          aria-label="Sources"
+          options={options}
+          value={value}
+          onChange={setValue}
+        />
+        <output>{value.join(',')}</output>
+      </form>
+    )
+  }
+  await render(<Field />)
+  const trigger = document.querySelector<HTMLButtonElement>(
+    'button[role="combobox"]',
+  )!
+  const value = () => document.querySelector('output')!.textContent
+  await act(async () => trigger.click())
+  const input = search()
+  await vi.waitFor(() => expect(document.activeElement).toBe(input))
+  await act(async () => findOption('Archived')!.click())
+  expect(value()).toBe('')
+  await act(async () => findOption('Document')!.click())
+  await act(async () => findOption('Website')!.click())
+  expect(value()).toBe('x,y')
+  expect(document.activeElement).toBe(input)
+  await inputText(input, 'web')
+  await pressEnter(input, true)
+  expect(value()).toBe('x,y')
+  await pressEnter(input)
+  expect(value()).toBe('x')
+  expect(search()).toBe(input)
+  expect(input.value).toBe('web')
+  expect(submitted).not.toHaveBeenCalled()
+  await act(async () =>
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    ),
+  )
+  await vi.waitFor(() => expect(search()).toBeNull())
+})
