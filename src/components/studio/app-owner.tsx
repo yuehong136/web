@@ -1,12 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import type { AppOwnerInfo } from '@/types/app-owner'
 
-interface Owner {
-  tenant_id?: string
-  nickname?: string | null
-  tenant_avatar?: string | null
-}
+type Owner = Partial<AppOwnerInfo>
 
 export function AppOwner({ app }: { app: Owner }) {
   const { t } = useTranslation()

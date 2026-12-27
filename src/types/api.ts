@@ -4,6 +4,7 @@
 // ============================================================================
 
 import type { ModelType } from '@/api/llm-provider-types'
+import type { AppOwnerInfo } from './app-owner'
 import type { MetadataCondition, MetadataFieldDefinition } from './metadata'
 
 export * from './metadata'
@@ -375,11 +376,8 @@ export interface TestConnectionRequest {
 // 对话应用管理模块
 // ============================================================================
 
-export interface DialogApp {
+export interface DialogApp extends AppOwnerInfo {
   id: string
-  tenant_id: string
-  nickname?: string | null
-  tenant_avatar?: string | null
   name: string
   description: string
   icon: string
