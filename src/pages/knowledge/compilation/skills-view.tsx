@@ -133,6 +133,12 @@ function SkillPage({ id, name }: { id: string; name: string }) {
   if (page.isPending) return <output>{t('knowledge.common.loading')}</output>
   if (!page.data) return <p>{t('knowledge.compilation.empty')}</p>
   const body = page.data.md_with_weight
+  // The generated YAML repeats the title and the opening lines of Overview.
+  // Keep it in downloads, but do not let Markdown interpret it as a heading.
+  const preview = body.replace(
+    /^---\r?\nname: [^\r\n]*\r?\ndescription: >\r?\n {2}[^\r\n]*\r?\nlevel: \d+\r?\nnum_documents: \d+\r?\n---\r?\n\r?\n(?=## Overview)/,
+    '',
+  )
   return (
     <article className="grid min-w-0 gap-space-sm wrap-anywhere">
       <h4 className="text-base font-medium">{name}</h4>
@@ -140,7 +146,7 @@ function SkillPage({ id, name }: { id: string; name: string }) {
         <CreateMethod dataset={id} node={page.data.id} />
         <DownloadMarkdown title={name} content={body} />
       </div>
-      <Markdown text={body} />
+      <Markdown text={preview} />
       <Sources id={id} docs={page.data.source_doc_ids} />
     </article>
   )
@@ -164,16 +170,18 @@ function Split({ list, children }: { list: ReactNode; children: ReactNode }) {
       className="min-w-0 overflow-hidden rounded-radius-lg border border-line"
     >
       {wide ? (
-        <ResizablePanelGroup orientation="horizontal" className="h-[60dvh]">
-          <ResizablePanel defaultSize="33%" minSize="13rem" maxSize="50%">
-            {list}
-          </ResizablePanel>
-          <ResizableHandle
-            withHandle
-            aria-label={t('knowledge.compilation.resizeSkillList')}
-          />
-          <ResizablePanel minSize="18rem">{children}</ResizablePanel>
-        </ResizablePanelGroup>
+        <div className="h-[clamp(20rem,55dvh,45rem)]">
+          <ResizablePanelGroup orientation="horizontal">
+            <ResizablePanel defaultSize="33%" minSize="13rem" maxSize="50%">
+              {list}
+            </ResizablePanel>
+            <ResizableHandle
+              withHandle
+              aria-label={t('knowledge.compilation.resizeSkillList')}
+            />
+            <ResizablePanel minSize="18rem">{children}</ResizablePanel>
+          </ResizablePanelGroup>
+        </div>
       ) : (
         <>
           <div className="max-h-[42dvh] overflow-auto border-b border-line">

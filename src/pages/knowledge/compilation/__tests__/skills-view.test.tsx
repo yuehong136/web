@@ -251,3 +251,23 @@ it('blocks both destructive actions while generating and refreshes on completion
   )
   expect(detail('Delete results')).toBeUndefined()
 })
+
+it('avoids rendering the generated YAML as a heading while preserving ordinary Markdown', async () => {
+  vi.mocked(compilationAPI.skill)
+    .mockResolvedValueOnce({
+      ...page('Leaf'),
+      md_with_weight:
+        '---\nname: Leaf\ndescription: >\n  Intro\nlevel: 2\nnum_documents: 1\n---\n\n## Overview\n\nIntro',
+    })
+    .mockResolvedValueOnce({
+      ...page('Parent'),
+      md_with_weight: '---\nname: Parent\n---\n\nOther content',
+    })
+  await mount()
+  await until(() => expect(detail('Leaf')).toBeTruthy())
+  await click('Leaf')
+  await until(() => expect(host.textContent).toContain('## Overview'))
+  expect(host.textContent).not.toContain('num_documents')
+  await click('Parent')
+  await until(() => expect(host.textContent).toContain('name: Parent'))
+})

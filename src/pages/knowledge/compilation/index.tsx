@@ -14,7 +14,7 @@ export function KnowledgeCompilationPage() {
     <KnowledgeSectionTemplate title={t('knowledge.nav.compilation')}>
       <div
         key={id}
-        className="mx-auto max-w-6xl space-y-space-lg p-space-md text-sm text-fg"
+        className="mx-auto w-full max-w-6xl space-y-space-lg p-space-md text-sm text-fg"
       >
         <p className="text-fg-muted">{t('knowledge.compilation.subtitle')}</p>
         <LinkedMethod dataset={id} />
