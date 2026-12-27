@@ -259,7 +259,7 @@ it('restores saved PDF pairs in user order and discards a cancelled range edit',
     [1, 3],
     [5, 5],
   ]
-  const node = {
+  const node: PipelineNode = {
     id: 'parser',
     name: 'parser',
     params: {
