@@ -36,6 +36,14 @@ const createKnowledgeBase = (
   parser_config: parserConfig,
 })
 
+test('only a visibility change sends the owner-only permission field', () => {
+  const values = buildKnowledgeSettingsFormValues(createKnowledgeBase({}), (value) => value)
+  const saved = knowledgeSettingsFormSchema.parse(values)
+  const edit = buildKnowledgeSettingsUpdate('kb-1', { ...saved, name: 'New title' }, saved)
+  assert.equal(Object.hasOwn(edit, 'permission'), false)
+  assert.equal(buildKnowledgeSettingsUpdate('kb-1', { ...saved, permission: 'team' }, saved).permission, 'team')
+})
+
 for (const scope of ['file', 'dataset'] as const) {
   test(`RAPTOR ${scope} survives hydrate, validation, save payload and reload`, () => {
     const config = {
