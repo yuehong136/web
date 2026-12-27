@@ -1,16 +1,36 @@
 import { useCallback, useState } from 'react'
 import type { Document } from '@/types/api'
+import { TaskStatus, useDocumentsByIds } from '@/hooks/use-document-request'
 
-/**
- * The document shown in the Inspector. It follows the live list row so a
- * running parse keeps updating, and falls back to the row it was opened with
- * while that row is off the current page.
- */
-export function useDocumentInspector(documents: Document[]) {
+const POLL_INTERVAL_MS = 5000
+
+/** The inspector can outlive the row that opened it after a search or page change. */
+export function useDocumentInspector(datasetId: string, documents: Document[]) {
   const [selected, setSelected] = useState<Document | null>(null)
-  const live = selected
+  const fallback = selected
     ? (documents.find((doc) => doc.id === selected.id) ?? selected)
     : null
+  const current = (docs?: Document[]) => {
+    const detail = docs?.find(
+      (doc) => doc.id === selected?.id && doc.kb_id === datasetId,
+    )
+    if (!detail || !fallback || detail.update_time < fallback.update_time)
+      return fallback
+    return detail
+  }
+  const query = useDocumentsByIds(datasetId, selected ? [selected.id] : [], {
+    enabled: selected !== null,
+    refetchInterval: (docs) => {
+      const status = current(docs)?.run
+      return !status ||
+        status === TaskStatus.DONE ||
+        status === TaskStatus.FAIL ||
+        status === TaskStatus.CANCEL
+        ? false
+        : POLL_INTERVAL_MS
+    },
+  })
+  const live = query.isFetchedAfterMount ? current(query.data) : fallback
 
   const openDocument = useCallback((doc: Document) => setSelected(doc), [])
   const close = useCallback(() => setSelected(null), [])
