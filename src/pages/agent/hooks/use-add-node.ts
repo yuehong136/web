@@ -182,10 +182,8 @@ export const useInitializeOperatorParams = () => {
       [Operator.TokenChunker]: initialTokenChunkerValues,
       [Operator.TitleChunker]: initialTitleChunkerValues,
       ...forFixedChunkers(fixedChunkerForm),
-      [Operator.Compiler]: {
-        ...getOperatorDefaultForm(Operator.Compiler),
-        llm_id: defaultChatModel,
-      },
+      // An empty override inherits the model of each selected template.
+      [Operator.Compiler]: getOperatorDefaultForm(Operator.Compiler),
       [Operator.Extractor]: {
         ...initialExtractorValues,
         llm_id: defaultChatModel,

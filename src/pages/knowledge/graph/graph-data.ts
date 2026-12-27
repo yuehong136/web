@@ -1,6 +1,6 @@
 import type { KnowledgeGraph } from '@/types/api'
 import type { TypeShape } from './components/graph-node-colors'
-import { relationName } from './graph-text'
+import { descriptionsOf, relationName } from './graph-text'
 import { LayoutMode } from './types'
 import { buildCombosFromCommunities, spreadInitialPositions } from './utils'
 
@@ -50,6 +50,7 @@ export function buildGraphRenderData(
       data: {
         label: node.label,
         entityType: node.type,
+        description: descriptionsOf(node.properties)[0],
         size: sizeOf(node.properties, maxWeight) * OPTICAL_SIZE[shape],
         communities: node.properties?.communities,
       },

@@ -66,7 +66,8 @@ vi.mock('@antv/g6', () => ({
       else this.ready()
     }
     getZoom = () => 1
-    getNodeData = () => this.options.data.nodes
+    getNodeData = (id?: string) => (id ? g6.drawn[id] : this.options.data.nodes)
+    getElementType = () => 'node'
     getElementData = (id: string) => g6.drawn[id]
     getElementState = (id: string) => g6.drawn[id].states
     async setElementState(patch: Record<string, string[]>) {
@@ -200,3 +201,36 @@ it.each(['replace', 'clear', 'leave'])(
     } else expect(g6.showAround).not.toHaveBeenCalled()
   },
 )
+
+it('renders a node description as text and discards the tooltip on exit', async () => {
+  const note = '<img src=x onerror=alert()> 可读说明'
+  await act(async () =>
+    root.render(
+      <ForceGraph
+        data={{
+          nodes: [
+            {
+              id: 'isolated',
+              type: 'Product',
+              label: 'Name',
+              properties: { description: note },
+            },
+          ],
+          edges: [],
+        }}
+        selection={null}
+        onCanvasClick={vi.fn()}
+        onNodeClick={vi.fn()}
+        onEdgeClick={vi.fn()}
+      />,
+    ),
+  )
+  await act(async () =>
+    g6.handlers.get('node:pointerover')!({ target: { id: drawn('Name').id } }),
+  )
+  const tip = container.querySelector('[role=tooltip]')
+  expect(tip?.textContent).toContain(note)
+  expect(tip?.querySelector('img')).toBeNull()
+  await act(async () => g6.handlers.get('canvas:pointermove')!({ target: {} }))
+  expect(container.querySelector('[role=tooltip]')).toBeNull()
+})
