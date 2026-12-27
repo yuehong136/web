@@ -276,12 +276,12 @@ export const useCreateKnowledge = ({
   const defaultModelHint = () => {
     if (defaults.isError) return 'modelDefaultsUnavailable'
     if (defaults.isLoading || !ownerId || tenantInfo?.tenant_id !== ownerId)
-      return
+      return undefined
     if (!tenantInfo.embd_id)
       return tenantInfo.llm_id
         ? 'missingEmbeddingDefault'
         : 'missingBothDefaults'
-    if (!tenantInfo.llm_id) return 'missingChatDefault'
+    return tenantInfo.llm_id ? undefined : 'missingChatDefault'
   }
 
   return {
