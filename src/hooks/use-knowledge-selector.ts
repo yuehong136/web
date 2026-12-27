@@ -126,9 +126,12 @@ export function useKnowledgeSelector({
         .map((kb) => [kb.id, kb]),
     ).values(),
   ]
+  // A page of duplicates can finish without changing the rendered item
+  // count. Recheck whether the menu fills after each accepted page.
+  const pagesRead = query.data?.pages.length
   const loadMore = useCallback(() => {
-    if (!isFetching) void fetchNextPage({ cancelRefetch: false })
-  }, [fetchNextPage, isFetching])
+    if (pagesRead && !isFetching) void fetchNextPage({ cancelRefetch: false })
+  }, [fetchNextPage, isFetching, pagesRead])
   const loadMoreFailed = query.isFetchNextPageError
   // Pages can hold nothing but tag sets. They are not an empty result.
   const skipping =
@@ -137,7 +140,6 @@ export function useKnowledgeSelector({
     displayKbs.length === 0 &&
     hasNextPage &&
     !loadMoreFailed
-  const pagesRead = query.data?.pages.length
   useEffect(() => {
     if (skipping) loadMore()
   }, [loadMore, pagesRead, skipping])
