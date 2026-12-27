@@ -127,6 +127,7 @@ const FACTORY_DOC_LINKS: Record<string, string> = {
   'OpenAI-API-Compatible': 'https://platform.openai.com/docs/models/gpt-4',
   TogetherAI: 'https://docs.together.ai/docs/deployment-options',
   Replicate: 'https://replicate.com/docs/topics/deployments',
+  'aimlapi.com': 'https://aimlapi.com',
   OpenRouter: 'https://openrouter.ai/docs',
   HuggingFace:
     'https://huggingface.co/docs/text-embeddings-inference/quick_tour',
@@ -177,6 +178,7 @@ const providerWebsites = new Map<string, string>([
     LLMFactory.AzureOpenAI,
     'https://portal.azure.com/#create/Microsoft.CognitiveServicesOpenAI',
   ],
+  [LLMFactory.AIMLAPI, 'https://aimlapi.com/app/keys'],
   [LLMFactory.OpenRouter, 'https://openrouter.ai/keys'],
   [LLMFactory.XunFeiSpark, 'https://console.xfyun.cn/services/cbm'],
   [
@@ -361,6 +363,7 @@ export const FACTORY_MODEL_TYPES: Record<
 export const DEFAULT_BASE_URLS: Record<string, string> = {
   Kling: 'https://api-beijing.klingai.com',
   VolcEngine: 'https://ark.cn-beijing.volces.com/api/v3',
+  'aimlapi.com': 'https://api.aimlapi.com/v1',
   OpenRouter: 'https://openrouter.ai/api/v1',
   Ollama: 'http://localhost:11434',
   Xinference: 'http://localhost:9997',

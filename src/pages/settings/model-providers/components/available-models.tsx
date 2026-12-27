@@ -75,6 +75,12 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
   const { myLLMs } = useFetchMyLLMs()
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const recommendation = (name: string) =>
+    name === 'aimlapi.com' && (
+      <span className="inline-flex items-center text-xs font-medium text-accent-fg">
+        {t('settings.models.aimlapi.recommended')}
+      </span>
+    )
   const [category, setCategory] = useState<ProviderCategory | null>(null)
 
   const {
@@ -231,6 +237,7 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
                     </span>
                   </span>
                 </span>
+                {recommendation(factory.name)}
                 <ModelCapabilities types={sortProviderTags(factory.tags)} />
               </button>
               <ProviderWebsite
@@ -247,7 +254,10 @@ export const AvailableModels: FC<AvailableModelsProps> = ({
             leading={<ProviderLogo provider={factory.name} size="md" />}
             label={
               <>
-                <span className="block truncate">{factory.name}</span>
+                <span className="flex min-w-0 flex-wrap items-center gap-x-space-xs">
+                  <span className="truncate">{factory.name}</span>
+                  {recommendation(factory.name)}
+                </span>
                 <ModelCapabilities
                   types={sortProviderTags(factory.tags)}
                   className="mt-space-2xs font-normal"

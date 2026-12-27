@@ -74,8 +74,12 @@ export function MistralOcrFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="html">HTML</SelectItem>
-              <SelectItem value="markdown">Markdown</SelectItem>
+              <SelectItem value="html">
+                {t('settings.models.mistralOcr.html')}
+              </SelectItem>
+              <SelectItem value="markdown">
+                {t('settings.models.mistralOcr.markdown')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>

@@ -54,6 +54,7 @@ const MEMBERS: Record<Exclude<ProviderCategory, 'other'>, readonly string[]> = {
   ],
   aggregator: [
     'New API',
+    'aimlapi.com',
     'OpenRouter',
     'SILICONFLOW',
     'TogetherAI',

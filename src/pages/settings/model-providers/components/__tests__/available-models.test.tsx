@@ -266,3 +266,21 @@ it.each(['grid', 'list'] as const)(
     expect(connect).not.toHaveBeenCalled()
   },
 )
+
+it('features AIMLAPI only while it belongs to the current available set', async () => {
+  const aiml = factory('aimlapi.com', 'LLM,TEXT EMBEDDING')
+  mocks.factories = [...factories, aiml, aiml]
+  expect(
+    availableModelFilters(mocks.factories, [], '', []).filtered[0],
+  ).toEqual(aiml)
+  expect(
+    availableModelFilters(mocks.factories, [], '', ['TTS']).filtered,
+  ).not.toContainEqual(aiml)
+  expect(
+    availableModelFilters(mocks.factories, [aiml.name], '', []).filtered,
+  ).not.toContainEqual(aiml)
+  await act(async () =>
+    root.render(<AvailableModels handleAddModel={vi.fn()} />),
+  )
+  expect(container.textContent).toContain('Recommended')
+})
