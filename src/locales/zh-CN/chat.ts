@@ -10,6 +10,12 @@ export default {
       medium: '中',
       high: '高',
       highest: '极高',
+      inheritHelp: '按当前应用保存的设置检索。',
+      offHelp: '只做常规检索，不追加查询。',
+      lowHelp: '快速检索一次，适合简单问题。',
+      mediumHelp: '必要时再检索一轮，补齐遗漏。',
+      highHelp: '分多轮检索，追查相关问题。',
+      highestHelp: '给复杂问题留出最多的追查轮次。',
     },
     aiWorkspace: {
       document: {

@@ -1,4 +1,21 @@
 export const translations = {
+  'chat.retrievalDepth.next': '다음 질문에만 적용',
+  'chat.retrievalDepth.label': '검색 깊이',
+  'chat.retrievalDepth.hint':
+    '다음 질문에 사용할 지식 베이스 검색 깊이를 선택합니다. 꺼도 기본 검색은 계속됩니다.',
+  'chat.retrievalDepth.inherit': '앱 기본값',
+  'chat.retrievalDepth.off': '끄기',
+  'chat.retrievalDepth.low': '낮음',
+  'chat.retrievalDepth.medium': '보통',
+  'chat.retrievalDepth.high': '높음',
+  'chat.retrievalDepth.highest': '매우 높음',
+  'chat.retrievalDepth.inheritHelp': '이 앱에 저장된 검색 설정을 사용합니다.',
+  'chat.retrievalDepth.offHelp': '추가 검색 없이 기본 검색만 합니다.',
+  'chat.retrievalDepth.lowHelp': '간단한 질문에 맞춰 한 번 빠르게 검색합니다.',
+  'chat.retrievalDepth.mediumHelp': '부족한 내용이 있으면 한 번 더 검색합니다.',
+  'chat.retrievalDepth.highHelp': '여러 차례 검색하며 관련 질문을 살펴봅니다.',
+  'chat.retrievalDepth.highestHelp':
+    '복잡한 질문에 가장 많은 추가 검색을 허용합니다.',
   'chat.research.activity.dataset': '관련 문서 찾기',
   'chat.composer.startRecording': '음성 입력 시작',
   'chat.composer.stopRecording': '녹음 중지 및 텍스트 변환',
