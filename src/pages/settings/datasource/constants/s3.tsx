@@ -7,7 +7,7 @@ export const getS3FormFields = (
   t: (key: string) => string,
 ): FormFieldConfig[] => [
   {
-    label: 'AWS Region',
+    label: t('datasource.connectorFields.awsRegion'),
     name: 'config.credentials.region',
     type: FormFieldType.Text,
     required: false,
@@ -21,12 +21,15 @@ export const getS3FormFields = (
     required: true,
     defaultValue: 'access_key',
     options: [
-      { label: 'Access Key', value: 'access_key' },
-      { label: 'IAM Role ARN', value: 'iam_role_arn' },
+      { label: t('datasource.connectorFields.accessKey'), value: 'access_key' },
+      {
+        label: t('datasource.connectorFields.iamRoleArn'),
+        value: 'iam_role_arn',
+      },
     ],
   },
   {
-    label: 'AWS Access Key ID',
+    label: t('datasource.connectorFields.awsAccessKeyId'),
     name: 'config.credentials.aws_access_key_id',
     type: FormFieldType.Text,
     required: true,
@@ -36,7 +39,7 @@ export const getS3FormFields = (
     },
   },
   {
-    label: 'AWS Secret Access Key',
+    label: t('datasource.connectorFields.awsSecretAccessKey'),
     name: 'config.credentials.aws_secret_access_key',
     type: FormFieldType.Password,
     required: true,
@@ -46,7 +49,7 @@ export const getS3FormFields = (
     },
   },
   {
-    label: 'IAM Role ARN',
+    label: t('datasource.connectorFields.iamRoleArn'),
     name: 'config.credentials.aws_role_arn',
     type: FormFieldType.Text,
     required: true,
@@ -57,13 +60,13 @@ export const getS3FormFields = (
     },
   },
   {
-    label: 'Bucket Name',
+    label: t('datasource.connectorFields.bucketName'),
     name: 'config.bucket_name',
     type: FormFieldType.Text,
     required: true,
   },
   {
-    label: 'Prefix',
+    label: t('datasource.connectorFields.prefix'),
     name: 'config.prefix',
     type: FormFieldType.Text,
     required: false,
@@ -83,7 +86,7 @@ export const getS3FormFields = (
     ],
   },
   {
-    label: 'Endpoint URL',
+    label: t('datasource.connectorFields.endpointUrl'),
     name: 'config.credentials.endpoint_url',
     type: FormFieldType.Text,
     required: false,
@@ -92,14 +95,17 @@ export const getS3FormFields = (
     tooltip: t('datasource.s3EndpointTip'),
   },
   {
-    label: 'Addressing Style',
+    label: t('datasource.connectorFields.addressingStyle'),
     name: 'config.credentials.addressing_style',
     type: FormFieldType.Select,
     required: false,
     defaultValue: 'virtual',
     options: [
-      { label: 'Virtual', value: 'virtual' },
-      { label: 'Path', value: 'path' },
+      {
+        label: t('datasource.connectorFields.virtualHostedStyle'),
+        value: 'virtual',
+      },
+      { label: t('datasource.connectorFields.pathStyle'), value: 'path' },
     ],
     showWhen: { field: 'config.bucket_type', value: ['minio', 'other'] },
   },
