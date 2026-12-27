@@ -1,4 +1,4 @@
-import type { FC } from 'react'
+import { type FC, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { FormTooltip } from '@/components/ui/tooltip'
@@ -10,6 +10,8 @@ interface RerankModelSelectorProps {
   models: LLMModel[]
   selectedModelId: string | null
   onSelect: (modelId: string | null) => void
+  /** Set only when the parent has a separate switch for disabling reranking. */
+  requiredMessage?: string
   loading?: boolean
   error?: string
   onRetry?: () => unknown
@@ -19,11 +21,15 @@ export const RerankModelSelector: FC<RerankModelSelectorProps> = ({
   models,
   selectedModelId,
   onSelect,
+  requiredMessage,
   loading,
   error,
   onRetry,
 }) => {
   const { t } = useTranslation()
+  const messageId = useId()
+  const required = Boolean(requiredMessage)
+  const missing = required && !selectedModelId && !loading && !error
   const knownOptions = models.map((model) => ({
     ...modelSelectOption(
       {
@@ -38,16 +44,17 @@ export const RerankModelSelector: FC<RerankModelSelectorProps> = ({
     disabled: !model.available || model.status === '0',
   }))
   const providers = [...new Set(models.map((model) => model.fid))]
+  const noRerank = {
+    label: (
+      <span className="flex items-center gap-2">
+        <X aria-hidden className="size-4" />
+        {t('knowledge.search.rerank.none')}
+      </span>
+    ),
+    value: NO_RERANK_VALUE,
+  }
   const options = [
-    {
-      label: (
-        <span className="flex items-center gap-2">
-          <X aria-hidden className="size-4" />
-          {t('knowledge.search.rerank.none')}
-        </span>
-      ),
-      value: NO_RERANK_VALUE,
-    },
+    ...(required ? [] : [noRerank]),
     ...providers.map((provider) => ({
       label: provider,
       options: knownOptions.filter(
@@ -59,12 +66,21 @@ export const RerankModelSelector: FC<RerankModelSelectorProps> = ({
     <div className="space-y-2">
       <div className="flex items-center text-xs font-medium text-fg">
         {t('knowledge.search.rerank.label')}
-        <FormTooltip tooltip={t('knowledge.search.rerank.tooltip')} />
+        {required ? (
+          <span aria-hidden="true" className="ml-space-2xs text-danger-fg">
+            *
+          </span>
+        ) : (
+          <FormTooltip tooltip={t('knowledge.search.rerank.tooltip')} />
+        )}
       </div>
       <ModelSelect
         options={options}
         knownOptions={knownOptions}
-        value={selectedModelId || NO_RERANK_VALUE}
+        value={selectedModelId || (required ? '' : NO_RERANK_VALUE)}
+        aria-required={required || undefined}
+        aria-invalid={missing || undefined}
+        aria-describedby={missing ? messageId : undefined}
         onChange={(value) =>
           onSelect(value === NO_RERANK_VALUE || !value ? null : value)
         }
@@ -76,6 +92,11 @@ export const RerankModelSelector: FC<RerankModelSelectorProps> = ({
         emptyText={t('knowledge.search.rerank.empty')}
         triggerClassName="h-10"
       />
+      {missing && (
+        <p id={messageId} className="text-xs leading-relaxed text-danger-fg">
+          {requiredMessage}
+        </p>
+      )}
     </div>
   )
 }

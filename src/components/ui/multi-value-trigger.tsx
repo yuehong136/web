@@ -13,6 +13,7 @@ export type PickerControlProps = Pick<
   | 'ref'
   | 'aria-describedby'
   | 'aria-invalid'
+  | 'aria-required'
   | 'aria-label'
   | 'disabled'
   | 'className'
