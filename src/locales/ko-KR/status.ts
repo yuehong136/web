@@ -44,7 +44,7 @@ export const koreanTranslationStatus = {
     englishFallback: 793,
   },
   knowledge: {
-    translated: 747,
+    translated: 752,
     englishFallback: 1019,
   },
   'document-create': {
@@ -60,7 +60,7 @@ export const koreanTranslationStatus = {
     englishFallback: 63,
   },
   search: {
-    translated: 130,
+    translated: 131,
     englishFallback: 118,
   },
   memory: {
@@ -72,7 +72,7 @@ export const koreanTranslationStatus = {
     englishFallback: 1034,
   },
   mcp: {
-    translated: 53,
+    translated: 57,
     englishFallback: 166,
   },
   settings: {
