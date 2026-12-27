@@ -317,3 +317,115 @@ it('says how long ago a base changed', async () => {
     [...container.querySelectorAll('time')].map((time) => time.textContent),
   ).toEqual(['3 hours ago', '2 months ago', '2 years ago'])
 })
+
+const search = async (query: string) => {
+  const input = container.querySelector<HTMLInputElement>('input[type=search]')!
+  input.focus()
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, query)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return input
+}
+
+it('keeps the active search mounted while clearing a query with no matches', async () => {
+  mocks.list.mockImplementation(({ keywords }) => ({
+    knowledgeBases: keywords ? [] : page,
+    total: keywords ? 0 : page.length,
+    isLoading: false,
+    isFetching: false,
+    isPrevious: false,
+    isError: false,
+  }))
+  await render()
+  await search('absent')
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 350)))
+  expect(container.textContent).toContain('No matching knowledge bases')
+  const input = await search('')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  expect(
+    container.querySelector('[data-slot="collection-skeleton"]'),
+  ).not.toBeNull()
+  expect(document.activeElement).toBe(input)
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 350)))
+  expect(container.textContent).toContain('Manuals')
+  expect(document.activeElement).toBe(input)
+})
+
+it('keeps prior results readable but inert while a new page is pending', async () => {
+  mocks.list.mockImplementation(({ page: current }) => ({
+    knowledgeBases: page,
+    total: 40,
+    isLoading: false,
+    isFetching: current === 2,
+    isPrevious: current === 2,
+    isError: false,
+  }))
+  await render()
+  await click(container.querySelector('[aria-label="Select Drafts"]')!)
+  await click(container.querySelector('[aria-label="Next"]')!)
+  const previous = container.querySelector('[aria-label="Select Drafts"]')!
+  expect(previous.closest('[inert]')).not.toBeNull()
+  expect(previous.closest('[aria-busy="true"]')).not.toBeNull()
+  expect(
+    buttonByText(
+      'Delete',
+      container.querySelector('[data-slot="bulk-action-bar"]')!,
+    )?.disabled,
+  ).toBe(true)
+  await click(container.querySelector('[aria-label="Previous"]')!)
+  expect(
+    container.querySelector('[aria-label="Select Drafts"]')?.closest('[inert]'),
+  ).toBeNull()
+  expect(container.textContent).toContain('1 selected')
+})
+
+it('reads the last valid page when deleting the only base on a trailing page', async () => {
+  let deleted = false
+  mocks.list.mockImplementation(({ page: current }) => ({
+    knowledgeBases: current === 1 ? page : deleted ? [] : [base('Latest')],
+    total: deleted ? 12 : 13,
+    isLoading: false,
+    isFetching: false,
+    isPrevious: false,
+    isError: false,
+  }))
+  mocks.deleteKnowledge.mockImplementationOnce(async () => {
+    deleted = true
+  })
+  await render()
+  await click(container.querySelector('[aria-label="Next"]')!)
+  await click(container.querySelector('[aria-label="Select Latest"]')!)
+  await click(
+    buttonByText(
+      'Delete',
+      container.querySelector('[data-slot="bulk-action-bar"]')!,
+    )!,
+  )
+  await click(
+    buttonByText('Delete', document.querySelector('[role="alertdialog"]')!)!,
+  )
+  expect(mocks.deleteKnowledge).toHaveBeenCalledExactlyOnceWith('Latest')
+  expect(mocks.list.mock.lastCall?.[0].page).toBe(1)
+  expect(container.textContent).toContain('Manuals')
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+})
+
+it('offers retry instead of setup actions when the first page could not be read', async () => {
+  const refetch = vi.fn()
+  mocks.list.mockReturnValue({
+    knowledgeBases: [],
+    total: 0,
+    isLoading: false,
+    isError: true,
+    refetch,
+  })
+  await render()
+  expect(container.textContent).toContain("Couldn't load knowledge bases")
+  expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
+  await click(buttonByText('Retry', container)!)
+  expect(refetch).toHaveBeenCalledOnce()
+})

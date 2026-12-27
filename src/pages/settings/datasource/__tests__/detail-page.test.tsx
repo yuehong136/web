@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -82,12 +82,16 @@ const settled = () =>
   })
 
 /** `cached` is the copy another page has left behind. */
-async function open(path = PATH, cached?: IDataSource) {
+async function open(path = PATH, cached?: IDataSource, onRender = () => {}) {
   router = createMemoryRouter(
     [
       {
         path: '/settings/datasource-detail',
-        element: <DataSourceDetailPage />,
+        element: (
+          <Profiler id="detail" onRender={onRender}>
+            <DataSourceDetailPage />
+          </Profiler>
+        ),
       },
       { path: '/settings/datasource', element: <p>List</p> },
     ],
@@ -295,13 +299,23 @@ it('edits the settings as they are now, not as another page read them before', a
   const get = vi
     .spyOn(connector, 'get')
     .mockReturnValue(new Promise((resolve) => (answer = resolve)))
-  await open(PATH, detail({ refresh_freq: 5 }))
+  const commits: unknown[] = []
+  await open(PATH, detail({ refresh_freq: 5 }), () => {
+    if (container.querySelector('form')) {
+      commits.push([
+        input('config.base_url')?.value,
+        input('refresh_freq')?.value,
+        input('timeout_secs')?.value,
+      ])
+    }
+  })
   // How the source is doing shows at once, the form once it has been read.
   expect(container.querySelector('h1')!.textContent).toBe('Engineering wiki')
   expect(panel()).not.toBeNull()
   expect(container.querySelector('form')).toBeNull()
   await act(async () => answer(detail({ refresh_freq: 45 })))
   await settled()
+  expect(commits[0]).toEqual(['https://dav.example.test', '45', '600'])
   expect(input('refresh_freq').value).toBe('45')
 
   // A later request that fails does not take away what is being typed.

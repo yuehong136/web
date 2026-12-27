@@ -28,7 +28,8 @@ export const KnowledgeListPage: FC = () => {
   const pageStats = getKnowledgePageStats(page.knowledgeBases)
   const state = page.isError
     ? 'error'
-    : (page.isLoading || page.isFetching) && page.knowledgeBases.length === 0
+    : (page.filtering || page.isLoading || page.isFetching) &&
+        page.knowledgeBases.length === 0
       ? 'loading'
       : page.knowledgeBases.length === 0
         ? 'empty'
@@ -155,7 +156,7 @@ export const KnowledgeListPage: FC = () => {
                 variant="ghost"
                 size="sm"
                 className="text-danger-fg"
-                disabled={page.deleting}
+                disabled={page.deleting || page.filtering}
                 onClick={() =>
                   page.requestDelete({ ids: [...page.selectedIds] })
                 }
@@ -167,32 +168,34 @@ export const KnowledgeListPage: FC = () => {
           ) : null
         }
       >
-        <KnowledgeCollection
-          knowledgeBases={page.knowledgeBases}
-          viewMode={page.viewMode}
-          groupBy={page.groupBy}
-          timeFormat={page.timeFormat}
-          selectedIds={page.selectedIds}
-          onToggleSelected={page.toggleSelected}
-          onTogglePage={page.togglePage}
-          onCreate={page.openCreate}
-          handlers={{
-            onOpen: (knowledgeBase) =>
-              page.navigate(knowledgePaths.documents(knowledgeBase.id)),
-            onImport: (knowledgeBase) =>
-              page.navigate(knowledgePaths.importDocuments(knowledgeBase.id)),
-            onSearch: (knowledgeBase) =>
-              page.navigate(knowledgePaths.search(knowledgeBase.id)),
-            onEdit: page.setEditingKnowledgeBase,
-            onSettings: (knowledgeBase) =>
-              page.navigate(knowledgePaths.settings(knowledgeBase.id)),
-            onDelete: (knowledgeBase) =>
-              page.requestDelete({
-                ids: [knowledgeBase.id],
-                name: knowledgeBase.name,
-              }),
-          }}
-        />
+        <div className="contents" inert={page.filtering}>
+          <KnowledgeCollection
+            knowledgeBases={page.knowledgeBases}
+            viewMode={page.viewMode}
+            groupBy={page.groupBy}
+            timeFormat={page.timeFormat}
+            selectedIds={page.selectedIds}
+            onToggleSelected={page.toggleSelected}
+            onTogglePage={page.togglePage}
+            onCreate={page.openCreate}
+            handlers={{
+              onOpen: (knowledgeBase) =>
+                page.navigate(knowledgePaths.documents(knowledgeBase.id)),
+              onImport: (knowledgeBase) =>
+                page.navigate(knowledgePaths.importDocuments(knowledgeBase.id)),
+              onSearch: (knowledgeBase) =>
+                page.navigate(knowledgePaths.search(knowledgeBase.id)),
+              onEdit: page.setEditingKnowledgeBase,
+              onSettings: (knowledgeBase) =>
+                page.navigate(knowledgePaths.settings(knowledgeBase.id)),
+              onDelete: (knowledgeBase) =>
+                page.requestDelete({
+                  ids: [knowledgeBase.id],
+                  name: knowledgeBase.name,
+                }),
+            }}
+          />
+        </div>
       </CollectionTemplate>
 
       {page.editingKnowledgeBase ? (

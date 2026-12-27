@@ -1,4 +1,6 @@
 export const translations = {
+  'searchPage.feedback.rerankRequired':
+    '재정렬 모델을 선택하거나 재정렬을 끄세요.',
   'searchPage.workspace.savedScope': '저장된 검색 범위',
   'searchPage.workspace.roundScope': '이번 검색 범위',
   'searchPage.workspace.chooseScope': '지식 베이스 선택',

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RerankModelSelector } from '@/components/knowledge/RerankModelSelector'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installFloatingDom } from '@/components/ui/__tests__/helpers/floating-dom'
@@ -91,3 +92,57 @@ it('names every select box after its setting, not after the chosen value', async
     'Rerank model',
   ])
 })
+
+it('requires a rerank model only inside the enabled search setting', async () => {
+  expect(await names({ use_rerank: false })).not.toContain('Rerank model')
+  await names({ use_rerank: true, rerank_id: '' })
+  const picker = () =>
+    byRole('combobox').find(
+      (box) => box.getAttribute('aria-label') === 'Rerank model',
+    )!
+  expect(picker().getAttribute('aria-required')).toBe('true')
+  expect(picker().textContent).not.toContain('No reranking')
+  await render(
+    <RerankModelSelector
+      models={[]}
+      selectedModelId={null}
+      onSelect={vi.fn()}
+      requiredMessage="Choose a model"
+    />,
+  )
+  expect(picker().getAttribute('aria-invalid')).toBe('true')
+  expect(
+    document.getElementById(picker().getAttribute('aria-describedby')!)
+      ?.textContent,
+  ).toBe('Choose a model')
+  await render(
+    <RerankModelSelector
+      models={[]}
+      selectedModelId={null}
+      onSelect={vi.fn()}
+    />,
+  )
+  expect(picker().hasAttribute('aria-required')).toBe(false)
+  expect(picker().textContent).toContain('No reranking')
+})
+
+it.each([{ loading: true }, { error: 'Unavailable' }, {}])(
+  'preserves a saved selector even without a readable catalogue %o',
+  async (state) => {
+    const onSelect = vi.fn()
+    await render(
+      <RerankModelSelector
+        {...state}
+        models={[]}
+        selectedModelId="prior@instance"
+        onSelect={onSelect}
+        requiredMessage="Choose a model"
+      />,
+    )
+    const picker = byRole('combobox')[0]
+    expect(picker.getAttribute('aria-required')).toBe('true')
+    expect(picker.hasAttribute('aria-invalid')).toBe(false)
+    expect(document.body.textContent).not.toContain('Choose a model')
+    expect(onSelect).not.toHaveBeenCalled()
+  },
+)

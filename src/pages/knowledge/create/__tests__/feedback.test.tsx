@@ -14,7 +14,13 @@ import type { KnowledgeBase } from '@/types/api'
 const createKnowledge = vi.hoisted(() => vi.fn())
 const defaults = vi.hoisted(() => ({
   builtinEmbedding: undefined as string | undefined,
-  tenantInfo: null as { tenant_id: string; embd_id: string } | null,
+  isError: false,
+  isLoading: false,
+  tenantInfo: null as {
+    tenant_id: string
+    embd_id: string
+    llm_id?: string
+  } | null,
 }))
 vi.mock('@/hooks/use-builtin-parsers', () => ({
   useBuiltinParsers: () => ({
@@ -57,6 +63,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  defaults.isError = false
+  defaults.isLoading = false
   defaults.tenantInfo = null
   createKnowledge.mockReset()
   created.mockReset()
@@ -296,6 +304,38 @@ it('quick edit uses the same byte budget and preserves pipeline ownership', asyn
     })
   })
   expect(updateKnowledge).not.toHaveBeenCalled()
+})
+
+it('distinguishes missing model defaults from loading, disabled selections and failed reads', async () => {
+  expect(form.defaultModelHint).toBeUndefined()
+  defaults.tenantInfo = { tenant_id: 'owner', embd_id: '', llm_id: '' }
+  defaults.isLoading = true
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBeUndefined()
+  await act(async () => form.handleNameChange('Draft'))
+  await act(async () => form.handleModelSelect('manual@Provider'))
+  defaults.isLoading = false
+  defaults.isError = true
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBe('modelDefaultsUnavailable')
+  defaults.isError = false
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBe('missingBothDefaults')
+  defaults.tenantInfo = { tenant_id: 'owner', embd_id: '', llm_id: 'chat' }
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBe('missingEmbeddingDefault')
+  expect(form.canSubmit).toBe(true)
+  defaults.tenantInfo = { tenant_id: 'owner', embd_id: 'default', llm_id: '' }
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBe('missingChatDefault')
+  expect(form.canSubmit).toBe(true)
+  defaults.tenantInfo = { ...defaults.tenantInfo, llm_id: 'chat' }
+  await act(async () => root.render(<Probe />))
+  expect(form.defaultModelHint).toBeUndefined()
+  expect(form.formData).toMatchObject({
+    name: 'Draft',
+    embd_id: 'manual@Provider',
+  })
 })
 
 it('backfills a late tenant embedding ID and submits that exact ID', async () => {
