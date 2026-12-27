@@ -8,6 +8,7 @@ import AgentsPage from '../index'
 import { APIError } from '@/api/client-types'
 import '../components/import-agent-dialog'
 import { changeLanguage } from '@/locales/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useCollectionViewStore } from '@/stores/collection-view'
 import { DEFAULT_APPEARANCE, setAppearance } from '@/themes/appearance'
 import { AgentCanvasType, type AgentFlow } from '@/types/agent'
@@ -294,6 +295,54 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
   )
   expect(mock.setAgent.mock.calls[0][0].title).toBe('workflow')
 })
+it.each([
+  ['user-one', true],
+  ['team-reader', false],
+] as const)(
+  'limits shared agent changes to its owner (%s)',
+  async (id, mayEdit) => {
+    const before = useAuthStore.getState().user
+    useAuthStore.setState({
+      user: {
+        id,
+        tenant_id: id,
+        email: '',
+        username: id,
+        is_active: true,
+        created_at: '',
+        updated_at: '',
+      },
+    })
+    try {
+      mock.list.mockReturnValue({
+        agents: [{ ...flow, permission: 'team' }],
+        total: 1,
+        isLoading: false,
+        isError: false,
+        refetch: mock.refetch,
+      })
+      await render()
+      const trigger = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Actions for Research"]',
+      )!
+      await act(async () =>
+        trigger.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+        ),
+      )
+      await settle()
+      const actions = [...document.querySelectorAll('[role=menuitem]')].map(
+        (element) => element.textContent,
+      )
+      expect(actions).toContain('Open editor')
+      expect(actions.includes('Rename')).toBe(mayEdit)
+      expect(actions.includes('Delete')).toBe(mayEdit)
+    } finally {
+      await act(async () => useAuthStore.setState({ user: before }))
+    }
+  },
+)
+
 it('keeps the selected asset in the delete dialog when the existing delete mutation fails', async () => {
   mock.deleteAgent.mockRejectedValueOnce(new Error('private-delete-trace'))
   await render()
