@@ -287,6 +287,7 @@ function ModelProviderWorkspace({
               editing={editing}
               onEditingChange={setEditing}
               name={selection.name}
+              urls={factories.find((item) => item.name === selection.name)?.url}
               models={models.data?.filter(
                 (model) => model.provider_name === selection.name,
               )}

@@ -26,14 +26,14 @@ export function ProviderRegionField({
   // Google Cloud has a required location beside its service account.
   if (provider === 'Google Cloud' || provider === 'Kling') return null
   const huawei = provider === 'HuaweiCloud'
-  const [domestic, international] = huawei
-    ? (['cn-southwest-2', 'ap-southeast-1'] as const)
-    : (['cn', 'intl'] as const)
+  const hunyuan = provider === 'Tencent Hunyuan'
+  const domestic = huawei ? 'cn-southwest-2' : hunyuan ? 'default' : 'cn'
+  const international = huawei ? 'ap-southeast-1' : 'intl'
   const region = !value || value === 'default' ? domestic : value
   return (
     <>
       <Label htmlFor={id}>{t('settings.models.instances.region')}</Label>
-      {provider === 'Tongyi-Qianwen' || huawei ? (
+      {provider === 'Tongyi-Qianwen' || huawei || hunyuan ? (
         <>
           <Select value={region} onValueChange={onChange}>
             <SelectTrigger id={id} aria-describedby={`${id}-hint`}>
@@ -44,15 +44,27 @@ export function ProviderRegionField({
                 {t('settings.models.regions.cn')}
                 {huawei && ' · ' + domestic}
               </SelectItem>
+              {hunyuan && (
+                <SelectItem value="default-backup">
+                  {t('settings.models.regions.cnBackup')}
+                </SelectItem>
+              )}
               <SelectItem value={international}>
                 {t('settings.models.regions.intl')}
                 {huawei && ' · ' + international}
               </SelectItem>
+              {hunyuan && (
+                <SelectItem value="intl-backup">
+                  {t('settings.models.regions.intlBackup')}
+                </SelectItem>
+              )}
             </SelectContent>
           </Select>
           <p id={`${id}-hint`} className="text-xs break-words text-fg-muted">
             {t('settings.models.regions.endpointHint')}
-            {urls?.[region] && <span className="block">{urls[region]}</span>}
+            {urls?.[region] && (
+              <span className="block break-all">{urls[region]}</span>
+            )}
           </p>
         </>
       ) : (

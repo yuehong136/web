@@ -69,6 +69,8 @@ export default {
       regions: {
         cn: 'China',
         intl: 'International',
+        cnBackup: 'China (backup)',
+        intlBackup: 'International (backup)',
         endpointHint:
           'Leave Base URL empty to use the official endpoint for this region. A custom Base URL takes priority.',
       },

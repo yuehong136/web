@@ -1,4 +1,10 @@
 export const translations = {
+  'settings.models.regions.cn': '중국',
+  'settings.models.regions.intl': '국제',
+  'settings.models.regions.cnBackup': '중국 (예비)',
+  'settings.models.regions.intlBackup': '국제 (예비)',
+  'settings.models.regions.endpointHint':
+    '기본 URL을 비워 두면 선택한 리전의 공식 엔드포인트를 사용합니다. 직접 입력한 기본 URL이 우선합니다.',
   'settings.models.defaultsGuide': 'RAGFlow 모델 설정 가이드',
   'settings.admin.users.order.original': '기본 순서',
   'settings.admin.users.order.newest': '최신순',
