@@ -196,6 +196,7 @@ export function EmptyResults({
 }) {
   const { t } = useTranslation()
   const { kind, submit, state, trace } = build
+  if (state === 'running') return null
   const idle =
     (state === 'none' || build.noSources) &&
     !trace.isPending &&
@@ -207,11 +208,9 @@ export function EmptyResults({
     <PageEmptyState
       icon={<BookOpenText aria-hidden className="size-icon-lg" />}
       title={t(
-        state === 'running'
-          ? 'knowledge.compilation.emptyRunning'
-          : kind === 'artifact'
-            ? 'knowledge.compilation.emptyWiki'
-            : 'knowledge.compilation.emptySkills',
+        kind === 'artifact'
+          ? 'knowledge.compilation.emptyWiki'
+          : 'knowledge.compilation.emptySkills',
       )}
       description={t(
         kind === 'artifact'

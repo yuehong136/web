@@ -25,6 +25,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { formatDate, formatRelativeTime } from '@/lib/utils'
 import { Feedback } from '../common'
+import { BuildLogSheet, BuildProgress, progressPercent } from './build-progress'
 import type { Build } from './use-build'
 import type { ReadingAddress } from './use-reading-address'
 
@@ -53,21 +54,44 @@ export function BuildNotice({
     </div>
   )
   if (state === 'running') {
-    const percent = Math.round((build.progress ?? 0) * 100)
+    const progress = build.progress ?? 0
+    const percent = progressPercent(progress)
+    const title = t(
+      empty
+        ? 'knowledge.compilation.buildRunning'
+        : 'knowledge.compilation.buildUpdating',
+    )
+    const details = {
+      title,
+      progress,
+      message: trace.data?.progress_msg ?? '',
+      action: progress < 1 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          loading={submit.isPending}
+          onClick={() => submit.mutate('stop')}
+        >
+          {t('knowledge.compilation.stop')}
+        </Button>
+      ),
+    }
+    if (empty)
+      return (
+        <>
+          <BuildProgress key={trace.data?.id} {...details} />
+          {failure}
+        </>
+      )
     return (
       <>
-        <div className="wiki-notice" role="status">
+        <div className="wiki-notice">
           <LoaderCircle
             aria-hidden
             className="size-icon-sm shrink-0 animate-spin text-accent-fg motion-reduce:animate-none"
           />
-          <p className="min-w-0">
-            {t(
-              empty
-                ? 'knowledge.compilation.buildRunning'
-                : 'knowledge.compilation.buildUpdating',
-            )}
-          </p>
+          <output className="min-w-0">{title}</output>
           <span className="wiki-notice-progress">
             <TaskProgress
               value={percent}
@@ -79,15 +103,8 @@ export function BuildNotice({
               {percent}%
             </span>
           </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            loading={submit.isPending}
-            onClick={() => submit.mutate('stop')}
-          >
-            {t('knowledge.compilation.stop')}
-          </Button>
+          <BuildLogSheet key={trace.data?.id} {...details} update />
+          {details.action}
         </div>
         {failure}
       </>

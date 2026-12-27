@@ -4,6 +4,10 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  views: '컴파일 결과',
+  setup: '문서 및 규칙',
+  topicList: '주제',
+  skillList: '스킬',
   pageIndexHeading: '제목',
   pageIndexFact: '사실',
   pageIndexConclusion: '결론',
@@ -195,6 +199,27 @@ const compilation = {
   clear: '결과 삭제',
   clearNote:
     '지식 베이스 전체에서 이 유형의 결과를 삭제할까요? 되돌릴 수 없습니다.',
+  taskLog: '컴파일 로그',
+  viewUpdateLogs: '업데이트 로그 보기',
+  viewLog: '로그 보기',
+  logHidden: '추가 작업 세부 정보 숨김',
+  logMissing: '첫 진행 상황을 기다리는 중…',
+  logBatch: '{{number}}번째 배치 처리 중',
+  logPages: '페이지 작성 완료 {{done}} / {{total}}',
+  logMap: '원문에서 정보 추출 중',
+  logReduce: '관련 자료 병합 중',
+  logPlan: '페이지 구조 계획 중',
+  logRefine: '페이지 작성 중',
+  buildRunning: '문서에서 콘텐츠 생성 중',
+  buildUpdating: '업데이트 중입니다. 아래에는 이전 버전이 표시됩니다.',
+  buildStopped: '생성을 중지했습니다. 새로 저장된 내용이 없습니다.',
+  buildFailed: '생성에 실패했습니다.',
+  buildFailedKept: '업데이트에 실패했습니다. 아래에는 이전 버전이 표시됩니다.',
+  buildNoSources:
+    '준비된 문서가 없습니다. 위키 템플릿을 선택한 후 문서를 분석하세요.',
+  runWiki: '위키 생성',
+  runSkills: '스킬 생성',
+  regenerate: '다시 생성',
   running: '처리 중',
   queued: '요청 제출됨',
   complete: '완료',
