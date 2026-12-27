@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from '@/lib/toast'
 import { adminAPI, getAdminToken, setAdminToken } from '@/api/admin'
 import { AdminLoginForm } from './admin-login-form'
 
@@ -12,20 +14,25 @@ export function AdminGate({
 }: {
   children: (logout: () => void) => ReactNode
 }) {
+  const { t } = useTranslation()
   const [authed, setAuthed] = useState(() => !!getAdminToken())
 
   useEffect(() => {
-    if (!getAdminToken()) return
+    const token = getAdminToken()
+    if (!token) return
     adminAPI.verify().catch(() => {
+      if (getAdminToken() !== token) return
       setAdminToken(null)
       setAuthed(false)
     })
   }, [])
 
   const logout = useCallback(() => {
-    setAdminToken(null)
+    void adminAPI
+      .logout()
+      .catch(() => toast.error(t('settings.admin.messages.actionFailed')))
     setAuthed(false)
-  }, [])
+  }, [t])
 
   return authed ? (
     children(logout)

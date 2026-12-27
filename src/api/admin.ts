@@ -188,8 +188,11 @@ export const adminAPI = {
 
   /** 管理员登出 */
   logout: async (): Promise<void> => {
-    await adminRequest<void>('/logout')
+    // Capture the old credential before clearing it. A late response must
+    // never clear a different session created while this request is pending.
+    const request = adminRequest<void>('/logout', { method: 'POST' })
     setAdminToken(null)
+    await request
   },
 
   /** 验证当前 admin token 是否有效 */
