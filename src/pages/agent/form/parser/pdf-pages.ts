@@ -5,7 +5,12 @@ import { cloneValue, normalizeOptionalString } from './value-utils'
 // of the form schema, which is needed only while editing a parser.
 export const allPdfPages = 100000
 
+export function isPdfModelId(value?: string) {
+  return /^[0-9a-f]{32}$/.test(value?.trim() || '')
+}
+
 export function pdfMethod(method?: string, layout?: string) {
+  if (isPdfModelId(method)) return method?.trim()
   const legacy = layout?.trim().toLowerCase()
   if (legacy?.startsWith('mineru') || legacy?.includes('@mineru'))
     return 'mineru'

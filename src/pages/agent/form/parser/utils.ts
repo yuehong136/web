@@ -1,7 +1,7 @@
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
 import { pdfProviderFields } from './pdf-provider-fields'
-import { allPdfPages, normalizePdfSetup } from './pdf-pages'
+import { allPdfPages, isPdfModelId, normalizePdfSetup } from './pdf-pages'
 import type { ParserSetupFormValue } from './schema'
 import {
   cloneValue,
@@ -392,6 +392,10 @@ export function normalizeParserSetup(
   ) as ParserSetupValue
   const fileFormat = rawValue.fileFormat || fallbackFileType || ''
   const baseValue = getDefaultParserSetup(fileFormat)
+  // Serialization can happen before the model inventory loads (for
+  // example when saving a different card). Keep only saved provider fields.
+  const registered =
+    fileFormat === ParserFileType.PDF && isPdfModelId(rawValue.parse_method)
   const outputFormat =
     normalizeOptionalString(rawValue.output_format) || baseValue.output_format
   const parser =
@@ -423,24 +427,31 @@ export function normalizeParserSetup(
           baseValue.flatten_media_to_text,
         ) ?? false)
       : undefined,
-    mineru_parse_method:
-      normalizeOptionalString(rawValue.mineru_parse_method) ||
-      baseValue.mineru_parse_method,
-    mineru_formula_enable: normalizeBoolean(
-      rawValue.mineru_formula_enable,
-      baseValue.mineru_formula_enable,
-    ),
-    mineru_table_enable: normalizeBoolean(
-      rawValue.mineru_table_enable,
-      baseValue.mineru_table_enable,
-    ),
-    mineru_lang:
-      normalizeOptionalString(rawValue.mineru_lang) ||
-      normalizeOptionalString(rawValue.lang) ||
-      baseValue.mineru_lang,
-    paddleocr_parse_method:
-      normalizeOptionalString(rawValue.paddleocr_parse_method) ||
-      baseValue.paddleocr_parse_method,
+    mineru_parse_method: registered
+      ? rawValue.mineru_parse_method
+      : normalizeOptionalString(rawValue.mineru_parse_method) ||
+        baseValue.mineru_parse_method,
+    mineru_formula_enable: registered
+      ? rawValue.mineru_formula_enable
+      : normalizeBoolean(
+          rawValue.mineru_formula_enable,
+          baseValue.mineru_formula_enable,
+        ),
+    mineru_table_enable: registered
+      ? rawValue.mineru_table_enable
+      : normalizeBoolean(
+          rawValue.mineru_table_enable,
+          baseValue.mineru_table_enable,
+        ),
+    mineru_lang: registered
+      ? rawValue.mineru_lang
+      : normalizeOptionalString(rawValue.mineru_lang) ||
+        normalizeOptionalString(rawValue.lang) ||
+        baseValue.mineru_lang,
+    paddleocr_parse_method: registered
+      ? rawValue.paddleocr_parse_method
+      : normalizeOptionalString(rawValue.paddleocr_parse_method) ||
+        baseValue.paddleocr_parse_method,
     docling_parse_method:
       normalizeOptionalString(rawValue.docling_parse_method) ||
       baseValue.docling_parse_method,
@@ -482,7 +493,11 @@ export function serializeParserSetupsForDsl(value: unknown) {
     let nextSetup: ParserSetupValue = commonSetup
 
     switch (item.fileFormat) {
-      case ParserFileType.PDF:
+      case ParserFileType.PDF: {
+        const selected =
+          item.pdfModel && item.pdfModel.id === item.parse_method
+            ? item.pdfModel.provider
+            : item.parse_method
         nextSetup = {
           ...commonSetup,
           preprocess: normalizedPreprocess,
@@ -494,8 +509,8 @@ export function serializeParserSetupsForDsl(value: unknown) {
             ? normalizeBoolean(item.enable_multi_column, undefined)
             : undefined,
           lang:
-            isParserMethodFromProvider(item.parse_method, 'MinerU') ||
-            isParserMethodEqual(item.parse_method, 'mineru')
+            isParserMethodFromProvider(selected, 'MinerU') ||
+            isParserMethodEqual(selected, 'mineru')
               ? item.mineru_lang || item.lang
               : item.lang,
         }
@@ -508,8 +523,9 @@ export function serializeParserSetupsForDsl(value: unknown) {
         }
         for (const [provider, fields] of Object.entries(pdfProviderFields)) {
           if (
-            !isParserMethodEqual(item.parse_method, provider) &&
-            !isParserMethodFromProvider(item.parse_method, provider)
+            !isPdfModelId(selected) &&
+            !isParserMethodEqual(selected, provider) &&
+            !isParserMethodFromProvider(selected, provider)
           )
             continue
           const keys = Object.keys(fields) as (keyof ParserSetupValue)[]
@@ -522,6 +538,7 @@ export function serializeParserSetupsForDsl(value: unknown) {
           nextSetup.docling_parse_method = item.docling_parse_method
         }
         break
+      }
       case ParserFileType.Spreadsheet:
       case ParserFileType.Slides:
         nextSetup = {
