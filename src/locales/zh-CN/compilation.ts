@@ -158,8 +158,8 @@ export const compilation = {
   conversation: '会话图谱 · 关联对话中的人物、决策和事件',
   synopsis: '会话精要 · 跨对话汇总每个实体的相关信息',
   datasetTree: '知识库 RAPTOR 汇总树',
-  navigationTab: '目录树',
-  navigationTitle: '文档目录（{{n}}）',
+  navigationTab: '目录树与页面索引',
+  navigationTitle: '目录树与页面索引（{{n}}）',
   navigationClear: '清空目录树',
   navigationClearNote_one:
     '将移除目录树的所有分组和 {{count}} 个文档条目。源文档、百科和技能均会保留。',
@@ -171,7 +171,7 @@ export const compilation = {
     '将从目录树移除此条目及其全部下级条目，涉及 {{count}} 个文档链接。源文档会保留。',
   navigationRemoveNote_other:
     '将从目录树移除此条目及其全部下级条目，涉及 {{count}} 个文档链接。源文档会保留。',
-  navigationEmpty: '暂无文档目录。运行文档结构编译后可在此查看。',
+  navigationEmpty: '暂无文档目录。编译文档结构后，可在此查看目录树与页面索引。',
   navigationConflict:
     '目录已更新或文档正在处理中。请关闭对话框，刷新并重新核对目录。',
   treeNode: '摘要节点',

@@ -170,8 +170,8 @@ export const compilation = {
     'Session graph · Connect people, decisions and events in conversations',
   synopsis: 'Session essence · Summarize each entity across conversations',
   datasetTree: 'Knowledge base RAPTOR tree',
-  navigationTab: 'Outline',
-  navigationTitle: 'Document outline ({{n}})',
+  navigationTab: 'Outline & page index',
+  navigationTitle: 'Outline & page index ({{n}})',
   navigationClear: 'Clear outline',
   navigationClearNote_one:
     'All groups and the link to {{count}} document will be removed from this outline. Source documents, wiki pages and skills will stay available.',
@@ -184,7 +184,7 @@ export const compilation = {
   navigationRemoveNote_other:
     'This entry and everything beneath it will be removed, including {{count}} document links. Source documents will stay available.',
   navigationEmpty:
-    'No document outline yet. Run document structure compilation to build one.',
+    'No document outline yet. Compile document structures to build the outline and page index.',
   navigationConflict:
     'The outline changed or documents are being processed. Close this dialog and review the refreshed outline.',
   treeNode: 'Summary node',

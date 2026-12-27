@@ -704,7 +704,7 @@ it('keeps navigation separate from article and skills builds, including a read-o
   expect(host.querySelector('a[href*="/doc/chunks"]')).not.toBeNull()
   await click(byText('button', 'Wiki'))
   await settle(() => expect(title()).toBe('Chunking'))
-  await click(byText('button', 'Outline'))
+  await click(byText('button', 'Outline & page index'))
   await settle(() => expect(host.textContent).toContain('Tree crops'))
   expect(router.state.location.search).toContain('view=navigation')
   expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
