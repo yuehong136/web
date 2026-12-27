@@ -317,6 +317,27 @@ it('names the answering model with its provider logo and the answer time', async
   expect(time()).toBeNull()
 })
 
+it('formats the answer time once while the glyph moves with the text', async () => {
+  const time = new Date().toISOString()
+  const show = (pulse: number) =>
+    act(async () =>
+      root.render(
+        <AnswerIdentity
+          speaker="brand"
+          glyphState="streaming"
+          glyphPulse={pulse}
+          time={time}
+        />,
+      ),
+    )
+  await show(1)
+  const formats = vi.spyOn(Intl, 'DateTimeFormat')
+  await show(2)
+  await show(3)
+  expect(formats).not.toHaveBeenCalled()
+  formats.mockRestore()
+})
+
 it('names an answer without a known provider by its model alone', async () => {
   await act(async () =>
     root.render(

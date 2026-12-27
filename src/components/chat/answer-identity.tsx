@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { memo, useSyncExternalStore } from 'react'
 import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -25,7 +25,8 @@ export interface AnswerIdentityProps extends ModelIdentitySnapshot {
   glyphPulse?: number
 }
 
-function AnswerTime({ time }: { time: string }) {
+/** Memoized: the glyph beside it moves with every streamed part, and formatting dates is slow. */
+const AnswerTime = memo(function AnswerTime({ time }: { time: string }) {
   // The date helpers read the runtime snapshot, committed after i18next changes language.
   useSyncExternalStore(
     productLocaleRuntime.subscribe,
@@ -42,7 +43,7 @@ function AnswerTime({ time }: { time: string }) {
       {formatTimestampCompact(written)}
     </time>
   )
-}
+})
 
 /**
  * Who answered, above each answer: the provider's logo and the model name in
