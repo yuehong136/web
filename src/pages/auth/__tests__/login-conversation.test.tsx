@@ -152,7 +152,7 @@ describe('sign-in conversation', () => {
 
   it('says a wrong password plainly and points at Feishu when it is on', async () => {
     options = withFeishu()
-    login.mockRejectedValue(new APIError(200, '109', 'Email and password do not match!'))
+    login.mockRejectedValue(new APIError(200, '109', 'email and password do not match'))
     await render('/auth/login')
     await type('ada@example.com')
     await click(button('Continue'))
