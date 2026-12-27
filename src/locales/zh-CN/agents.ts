@@ -173,7 +173,9 @@ export default {
       rounds_other: '{{count}} 轮',
       duration: '耗时 {{value}}',
       version: '版本',
-      exported: 'CSV 已导出',
+      user: '用户',
+      assistant: '助手',
+      exported: '已导出包含对话详情的 CSV',
       exportFailed: 'CSV 导出失败，请重试。',
     },
 

@@ -182,7 +182,9 @@ export default {
       rounds_other: '{{count}} rounds',
       duration: 'Duration {{value}}',
       version: 'Version',
-      exported: 'CSV exported',
+      user: 'User',
+      assistant: 'Assistant',
+      exported: 'CSV exported with conversation details',
       exportFailed: 'Could not export the CSV. Try again.',
     },
 

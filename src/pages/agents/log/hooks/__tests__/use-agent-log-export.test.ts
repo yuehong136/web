@@ -127,3 +127,95 @@ test('buildAgentLogCsvFilename uses canvas id and date', () => {
     'agent-sessions-canvas-1-2026-04-05.csv',
   )
 })
+
+test('the conversation column preserves all visible turns, including an unabridged multi-line answer', () => {
+  const long = '答'.repeat(320)
+  const csv = buildAgentLogCsv({
+    canvasId: 'agent',
+    roleLabels: { user: '用户', assistant: '助手' },
+    sessions: [
+      {
+        id: 'one',
+        round: 2,
+        messages: [
+          { role: 'assistant', content: '欢迎' },
+          { role: 'user', content: 'a,b "quoted"\r\nquestion' },
+          { role: 'assistant', content: '<think>private reasoning</think>ok' },
+          { role: 'system', content: 'private instructions' },
+          { role: 'tool', content: 'private tool args' },
+          { role: 'user', content: '<think>literal user text</think>' },
+          {
+            role: 'assistant',
+            content: long,
+            files: [{ url: 'private file' }],
+            downloads: [{ link: 'private download' }],
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(
+    csv.split('\n')[0],
+    'id,canvas_id,agent_title,user_id,source,status,round,duration,tokens,message_count,error_summary,latest_query,latest_output_summary,create_time,update_time,version_title,conversation_detail',
+  )
+  assert.ok(csv.includes('答'.repeat(200) + '...'))
+  assert.ok(
+    csv.endsWith(
+      '"助手: 欢迎\n用户: a,b ""quoted""\r\nquestion\n助手: ok\n用户: <think>literal user text</think>\n助手: ' +
+        long +
+        '"',
+    ),
+  )
+  assert.doesNotMatch(csv, /private/)
+})
+
+test('structured messages export only visible content and retain empty turns', () => {
+  const csv = buildAgentLogCsv({
+    canvasId: 'agent',
+    sessions: [
+      {
+        id: 'one',
+        message: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'question' },
+              { type: 'image_url', image_url: 'private image' },
+            ],
+          },
+          { role: 'assistant', content: null },
+          { role: 'user', content: 'again' },
+          {
+            role: 'assistant',
+            content: {
+              answer: [
+                { type: 'output_text', text: 'visible' },
+                { type: 'thinking', text: 'private analysis' },
+                { type: 'tool_call', content: 'private tool' },
+              ],
+              prompt: 'private prompt',
+            },
+          },
+        ],
+      },
+    ],
+  })
+  assert.ok(
+    csv.endsWith(
+      '"User: question\nAssistant: \nUser: again\nAssistant: visible"',
+    ),
+  )
+  assert.doesNotMatch(csv, /private/)
+  assert.doesNotMatch(
+    buildAgentLogCsv({
+      canvasId: 'agent',
+      sessions: [
+        {
+          id: 'thinking',
+          messages: [{ role: 'assistant', content: '<think>private' }],
+        },
+      ],
+    }),
+    /private/,
+  )
+})

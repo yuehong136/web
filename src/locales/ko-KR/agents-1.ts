@@ -1,4 +1,7 @@
 export const translations = {
+  'agents.runLogs.user': '사용자',
+  'agents.runLogs.assistant': '어시스턴트',
+  'agents.runLogs.exported': '대화 내용이 포함된 CSV를 내보냈습니다.',
   'agents.tags': '태그',
   'agents.editTags': '태그 편집',
   'agents.editTagsDescription':

@@ -28,4 +28,5 @@ export const AGENT_LOG_CSV_COLUMNS = [
   'create_time',
   'update_time',
   'version_title',
+  'conversation_detail',
 ] as const
