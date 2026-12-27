@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { MCPFormEntry } from './mcp-server-form-state'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -6,7 +7,8 @@ import { Input } from '@/components/ui/input'
 import { AutoResizeTextarea } from '@/components/mcp/auto-resize-textarea'
 
 interface MCPFormKeyValuesProps {
-  entries: Array<{ key: string; value: string }>
+  entries: MCPFormEntry[]
+  variables?: boolean
   onChange: (index: number, field: 'key' | 'value', value: string) => void
   onRemove: (index: number) => void
   onAdd: () => void
@@ -18,6 +20,7 @@ interface MCPFormKeyValuesProps {
 
 export const MCPFormKeyValues = ({
   entries,
+  variables,
   onChange,
   onRemove,
   onAdd,
@@ -48,6 +51,7 @@ export const MCPFormKeyValues = ({
                 label={t('mcp.form.key')}
                 placeholder={keyPlaceholder}
                 value={entry.key}
+                readOnly={entry.savedToken}
                 inputSize="sm"
                 className="font-mono"
                 onChange={(event) => onChange(index, 'key', event.target.value)}
@@ -58,16 +62,36 @@ export const MCPFormKeyValues = ({
               >
                 {t('mcp.form.value')}
               </label>
-              <AutoResizeTextarea
-                id={`${id}-${index}`}
-                placeholder={valuePlaceholder}
-                value={entry.value}
-                onChange={(event) =>
-                  onChange(index, 'value', event.target.value)
-                }
-                maxHeight={160}
-                className="font-mono text-sm"
-              />
+              {variables && entry.key === 'authorization_token' ? (
+                <Input
+                  id={`${id}-${index}`}
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={
+                    entry.savedToken
+                      ? t('mcp.form.savedToken')
+                      : t('mcp.form.token')
+                  }
+                  helpText={
+                    entry.savedToken ? t('mcp.form.keepToken') : undefined
+                  }
+                  value={entry.value}
+                  onChange={(event) =>
+                    onChange(index, 'value', event.target.value)
+                  }
+                />
+              ) : (
+                <AutoResizeTextarea
+                  id={`${id}-${index}`}
+                  placeholder={valuePlaceholder}
+                  value={entry.value}
+                  onChange={(event) =>
+                    onChange(index, 'value', event.target.value)
+                  }
+                  maxHeight={160}
+                  className="font-mono text-sm"
+                />
+              )}
             </div>
             <Button
               type="button"

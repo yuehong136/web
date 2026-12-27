@@ -125,6 +125,9 @@ it('starts every edit and test from the server as it was last saved', async () =
   await edit()
   await type(field('Server URL'), 'https://new.example/mcp')
   await save()
+  expect(update).toHaveBeenLastCalledWith(
+    expect.objectContaining({ headers: {}, variables: {} }),
+  )
   // The test beside the list goes on with what was saved.
   await settle(testedUrl)
   expect(testedUrl()).toBe('https://new.example/mcp')

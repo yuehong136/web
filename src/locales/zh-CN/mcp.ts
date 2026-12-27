@@ -140,6 +140,12 @@ export default {
       httpDescription: '流式 HTTP 传输协议',
       sseDescription: '服务器发送事件',
       stdioDescription: '标准输入输出',
+      token: '授权令牌',
+      savedToken: '已保存令牌',
+      keepToken:
+        '留空可保留已保存的令牌。输入新值可替换，删除此行会一并移除引用它的请求头。',
+      changedOrigin:
+        '服务器地址已跨域。请为新地址单独填写请求头和变量，原设置不会发送到这里。',
       key: '名称',
       value: '值',
       removeRow: '删除第 {{index}} 行',
