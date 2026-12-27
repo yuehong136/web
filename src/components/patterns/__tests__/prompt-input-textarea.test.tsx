@@ -111,3 +111,52 @@ it('measures from scratch when the draft may have become shorter', async () => {
     expect(textarea().style.overflowY).toBe('hidden')
   }
 })
+
+it('leaves line breaks, repeated Enter and IME confirmation to the editor', async () => {
+  supportFieldSizing(true)
+  const onSubmit = vi.fn()
+  await act(async () =>
+    root.render(
+      <PromptInput onSubmit={onSubmit}>
+        <PromptInputTextarea value={FIVE_LINES} onChange={() => {}} />
+      </PromptInput>,
+    ),
+  )
+  const enter = async (options: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      ...options,
+    })
+    await act(async () => {
+      textarea().dispatchEvent(event)
+    })
+    return event.defaultPrevented
+  }
+  for (const key of [
+    { shiftKey: true },
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { isComposing: true },
+    { keyCode: 229 },
+  ]) {
+    expect(await enter(key)).toBe(false)
+  }
+  await act(async () => {
+    textarea().dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true }),
+    )
+  })
+  expect(await enter()).toBe(false)
+  await act(async () => {
+    textarea().dispatchEvent(
+      new CompositionEvent('compositionend', { bubbles: true }),
+    )
+  })
+  expect(await enter({ repeat: true })).toBe(true)
+  expect(onSubmit).not.toHaveBeenCalled()
+  expect(await enter()).toBe(true)
+  expect(onSubmit).toHaveBeenCalledOnce()
+})

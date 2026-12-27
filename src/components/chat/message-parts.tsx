@@ -219,7 +219,7 @@ export const MessageParts = memo(function MessageParts({
         />
         {thinkContent && (
           <ReasoningDisclosure
-            key={messageId}
+            key={`reasoning-${messageId ?? generatedMessageId}`}
             content={thinkContent}
             thinking={
               isStreaming &&
@@ -231,7 +231,7 @@ export const MessageParts = memo(function MessageParts({
         )}
         {mainContent && (
           <AnswerReading
-            key={messageId}
+            key={`answer-${messageId ?? generatedMessageId}`}
             references={references}
             cited={cited}
             content={mainContent}

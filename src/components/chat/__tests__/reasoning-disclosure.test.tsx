@@ -102,3 +102,34 @@ it('keeps model reasoning as untrusted text', async () => {
   await act(async () => trigger().click())
   expect(host.querySelector('script, img[onerror]')).toBeNull()
 })
+
+it('updates the active and settled labels on a language change without reopening the reader’s choice', async () => {
+  vi.useFakeTimers()
+  const render = (thinking: boolean) =>
+    act(async () =>
+      root.render(
+        <ReasoningDisclosure
+          content="A fixed observation"
+          thinking={thinking}
+        />,
+      ),
+    )
+  await render(true)
+  await act(async () => trigger().click())
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(host.querySelector('.text-shimmer')?.textContent).toBe('正在思考…')
+  await act(async () => {
+    await setProductLanguage('ko-KR')
+  })
+  expect(host.querySelector('.text-shimmer')?.textContent).toBe('생각 중…')
+  await act(async () => vi.advanceTimersByTime(2000))
+  await render(false)
+  expect(trigger().textContent).toBe('2초 동안 생각함')
+  await act(async () => {
+    await setProductLanguage('en-US')
+  })
+  expect(trigger().textContent).toBe('Thought for 2 seconds')
+  expect(trigger().getAttribute('aria-expanded')).toBe('false')
+})

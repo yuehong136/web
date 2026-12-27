@@ -630,3 +630,38 @@ it('renders the saved research trace in the interface language without adding it
     'Findings\n',
   )
 })
+
+it('settles a reasoning step while the same answer is still streaming', async () => {
+  const show = (status: 'loading' | 'success') =>
+    act(async () =>
+      root.render(
+        <MessageParts
+          content="Current answer"
+          messageId="single"
+          run={{
+            phase: 'running',
+            steps: [
+              {
+                id: 'plan',
+                kind: 'reasoning',
+                title: 'Plan',
+                status,
+                content: 'Consider the evidence',
+              },
+            ],
+          }}
+          onViewReference={() => {}}
+        />,
+      ),
+    )
+  await show('loading')
+  expect(host.querySelector('[data-reasoning="thinking"]')).not.toBeNull()
+  await show('success')
+  expect(
+    host.querySelector('[data-reasoning="complete"] button')?.textContent,
+  ).toMatch(/^Thought for/)
+  expect(
+    host.querySelector('[data-run-phase="running"]')?.textContent,
+  ).toContain('Current answer')
+  expect(host.querySelector('[data-reasoning="thinking"]')).toBeNull()
+})
