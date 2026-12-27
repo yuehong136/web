@@ -393,3 +393,63 @@ test('voice input uploads a single authenticated recording and validates the tra
     apiClient.setAuthToken(null)
   }
 })
+
+test('comparison always uses the complete local branch without a session or dialog mutation', async () => {
+  const originalFetch = globalThis.fetch
+  const calls: Record<string, unknown>[] = []
+  apiClient.setAuthToken('unit-token')
+  globalThis.fetch = (async (url, init) => {
+    assert.equal(new URL(String(url)).pathname, '/api/v1/chat/completions')
+    assert.equal(
+      new Headers(init?.headers).get('Authorization'),
+      'Bearer unit-token',
+    )
+    calls.push(JSON.parse(String(init?.body)))
+    return new Response('data:{"code":0,"data":true}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }) as typeof fetch
+  try {
+    const messages = [
+      { role: 'user', content: 'Question', id: 'one' },
+      { role: 'assistant', content: 'My answer', id: 'one' },
+      { role: 'user', content: 'Follow up', id: 'two' },
+    ]
+    const branch = {
+      chat_id: 'app',
+      llm_id: 'chosen',
+      messages,
+      temperature: 0,
+      thinking: false,
+      reasoning: 0 as const,
+      internet: false,
+      quote: true,
+    }
+    const untrusted = {
+      ...branch,
+      session_id: 'original',
+      conversation_id: 'other',
+      store_history_messages: true,
+    }
+    const controller = new AbortController()
+    await conversationAPI.comparison(untrusted, controller)
+    assert.deepEqual(calls, [
+      {
+        ...branch,
+        pass_all_history_messages: true,
+        store_history_messages: false,
+        stream: true,
+        audio_output: 'none',
+        filter_condition: '',
+      },
+    ])
+    controller.abort()
+    await assert.rejects(conversationAPI.comparison(branch, controller), {
+      name: 'AbortError',
+    })
+    assert.equal(calls.length, 1)
+  } finally {
+    apiClient.setAuthToken(null)
+    globalThis.fetch = originalFetch
+  }
+})
