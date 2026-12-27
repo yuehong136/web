@@ -530,3 +530,26 @@ it('keeps the last confirmed total and visible passage count while updating a fi
   expect(section.textContent).toContain('of 0 matches')
   expect(tab.textContent).toBe('Passages0/0')
 })
+
+it('keeps both controls outside a long answer and brings back its last line after reopening', async () => {
+  const summary = 'First paragraph.\n\n'.repeat(40) + 'Last line with a source.'
+  const transcript = createSearchTranscript([round('one', { summary })])
+  await act(async () => root.render(list(transcript)))
+  const control = button('Collapse round')
+  const title = button('Question one')
+  const panel = document.getElementById(control.getAttribute('aria-controls')!)!
+  expect(title.getAttribute('aria-controls')).toBe(panel.id)
+  for (const toggle of [control, title]) {
+    expect(panel.contains(toggle)).toBe(false)
+    expect(
+      toggle.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }
+  const closed = { expandedByTurnId: { one: false } }
+  await act(async () => root.render(list(transcript, closed)))
+  expect(panel.hidden).toBe(true)
+  expect(control.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => root.render(list(transcript)))
+  expect(panel.hidden).toBe(false)
+  expect(panel.querySelector('[data-summary]')?.textContent).toBe(summary)
+})
