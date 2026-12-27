@@ -61,6 +61,30 @@ export function Representation({
     },
     [data],
   )
+  const renderType = (entity: Entity) => {
+    const type = entity.type?.trim()
+    if (kind !== 'page_index' || !type) return null
+    const label =
+      type === 'title'
+        ? t('knowledge.compilation.pageIndexHeading')
+        : type === 'fact'
+          ? t('knowledge.compilation.pageIndexFact')
+          : type === 'conclusion'
+            ? t('knowledge.compilation.pageIndexConclusion')
+            : type
+    return (
+      <span
+        className={cn(
+          'max-w-full rounded-radius-sm px-space-xs py-space-2xs text-xs font-medium wrap-anywhere',
+          type === 'title'
+            ? 'bg-accent-soft text-accent-fg'
+            : 'bg-sunken text-fg-muted',
+        )}
+      >
+        {label}
+      </span>
+    )
+  }
   const hierarchy = kind === 'tree' || kind === 'page_index'
   const timeline = kind === 'timeline'
   const mindMap = kind === 'mind_map' || kind === 'session_essence'
@@ -92,6 +116,7 @@ export function Representation({
         >
           {order.map(({ key, depth }) => {
             const entity = entries.get(key)!
+            const badge = renderType(entity)
             const timestamp = timeline && entity.type === 'timestamp'
             return (
               <li
@@ -127,6 +152,9 @@ export function Representation({
                   className={cn(
                     'w-full cursor-pointer rounded-radius-sm px-space-xs text-left break-words focus-ring hover:bg-fill-hover aria-pressed:bg-accent-soft',
                     timeline && 'min-h-9 py-space-xs',
+                    badge &&
+                      'flex min-h-9 flex-wrap items-center gap-x-space-sm gap-y-space-2xs py-space-2xs wrap-anywhere',
+                    badge && entity.type?.trim() === 'title' && 'font-medium',
                     timestamp && 'text-accent-fg tabular-nums',
                     timeline &&
                       !timestamp &&
@@ -134,6 +162,7 @@ export function Representation({
                   )}
                 >
                   {timestamp ? <strong>{entity.name}</strong> : entity.name}
+                  {badge}
                 </button>
               </li>
             )
@@ -158,7 +187,10 @@ export function Representation({
       )}
       {current && (
         <div key={selected} className="grid min-w-0 gap-space-sm break-words">
-          <strong>{current.name}</strong>
+          <div className="flex min-w-0 flex-wrap items-center gap-space-sm wrap-anywhere">
+            <strong>{current.name}</strong>
+            {renderType(current)}
+          </div>
           {current.description && (
             <p className="whitespace-pre-wrap">{current.description}</p>
           )}

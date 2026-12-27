@@ -8,7 +8,8 @@ export interface RetrievalResult {
   chunk_id: string
   text: string
   doc_id: string
-  docnm_kwd: string
+  doc_name?: string | null
+  docnm_kwd?: string | null
   kb_id: string
   // 存储未计算的分项后端给 null；适配层统一用 readRetrievalScore 判定，不直接读数
   similarity?: number | null

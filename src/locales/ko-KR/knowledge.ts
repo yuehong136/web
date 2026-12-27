@@ -4,6 +4,9 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  pageIndexHeading: '제목',
+  pageIndexFact: '사실',
+  pageIndexConclusion: '결론',
   graphSearch: '그래프 검색',
   graphKeyword: '전체 노드 검색',
   graphOverview: '개요로 돌아가기',

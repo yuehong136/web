@@ -1,4 +1,7 @@
 export const compilation = {
+  pageIndexHeading: 'Heading',
+  pageIndexFact: 'Fact',
+  pageIndexConclusion: 'Conclusion',
   graphSearch: 'Search graph',
   graphKeyword: 'Search all nodes',
   graphOverview: 'Back to overview',
