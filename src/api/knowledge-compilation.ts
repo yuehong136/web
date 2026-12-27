@@ -26,6 +26,7 @@ export interface CompilationGraph {
   entities: {
     id?: string
     slug?: string
+    aliases?: string[]
     name: string
     description?: string
     /** Structure rows use this spelling, wiki and RAPTOR rows use description. */
