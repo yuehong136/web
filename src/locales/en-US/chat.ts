@@ -10,6 +10,12 @@ export default {
       medium: 'Medium',
       high: 'High',
       highest: 'Very high',
+      inheritHelp: 'Use the search settings saved for this app.',
+      offHelp: 'Use standard search without follow-up searches.',
+      lowHelp: 'Run one quick search for a direct answer.',
+      mediumHelp: 'Allow a second search to fill in gaps.',
+      highHelp: 'Explore related questions across several searches.',
+      highestHelp: 'Allow the most follow-up searches for complex questions.',
     },
     aiWorkspace: {
       document: {

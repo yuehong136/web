@@ -373,6 +373,21 @@ it('offers retrieval depth only for a saved knowledge app and leaves its default
       'App default',
     )
   })
+  const select = button('Search depth')!
+  await act(async () => {
+    select.focus()
+    select.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+  })
+  await settle()
+  const off = document.querySelector<HTMLElement>(
+    '[role="option"][aria-label="Off"]',
+  )!
+  expect(off.getAttribute('aria-description')).toContain('standard search')
+  await act(async () => off.click())
+  await settle()
+  expect(button('Search depth')?.getAttribute('aria-description')).toBe('Off')
   expect(sent.settings).toMatchObject({ reasoning: true })
   await act(async () => sidebar.onAppSelect('app-1'))
   await settle()

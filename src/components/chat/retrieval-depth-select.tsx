@@ -29,12 +29,36 @@ export function RetrievalDepthSelect({
 }: RetrievalDepthSelectProps) {
   const { t } = useTranslation()
   const choices = [
-    { depth: undefined, label: t('chat.retrievalDepth.inherit') },
-    { depth: 0, label: t('chat.retrievalDepth.off') },
-    { depth: 1, label: t('chat.retrievalDepth.low') },
-    { depth: 2, label: t('chat.retrievalDepth.medium') },
-    { depth: 3, label: t('chat.retrievalDepth.high') },
-    { depth: 4, label: t('chat.retrievalDepth.highest') },
+    {
+      depth: undefined,
+      label: t('chat.retrievalDepth.inherit'),
+      description: t('chat.retrievalDepth.inheritHelp'),
+    },
+    {
+      depth: 0,
+      label: t('chat.retrievalDepth.off'),
+      description: t('chat.retrievalDepth.offHelp'),
+    },
+    {
+      depth: 1,
+      label: t('chat.retrievalDepth.low'),
+      description: t('chat.retrievalDepth.lowHelp'),
+    },
+    {
+      depth: 2,
+      label: t('chat.retrievalDepth.medium'),
+      description: t('chat.retrievalDepth.mediumHelp'),
+    },
+    {
+      depth: 3,
+      label: t('chat.retrievalDepth.high'),
+      description: t('chat.retrievalDepth.highHelp'),
+    },
+    {
+      depth: 4,
+      label: t('chat.retrievalDepth.highest'),
+      description: t('chat.retrievalDepth.highestHelp'),
+    },
   ] as const
   const id = (depth?: RetrievalDepth) =>
     depth === undefined ? 'inherit' : String(depth)
@@ -61,14 +85,23 @@ export function RetrievalDepthSelect({
         <Telescope aria-hidden />
         {value === undefined ? t('chat.retrievalDepth.label') : selected.label}
       </SelectTrigger>
-      <SelectContent className="w-44">
+      <SelectContent className="max-h-[min(25rem,var(--available-height))] w-80">
         <SelectGroup>
           <SelectLabel className="pt-space-2xs">
             {t('chat.retrievalDepth.next')}
           </SelectLabel>
-          {choices.map(({ depth, label }) => (
-            <SelectItem key={id(depth)} value={id(depth)}>
-              {label}
+          {choices.map(({ depth, label, description }) => (
+            <SelectItem
+              key={id(depth)}
+              value={id(depth)}
+              aria-label={label}
+              aria-description={description}
+              className="py-space-sm"
+            >
+              <span className="block">{label}</span>
+              <span className="block text-xs leading-relaxed font-normal text-fg-muted">
+                {description}
+              </span>
             </SelectItem>
           ))}
         </SelectGroup>
