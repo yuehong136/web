@@ -503,3 +503,30 @@ test('dataset graph reads use a kind while jobs trace a distinct structure task'
     ],
   )
 })
+
+test('graph queries preserve document, projection, keyword and wiki limit as independent fields', async (t) => {
+  const requests: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    requests.push(new URL(input))
+    return Response.json({ code: 0, data: { templates: [] } })
+  })
+  const keywords = 'A & B + 星'
+  await compilationAPI.structure('kb', 'doc', keywords)
+  await compilationAPI.datasetStructure('kb', 'mindmap', undefined, keywords)
+  await compilationAPI.graph('kb', {
+    top_n: 64,
+    node: 'topic/first?a',
+    keywords,
+  })
+  await compilationAPI.graph('kb')
+  assert.deepEqual(
+    requests.map((url) => Object.fromEntries(url.searchParams)),
+    [
+      { keywords },
+      { kind: 'mindmap', keywords },
+      { top_n: '64', node: 'topic/first?a', keywords },
+      {},
+    ],
+  )
+  assert.match(requests[0].pathname, /\/documents\/doc\/structure\/graph$/)
+})

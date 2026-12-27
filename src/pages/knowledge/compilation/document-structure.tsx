@@ -1,3 +1,4 @@
+import { GraphSearch, useGraphSearch } from './graph-search'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -170,9 +171,12 @@ export function DocumentStructure({
   const client = useQueryClient()
   const [confirm, ask] = useState(false)
   const key = compilationKeys.result(id, 'structure', doc)
+  const filter = useGraphSearch(JSON.stringify([id, doc, run]))
   const structure = useQuery({
-    queryKey: [...key, run],
-    queryFn: () => compilationAPI.structure(id, doc),
+    queryKey: [...key, run, filter.keywords],
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      compilationAPI.structure(id, doc, filter.keywords, signal),
     retry: false,
   })
   const remove = useMutation({
@@ -209,13 +213,18 @@ export function DocumentStructure({
           {t('knowledge.common.refresh')}
         </Button>
       </div>
+      {!aggregate && <GraphSearch filter={filter} />}
       <Feedback
         error={structure.error}
         retry={() => void structure.refetch()}
       />
       {structure.isPending && t('knowledge.common.loading')}
       {structure.isSuccess && structure.data.templates.length === 0 && (
-        <p className="text-fg-subtle">{t('knowledge.compilation.empty')}</p>
+        <p className="text-fg-subtle">
+          {filter.keywords
+            ? t('knowledge.compilation.graphNoMatch')
+            : t('knowledge.compilation.empty')}
+        </p>
       )}
       {structure.isSuccess &&
         structure.data.templates.map((graph) => {
@@ -256,7 +265,13 @@ export function DocumentStructure({
                 </>
               ) : (
                 <Representation
-                  key={JSON.stringify([id, doc, graph.template_id, graph.kind])}
+                  key={JSON.stringify([
+                    id,
+                    doc,
+                    graph.template_id,
+                    graph.kind,
+                    filter.keywords,
+                  ])}
                   graph={graph}
                   kind={graph.kind}
                   details={(node) => (

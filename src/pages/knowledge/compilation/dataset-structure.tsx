@@ -1,3 +1,4 @@
+import { GraphSearch, useGraphSearch } from './graph-search'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -178,9 +179,14 @@ export function DatasetStructure({ id }: { id: string }) {
     session_graph: t('knowledge.compilation.structureChat'),
     session_essence: t('knowledge.compilation.summaryOutput'),
   }
+  const filter = useGraphSearch(JSON.stringify([id, kind]))
   const query = useQuery({
-    queryKey: compilationKeys.result(id, 'structure', kind),
-    queryFn: ({ signal }) => compilationAPI.datasetStructure(id, kind, signal),
+    queryKey: [
+      ...compilationKeys.result(id, 'structure', kind),
+      filter.keywords,
+    ],
+    queryFn: ({ signal }) =>
+      compilationAPI.datasetStructure(id, kind, signal, filter.keywords),
     retry: false,
     gcTime: 0,
   })
@@ -227,10 +233,11 @@ export function DatasetStructure({ id }: { id: string }) {
               id={id}
               kind={kind}
               label={options[kind]}
-              hasData={!!selected || data.stale}
+              hasData={!!selected || data.stale || !!filter.keywords}
             />
           )}
         </div>
+        <GraphSearch filter={filter} />
         {query.isPending ? (
           <output>{t('knowledge.common.loading')}</output>
         ) : query.isError ? (
@@ -260,7 +267,12 @@ export function DatasetStructure({ id }: { id: string }) {
                   </h2>
                 )}
                 <Representation
-                  key={JSON.stringify([id, kind, selected.template_id])}
+                  key={JSON.stringify([
+                    id,
+                    kind,
+                    selected.template_id,
+                    filter.keywords,
+                  ])}
                   graph={selected}
                   kind={selected.kind}
                   details={(item) =>
@@ -292,9 +304,11 @@ export function DatasetStructure({ id }: { id: string }) {
             ) : (
               !data?.stale && (
                 <p className="text-sm text-fg-muted">
-                  {data?.can_write
-                    ? t('knowledge.compilation.structureEmpty')
-                    : t('knowledge.compilation.empty')}
+                  {filter.keywords
+                    ? t('knowledge.compilation.graphNoMatch')
+                    : data?.can_write
+                      ? t('knowledge.compilation.structureEmpty')
+                      : t('knowledge.compilation.empty')}
                 </p>
               )
             )}

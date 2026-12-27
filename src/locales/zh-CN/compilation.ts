@@ -1,4 +1,10 @@
 export const compilation = {
+  graphSearch: '搜索图谱',
+  graphKeyword: '搜索全部节点',
+  graphOverview: '返回概览',
+  graphLimit: '节点上限',
+  graphNeighbours: '查看相邻节点',
+  graphNoMatch: '未找到相关节点，请换个关键词。',
   methodEvidence: '来源与试用记录',
   methodManage: '管理此技能',
   methodNotCurrent: '链接中的版本已撤回、暂停或被替换，无法再核对。',

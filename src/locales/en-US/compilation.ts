@@ -1,4 +1,10 @@
 export const compilation = {
+  graphSearch: 'Search graph',
+  graphKeyword: 'Search all nodes',
+  graphOverview: 'Back to overview',
+  graphLimit: 'Node limit',
+  graphNeighbours: 'Show neighbours',
+  graphNoMatch: 'No connected results. Try another search.',
   methodEvidence: 'Evidence and test results',
   methodManage: 'Manage this skill',
   methodNotCurrent:

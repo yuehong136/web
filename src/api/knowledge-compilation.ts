@@ -267,18 +267,24 @@ export const compilationAPI = {
     id: string,
     kind: DatasetStructureKind,
     signal?: AbortSignal,
+    keywords = '',
   ) =>
     apiClient.get<{
       templates: StructureGraph[]
       kind: string
       can_write: boolean
       stale: boolean
-    }>(datasetPath(id) + '/artifacts/structure?kind=' + segment(kind), {
+    }>(datasetPath(id) + '/artifacts/structure', {
+      params: keywords ? { kind, keywords } : { kind },
       ...config,
       signal,
     }),
-  structure: (id: string, doc: string) =>
-    apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), config),
+  structure: (id: string, doc: string, keywords = '', signal?: AbortSignal) =>
+    apiClient.get<{ templates: StructureGraph[] }>(graphPath(id, doc), {
+      ...config,
+      signal,
+      params: keywords ? { keywords } : undefined,
+    }),
   deleteRaptorTree: async (id: string, doc: string) => {
     const result = await apiClient.delete<{ deleted: number }>(
       graphPath(id, doc),
@@ -359,11 +365,16 @@ export const compilationAPI = {
       { content_md: content, comments },
       config,
     ),
-  graph: (id: string) =>
-    apiClient.get<CompilationGraph>(
-      datasetPath(id) + '/artifacts/graph',
-      config,
-    ),
+  graph: (
+    id: string,
+    params?: { keywords?: string; node?: string; top_n?: number },
+    signal?: AbortSignal,
+  ) =>
+    apiClient.get<CompilationGraph>(datasetPath(id) + '/artifacts/graph', {
+      ...config,
+      params,
+      signal,
+    }),
   revisions: async (
     id: string,
     slug: string,

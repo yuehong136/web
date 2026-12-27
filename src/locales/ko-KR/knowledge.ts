@@ -4,6 +4,12 @@ import { translations as part0 } from './knowledge-1'
 import { translations as part1 } from './knowledge-2'
 
 const compilation = {
+  graphSearch: '그래프 검색',
+  graphKeyword: '전체 노드 검색',
+  graphOverview: '개요로 돌아가기',
+  graphLimit: '노드 제한',
+  graphNeighbours: '인접 노드 보기',
+  graphNoMatch: '관련 노드가 없습니다. 다른 검색어를 입력하세요.',
   structureTab: '전체 구조',
   structureKind: '구조 유형',
   structureGraph: '지식 그래프',

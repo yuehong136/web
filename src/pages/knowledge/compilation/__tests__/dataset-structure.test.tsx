@@ -8,6 +8,10 @@ import { knowledgeIndexAPI, type IndexTrace } from '@/api/knowledge-index'
 import { setProductLanguage } from '@/locales/i18n'
 import { DatasetStructure } from '../dataset-structure'
 
+vi.mock('../../graph/components/force-graph', () => ({
+  ForceGraph: () => null,
+}))
+
 let root: Root
 let host: HTMLDivElement
 let client: QueryClient
@@ -151,6 +155,46 @@ it('limits a confirmed wipe to the selected type and current task', async () => 
       'kb',
       'structure_graph',
       { taskId: 'graph-1', wipe: true },
+    ),
+  )
+})
+
+it('submits full graph keywords without changing the deep link and resets on a new kind', async () => {
+  const fetch = vi.mocked(compilationAPI.datasetStructure)
+  fetch
+    .mockResolvedValueOnce(data)
+    .mockResolvedValueOnce({ ...data, templates: [] })
+  await mount('/?view=structure&template=Ocean')
+  await wait(() => expect(host.textContent).toContain('Ocean'))
+  const input = host.querySelector<HTMLInputElement>('[role=search] input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '  unresolved  ')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await click('Search graph')
+  await wait(() => expect(host.textContent).toContain('No connected results'))
+  expect(fetch).toHaveBeenLastCalledWith(
+    'kb',
+    'graph',
+    expect.any(AbortSignal),
+    'unresolved',
+  )
+  await click('Back to overview')
+  await wait(() => expect(host.textContent).toContain('Ocean'))
+  expect(router.state.location.search).toContain('template=Ocean')
+  await act(async () => {
+    await router.navigate('/?view=structure&kind=mindmap')
+  })
+  await wait(() =>
+    expect(fetch).toHaveBeenLastCalledWith(
+      'kb',
+      'mindmap',
+      expect.any(AbortSignal),
+      '',
     ),
   )
 })
