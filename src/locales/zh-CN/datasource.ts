@@ -1,5 +1,18 @@
 export default {
   datasource: {
+    google: {
+      label: 'Google 凭据',
+      upload: '选择 JSON 文件',
+      paste: '粘贴 JSON',
+      hint: '选择一个 Google OAuth 网页客户端或已授权的令牌文件，大小不超过 64 KB。',
+      invalid:
+        '请使用 Google OAuth 网页客户端配置，或包含客户端 ID、客户端密钥和刷新令牌的授权文件。',
+      single: '请选择一个不超过 64 KB 的 JSON 文件。',
+      blocked: '请允许此页面打开弹窗，然后重试。',
+      saved: '已提供凭据',
+      replace: '更换凭据',
+      reading: '正在读取文件…',
+    },
     box: {
       blocked: '请允许此页面打开弹窗后重试。',
       clientId: 'Box 客户端 ID',
@@ -559,7 +572,8 @@ export default {
     // Google Drive 相关
     googleDriveDescription: '连接 Google Drive，同步文档和文件',
     google_drivePrimaryAdminTip: '拥有管理员权限的 Google 账户邮箱',
-    google_driveTokenTip: 'OAuth 凭据 JSON，包含访问令牌和刷新令牌',
+    google_driveTokenTip:
+      '客户端配置需要先完成 Google 授权。已授权的令牌可直接使用。',
     google_driveMyDriveEmailsTip:
       '仅服务账号支持：要索引的用户邮箱，用逗号分隔。OAuth 连接请留空。',
     google_driveSharedFoldersTip: '要索引的共享文件夹 URL，用逗号分隔',
@@ -567,7 +581,7 @@ export default {
     // Gmail 相关
     gmailDescription: '连接 Gmail 邮箱，同步邮件内容',
     gmailPrimaryAdminTip: '拥有管理员权限的 Gmail 账户邮箱',
-    gmailTokenTip: 'OAuth 凭据 JSON，包含访问令牌和刷新令牌',
+    gmailTokenTip: '客户端配置需要先完成 Google 授权。已授权的令牌可直接使用。',
 
     // Discord 相关
     discordDescription: '连接 Discord 服务器，同步消息和附件',

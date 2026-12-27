@@ -212,6 +212,43 @@ describe('connector configuration contracts', () => {
     ).toMatchObject({ ...config, sync_deleted_files: false })
     expect(config.sync_deleted_files).toBe(true)
   })
+  it.each([DataSourceKey.GOOGLE_DRIVE, DataSourceKey.GMAIL])(
+    'omits unmodified Google credentials in %s edits, including abandoned replacements',
+    (source) => {
+      const configured = {
+        credentials_configured: true,
+        config: { custom: true },
+      }
+      const draft = getDataSourceDefaultValues(source, configured)
+      expect(draft.googleReplace).toBe(false)
+      expect(prepareDataSourceValues(source, draft).config).not.toHaveProperty(
+        'credentials',
+      )
+      draft.googleReplace = true
+      const next = {
+        google_tokens: 'synthetic',
+        google_primary_admin: 'owner@example.test',
+        authentication_method: 'uploaded',
+      }
+      draft.config!.credentials = next
+      const submit = prepareDataSourceValues(source, draft)
+      expect(submit.config).toMatchObject({ custom: true, credentials: next })
+      expect(submit).not.toHaveProperty('googleReplace')
+      expect(submit).not.toHaveProperty('credentials_configured')
+      draft.googleReplace = false
+      expect(prepareDataSourceValues(source, draft).config).not.toHaveProperty(
+        'credentials',
+      )
+      for (const state of [{}, { credentials_configured: false }]) {
+        const empty = getDataSourceDefaultValues(source, state)
+        expect(empty.googleReplace).toBe(true)
+        expect(empty.config?.credentials).toMatchObject({
+          google_tokens: '',
+          authentication_method: 'uploaded',
+        })
+      }
+    },
+  )
   it('keeps Drive default personal scope usable without forcing explicit email or folder scopes', () => {
     const fields = getDataSourceFormFields(t)[DataSourceKey.GOOGLE_DRIVE]
     for (const name of [

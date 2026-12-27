@@ -35,6 +35,11 @@ export function getDataSourceDefaultValues(
     },
   }
   const values: FormValues = { ...defaults, ...detail, config }
+  if (source === DataSourceKey.GMAIL || source === DataSourceKey.GOOGLE_DRIVE) {
+    const configured = values.credentials_configured === true
+    if (configured) config.credentials = { ...defaults.config.credentials }
+    return { ...values, googleReplace: !configured }
+  }
   if (source === DataSourceKey.BIGQUERY) {
     config.credentials = { service_account_json: '' }
     return {
@@ -115,12 +120,23 @@ export function prepareDataSourceValues(
     bigQueryMode,
     bigQueryAdvanced: _advanced,
     boxAuthPending: _pending,
+    googleReplace,
+    credentials_configured: configured,
     jiraAuthMode,
     restApiSettings: _restApiSettings,
     slackChannelScope,
     salesforceObjectScope,
     ...prepared
   } = values
+  if (
+    (source === DataSourceKey.GOOGLE_DRIVE || source === DataSourceKey.GMAIL) &&
+    configured === true &&
+    !googleReplace
+  ) {
+    const config = { ...values.config }
+    delete config.credentials
+    return { ...prepared, config }
+  }
   if (source === DataSourceKey.SALESFORCE) {
     return {
       ...prepared,

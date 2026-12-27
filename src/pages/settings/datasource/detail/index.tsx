@@ -23,7 +23,11 @@ import {
   useTestDataSource,
 } from '@/hooks/use-datasource-request'
 import { useDataSourceFormFields, useDataSourceInfo } from '../constants'
-import { boxAuthorizationField } from '../constants/form-fields'
+import {
+  boxAuthorizationField,
+  googleReplacementField,
+  googleTokenField,
+} from '../constants/form-fields'
 import { DataSourceKey, type FormFieldConfig } from '../types'
 import { DataSourceLogsTable } from './logs-table'
 import { ConnectorLogo } from '../components/connector-logo'
@@ -84,6 +88,12 @@ export default function DataSourceDetailPage() {
         field.name === 'config.credentials.box_tokens'
       )
         return boxAuthorizationField(t, true, saveLoading)
+      if (
+        (source === DataSourceKey.GMAIL ||
+          source === DataSourceKey.GOOGLE_DRIVE) &&
+        field.name === 'config.credentials.google_tokens'
+      )
+        return googleTokenField(t, source, saveLoading)
       return field
     })
     const readOnlyBaseFields = baseFields.map((field) =>
@@ -91,6 +101,10 @@ export default function DataSourceDetailPage() {
     )
     return [
       ...readOnlyBaseFields,
+      ...(source === DataSourceKey.GMAIL ||
+      source === DataSourceKey.GOOGLE_DRIVE
+        ? [googleReplacementField(t, saveLoading)]
+        : []),
       ...sourceFields,
       ...getScheduleFields(source, t),
     ].map((field) => ({ ...field, disabled: field.disabled || saveLoading }))
@@ -130,7 +144,9 @@ export default function DataSourceDetailPage() {
         id: detail.id,
         values:
           detail.source === DataSourceKey.BIGQUERY ||
-          detail.source === DataSourceKey.BOX
+          detail.source === DataSourceKey.BOX ||
+          detail.source === DataSourceKey.GMAIL ||
+          detail.source === DataSourceKey.GOOGLE_DRIVE
             ? getDataSourceDefaultValues(detail.source, saved)
             : values,
       })
