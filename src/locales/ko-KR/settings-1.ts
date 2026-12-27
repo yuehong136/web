@@ -1,4 +1,33 @@
 export const translations = {
+  'settings.models.aimlapi.name': 'AIMLAPI',
+  'settings.models.mistralOcr.html': 'HTML',
+  'settings.models.mistralOcr.markdown': 'Markdown',
+  'settings.models.aimlapi.recommended': '추천',
+  'settings.models.aimlapi.connect': '계정 연결',
+  'settings.models.aimlapi.open': '승인 페이지 열기',
+  'settings.models.aimlapi.idle':
+    'aimlapi.com에서 승인해 API 키를 채우거나 아래에 직접 붙여넣으세요.',
+  'settings.models.aimlapi.starting': '승인 링크를 요청하고 있습니다…',
+  'settings.models.aimlapi.waiting':
+    'aimlapi.com에서 요청한 지출 한도 {{amount}}을 확인하세요. 승인 후 이 페이지가 자동으로 업데이트됩니다.',
+  'settings.models.aimlapi.blocked':
+    '새 창이 열리지 않았습니다. 승인 페이지를 열어 요청한 지출 한도 {{amount}}을 확인하세요.',
+  'settings.models.aimlapi.check': '승인 상태 확인',
+  'settings.models.aimlapi.stop': '대기 중지',
+  'settings.models.aimlapi.ready':
+    '키가 입력되었습니다. 모델을 찾아 추가할 항목을 선택하세요.',
+  'settings.models.aimlapi.disabled':
+    '계정 연결이 꺼져 있습니다. 아래에 AIMLAPI 키를 붙여넣으세요.',
+  'settings.models.aimlapi.failed':
+    '승인을 확인하지 못했습니다. 다시 시도하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.denied':
+    '승인이 거부되었습니다. 다시 연결하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.expired':
+    '승인 링크가 만료되었습니다. 다시 연결해 새 링크를 요청하세요.',
+  'settings.models.aimlapi.cancelled':
+    '승인 창이 닫혔습니다. 다시 연결하거나 아래에 키를 붙여넣으세요.',
+  'settings.models.aimlapi.custom':
+    '이 주소 전용 키를 사용하세요. 계정 연결은 기본 주소에서만 사용할 수 있습니다.',
   'settings.models.mistralOcr.description':
     'PDF에서 텍스트와 표를 추출합니다. 연결 확인 시 문서를 업로드하지 않습니다.',
   'settings.models.mistralOcr.keyRequired': 'Mistral API 키를 붙여넣으세요.',

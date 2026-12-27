@@ -6,7 +6,31 @@ export default {
     description:
       'Manage workspace configuration, team capabilities, and developer access.',
     models: {
+      aimlapi: {
+        name: 'AIMLAPI',
+        recommended: 'Recommended',
+        connect: 'Connect account',
+        open: 'Open approval page',
+        idle: 'Approve access on aimlapi.com to fill in an API key, or paste your own below.',
+        starting: 'Requesting an approval link…',
+        waiting:
+          'Review the requested spending limit of {{amount}} on aimlapi.com. This page will update after approval.',
+        blocked:
+          'Open the approval page to review the requested spending limit of {{amount}}.',
+        check: 'Check approval',
+        stop: 'Stop waiting',
+        ready: 'Key filled in. Find models to choose what to add.',
+        disabled: 'Account linking is off. Paste your AIMLAPI key below.',
+        failed: 'Could not check access. Try again or paste your key below.',
+        denied: 'Access declined. Reconnect or paste your key below.',
+        expired: 'Approval link expired. Reconnect to request a new one.',
+        cancelled: 'Approval closed. Reconnect or paste your key below.',
+        custom:
+          'Use a key for this address. Account linking is available only at the default address.',
+      },
       mistralOcr: {
+        html: 'HTML',
+        markdown: 'Markdown',
         description:
           'Extract text and tables from PDF files. Checking the connection does not upload a document.',
         keyRequired: 'Paste a Mistral API key.',

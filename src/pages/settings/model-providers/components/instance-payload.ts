@@ -13,6 +13,7 @@ export const supportsModelDiscovery = (provider: string) =>
     'Ollama',
     'Fish Audio',
     'MinerU',
+    'aimlapi.com',
     'OpenRouter',
     'OpenAI-API-Compatible',
     'New API',

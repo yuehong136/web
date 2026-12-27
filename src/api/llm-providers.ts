@@ -4,6 +4,8 @@ import { API_BASE_URL } from '@/constants'
 import { apiClient, APIError } from './client'
 import { createDefaultModelsAPI } from './llm-defaults'
 import {
+  aimlapiStartSchema,
+  aimlapiPollSchema,
   catalogModelSchema,
   providerPresetSchema,
   type CatalogModel,
@@ -174,6 +176,26 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
   const rest = { baseURL: `${origin}/api` }
   const inventory = createInventory(rest)
   return {
+    async startAimlapiAuthorization(signal: AbortSignal) {
+      const response: unknown = await apiClient.post(
+        '/v1/llm/aimlapi/authorize/start',
+        {},
+        { ...rest, signal, cache: 'no-store', timeout: 20000 },
+      )
+      const parsed = aimlapiStartSchema.safeParse(response)
+      if (!parsed.success) invalid()
+      return parsed.data
+    },
+    async pollAimlapiAuthorization(requestId: string, signal: AbortSignal) {
+      const response: unknown = await apiClient.post(
+        '/v1/llm/aimlapi/authorize/poll',
+        { request_id: requestId },
+        { ...rest, signal, cache: 'no-store', timeout: 20000 },
+      )
+      const parsed = aimlapiPollSchema.safeParse(response)
+      if (!parsed.success) invalid()
+      return parsed.data
+    },
     async catalog(
       provider: string,
       region: string,

@@ -319,3 +319,30 @@ export const modelImportResultSchema = (
         )
       }),
     )
+
+const requestId = z.string().check(z.regex(/^[a-zA-Z0-9_-]{1,256}$/))
+export const aimlapiStartSchema = z.union([
+  z.object({ status: z.literal('disabled') }),
+  z
+    .object({
+      request_id: requestId,
+      verification_uri: z.string(),
+      interval: z.int().check(z.gte(1), z.lte(60)),
+      expires_in: z.int().check(z.gte(1), z.lte(3600)),
+      requested_usd_limit_minor: z.int().check(z.nonnegative()),
+    })
+    .check(
+      z.refine(
+        ({ request_id, verification_uri }) =>
+          verification_uri ===
+          'https://aimlapi.com/agent/authorize?request=' + request_id,
+      ),
+    ),
+])
+export const aimlapiPollSchema = z.union([
+  z.object({
+    status: z.literal('ready'),
+    api_key: z.string().check(z.regex(/^[^\s]{1,4096}$/)),
+  }),
+  z.object({ status: z.enum(['pending', 'expired', 'denied', 'cancelled']) }),
+])

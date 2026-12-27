@@ -19,6 +19,7 @@ import type {
 import { useModelProviderMutation } from '@/hooks/use-model-provider-mutation'
 import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_BASE_URLS } from '../constants'
+import { AimlapiAuthorization } from './aimlapi-authorization'
 import { SaveConnectionDraft } from './save-connection-draft'
 import { CustomModelDrafts } from './custom-model-drafts'
 import { DiscoverySelection } from './discovery-selection'
@@ -87,8 +88,13 @@ function ModelDiscoveryForm({
         : (DEFAULT_BASE_URLS[provider] ?? '')),
   )
   const gateway = provider === 'New API'
+  const aimlapi = provider === 'aimlapi.com'
+  const officialAimlapi =
+    aimlapi && url.trim().replace(/\/+$/, '') === DEFAULT_BASE_URLS[provider]
+  const [connected, setConnected] = useState(false)
+
   const requiresKey =
-    gateway || provider === 'RAGcon' || provider === 'VolcEngine'
+    gateway || aimlapi || provider === 'RAGcon' || provider === 'VolcEngine'
   const optionalKeyEndpoint = [
     'Ollama',
     'FunASR',
@@ -155,6 +161,11 @@ function ModelDiscoveryForm({
   ) => {
     generation.current += 1
     controller.current?.abort()
+    if (aimlapi) {
+      setConnected(false)
+      // A device grant belongs to the official host. This also protects a reopened draft.
+      if (setter === setUrl) setKey('')
+    }
     setter(value)
     setPhase('idle')
     setPage(undefined)
@@ -327,6 +338,19 @@ function ModelDiscoveryForm({
           className="flex min-h-0 flex-1 flex-col gap-space-base overflow-auto px-space-lg pb-space-lg"
         >
           <fieldset disabled={pending} className="grid gap-space-sm">
+            {officialAimlapi && !key && !pending && (
+              <AimlapiAuthorization
+                onKey={(value) => {
+                  credentialsChanged(setKey, value)
+                  setConnected(true)
+                }}
+              />
+            )}
+            {connected && (
+              <output className="text-sm text-fg-muted">
+                {t('settings.models.aimlapi.ready')}
+              </output>
+            )}
             <Label htmlFor="discovery-key">
               {t('settings.models.instances.credential')}
               {requiresKey && (
@@ -378,7 +402,13 @@ function ModelDiscoveryForm({
                 credentialsChanged(setUrl, event.target.value)
               }
             />
-            {gateway ? (
+            {aimlapi ? (
+              !officialAimlapi && (
+                <p className="text-xs text-fg-muted">
+                  {t('settings.models.aimlapi.custom')}
+                </p>
+              )
+            ) : gateway ? (
               <p id="gateway-url-hint" className="text-xs text-fg-muted">
                 {t('settings.models.discovery.gatewayHint')}
               </p>
