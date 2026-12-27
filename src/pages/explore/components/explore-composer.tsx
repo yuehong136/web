@@ -71,7 +71,9 @@ export interface ExploreComposerProps {
   onSubmit: (message: string) => void
   onStop: () => void
   /** Takes the message while an answer runs, to be sent after it. */
-  onQueue: (message: string) => void
+  onQueue?: (message: string) => void
+  placeholder?: string
+  stopLabel?: string
   isStreaming: boolean
   disabled: boolean
   canSubmit: boolean
@@ -141,6 +143,8 @@ export function ExploreComposer({
   onSubmit,
   onStop,
   onQueue,
+  placeholder,
+  stopLabel,
   isStreaming,
   disabled,
   canSubmit,
@@ -164,13 +168,16 @@ export function ExploreComposer({
       className="tide-composer @container"
       value={value}
       onChange={onChange}
-      placeholder={t(
-        quote
-          ? 'chat.quote.placeholder'
-          : isStreaming && !queueBlocked
-            ? 'chat.queue.placeholder'
-            : 'explore.sender.placeholder',
-      )}
+      placeholder={
+        placeholder ??
+        t(
+          quote
+            ? 'chat.quote.placeholder'
+            : isStreaming && onQueue && !queueBlocked
+              ? 'chat.queue.placeholder'
+              : 'explore.sender.placeholder',
+        )
+      }
       disabled={disabled}
       // The page decides when a turn can go: text, or attachments alone.
       allowEmpty={canSubmit}
@@ -193,7 +200,7 @@ export function ExploreComposer({
       }}
       autoSize={{ minRows: 2, maxRows: 8 }}
       labels={{
-        stop: t('explore.sender.stop'),
+        stop: stopLabel ?? t('explore.sender.stop'),
       }}
       slots={{
         hint:
