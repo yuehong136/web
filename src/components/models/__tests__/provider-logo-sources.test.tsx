@@ -103,8 +103,6 @@ it('renders single-color marks as a labelled mask in the text color', async () =
 })
 
 it.each([
-  ['MinerU.Net', /mineru-(bright|dark)/],
-  ['PaddleOCR.Net', /paddleocr/],
   ['Youdao', /youdao/],
   ['BAAI', /baai/],
   ['nomic-ai', /nomic-ai/],
@@ -127,5 +125,22 @@ it.each([
     for (const dark of [false, true]) {
       expect(resolveProviderLogo(name, dark)?.url).toMatch(file)
     }
+  },
+)
+
+it.each(['MinerU', 'MinerU.Net'])(
+  'uses the matching %s artwork in each theme',
+  (name) => {
+    expect(resolveProviderLogo(name, false)?.url).toContain('mineru-bright.svg')
+    expect(resolveProviderLogo(name, true)?.url).toContain('mineru-dark.svg')
+  },
+)
+
+it.each(['PaddleOCR', 'PaddleOCR.Net', 'PaddleOCR.local'])(
+  'keeps one %s mark across themes',
+  (name) => {
+    const light = resolveProviderLogo(name, false)
+    expect(light?.url).toContain('paddleocr.svg')
+    expect(resolveProviderLogo(name, true)).toEqual(light)
   },
 )
