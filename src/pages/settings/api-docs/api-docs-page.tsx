@@ -26,6 +26,12 @@ import { ApiDocsToc } from './api-docs-toc'
 import { ApiEndpointSection } from './api-endpoint-section'
 import { groupEndpoints, resolveBaseUrl } from './api-schema'
 
+function findSection(root: HTMLElement, id: string) {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>('[data-api-section]'),
+  ).find((section) => section.id === id)
+}
+
 /**
  * The section being read, which the TOC highlights: the topmost one near the
  * top of the document, or the one the address names while it is there. At the
@@ -41,6 +47,7 @@ function useActiveSection(
   useEffect(() => {
     const element = root.current
     if (!element || typeof IntersectionObserver === 'undefined') return
+    const namedSection = named ? findSection(element, named) : undefined
     const visible = new Map<string, number>()
     const observer = new IntersectionObserver(
       (entries) => {
@@ -51,9 +58,7 @@ function useActiveSection(
         }
         const atEnd =
           element.scrollTop + element.clientHeight >= element.scrollHeight - 1
-        const namedTop = document
-          .getElementById(named)
-          ?.getBoundingClientRect().top
+        const namedTop = namedSection?.getBoundingClientRect().top
         const reading =
           visible.has(named) ||
           (atEnd &&
@@ -124,13 +129,24 @@ export function ApiDocsPage() {
     groups,
     hash.slice(1),
   )
-  const loaded = spec !== null
+  const lastVisit = useRef<{ key: string; target: HTMLElement } | null>(null)
   useEffect(() => {
-    const target = loaded && hash && document.getElementById(hash.slice(1))
-    if (!target || !scrollRoot.current?.contains(target)) return
+    const target =
+      hash &&
+      scrollRoot.current &&
+      findSection(scrollRoot.current, hash.slice(1))
+    if (!target) {
+      lastVisit.current = null
+      return
+    }
+    // A filter can remove the target and later bring it back. Revisit only
+    // when the actual section changed or another navigation was requested.
+    if (lastVisit.current?.key === key && lastVisit.current.target === target)
+      return
+    lastVisit.current = { key, target }
     target.scrollIntoView({ block: 'start' })
     setActiveId(target.id)
-  }, [hash, key, loaded, setActiveId])
+  }, [hash, key, groups, setActiveId])
   const tagLabel = (tag: string) =>
     t(`settings.apiDocs.tags.${tag}`, { defaultValue: tag })
 
