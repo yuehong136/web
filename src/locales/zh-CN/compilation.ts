@@ -1,4 +1,7 @@
 export const compilation = {
+  pageIndexHeading: '标题',
+  pageIndexFact: '事实',
+  pageIndexConclusion: '结论',
   graphSearch: '搜索图谱',
   graphKeyword: '搜索全部节点',
   graphOverview: '返回概览',
