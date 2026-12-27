@@ -256,6 +256,33 @@ test('normalizeDatasetDocument keeps the frontend document model stable', () => 
   assert.equal(document.run, '3')
 })
 
+test('listDatasetDocuments handles both parser fields without dropping custom pipelines', async (t) => {
+  t.mock.method(apiClient, 'get', async () => ({
+    total: 3,
+    docs: [
+      dto,
+      { ...dto, id: 'doc-2', parser_id: 'book', chunk_method: 'book' },
+      {
+        ...dto,
+        id: 'doc-3',
+        parser_id: '',
+        chunk_method: '',
+        pipeline_id: 'p1',
+      },
+    ],
+  }))
+
+  const { docs } = await listDatasetDocuments({
+    kb_id: 'kb-1',
+    filter_params: {},
+  })
+  assert.deepEqual(
+    docs.map((doc) => doc.parser_id),
+    ['naive', 'book', ''],
+  )
+  assert.equal(docs[2]?.pipeline_id, 'p1')
+})
+
 test('listDatasetDocuments uses the unified RESTful GET route and repeated filters', async () => {
   const originalGet = apiClient.get
   const calls: Array<{ endpoint: string; config?: RequestConfig }> = []
