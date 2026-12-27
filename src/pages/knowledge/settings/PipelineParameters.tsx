@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { documentParserPipelineKeys } from '@/hooks/use-document-parser-pipelines'
+import { maxAutoTags } from '@/pages/agent/form/extractor/utils'
 import { TagSource } from '@/pages/agent/form/extractor/tag-source'
 import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
 import {
@@ -162,13 +163,7 @@ export function PipelineParameters({
         return [
           numeric('auto_keywords', t(`${prefix}.autoKeywords`), 0, 0, 32),
           numeric('auto_questions', t(`${prefix}.autoQuestions`), 0, 0, 10),
-          numeric(
-            'auto_tags',
-            t('flow.extractorTagCount'),
-            0,
-            0,
-            Number.MAX_SAFE_INTEGER,
-          ),
+          numeric('auto_tags', t('flow.extractorTagCount'), 0, 0, maxAutoTags),
           (!writable || writable.has('tag_file_id')) && (
             <TagSource
               key="tag_file_id"

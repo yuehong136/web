@@ -10,6 +10,9 @@ const file = z.object({
   source_type: z.string().nullish(),
   kbs_info: z.array(z.object({ kb_id: z.string() })),
 })
+const ancestors = z.object({
+  parent_folders: z.array(file.omit({ kbs_info: true })),
+})
 const listing = z.object({
   files: z.array(file),
   total: z.number().int().nonnegative(),
@@ -18,6 +21,37 @@ const listing = z.object({
 export type LibraryFile = z.infer<typeof file>
 const rest = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
 export const knowledgeFiles = {
+  // Both services include the requested entry in its ancestry. Never fetch
+  // file contents just to display a saved selection.
+  async sourceName(id: string, signal?: AbortSignal) {
+    if (!id || id === '.' || id === '..' || /[\\/]/.test(id)) return null
+    const result = ancestors.safeParse(
+      await apiClient.get<unknown>(
+        '/v1/files/' + encodeURIComponent(id) + '/ancestors',
+        {
+          ...rest,
+          signal,
+        },
+      ),
+    )
+    if (!result.success) return null
+    const chain = result.data.parent_folders
+    if (
+      chain.some(
+        (entry) =>
+          entry.source_type ||
+          (entry.type === 'folder' &&
+            ['skills', '.knowledgebase'].includes(entry.name.toLowerCase())),
+      )
+    )
+      return null
+    return (
+      chain.find(
+        (entry) =>
+          entry.id === id && entry.parent_id !== id && entry.type !== 'folder',
+      )?.name ?? null
+    )
+  },
   async list(parent?: string, page = 1, signal?: AbortSignal) {
     const result = listing.safeParse(
       await apiClient.get<unknown>('/v1/files', {

@@ -76,3 +76,30 @@ test('moving and linking keep existing links and reject incomplete responses and
     await assert.rejects(knowledgeFiles.link(['a', 'b'], 'kb'), APIError)
   assert.equal(responses.length, 0)
 })
+
+test('saved sources use only an authorized leaf from the ancestry response', async (t) => {
+  const root = { id: 'root', parent_id: 'root', name: 'Root', type: 'folder' }
+  const entry = {
+    id: 'summary+1',
+    parent_id: 'root',
+    name: 'Pricing.CsV',
+    type: 'file',
+  }
+  let chain = [root, entry]
+  const fetch = t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(new URL(input).pathname, '/api/v1/files/summary%2B1/ancestors')
+    return Response.json({ code: 0, data: { parent_folders: chain } })
+  })
+  assert.equal(await knowledgeFiles.sourceName('../'), null)
+  assert.equal(await knowledgeFiles.sourceName('..'), null)
+  assert.equal(fetch.mock.callCount(), 0)
+  assert.equal(await knowledgeFiles.sourceName(entry.id), entry.name)
+  for (chain of [
+    [root],
+    [entry, { ...root, name: 'sKILLs' }],
+    [root, { ...entry, type: 'folder' }],
+    [root, { ...entry, id: 'another' }],
+  ]) {
+    assert.equal(await knowledgeFiles.sourceName(entry.id), null)
+  }
+})

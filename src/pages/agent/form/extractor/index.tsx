@@ -33,6 +33,7 @@ import {
   extractorFieldName,
   getExtractorPromptPreset,
   normalizeExtractorFormForStore,
+  maxAutoTags,
 } from './utils'
 
 const extractorSchema = z.object({
@@ -145,11 +146,16 @@ export function ExtractorForm({ node }: INextOperatorForm) {
                         type="number"
                         min={0}
                         step={1}
+                        max={key === 'auto_tags' ? maxAutoTags : undefined}
                         onChange={(event) => {
                           const count = event.currentTarget.valueAsNumber
                           if (event.currentTarget.value === '')
                             field.onChange(0)
-                          else if (Number.isSafeInteger(count) && count >= 0)
+                          else if (
+                            Number.isSafeInteger(count) &&
+                            count >= 0 &&
+                            (key !== 'auto_tags' || count <= maxAutoTags)
+                          )
                             field.onChange(count)
                         }}
                       />
