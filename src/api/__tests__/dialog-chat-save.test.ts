@@ -83,6 +83,7 @@ test('a new Studio app with a dataset is created with a retrievable prompt and t
   assert.ok(body.prompt_config.system.endsWith(knowledgeBlock))
   assert.deepEqual(body.prompt_config.parameters, [
     { key: 'knowledge', optional: false },
+    { key: 'date', optional: true },
   ])
   assert.equal(body.prompt_config.empty_response, '抱歉，我无法回答这个问题。')
   assert.equal('kb_ids' in body, false)
@@ -137,6 +138,7 @@ test('an app without retrieval sources drops the knowledge block and parameter',
   assert.equal(body.prompt_config.system, initial.systemPrompt)
   assert.deepEqual(body.prompt_config.parameters, [
     { key: 'user', optional: true },
+    { key: 'date', optional: true },
   ])
   assert.equal(body.prompt_config.empty_response, '')
 })
@@ -434,4 +436,42 @@ test('saving apps excludes server-managed owner fields and retains the app image
     assert.equal('tenant_avatar' in body, false)
   }
   assert.deepEqual(calls[1].body, { name: 'Notes', avatar: '/app.png' })
+})
+
+test('create preserves a supplied date definition without mutating editor or update payloads', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const prompt = {
+    system: 'Today {date}',
+    parameters: [{ key: 'topic', optional: false }],
+  }
+  const app = { name: 'Dated', prompt_config: prompt }
+  await dialogAPI.createChat(app)
+  await dialogAPI.createChat({
+    ...app,
+    prompt_config: {
+      ...prompt,
+      parameters: [{ key: 'date', optional: false }],
+    },
+  })
+  await dialogAPI.createChat({ name: 'Default' })
+  await dialogAPI.updateChat('chat-1', app)
+  await dialogAPI.createChat({
+    name: 'Sources',
+    dataset_ids: ['kb-1'],
+    prompt_config: { system: 'Use {knowledge}', parameters: [] },
+  })
+  assert.deepEqual(calls[4].body.prompt_config.parameters, [
+    { key: 'knowledge', optional: false },
+    { key: 'date', optional: true },
+  ])
+  assert.deepEqual(calls[0].body.prompt_config.parameters, [
+    { key: 'topic', optional: false },
+    { key: 'date', optional: true },
+  ])
+  assert.deepEqual(calls[1].body.prompt_config.parameters, [
+    { key: 'date', optional: false },
+  ])
+  assert.equal('prompt_config' in calls[2].body, false)
+  assert.deepEqual(calls[3].body.prompt_config, prompt)
+  assert.deepEqual(prompt.parameters, [{ key: 'topic', optional: false }])
 })

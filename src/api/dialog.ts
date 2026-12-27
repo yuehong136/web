@@ -1,6 +1,7 @@
 import { apiClient, APIError } from './client'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
+import { hasKnowledgePlaceholder } from '@/lib/chat/knowledge-prompt'
 import type { DialogApp, DialogImportResult } from '@/types/api'
 
 /**
@@ -139,9 +140,36 @@ export const dialogAPI = {
   },
 
   createChat: async (data: object): Promise<DialogApp> => {
+    const request = toChatRequest(data)
+    const prompt = request.prompt_config
+    // Leave omitted parameters to the server so its knowledge defaults still apply.
+    if (
+      prompt &&
+      typeof prompt === 'object' &&
+      'parameters' in prompt &&
+      Array.isArray(prompt.parameters) &&
+      !prompt.parameters.some(
+        (p: unknown) =>
+          p && typeof p === 'object' && 'key' in p && p.key === 'date',
+      )
+    ) {
+      const parameters = [...prompt.parameters]
+      const system = 'system' in prompt ? prompt.system : ''
+      if (
+        !parameters.length &&
+        Array.isArray(request.dataset_ids) &&
+        request.dataset_ids.length &&
+        (!system ||
+          (typeof system === 'string' && hasKnowledgePlaceholder(system)))
+      ) {
+        parameters.push({ key: 'knowledge', optional: false })
+      }
+      parameters.push({ key: 'date', optional: true })
+      request.prompt_config = { ...prompt, parameters }
+    }
     const response = await apiClient.post<ChatRecord>(
       '/chats',
-      toChatRequest(data),
+      request,
       sdkBase,
     )
     return normalizeChat(response)
