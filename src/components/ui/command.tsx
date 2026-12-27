@@ -1,6 +1,6 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Search } from 'lucide-react'
-import { useRef, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface CommandEntry {
@@ -38,7 +38,7 @@ interface CommandProps<Item extends CommandEntry> {
   children: (item: Item) => ReactNode
   empty: ReactNode
   footer?: ReactNode
-  /** Scrolled or moved to within a screenful of the last result. */
+  /** The list cannot scroll yet, or its end is within a screenful. */
   onReachEnd?: () => void
   className?: string
   listClassName?: string
@@ -79,6 +79,23 @@ export function Command<Item extends CommandEntry>({
   const byId = new Map(
     groups.flatMap(({ items }) => items.map((item) => [item.value, item])),
   )
+  const listRef = useRef<HTMLDivElement>(null)
+  const count = byId.size
+  useEffect(() => {
+    const list = listRef.current
+    if (!onReachEnd || !list || !count) return
+    // A remote page can shrink to a single row after local filtering. There
+    // is no scroll event to ask for another page until the list overflows.
+    const fill = () => {
+      if (list.clientHeight > 0 && list.scrollHeight <= list.clientHeight)
+        onReachEnd()
+    }
+    fill()
+    const observer = new ResizeObserver(fill)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [count, onReachEnd])
+
   return (
     <Autocomplete.Root
       inline
@@ -167,6 +184,7 @@ export function Command<Item extends CommandEntry>({
           {empty}
         </Autocomplete.Empty>
         <Autocomplete.List
+          ref={listRef}
           aria-label={label}
           aria-multiselectable={multiple || undefined}
           className={cn(

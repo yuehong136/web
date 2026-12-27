@@ -244,7 +244,11 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
                 <Spinner size="sm" />
               ) : null
             }
-            onReachEnd={hasNextPage && !loadMoreFailed ? loadMore : undefined}
+            onReachEnd={
+              open && hasNextPage && !isLoadingMore && !loadMoreFailed
+                ? loadMore
+                : undefined
+            }
             searchValue={searchValue}
             onSearchChange={setSearchValue}
             multiple
