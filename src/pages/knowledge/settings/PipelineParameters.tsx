@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { documentParserPipelineKeys } from '@/hooks/use-document-parser-pipelines'
+import { TagSource } from '@/pages/agent/form/extractor/tag-source'
 import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
 import {
   changePipelineSetting,
@@ -78,8 +79,8 @@ export function PipelineParameters({
   const change = (
     id: string,
     field: string,
-    value: number | boolean,
-    original: number | boolean,
+    value: number | boolean | string,
+    original: number | boolean | string,
     family?: string,
   ) => {
     const next = changePipelineSetting(
@@ -134,11 +135,28 @@ export function PipelineParameters({
       )
     }
     switch (name) {
-      case 'extractor':
+      case 'extractor': {
+        const original =
+          typeof params.tag_file_id === 'string' ? params.tag_file_id : ''
+        const selected = patch[id]?.tag_file_id
         return [
           numeric('auto_keywords', t(`${prefix}.autoKeywords`), 0, 0, 32),
           numeric('auto_questions', t(`${prefix}.autoQuestions`), 0, 0, 10),
+          numeric(
+            'auto_tags',
+            t('flow.extractorTagCount'),
+            0,
+            0,
+            Number.MAX_SAFE_INTEGER,
+          ),
+          <TagSource
+            key="tag_file_id"
+            value={typeof selected === 'string' ? selected : original}
+            disabled={disabled}
+            onChange={(fileId) => change(id, 'tag_file_id', fileId, original)}
+          />,
         ]
+      }
       case 'tokenchunker':
         return [
           numeric('chunk_token_size', t(`${prefix}.maxToken`), 512, 1, 8192),

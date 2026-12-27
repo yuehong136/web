@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { FormProvider, useForm } from 'react-hook-form'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { knowledgeFiles } from '@/api/knowledge-files'
 import { agentAPI } from '@/api/agent'
 import { setProductLanguage } from '@/locales/i18n'
 import type { AgentFlow, AgentListResponse } from '@/types/agent'
@@ -228,5 +229,97 @@ it('ignores late B results after a quick A to B to A switch and retries mismatch
   expect(read()).toMatchObject({
     pipeline_id: first,
     parser_config: { [node]: { auto_questions: 1 } },
+  })
+})
+
+it('edits just the selected source and tag count, retaining earlier changes across a failed list, navigation and cancellation', async () => {
+  fetch.mockImplementation(async (id) => canvas(id, 2))
+  const file = (name: string, type = 'file', parent_id = 'root') => ({
+    id: name,
+    name,
+    type,
+    parent_id,
+    kbs_info: [],
+  })
+  const list = vi
+    .spyOn(knowledgeFiles, 'list')
+    .mockRejectedValueOnce(new Error('private reason'))
+    .mockImplementation(async (parent, page) => {
+      if (parent === 'examples')
+        return {
+          folder: parent,
+          total: 2,
+          entries: [
+            file('Training.CSV', 'file', parent),
+            file('other.xlsx', 'file', parent),
+          ],
+        }
+      if (page === 2)
+        return {
+          folder: 'root',
+          total: 21,
+          entries: [file('examples', 'folder')],
+        }
+      return {
+        folder: 'root',
+        total: 21,
+        entries: [
+          file('not-tags.pdf'),
+          { ...file('private.csv'), source_type: 'knowledgebase' },
+          file('.knowledgebase', 'folder'),
+        ],
+      }
+    })
+  const click = async (label: string) => {
+    const control = () =>
+      [...container.querySelectorAll('details button')].find(
+        (button) => button.textContent === label,
+      ) as HTMLButtonElement | undefined
+    await wait(() => expect(control()?.disabled).toBe(false))
+    await act(async () => control()!.click())
+  }
+  await render()
+  await openParameters()
+  await wait(() => expect(count()?.value).toBe('4'))
+  await edit(7)
+  expect(list).not.toHaveBeenCalled()
+  await click('Choose tag file')
+  await wait(() =>
+    expect(container.textContent).toContain('Could not load the file list'),
+  )
+  expect(container.textContent).not.toContain('private reason')
+  await click('Retry')
+  await wait(() =>
+    expect(container.textContent).toContain('No supported tag files'),
+  )
+  expect(container.textContent).not.toMatch(
+    /private\.csv|not-tags|\.knowledgebase/,
+  )
+  await click('Next')
+  await click('examples')
+  await click('Back')
+  await click('examples')
+  await click('Training.CSV')
+  expect(list).toHaveBeenCalledWith('examples', 1, expect.any(AbortSignal))
+  const input = container.querySelector<HTMLInputElement>(
+    'input[id$="-auto_tags"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '5')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const payload = {
+    [node]: { auto_questions: 7, auto_tags: 5, tag_file_id: 'Training.CSV' },
+  }
+  expect(read().parser_config).toEqual(payload)
+  await click('Choose tag file')
+  await click('Cancel')
+  expect(read().parser_config).toEqual(payload)
+  await click('Clear')
+  expect(read().parser_config).toEqual({
+    [node]: { auto_questions: 7, auto_tags: 5 },
   })
 })
