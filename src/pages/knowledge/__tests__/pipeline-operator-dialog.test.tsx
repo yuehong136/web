@@ -296,3 +296,49 @@ it('restores saved PDF pairs in user order and discards a cancelled range edit',
   ])
   expect(update).not.toHaveBeenCalled()
 })
+
+it('adds and removes child delimiters without submitting the operator until explicit confirmation', async () => {
+  await mount({
+    id: 'split',
+    name: 'tokenchunker',
+    params: {
+      delimiter_mode: 'delimiter',
+      delimiters: ['---'],
+      children_delimiters: ['##'],
+    },
+  })
+  const children = Array.from(document.querySelectorAll('dialog section')).find(
+    (section) =>
+      section.querySelector('label')?.textContent === 'Children Delimiters',
+  )!
+  const inputs = () => Array.from(children.querySelectorAll('input'))
+  const add = children.querySelector('button')!
+  const form = add.closest('form')!
+  const submitted = vi.fn()
+  form.addEventListener('submit', submitted)
+  expect(inputs().map((field) => field.value)).toEqual(['##'])
+  expect(add.type).toBe('button')
+  await act(async () => add.click())
+  expect(inputs()).toHaveLength(2)
+  const remove = Array.from(children.querySelectorAll('button')).at(-1)!
+  expect(remove.type).toBe('button')
+  await act(async () => remove.click())
+  expect(inputs().map((field) => field.value)).toEqual(['##'])
+  await act(async () => add.click())
+  const input = inputs().at(-1)!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, '###')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(submitted).not.toHaveBeenCalled()
+  expect(apply).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
+  await click('Confirm')
+  expect(apply).toHaveBeenCalledOnce()
+  expect(apply.mock.calls[0][1].children_delimiters).toEqual(['##', '###'])
+  expect(close).toHaveBeenCalledOnce()
+  expect(update).not.toHaveBeenCalled()
+})
