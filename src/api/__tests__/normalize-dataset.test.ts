@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { normalizeDataset } from '../knowledge'
+import { apiClient } from '../client'
+import { knowledgeAPI, normalizeDataset } from '../knowledge'
 import type { DatasetDTO } from '@/types/api'
 
 // 锁定 RESTful /api/v1/datasets 防腐层：DTO(remap 后字段) → 稳定领域模型 KnowledgeBase。
@@ -42,4 +43,48 @@ test('normalizeDataset applies safe defaults when counts/methods are absent', ()
   assert.equal(kb.chunk_num, 0)
   assert.equal(kb.parser_id, 'naive')
   assert.equal(kb.embd_id, '')
+})
+
+test('dataset display labels never replace the registered model when saving', async () => {
+  const binding = 'a'.repeat(32)
+  const dto = {
+    id: 'kb',
+    name: 'Search',
+    embedding_model: 'bge@east@Ollama',
+    tenant_embd_id: binding,
+  }
+  const kb = normalizeDataset(dto)
+  assert.equal(kb.embedding_model, dto.embedding_model)
+  assert.equal(kb.embd_id, binding)
+  assert.notEqual(kb.text_only, true)
+  const saved: unknown[] = []
+  const original = apiClient.put
+  apiClient.put = (async (_endpoint: string, payload: unknown) => {
+    saved.push(payload)
+    return dto
+  }) as typeof apiClient.put
+  try {
+    for (const backend of ['go', 'python'] as const) {
+      const result = await knowledgeAPI.knowledgeBase.update(
+        { kb_id: kb.id, name: kb.name, embd_id: kb.embd_id },
+        backend,
+      )
+      assert.equal(result.embd_id, binding)
+    }
+  } finally {
+    apiClient.put = original
+  }
+  assert.equal(saved.length, 2)
+  for (const body of saved) {
+    assert.equal((body as { embedding_model: string }).embedding_model, binding)
+    assert.ok(!JSON.stringify(body).includes(dto.embedding_model))
+  }
+  assert.equal(
+    normalizeDataset({ ...dto, tenant_embd_id: null }).embd_id,
+    dto.embedding_model,
+  )
+  assert.equal(
+    normalizeDataset({ ...dto, embedding_model: '' }).embd_id,
+    binding,
+  )
 })

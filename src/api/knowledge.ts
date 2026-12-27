@@ -3,6 +3,7 @@ import { isBuiltinParser, parserFormId } from '../types/document-parser'
 import { APIError, apiClient, type ApiEnvelope } from './client'
 import { knowledgeRestConfig as sdkBase } from './knowledge-config'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
+import { modelIdSchema } from './llm-provider-types'
 import { knowledgeDocumentAPI } from './knowledge-documents'
 import { knowledgeMetadataAPI } from './knowledge-metadata'
 import { knowledgeIndexAPI } from './knowledge-index'
@@ -30,7 +31,11 @@ export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
     doc_num: dto.document_count ?? 0,
     chunk_num: dto.chunk_count ?? 0,
     parser_id: dto.parser_id ?? dto.chunk_method ?? 'naive',
-    embd_id: dto.embedding_model ?? '',
+    // A list may return model@instance@provider alongside the registered ID.
+    embd_id:
+      modelIdSchema.safeParse(dto.tenant_embd_id).data ??
+      dto.embedding_model ??
+      '',
     // Projections can omit model fields. Only an explicitly unbound dataset is text-only.
     ...(dto.embedding_model !== undefined &&
     !dto.embedding_model?.trim() &&

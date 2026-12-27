@@ -174,6 +174,34 @@ it('deletes the selected bases after a confirm dialog', async () => {
   expect(container.querySelector('[data-slot="bulk-action-bar"]')).toBeNull()
 })
 
+it('distinguishes embedding instances without rendering opaque registration IDs', async () => {
+  const binding = 'a'.repeat(32)
+  mocks.list.mockReturnValue({
+    knowledgeBases: [
+      base('East', { embd_id: binding, embedding_model: 'bge@east@Ollama' }),
+      base('West', {
+        embd_id: 'b'.repeat(32),
+        embedding_model: 'bge@west@Ollama',
+      }),
+      base('Shared', { embd_id: binding }),
+    ],
+    total: 3,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })
+  const router = await render()
+  for (const name of ['east', 'west']) {
+    const title = 'bge@' + name + '@Ollama'
+    const chip = [
+      ...container.querySelectorAll('[data-slot="resource-chip"] [title]'),
+    ].find((element) => element.getAttribute('title') === title)
+    expect(chip?.textContent).toBe('bge@' + name)
+  }
+  expect(container.innerHTML).not.toContain(binding)
+  router.dispose()
+})
+
 it('opens small collections as cards with identity chips and a create card', async () => {
   mocks.list.mockReturnValue({
     knowledgeBases: page,
