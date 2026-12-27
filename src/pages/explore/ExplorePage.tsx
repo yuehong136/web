@@ -21,7 +21,8 @@ import { ROUTES } from '@/constants'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
 import { ModelOwner } from '@/hooks/model-owner'
-import { useDialogApps } from '@/hooks/use-dialog-apps'
+import { PageLoadingState } from '@/components/patterns/page-states'
+import { useExploreScope } from './hooks/use-explore-scope'
 import { useKnowledgeBases, useRerankModels } from '@/hooks/use-chat-settings'
 import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
@@ -55,34 +56,33 @@ import { ExploreSettingsButton } from './components/explore-settings-button'
 import { ExploreThread } from './components/explore-thread'
 
 export const ExplorePage: FC = () => {
-  const apps = useDialogApps()
-  const [choice, setSelectedApp] = useState<string>()
-  const selectedApp =
-    choice ?? apps.data?.find((app) => app.status === '1')?.id ?? ''
-  const current = apps.data?.find((app) => app.id === selectedApp)
-  const owner = selectedApp
-    ? current?.tenant_id || null
-    : apps.isLoading
-      ? null
-      : undefined
+  const scope = useExploreScope()
+  if (scope.pending) return <PageLoadingState />
   return (
-    <ModelOwner.Provider value={owner}>
-      <ExploreWorkspace {...{ apps, selectedApp, setSelectedApp }} />
+    <ModelOwner.Provider value={scope.owner}>
+      <ExploreWorkspace key={scope.workspaceKey} scope={scope} />
     </ModelOwner.Provider>
   )
 }
 
 function ExploreWorkspace({
-  apps,
-  selectedApp,
-  setSelectedApp,
+  scope,
 }: {
-  apps: ReturnType<typeof useDialogApps>
-  selectedApp: string
-  setSelectedApp: (id: string) => void
+  scope: ReturnType<typeof useExploreScope>
 }) {
+  const {
+    apps,
+    selectedApp,
+    setSelectedApp,
+    mode,
+    setMode,
+    comparing,
+    setComparing,
+    settingsPanelOpen,
+    setSettingsPanelOpen,
+  } = scope
   const { t } = useTranslation()
-  const { myLLMs, modelRequest } = useModelSelectorRequest()
+  const { myLLMs, modelRequest, isPending } = useModelSelectorRequest()
 
   const {
     data: dialogApps = [],
@@ -90,9 +90,7 @@ function ExploreWorkspace({
     error: dialogAppsError,
   } = apps
 
-  const [comparing, setComparing] = useState(false)
   const [activeTab, setActiveTab] = useState<ExploreTab>('workspace')
-  const [mode, setMode] = useState<'chat' | 'market'>('chat')
   const conversation = useExploreConversation()
   const {
     transcript,
@@ -112,7 +110,6 @@ function ExploreWorkspace({
   const drafting = useExploreDraft()
   const { draft, setText: setInputValue, quote, setQuote } = drafting
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  const [settingsPanelOpen, setSettingsPanelOpen] = useState(false)
   const settingsButton = useRef<HTMLButtonElement>(null)
   const closeSettings = () => {
     setSettingsPanelOpen(false)
@@ -293,7 +290,7 @@ function ExploreWorkspace({
     setMode('market')
     chooseDepth(undefined)
     setSelectedApp('')
-  }, [clearAdditions, resetConversation, setSelectedApp])
+  }, [clearAdditions, resetConversation, setMode, setSelectedApp])
 
   const handleAppSelect = useCallback(
     (appId: string) => {
@@ -304,7 +301,7 @@ function ExploreWorkspace({
       resetConversation()
       clearAdditions()
     },
-    [clearAdditions, resetConversation, setSelectedApp],
+    [clearAdditions, resetConversation, setMode, setSelectedApp],
   )
 
   const handleTopicsClick = useCallback(() => {
@@ -313,7 +310,7 @@ function ExploreWorkspace({
     setMode('chat')
     resetConversation()
     clearAdditions()
-  }, [clearAdditions, resetConversation])
+  }, [clearAdditions, resetConversation, setMode])
 
   const handleConversationSelect = useCallback(
     (key?: string) => {
@@ -335,9 +332,11 @@ function ExploreWorkspace({
   const appName = currentApp?.name || t('explore.assistantFallback')
   const conversationTitle = activeTab === 'topics' ? changes.title : undefined
   if (comparing) {
+    // Comparison columns are seeded once, from the new app's own inventory.
+    if ((isPending && scope.owner !== null) || appSettings.loading)
+      return <PageLoadingState />
     return (
       <ExploreModelComparison
-        key={selectedApp}
         appId={selectedApp}
         appName={appName}
         providers={myLLMs ?? {}}
