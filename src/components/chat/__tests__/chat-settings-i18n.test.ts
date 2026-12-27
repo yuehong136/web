@@ -8,6 +8,7 @@ import { LANGUAGE_OPTIONS } from '@/pages/knowledge/create/constants'
 import { generationPresetOptions } from '@/constants/llm'
 import { SLIDER_PRESETS } from '@/components/ui/slider-with-input.constants'
 import enUS from '@/locales/en-US/chat'
+import { resource as koKR } from '@/locales/ko-KR/chat'
 import zhCN from '@/locales/zh-CN/chat'
 import { CROSS_LANGUAGE_OPTIONS } from '../chat-settings.constants'
 
@@ -69,4 +70,13 @@ test('Dutch is selectable in knowledge creation, chat, search and Agent retrieva
   ]) {
     assert.equal(options.filter(({ value }) => value === 'Dutch').length, 1)
   }
+})
+
+test('knowledge graph help explains the extra retrieval time in each locale', () => {
+  const key = 'chat.settings.useKnowledgeGraphTip'
+  const tip = String(lookup(zhCN, key))
+  assert.match(tip, /实体.*关系.*。.*检索.*时间。$/)
+  assert.doesNotMatch(tip, /[？?]/)
+  assert.match(String(lookup(enUS, key)), /extra searches may take longer/)
+  assert.match(String(lookup(koKR, key)), /추가 검색.*응답 시간/)
 })
