@@ -44,7 +44,7 @@ export const koreanTranslationStatus = {
     englishFallback: 793,
   },
   knowledge: {
-    translated: 752,
+    translated: 754,
     englishFallback: 1019,
   },
   'document-create': {
