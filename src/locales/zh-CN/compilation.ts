@@ -296,6 +296,8 @@ export const compilation = {
   regenerateSkillsNote: '将按现在的文档重新整理技能，会调用模型。',
   buildRunning: '正在根据文档生成',
   buildUpdating: '正在更新，下面仍是上一次的内容',
+  wikiChanges: '维基来源有变化，新增 {{added}} 份，移除 {{removed}} 份。',
+  wikiSourcesFailed: '无法核对维基来源文档。',
   buildFailed: '这次没有生成成功。',
   buildFailedKept: '这次更新没有成功，下面仍是上一次的内容。',
   buildStopped: '生成已停止，没有新的内容写入。',

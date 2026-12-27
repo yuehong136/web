@@ -1,6 +1,23 @@
 import { APIError, apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 
+export interface WikiAlteration {
+  newly_uploaded: number
+  removed: number
+  newly_uploaded_doc_ids: string[]
+  removed_doc_ids: string[]
+  involved_doc_ids: string[]
+  eligible_doc_ids: string[]
+}
+
+function sourceIds(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && id.trim()) &&
+    new Set(value).size === value.length
+  )
+}
+
 export interface WikiPreset {
   id: string
   topic: string
@@ -249,6 +266,26 @@ export const compilationAPI = {
     )
     if (result?.deleted !== 1)
       throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
+  },
+  async wikiAlteration(id: string, signal?: AbortSignal) {
+    const data = await apiClient.get<WikiAlteration>(
+      datasetPath(id) + '/artifacts/alteration',
+      { ...config, signal },
+    )
+    if (
+      !sourceIds(data?.newly_uploaded_doc_ids) ||
+      !sourceIds(data?.removed_doc_ids) ||
+      !sourceIds(data?.eligible_doc_ids) ||
+      !sourceIds(data?.involved_doc_ids) ||
+      data.newly_uploaded !== data.newly_uploaded_doc_ids.length ||
+      data.removed !== data.removed_doc_ids.length
+    )
+      throw new APIError(
+        502,
+        'INVALID_WIKI_SOURCES',
+        'Incomplete wiki source comparison',
+      )
+    return data
   },
   artifactTopics: (
     id: string,

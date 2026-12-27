@@ -322,6 +322,8 @@ export const compilation = {
     'The skills are organized again from the documents as they are now, which uses the model.',
   buildRunning: 'Generating from your documents',
   buildUpdating: 'Updating. Below is the previous version',
+  wikiChanges: 'Wiki sources changed. Added {{added}}, removed {{removed}}.',
+  wikiSourcesFailed: 'Could not check the documents used for this wiki.',
   buildFailed: 'The last attempt to generate did not succeed.',
   buildFailedKept:
     'The last update did not succeed. Below is the previous version.',
