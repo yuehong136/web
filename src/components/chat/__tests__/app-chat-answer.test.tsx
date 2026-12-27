@@ -76,3 +76,60 @@ it('an explicit failed phase overrides the streaming flag while retaining the pa
     'Partial answer',
   )
 })
+
+it.each(['completed', 'failed', 'locallyStopped', 'interrupted'] as const)(
+  'settles a truncated think block on %s without another content delta',
+  async (phase) => {
+    const content = '<think>Compare the source text'
+    const view = (active: boolean) =>
+      act(async () =>
+        root.render(
+          <>
+            <AppChatAnswer
+              messageId="history"
+              content="<think>Prior note</think>Earlier answer"
+              isStreaming={false}
+              onViewReference={() => {}}
+            />
+            <AppChatAnswer
+              messageId="current"
+              content={content}
+              isStreaming
+              runPhase={active ? 'running' : phase}
+              onViewReference={() => {}}
+            />
+          </>,
+        ),
+      )
+    await view(true)
+    expect(host.querySelectorAll('[data-reasoning="thinking"]')).toHaveLength(1)
+    expect(
+      host.querySelector('[data-reasoning="complete"] button')?.textContent,
+    ).toBe('Thought')
+    expect(host.querySelector('.text-shimmer')?.textContent).toBe('Thinking…')
+    await view(false)
+    expect(host.querySelector('[data-reasoning="thinking"]')).toBeNull()
+    expect(host.querySelectorAll('[data-reasoning="complete"]')).toHaveLength(2)
+    const current = host.querySelector('[data-run-phase="' + phase + '"]')!
+    expect(
+      current.querySelector('[data-reasoning] button')?.textContent,
+    ).toMatch(/^Thought for \d+ seconds?$/)
+    expect(current.querySelector('.text-shimmer')).toBeNull()
+    expect(host.textContent).toContain('Earlier answer')
+  },
+)
+
+it('omits an empty think block without removing answer text', async () => {
+  await act(async () =>
+    root.render(
+      <AppChatAnswer
+        content={'<think> \n</think>Sea level'}
+        isStreaming={false}
+        runPhase="completed"
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  expect(host.querySelector('[data-reasoning]')).toBeNull()
+  expect(host.textContent).toContain('Sea level')
+})
