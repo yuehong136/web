@@ -1,4 +1,7 @@
 export const translations = {
+  'settings.models.form.mistralVoiceId': '음성 ID (음성 합성 시 필수)',
+  'settings.models.form.mistralVoiceHint':
+    '음성이나 서비스 주소를 변경하려면 API 키를 다시 입력하세요. 주소가 같으면 음성을 비워 두어 기존 설정을 유지할 수 있습니다.',
   'settings.models.aimlapi.name': 'AIMLAPI',
   'settings.models.mistralOcr.html': 'HTML',
   'settings.models.mistralOcr.markdown': 'Markdown',

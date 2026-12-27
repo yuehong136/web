@@ -16,6 +16,7 @@ export type BedrockAuthMode = 'access_key_secret' | 'iam_role' | 'assume_role'
 
 // 需要显示 Base URL 选项的普通 API Key 厂商
 export const API_KEY_WITH_BASE_URL = [
+  'Mistral',
   'OpenAI',
   'Tongyi-Qianwen',
   'Tencent Hunyuan',

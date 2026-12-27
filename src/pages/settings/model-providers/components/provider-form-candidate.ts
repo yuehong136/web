@@ -218,6 +218,8 @@ export function buildProviderFormCandidate(
           model()
           if (d.baseUrl.trim()) fields.base_url = d.baseUrl.trim()
         }
+        if (provider === 'Mistral' && d.mistralVoiceId.trim())
+          fields.voice_id = d.mistralVoiceId.trim()
         if (provider === 'MiniMax' && d.groupId.trim())
           fields.group_id = d.groupId.trim()
       }

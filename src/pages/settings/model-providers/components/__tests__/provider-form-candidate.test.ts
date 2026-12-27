@@ -691,3 +691,31 @@ test('tool-capable providers send only the chosen credential, region and base UR
     )
   }
 })
+
+test('Mistral keeps an optional speech voice on one connection and leaves a plain text key intact', () => {
+  const build = (provider: string, mistralVoiceId: string) => {
+    const draft = {
+      ...createProviderDraft(provider),
+      apiKey: 'local-credential',
+      mistralVoiceId,
+      baseUrl: 'https://private.example/v1',
+    }
+    const result = buildProviderFormCandidate(provider, draft, false, true)
+    assert.ok(result.ok)
+    return buildConnectionCandidate(
+      provider,
+      result.apiKey,
+      result.baseUrl,
+      result.fields,
+      '',
+    )
+  }
+  const speech = build('Mistral', '  voice-one ')
+  assert.deepEqual(JSON.parse(speech.api_key), {
+    api_key: 'local-credential',
+    voice_id: 'voice-one',
+  })
+  assert.equal(speech.base_url, 'https://private.example/v1')
+  assert.equal(build('Mistral', '  ').api_key, 'local-credential')
+  assert.equal(build('OpenAI', 'voice-one').api_key, 'local-credential')
+})
