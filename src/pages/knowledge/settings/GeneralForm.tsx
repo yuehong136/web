@@ -9,7 +9,10 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { useModelOwner, useSharedModelOwner } from '@/hooks/model-owner'
+import { useFetchJoinedTeams } from '@/hooks/use-team-request'
 import { toast } from '@/lib/toast'
+import { TenantRole } from '@/types/team'
 
 /** The backend refuses the whole update for a picture of another type. */
 const AVATAR_TYPES = ['image/png', 'image/jpeg']
@@ -23,6 +26,14 @@ export function GeneralForm({
 }) {
   const { t } = useTranslation()
   const form = useFormContext()
+  const { tenantId } = useModelOwner()
+  const shared = useSharedModelOwner()
+  const { joinedTeams } = useFetchJoinedTeams({ enabled: shared && !!tenantId })
+  const canChangeAccess =
+    !shared ||
+    joinedTeams.some(
+      (team) => team.tenant_id === tenantId && team.role === TenantRole.Owner,
+    )
   const fileInput = useRef<HTMLInputElement>(null)
   const [avatar, name] = useWatch({
     control: form.control,
@@ -97,7 +108,7 @@ export function GeneralForm({
           </StackedField>
         )}
       />
-      <PermissionFormField />
+      <PermissionFormField readOnly={!canChangeAccess} />
     </>
   )
 }
