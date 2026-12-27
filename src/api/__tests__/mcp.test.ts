@@ -224,3 +224,43 @@ test('empty, incomplete and duplicate MCP exports never return a misleading down
     apiClient.get = originalGet
   }
 })
+
+test('one merged import request preserves all configurations and server receipt identities', async () => {
+  const original = apiClient.post
+  const calls: Call[] = []
+  const request = {
+    mcpServers: {
+      z: {
+        type: 'sse',
+        url: 'https://example.test/z',
+        headers: { 'X-Client': 'demo' },
+      },
+      a: {
+        type: 'streamable-http',
+        url: 'https://example.test/a',
+        variables: { region: 'north' },
+      },
+    },
+  }
+  const results = [
+    { server: 'a', success: false, error_code: 'MCP_DNS_FAILED' },
+    { server: 'z', success: true, new_name: 'z_0' },
+  ]
+  apiClient.post = (async (
+    endpoint: string,
+    data: unknown,
+    config: RequestConfig,
+  ) => {
+    calls.push({ method: 'POST', endpoint, data, config })
+    return { results }
+  }) as typeof original
+  try {
+    assert.deepEqual(await mcpAPI.import(request), { results })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].endpoint, '/mcp/servers/import')
+    assert.equal(calls[0].config?.baseURL, 'http://localhost:8000/api')
+    assert.deepEqual(calls[0].data, request)
+  } finally {
+    apiClient.post = original
+  }
+})

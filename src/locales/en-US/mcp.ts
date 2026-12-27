@@ -87,7 +87,21 @@ export default {
         'The servers, their configuration and saved tools will be removed. This cannot be undone.',
       import: 'Import',
       importHint:
-        'Paste a JSON object keyed by server name, each with type and url.',
+        'Choose JSON files or paste a server map with type and url. Files may use an mcpServers wrapper.',
+      chooseFiles: 'Choose files',
+      chooseFolder: 'Choose folder',
+      clearFiles: 'Clear files',
+      reading: 'Checking files…',
+      noJson: 'Choose at least one JSON file.',
+      readFailed: 'Could not read this file. Check access and try again.',
+      invalidConfig:
+        'Invalid JSON configuration. Check each server’s type and URL.',
+      fileSummary: 'JSON files · {{files}}   Servers to import · {{servers}}',
+      replaced:
+        'Duplicate entries · {{total}}. The last configuration for each name will be used.',
+      skipped: 'Non-JSON files skipped · {{total}}',
+      unconfirmed:
+        'Could not verify every result. Check the server list before trying again.',
       importLabel: 'Configuration to import',
       importPlaceholder:
         '{\n  "my-server": {\n    "type": "streamable-http",\n    "url": "https://example.com/mcp"\n  }\n}',

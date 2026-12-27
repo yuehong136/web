@@ -79,7 +79,19 @@ export default {
       deleteDescription_other:
         '这些服务器及其配置和已保存的工具将被删除，且无法撤销。',
       import: '导入',
-      importHint: '粘贴以服务器名称为键的 JSON 对象，每项包含 type 和 url。',
+      importHint:
+        '选择 JSON 文件，或粘贴以服务器名称为键、包含 type 和 url 的配置。文件也可使用 mcpServers 外层字段。',
+      chooseFiles: '选择文件',
+      chooseFolder: '选择文件夹',
+      clearFiles: '清空文件',
+      reading: '正在检查文件…',
+      noJson: '请至少选择一个 JSON 文件。',
+      readFailed: '无法读取文件，请检查权限后重试。',
+      invalidConfig: 'JSON 配置无效，请检查每个服务器的类型和地址。',
+      fileSummary: 'JSON 文件 {{files}} 个 · 待导入 {{servers}} 个服务器',
+      replaced: '遇到 {{total}} 个同名配置，导入时使用最后一个。',
+      skipped: '已跳过 {{total}} 个非 JSON 文件。',
+      unconfirmed: '部分导入结果无法确认，请先核对服务器列表再重试。',
       importLabel: '要导入的配置',
       importPlaceholder:
         '{\n  "my-server": {\n    "type": "streamable-http",\n    "url": "https://example.com/mcp"\n  }\n}',

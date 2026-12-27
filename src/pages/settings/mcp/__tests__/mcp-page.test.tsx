@@ -621,3 +621,165 @@ it.each([false, true])(
     expect(all().getAttribute('aria-checked')).toBe('false')
   },
 )
+it('matches out-of-order receipts by requested server name, including renames', async () => {
+  await render('/settings/mcp?tab=batch')
+  const input =
+    document.querySelector<HTMLTextAreaElement>('#mcp-batch-import')!
+  const z = { type: 'sse', url: 'https://example.test/z' }
+  const a = { type: 'sse', url: 'https://example.test/a' }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      'value',
+    )!.set!.call(input, JSON.stringify({ z, a }))
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  mocks.importServers.mockResolvedValueOnce({
+    results: [
+      { server: 'a', success: false, message: 'not-for-display' },
+      { server: 'z', new_name: 'z_1', success: true },
+    ],
+  })
+  await click(textButton('Import servers'))
+  expect(JSON.parse(input.value)).toEqual({ a })
+  expect(document.body.textContent).not.toContain('not-for-display')
+  mocks.importServers.mockResolvedValueOnce({
+    results: [{ server: 'a', success: true }],
+  })
+  await click(textButton('Import servers'))
+  expect(mocks.importServers).toHaveBeenLastCalledWith({ mcpServers: { a } })
+  expect(input.value).toBe('')
+})
+
+const pickConfig = async (
+  sources: Pick<File, 'name' | 'type' | 'text'>[],
+  directory = false,
+) => {
+  const input = document.querySelector<HTMLInputElement>(
+    directory
+      ? 'input[type="file"]:not([accept])'
+      : 'input[type="file"][accept]',
+  )!
+  expect(input.multiple).toBe(true)
+  Object.defineProperty(input, 'files', { configurable: true, value: sources })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(input.value).toBe('')
+}
+const configFile = (name: string, servers: unknown) => ({
+  name,
+  type: '',
+  text: async () => JSON.stringify({ mcpServers: servers }),
+})
+
+it('previews a folder locally, discards an invalid folder, and retries only rejected file entries', async () => {
+  await render('/settings/mcp?tab=batch')
+  const old = { type: 'sse', url: 'https://example.test/old' }
+  const z = {
+    type: 'sse',
+    url: 'https://example.test/z',
+    authorization_token: 'not-on-screen',
+  }
+  const a = { type: 'streamable-http', url: 'https://example.test/a' }
+  const folder = document.querySelector<HTMLInputElement>(
+    'input[type=file]:not([accept])',
+  )!
+  await click(textButton('Choose folder'))
+  expect(folder.hasAttribute('webkitdirectory')).toBe(true)
+  await pickConfig(
+    [
+      configFile('a.json', { z: old }),
+      configFile('mistake.json', []),
+      configFile('b.json', { z }),
+    ],
+    true,
+  )
+  expect(document.body.textContent).toContain('mistake.json')
+  expect(textButton('Import servers').disabled).toBe(true)
+  await pickConfig(
+    [
+      configFile('a.json', { z: old }),
+      configFile('other.csv', []),
+      configFile('b.JSON', { z, a }),
+    ],
+    true,
+  )
+  expect(mocks.importServers).not.toHaveBeenCalled()
+  expect(document.querySelector('#mcp-batch-import')).toBeNull()
+  expect(document.body.textContent).toContain(
+    i18n.t('mcp.batch.replaced', { total: 1 }),
+  )
+  expect(document.body.textContent).toContain(
+    i18n.t('mcp.batch.skipped', { total: 1 }),
+  )
+  expect(document.body.textContent).not.toContain('not-on-screen')
+  mocks.importServers.mockResolvedValueOnce({
+    results: [
+      { server: 'a', success: false },
+      { server: 'z', success: true },
+    ],
+  })
+  await click(textButton('Import servers'))
+  expect(mocks.importServers).toHaveBeenCalledExactlyOnceWith({
+    mcpServers: { z, a },
+  })
+  expect(document.body.textContent).toContain(
+    i18n.t('mcp.batch.fileSummary', { files: 2, servers: 1 }),
+  )
+  mocks.importServers.mockResolvedValueOnce({
+    results: [{ server: 'a', success: true }],
+  })
+  await click(textButton('Import servers'))
+  expect(mocks.importServers).toHaveBeenLastCalledWith({ mcpServers: { a } })
+  expect(textButton('Import servers').disabled).toBe(true)
+  expect(document.querySelector('#mcp-batch-import')).toBeTruthy()
+})
+
+it('prevents stale file reads from replacing another choice or a paste draft', async () => {
+  await render('/settings/mcp?tab=batch')
+  const pending = Promise.withResolvers<string>()
+  const delayed = { name: 'slow.json', type: '', text: () => pending.promise }
+  await pickConfig([delayed])
+  expect(textButton('Import servers').disabled).toBe(true)
+  await click(textButton('Clear files'))
+  expect(document.querySelector('#mcp-batch-import')).toBeTruthy()
+  await pickConfig([delayed])
+  const chosen = { type: 'sse', url: 'https://example.test/new' }
+  await pickConfig([configFile('new.json', { chosen })])
+  await act(async () => pending.resolve('bad json'))
+  mocks.importServers.mockResolvedValueOnce({
+    results: [{ server: 'chosen', success: false, message: 'never-visible' }],
+  })
+  await click(textButton('Import servers'))
+  expect(mocks.importServers).toHaveBeenCalledExactlyOnceWith({
+    mcpServers: { chosen },
+  })
+  expect(document.body.textContent).not.toContain('never-visible')
+  expect(textButton('Import servers').disabled).toBe(false)
+  mocks.importServers.mockResolvedValueOnce({ results: [] })
+  await click(textButton('Import servers'))
+  expect(document.body.textContent).toContain(i18n.t('mcp.batch.unconfirmed'))
+  expect(textButton('Import servers').disabled).toBe(true)
+  expect(mocks.success).not.toHaveBeenCalled()
+})
+
+it('withdraws a pending delete confirmation if the selection changes during refresh', async () => {
+  await render('/settings/mcp?tab=batch')
+  await click(container.querySelector<HTMLElement>('thead [role="checkbox"]')!)
+  await click(textButton('Delete'))
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+    'Delete 2 servers?',
+  )
+  mocks.servers = [mocks.servers[0]]
+  await render('/settings/mcp?tab=batch')
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+  expect(mocks.remove).not.toHaveBeenCalled()
+  await click(textButton('Delete'))
+  await click(
+    document.querySelector<HTMLElement>(
+      '[role="alertdialog"] button:last-of-type',
+    )!,
+  )
+  expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(['old-server'])
+})
