@@ -152,6 +152,9 @@ export default {
         modelType: 'Model type',
         modelName: 'Model name',
         maxTokens: 'Maximum tokens (0 is allowed)',
+        mistralVoiceId: 'Voice ID (required for speech synthesis)',
+        mistralVoiceHint:
+          'Enter a new API key to change the voice or endpoint. Leave the voice blank to keep it on the same endpoint.',
         apiKey: 'API Key',
         baseUrl: 'Base URL',
         vision: 'Enable vision',

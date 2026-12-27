@@ -26,6 +26,7 @@ import {
 export interface ProviderDraft {
   mistralFormat: 'html' | 'markdown'
   mistralKeepHeaders: boolean
+  mistralVoiceId: string
   somark: SoMarkOptions
   apiKey: string
   baseUrl: string
@@ -108,6 +109,7 @@ export function createProviderDraft(
     apiKey: '',
     mistralFormat: 'html',
     mistralKeepHeaders: false,
+    mistralVoiceId: '',
     baseUrl:
       provider === 'Mistral OCR'
         ? initial?.base_url || defaultUrl || MISTRAL_OCR_URL
@@ -390,6 +392,9 @@ export function getProviderFields(
           },
           ...(draft.modelName.trim() ? [type(provider), tokens] : []),
         ]
+      : []),
+    ...(provider === 'Mistral'
+      ? [text('mistralVoiceId', 'mistralVoiceId', false)]
       : []),
     ...(provider === 'MiniMax' ? [text('groupId', 'groupId', false)] : []),
   ]

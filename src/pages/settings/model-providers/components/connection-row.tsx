@@ -80,6 +80,7 @@ export function ConnectionRow({
       Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
     >()
   const [key, setKey] = useState(staged?.api_key ?? '')
+  const [voiceId, setVoiceId] = useState('')
   const [baseUrl, setBaseUrl] = useState(staged?.base_url ?? instance.base_url)
   const [region, setRegion] = useState(staged?.region ?? instance.region)
   const [activate, setActivate] = useState(staged?.status === 'active')
@@ -96,6 +97,9 @@ export function ConnectionRow({
     })
   }
   const kling = instance.provider_name === 'Kling'
+  const mistral = instance.provider_name === 'Mistral'
+  const needsKey =
+    mistral && baseUrl.trim() !== instance.base_url && !key.trim()
   const google = instance.provider_name === 'Google Cloud'
   const regional =
     instance.provider_name === 'HuaweiCloud' ||
@@ -110,7 +114,7 @@ export function ConnectionRow({
     onEditingChange(!editing)
   }
   const submit = (stage: boolean) => {
-    if (mutation.isPending) return
+    if (mutation.isPending || needsKey) return
     const nextName = draftName.trim()
     if (invalidInstanceName(nextName)) {
       setNameError('invalidName')
@@ -118,6 +122,12 @@ export function ConnectionRow({
       return
     }
     const nextRegion = google ? region.trim() : region
+    const nextKey =
+      mistral && voiceId.trim() && !key.trimStart().startsWith('{')
+        ? JSON.stringify({ api_key: key.trim(), voice_id: voiceId.trim() })
+        : google
+          ? key.trim()
+          : key
     const changes = {
       ...(!active && activate && { status: 'active' as const }),
       ...(nextName !== instance.instance_name && {
@@ -125,7 +135,7 @@ export function ConnectionRow({
       }),
       ...(!google && baseUrl !== instance.base_url && { base_url: baseUrl }),
       ...(nextRegion !== instance.region && { region: nextRegion }),
-      ...(key.trim() && { api_key: google ? key.trim() : key }),
+      ...(key.trim() && { api_key: nextKey }),
       ...(!google && clear && { clear_api_key: true }),
     }
     if (stage && batch) {
@@ -150,6 +160,7 @@ export function ConnectionRow({
       {
         onSuccess: () => {
           setKey('')
+          setVoiceId('')
           onEditingChange(false)
         },
         onError: (error) => {
@@ -377,7 +388,12 @@ export function ConnectionRow({
               disabled={clear}
               autoComplete="new-password"
               value={key}
-              onChange={(event) => setKey(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value
+                setKey(next)
+                if (!next.trim() || next.trimStart().startsWith('{'))
+                  setVoiceId('')
+              }}
               placeholder={t('settings.models.localModel.editKeyHint')}
             />
             {google ? (
@@ -404,6 +420,27 @@ export function ConnectionRow({
               )
             )}
           </div>
+          {mistral && !key.trimStart().startsWith('{') && (
+            <div className="flex flex-col gap-space-xs sm:col-span-2">
+              <Label htmlFor={`voice-${instance.id}`}>
+                {t('settings.models.form.mistralVoiceId')}
+              </Label>
+              <Input
+                id={`voice-${instance.id}`}
+                value={voiceId}
+                disabled={clear || !key.trim()}
+                aria-describedby={`voice-hint-${instance.id}`}
+                autoComplete="off"
+                onChange={(event) => setVoiceId(event.target.value)}
+              />
+              <p
+                id={`voice-hint-${instance.id}`}
+                className="text-xs text-fg-muted"
+              >
+                {t('settings.models.form.mistralVoiceHint')}
+              </p>
+            </div>
+          )}
           {!google && !kling && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`url-${instance.id}`}>
@@ -470,13 +507,18 @@ export function ConnectionRow({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || needsKey}
                 onClick={() => submit(true)}
               >
                 {t('settings.models.batch.stage')}
               </Button>
             )}
-            <Button type="submit" size="sm" loading={mutation.isPending}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={needsKey}
+              loading={mutation.isPending}
+            >
               {t(
                 batch?.active
                   ? queued

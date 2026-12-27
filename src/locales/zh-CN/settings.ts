@@ -140,6 +140,9 @@ export default {
         modelType: '模型类型',
         modelName: '模型名称',
         maxTokens: '最大 Token 数（允许 0）',
+        mistralVoiceId: '声音 ID（语音合成必填）',
+        mistralVoiceHint:
+          '更改声音或服务地址时，请重新填写 API 密钥。地址不变时，声音留空可保留原设置。',
         apiKey: 'API 密钥',
         baseUrl: '基础 URL',
         vision: '启用视觉能力',
