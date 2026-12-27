@@ -177,7 +177,7 @@ export function useDocumentPageModals({
 
   const handleDelete = useCallback(async () => {
     if (!deletingDocId) return
-    await actions.handleDelete([deletingDocId])
+    if (!(await actions.handleDelete([deletingDocId]))) return
     onDeleted?.([deletingDocId])
     setDeleteConfirmOpen(false)
     setDeletingDocId('')
@@ -197,7 +197,7 @@ export function useDocumentPageModals({
     const docIds = bulkDeleteIds
     setIsBulkDeleting(true)
     try {
-      await actions.handleDelete(docIds)
+      if (!(await actions.handleDelete(docIds))) return
       onDeleted?.(docIds)
       listState.clearSelection()
       setBulkDeleteIds(null)

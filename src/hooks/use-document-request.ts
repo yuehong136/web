@@ -205,20 +205,26 @@ export const useDocumentsByIds = (
   })
 
 // 删除文档
-// TODO(2026-08-01): datasetId 可选是兼容期设计，随 knowledge-rest 的回退分支一起
-// 收紧为必填。
-export const useDeleteDocument = (datasetId?: string) => {
+export const useDeleteDocument = (datasetId: string | undefined) => {
   const queryClient = useQueryClient()
 
   const { mutateAsync, isPending, isError, error } = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: async (documentIds: string | string[]) => {
       const ids = Array.isArray(documentIds) ? documentIds : [documentIds]
+      if (!datasetId) throw new Error('A dataset is required to delete documents')
       await knowledgeAPI.document.delete(ids, datasetId)
-      return ids
+      return datasetId
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: documentKeys.lists() })
+    onSuccess: async (id) => {
+      await Promise.all(
+        [
+          documentKeys.datasetLists(id),
+          documentKeys.filter(id),
+          knowledgeKeys.detail(id),
+          knowledgeKeys.lists(),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      )
     },
   })
 

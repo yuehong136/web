@@ -37,7 +37,8 @@ export default {
       refresh: '刷新',
       retry: '重试',
       emptyDescription: '暂无描述',
-      documentsCount: '{{count}} 个文档',
+      documentsCount_one: '{{count}} 个文档',
+      documentsCount_other: '{{count}} 个文档',
       chunksCount: '{{count}} 个块',
       tokensCount: '{{count}} Token',
       unsaved: {
@@ -844,7 +845,8 @@ export default {
       confirm: '确定',
       deleteTitle: '确认删除',
       deleteDescription: '确定要删除这个文档吗？此操作不可逆。',
-      bulkDeleteConfirm: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_one: '确定要删除选中的 {{count}} 个文档吗？',
+      bulkDeleteConfirm_other: '确定要删除选中的 {{count}} 个文档吗？',
       time: {
         justNow: '刚刚',
         todayAt: '今天 {{time}}',
@@ -876,7 +878,8 @@ export default {
         renameSuccess: '文档已重命名',
         renameError: '重命名失败，请重试',
         downloadError: '下载失败，请重试',
-        deleteSuccess: '成功删除 {{count}} 个文档',
+        deleteSuccess_one: '成功删除 {{count}} 个文档',
+        deleteSuccess_other: '成功删除 {{count}} 个文档',
         deleteError: '删除失败，请重试',
       },
       upload: {

@@ -373,32 +373,49 @@ test('deleteDatasetDocuments calls the RESTful route with the id list in the bod
   )
 })
 
-test('deleteDatasetDocuments falls back to the legacy route on 404/405', async () => {
+test('document deletion never retries a failed DELETE against another endpoint', async () => {
   for (const status of [404, 405]) {
+    const error = new APIError(status, 'HTTP_ERROR', `HTTP ${status}`)
     await withDeleteStubs(
       async () => {
-        throw new APIError(status, 'HTTP_ERROR', `HTTP ${status}`)
+        throw error
       },
-      async ({ legacy }) => {
-        await deleteDatasetDocuments('kb-1', ['doc-1'])
-
-        assert.equal(legacy.length, 1)
-        assert.equal(legacy[0]?.endpoint, '/v1/document/rm')
-        assert.deepEqual(legacy[0]?.data, { doc_id: ['doc-1'] })
+      async ({ deletes, legacy }) => {
+        await assert.rejects(() => deleteDatasetDocuments('kb-1', ['doc-1']), error)
+        assert.equal(deletes.length, 1)
+        assert.equal(legacy.length, 0)
       },
     )
   }
 })
 
-test('deleteDatasetDocuments falls back when the client silently returns FastAPI 404 body', async () => {
-  // apiClient 对非信封格式的错误响应不抛错，而是把 {"detail": "Not Found"} 原样透出
-  await withDeleteStubs(
-    async () => ({ detail: 'Not Found' }),
-    async ({ legacy }) => {
-      await deleteDatasetDocuments('kb-1', ['doc-1'])
+test('document deletion requires a confirmed count even for a rewritten 404', async () => {
+  for (const result of [{ detail: 'Not Found' }, null, {}, { deleted: '1' }, { deleted: 0 }, { deleted: 2 }]) {
+    await withDeleteStubs(
+      async () => result,
+      async ({ deletes, legacy }) => {
+        await assert.rejects(
+          () => deleteDatasetDocuments('kb-1', ['doc-1']),
+          { code: 'INVALID_DOCUMENT_RESPONSE' },
+        )
+        assert.equal(deletes.length, 1)
+        assert.equal(legacy.length, 0)
+      },
+    )
+  }
+})
 
-      assert.equal(legacy.length, 1)
-      assert.equal(legacy[0]?.endpoint, '/v1/document/rm')
+test('document deletion requires a dataset and a nonempty selection before sending', async () => {
+  await withDeleteStubs(
+    async () => ({ deleted: 1 }),
+    async ({ deletes, legacy }) => {
+      await assert.rejects(() => deleteDatasetDocuments(' ', ['doc-1']))
+      await assert.rejects(() => deleteDatasetDocuments('kb-1', []))
+      await assert.rejects(() => deleteDatasetDocuments('kb-1', ['doc-1', '']))
+      assert.equal(deletes.length, 0)
+      await deleteDatasetDocuments('kb-1', ['s3:bucket/a', 's3:bucket/a'])
+      assert.equal(deletes.length, 1)
+      assert.equal(legacy.length, 0)
     },
   )
 })
