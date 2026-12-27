@@ -471,3 +471,31 @@ it('restores model attribution paired to the saved turn without borrowing anothe
   })
   expect(chat.transcript.getMessages()[2].modelIdentity).toBeUndefined()
 })
+
+it('preserves direct sources without attaching a stale group to a pending turn', async () => {
+  histories.set('pending', {
+    messages: [
+      ...turn(1),
+      ...turn(2).slice(0, 1),
+      { id: 'turn-2', role: 'assistant', content: '' },
+    ],
+    reference: [{ chunks: [chunk(1)] }, { chunks: [chunk(9)] }],
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'pending' })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  expect(shownReferences()).toEqual([[], ['chunk-1'], [], []])
+  histories.set('embedded', {
+    messages: [
+      ...turn(1).slice(0, 1),
+      {
+        id: 'turn-1',
+        role: 'assistant',
+        content: '',
+        reference: { chunks: [chunk(3)] },
+      },
+    ],
+  })
+  await renderSurface({ ...appOptions, selectedConversationId: 'embedded' })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  expect(shownReferences()).toEqual([[], ['chunk-3']])
+})

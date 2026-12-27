@@ -274,7 +274,7 @@ export function useExploreConversation() {
             content: message.content ?? '',
             id: message.id,
             turn: turns[index],
-            references: message.reference?.chunks ?? references[index] ?? [],
+            references: references[index] ?? [],
             files: Array.isArray(message.files) ? message.files : [],
           })),
         )
