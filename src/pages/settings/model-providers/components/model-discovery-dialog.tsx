@@ -22,6 +22,7 @@ import { DEFAULT_BASE_URLS } from '../constants'
 import { AimlapiAuthorization } from './aimlapi-authorization'
 import { SaveConnectionDraft } from './save-connection-draft'
 import { CustomModelDrafts } from './custom-model-drafts'
+import { DiscoveryEndpointFields } from './discovery-endpoint-fields'
 import { DiscoverySelection } from './discovery-selection'
 import { DiscoveredModelPicker } from './discovered-model-picker'
 import { useProviderFeedback } from './use-provider-feedback'
@@ -384,48 +385,15 @@ function ModelDiscoveryForm({
                 void discover(1, text)
               }}
             />
-            <Label htmlFor="discovery-url">
-              {t('settings.models.instances.baseUrl')}
-              {requiresUrl && (
-                <span aria-hidden className="ml-space-xs text-danger-fg">
-                  *
-                </span>
-              )}
-            </Label>
-            <Input
-              id="discovery-url"
-              className="bg-sunken"
-              required={requiresUrl}
-              aria-describedby={gateway ? 'gateway-url-hint' : undefined}
-              value={url}
-              onChange={(event) =>
-                credentialsChanged(setUrl, event.target.value)
-              }
+            <DiscoveryEndpointFields
+              provider={provider}
+              officialAimlapi={officialAimlapi}
+              requiresUrl={requiresUrl}
+              url={url}
+              region={region}
+              onUrlChange={(value) => credentialsChanged(setUrl, value)}
+              onRegionChange={(value) => credentialsChanged(setRegion, value)}
             />
-            {aimlapi ? (
-              !officialAimlapi && (
-                <p className="text-xs text-fg-muted">
-                  {t('settings.models.aimlapi.custom')}
-                </p>
-              )
-            ) : gateway ? (
-              <p id="gateway-url-hint" className="text-xs text-fg-muted">
-                {t('settings.models.discovery.gatewayHint')}
-              </p>
-            ) : (
-              <>
-                <Label htmlFor="discovery-region">
-                  {t('settings.models.instances.region')}
-                </Label>
-                <Input
-                  id="discovery-region"
-                  value={region}
-                  onChange={(event) =>
-                    credentialsChanged(setRegion, event.target.value)
-                  }
-                />
-              </>
-            )}
             <Label htmlFor="discovery-instance-name">
               {t('settings.models.instances.name')}
               {!stageOnly && (
