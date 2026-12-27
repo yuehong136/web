@@ -157,6 +157,16 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('uses tabular digits for the next scheduled sync', async () => {
+  serve({}, [log({ status: DataSourceStatus.SCHEDULED, refresh_freq: 30 })])
+  await open()
+  const countdown = [...panel().querySelectorAll('p')].find((item) =>
+    item.textContent?.includes('Next sync'),
+  )
+  expect(countdown?.textContent).toContain('Next sync in 25 minutes')
+  expect(countdown?.classList.contains('tabular-nums')).toBe(true)
+})
+
 it('says once how the source is doing and syncs at a press', async () => {
   const update = serve()
   await open()
