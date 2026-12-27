@@ -1,6 +1,13 @@
-import { useOwnerFilter } from '@/hooks/use-owner-filter'
+import { RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useFetchKnowledgeOwners } from '@/hooks/use-knowledge-request'
+import { useAuthStore } from '@/stores/auth'
 import { useTranslation } from 'react-i18next'
-import { FilterBar, type CollectionView } from '@/components/patterns'
+import {
+  FilterBar,
+  type FilterDefinition,
+  type CollectionView,
+} from '@/components/patterns'
 import type { KnowledgeGroupBy, KnowledgeTimeFormat } from './types'
 
 interface KnowledgeListFilterBarProps {
@@ -40,7 +47,42 @@ export function KnowledgeListFilterBar({
   onViewChange,
 }: KnowledgeListFilterBarProps) {
   const { t } = useTranslation()
-  const owner = useOwnerFilter(owners)
+  const actor = useAuthStore((state) => state.user?.id)
+  const {
+    data = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useFetchKnowledgeOwners(actor)
+  const labelFrequency = new Map<string, number>()
+  for (const { label } of data)
+    labelFrequency.set(label, (labelFrequency.get(label) ?? 0) + 1)
+  const options: FilterDefinition['options'] = data.map(
+    ({ id, label, count }) => ({
+      value: id,
+      label:
+        id === actor
+          ? t('common.ownerSelf')
+          : !label.trim()
+            ? id
+            : labelFrequency.get(label) === 1
+              ? label
+              : label + ' · ' + id.slice(-8),
+      count,
+    }),
+  )
+  // A revoked or deleted owner must still be individually removable.
+  for (const id of owners) {
+    if (!options.some((option) => option.value === id)) {
+      options.push({ value: id, label: id })
+    }
+  }
+  const owner = {
+    key: 'owner',
+    label: t('common.owner'),
+    options,
+    value: owners,
+  }
   return (
     <FilterBar
       search={{
@@ -48,7 +90,24 @@ export function KnowledgeListFilterBar({
         onChange: onSearchChange,
         placeholder: t('knowledge.list.searchPlaceholder'),
       }}
-      filters={[owner]}
+      filters={options.length ? [owner] : []}
+      actions={
+        isError ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className="size-icon-xs" aria-hidden="true" />
+            {t('common.owner')} · {t('common.retry')}
+          </Button>
+        ) : isLoading ? (
+          <output className="text-xs text-fg-muted">
+            {t('common.owner')} · {t('common.loading')}
+          </output>
+        ) : undefined
+      }
       onFilterChange={(_, next) => onOwnersChange(next)}
       onClearFilters={() => onOwnersChange([])}
       sort={{

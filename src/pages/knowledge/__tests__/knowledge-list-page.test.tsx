@@ -9,6 +9,7 @@ import { useOwnerFilter } from '@/hooks/use-owner-filter'
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  owners: vi.fn(),
   deleteKnowledge: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('@/hooks/use-team-request', () => ({
 }))
 vi.mock('@/hooks/use-knowledge-request', () => ({
   useFetchKnowledgeList: mocks.list,
+  useFetchKnowledgeOwners: mocks.owners,
   useDeleteKnowledge: () => ({ deleteKnowledge: mocks.deleteKnowledge }),
   useUpdateKnowledge: () => ({ updateKnowledge: vi.fn() }),
 }))
@@ -80,6 +82,13 @@ async function render() {
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.clearAllMocks()
+  mocks.owners.mockReturnValue({
+    data: [
+      { id: 'tenant', label: 'Desk', count: 100 },
+      { id: 'luna', label: 'Luna', count: 1 },
+    ],
+    refetch: vi.fn(),
+  })
   mocks.list.mockReturnValue({
     knowledgeBases: page,
     total: 40,
@@ -257,14 +266,13 @@ it('keeps a removed membership available for deselection and excludes invitation
 })
 
 it('finds an owner after a full page of personal bases and clears the filter', async () => {
-  const personal = Array.from({ length: 100 }, (_, i) => base('Personal ' + i))
   const shared = base('Shared manual', {
     tenant_id: 'luna',
     permission: 'team',
   })
-  mocks.list.mockImplementation(({ owner_ids, page_size }) => ({
-    knowledgeBases: owner_ids && page_size > 100 ? [...personal, shared] : page,
-    total: 101,
+  mocks.list.mockImplementation(({ owner_ids }) => ({
+    knowledgeBases: owner_ids ? [shared] : page,
+    total: owner_ids ? 1 : 101,
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -273,16 +281,16 @@ it('finds an owner after a full page of personal bases and clears the filter', a
   await click(buttonByText('Owner')!)
   expect(document.body.textContent).not.toContain('Invitation')
   const luna = [...document.querySelectorAll('[role=menuitemcheckbox]')].find(
-    (el) => el.textContent === 'Luna',
+    (el) => el.textContent === 'Luna1',
   )
   await click(luna!)
   expect(mocks.list.mock.lastCall?.[0]).toMatchObject({
     page: 1,
     owner_ids: ['luna'],
-    page_size: Number.MAX_SAFE_INTEGER,
+    page_size: 12,
   })
   expect(container.textContent).toContain('Shared manual')
-  expect(container.textContent).not.toContain('Personal 0')
+  expect(container.textContent).not.toContain('Manuals')
   expect(
     container.querySelector('[data-slot="page-title-bar"]')?.textContent,
   ).toContain('1 knowledge base')
@@ -442,4 +450,38 @@ it('offers retry instead of setup actions when the first page could not be read'
   expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
   await click(buttonByText('Retry', container)!)
   expect(refetch).toHaveBeenCalledOnce()
+})
+
+it('keeps stale selections removable when the owner request fails and retries in place', async () => {
+  const retry = vi.fn()
+  await render()
+  await click(buttonByText('Owner')!)
+  const option = [...document.querySelectorAll('[role=menuitemcheckbox]')].find(
+    (el) => el.textContent === 'Luna1',
+  )!
+  mocks.owners.mockReturnValue({ isError: true, refetch: retry })
+  await click(option)
+  expect(document.body.textContent).toContain('luna')
+  expect(container.textContent).toContain('Manuals')
+  await click(buttonByText('Owner · Retry')!)
+  expect(retry).toHaveBeenCalledTimes(1)
+  await click(document.querySelector('[role=menuitemcheckbox]')!)
+  expect(mocks.list.mock.lastCall?.[0].owner_ids).toBeUndefined()
+})
+
+it('distinguishes duplicate labels and uses the tenant ID for missing names', async () => {
+  mocks.owners.mockReturnValue({
+    data: [
+      { id: 'tenant-a', label: 'Atlas', count: 3 },
+      { id: 'tenant-b', label: 'Atlas', count: 2 },
+      { id: 'unlabelled', label: '', count: 1 },
+    ],
+  })
+  await render()
+  await click(buttonByText('Owner')!)
+  expect(
+    [...document.querySelectorAll('[role=menuitemcheckbox]')].map(
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Atlas · tenant-a3', 'Atlas · tenant-b2', 'unlabelled1'])
 })

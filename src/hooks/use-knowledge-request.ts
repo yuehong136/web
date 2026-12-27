@@ -31,6 +31,8 @@ import type {
 export const knowledgeKeys = {
   all: ['knowledge'] as const,
   lists: () => [...knowledgeKeys.all, 'list'] as const,
+  owners: (actor: string | undefined) =>
+    [...knowledgeKeys.lists(), 'owners', actor] as const,
   list: (params: Record<string, any>) =>
     [...knowledgeKeys.lists(), params] as const,
   details: () => [...knowledgeKeys.all, 'detail'] as const,
@@ -105,6 +107,16 @@ export const knowledgeDetailQueryOptions = (id: string) =>
     queryFn: () => knowledgeAPI.knowledgeBase.get(id),
     staleTime: 5 * 60 * 1000,
   })
+
+/** Visible dataset counts share list invalidation, but not its page or search. */
+export function useFetchKnowledgeOwners(actor: string | undefined) {
+  return useQuery({
+    queryKey: knowledgeKeys.owners(actor),
+    queryFn: ({ signal }) => knowledgeAPI.knowledgeBase.owners(signal),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
 
 export const useFetchKnowledgeList = (
   params: UseFetchKnowledgeListParams = {},

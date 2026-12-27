@@ -168,9 +168,46 @@ async function builtinPipeline(id: string, signal?: AbortSignal) {
   return result.data.dsl
 }
 
+const datasetOwners = z.object({
+  total: z.int().check(z.nonnegative()),
+  filter: z.object({
+    owner: z.array(
+      z.object({
+        id: z.string().check(z.minLength(1)),
+        label: z.string(),
+        count: z.int().check(z.positive()),
+      }),
+    ),
+  }),
+})
+
+async function owners(signal?: AbortSignal) {
+  const result = datasetOwners.safeParse(
+    await apiClient.get<unknown>('/v1/datasets', {
+      ...sdkBase,
+      params: { type: 'filter' },
+      signal,
+    }),
+  )
+  const rows = result.data?.filter.owner
+  if (
+    !rows ||
+    new Set(rows.map((row) => row.id)).size !== rows.length ||
+    rows.reduce((count, row) => count + row.count, 0) !== result.data?.total
+  ) {
+    throw new APIError(
+      502,
+      'INVALID_OWNER_RESPONSE',
+      'Invalid dataset owner list',
+    )
+  }
+  return rows
+}
+
 export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
+    owners,
     builtinParsers,
     builtinPipeline,
     backendLanguage: async (): Promise<'go' | 'python'> => {

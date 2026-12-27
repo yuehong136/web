@@ -1,4 +1,3 @@
-import { ownerPage } from '@/utils/owner-filter'
 import { toast } from '@/lib/toast'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,8 +59,8 @@ export const useKnowledgeListPage = () => {
 
   // Paging, sort and keywords are part of the query key, so changes refetch.
   const {
-    knowledgeBases: rows,
-    total: available,
+    knowledgeBases,
+    total,
     isLoading,
     isFetching,
     isPrevious,
@@ -69,24 +68,15 @@ export const useKnowledgeListPage = () => {
     refetch,
   } = useFetchKnowledgeList(
     {
-      // The dataset client collects this window in validated pages of 100.
-      page: owners.length ? 1 : currentPage,
-      page_size: owners.length ? Number.MAX_SAFE_INTEGER : pageSize,
+      page: currentPage,
+      page_size: pageSize,
       owner_ids: owners.length ? owners : undefined,
       orderby: 'update_time',
       desc: sortDesc,
       keywords,
       include_parsing_status: true,
     },
-    // An owner filter reads every page there is: too much to repeat.
-    owners.length ? undefined : isAnyParsing,
-  )
-  const { rows: knowledgeBases, total } = ownerPage(
-    rows,
-    available,
-    owners,
-    currentPage,
-    pageSize,
+    isAnyParsing,
   )
   // A debounced query can still have the empty page for the previous term.
   const filtering = search !== keywords || isPrevious
@@ -216,7 +206,7 @@ export const useKnowledgeListPage = () => {
     filtering,
     // Asking again while documents are parsed is not worth a mark each time.
     isRefreshing:
-      filtering || (isFetching && !isLoading && !isAnyParsing(rows)),
+      filtering || (isFetching && !isLoading && !isAnyParsing(knowledgeBases)),
     isError,
     refetch,
     viewMode,
