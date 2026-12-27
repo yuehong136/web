@@ -902,3 +902,56 @@ it('does not offer a private URL when the server denies issuing a detail link', 
   expect(document.querySelector('[role="dialog"]')).toBeNull()
   expect(input()).toBeNull()
 })
+
+it('submits multiline first and follow-up questions once, leaving a pending draft untouched', async () => {
+  await renderPage()
+  const question = 'Compare the notes\n\n  What changed?'
+  const followUp = 'Find source A\nand source B'
+  const enter = async (options: KeyboardEventInit = {}) => {
+    await act(async () => {
+      input().dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          ...options,
+        }),
+      )
+    })
+    await settle()
+  }
+  expect(input().rows).toBe(2)
+  await type('  ' + question + '  ')
+  await enter({ shiftKey: true })
+  await enter({ isComposing: true })
+  await enter({ keyCode: 229 })
+  expect(knowledgeAPI.retrievalTest.test).not.toHaveBeenCalled()
+  expect(streams).toHaveLength(0)
+  await enter()
+  expect(input().value).toBe('')
+  expect(input().rows).toBe(1)
+  await type(followUp)
+  await enter()
+  expect(input().value).toBe(followUp)
+  expect(streams).toHaveLength(1)
+  streams[0].finish('First answer')
+  await settle()
+  await enter()
+  expect(streams).toHaveLength(2)
+  expect(input().value).toBe('')
+  expect(
+    vi
+      .mocked(knowledgeAPI.retrievalTest.test)
+      .mock.calls.map(([query]) => query.question),
+  ).toEqual([question, followUp])
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.map(
+        ([, request]) => JSON.parse(request!.body as string).question,
+      ),
+  ).toEqual([question, followUp])
+  streams[1].finish('Follow-up answer')
+  await settle()
+  expect(rounds().map((round) => round.question)).toEqual([question, followUp])
+})
