@@ -597,9 +597,9 @@ it('reads canonical dataset fields and saves editable general options, then rest
   await input('Overlap percentage', '15')
   await save()
   expect(writes).toHaveLength(1)
+  expect(writes[0]).not.toHaveProperty('permission')
   expect(writes[0]).toMatchObject({
     chunk_method: 'naive',
-    permission: 'team',
     parser_config: {
       chunk_token_num: 321,
       overlapped_percent: 0.15,

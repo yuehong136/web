@@ -147,7 +147,8 @@ export function buildKnowledgeSettingsUpdate(
     name: data.name.trim(),
     // Null is left out of the request, which would keep the old text.
     description: data.description?.trim() ?? '',
-    permission: data.permission || null,
+    // Team members can save settings, but only the owner can change visibility.
+    ...(saved?.permission === data.permission ? {} : { permission: data.permission || null }),
     avatar: data.avatar || null,
     parser_id: builtin ? data.parser_id : null,
     embd_id: data.embd_id?.trim() || null,
