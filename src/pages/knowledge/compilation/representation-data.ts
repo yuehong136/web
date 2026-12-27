@@ -32,8 +32,14 @@ export function indexGraph(
     const name = entityName(entity, unnamed)
     const description = entity.description
     entries.set(key, { ...entity, name, description })
-    if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
-    if (entity.name) add(names, entity.name, key)
+    if (!kind) {
+      // Wiki relationships use page slugs. A missing slug must never fall
+      // back to the title or storage ID of an unrelated page in this slice.
+      if (entity.slug) add(keys, entity.slug, key)
+    } else {
+      if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
+      if (entity.name) add(names, entity.name, key)
+    }
     data.nodes.push({
       id: key,
       label: name,
