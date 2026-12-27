@@ -64,7 +64,10 @@ afterEach(async () => {
 
 it('leaves the height to the stylesheet where fields size to their content', async () => {
   supportFieldSizing(true)
+  const observer = vi.fn()
+  vi.stubGlobal('ResizeObserver', observer)
   await render('')
+  expect(observer).not.toHaveBeenCalled()
   contentHeight = 200
   await render(FIVE_LINES + '\n' + FIVE_LINES)
   expect(measuredAt).toEqual([])
@@ -110,6 +113,54 @@ it('measures from scratch when the draft may have become shorter', async () => {
     expect(textarea().style.height).toBe('40px')
     expect(textarea().style.overflowY).toBe('hidden')
   }
+})
+
+it('remeasures a fallback draft on width changes alone and disconnects on unmount', async () => {
+  supportFieldSizing(false)
+  const disconnect = vi.fn()
+  const observe = vi.fn()
+  let notify: (width: number) => void
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(resize: ResizeObserverCallback) {
+        notify = (width) =>
+          resize(
+            [
+              {
+                target: textarea(),
+                contentRect: new DOMRect(0, 0, width, contentHeight),
+                borderBoxSize: [],
+                contentBoxSize: [],
+                devicePixelContentBoxSize: [],
+              },
+            ],
+            this,
+          )
+      }
+      observe = observe
+      unobserve = vi.fn()
+      disconnect = disconnect
+    },
+  )
+  await render('One question that wraps only on a narrow screen')
+  expect(observe).toHaveBeenCalledWith(textarea())
+  notify!(600)
+  measuredAt = []
+  contentHeight = 200
+  notify!(180)
+  expect(textarea().style.height).toBe('140px')
+  expect(textarea().style.overflowY).toBe('auto')
+  measuredAt = []
+  notify!(180)
+  expect(measuredAt).toEqual([])
+  contentHeight = 40
+  notify!(600)
+  expect(measuredAt[0]).toBe('auto')
+  expect(textarea().style.height).toBe('40px')
+  expect(textarea().style.overflowY).toBe('hidden')
+  await act(async () => root.render(null))
+  expect(disconnect).toHaveBeenCalledOnce()
 })
 
 it('leaves line breaks, repeated Enter and IME confirmation to the editor', async () => {

@@ -209,6 +209,24 @@ export const PromptInputTextarea = forwardRef<
   }, [maxRows, minRows])
 
   useLayoutEffect(resize, [resize, value])
+  useLayoutEffect(() => {
+    const textarea = element.current
+    if (!textarea || sizesToContent() || typeof ResizeObserver === 'undefined')
+      return
+    // Soft wraps can change when a side panel opens, without an edit. Ignore
+    // our own height changes and allow the draft to shrink when space returns.
+    let width: number | undefined
+    const observer = new ResizeObserver(([entry]) => {
+      const next =
+        entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
+      if (!next || width === next) return
+      width = next
+      measured.current = null
+      resize()
+    })
+    observer.observe(textarea)
+    return () => observer.disconnect()
+  }, [resize])
 
   return (
     <InputGroupTextarea

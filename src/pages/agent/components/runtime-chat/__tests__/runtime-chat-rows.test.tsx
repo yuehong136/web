@@ -190,6 +190,51 @@ it('keeps the rows as they are when the caller renders with new handlers, and ca
   expect(second).toHaveBeenCalledWith('a1', expect.any(Array))
 })
 
+it('describes the trace on focus without exposing node inputs or adding a second button', async () => {
+  const transcript = createRuntimeTranscript([
+    {
+      id: 'a',
+      role: 'assistant',
+      content: 'Partial answer',
+      isStreaming: true,
+      logEvents: [
+        {
+          event: 'node_started',
+          data: {
+            component_id: 'lookup',
+            component_name: 'Find policies',
+            component_type: 'Tool',
+            inputs: { term: 'private query' },
+          },
+        },
+      ],
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <RuntimeChatMessageList
+        canvasId="canvas"
+        rows={transcript.rows}
+        status={AgentRuntimeStatus.RUNNING}
+        onSubmitAwaitingInputs={() => {}}
+      />,
+    ),
+  )
+  const trigger = host.querySelector<HTMLButtonElement>('.run-trace > button')!
+  expect(trigger.querySelector('button')).toBeNull()
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => trigger.focus())
+  const hint = document.getElementById(
+    trigger.getAttribute('aria-describedby')!,
+  )
+  expect(hint?.textContent).toBe('Node timeline')
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  await act(async () => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+})
+
 it('keeps a manually collapsed step closed and never completes the next iteration on disconnection', async () => {
   const start = {
     event: 'node_started',

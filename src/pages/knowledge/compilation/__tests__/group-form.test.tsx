@@ -411,6 +411,104 @@ describe('template field editing', () => {
     ).not.toHaveProperty('id')
   })
 
+  it.each(['create', 'edit'])(
+    'isolates entity fields by template when toggling kinds during %s',
+    async (mode) => {
+      const editing = mode === 'edit'
+      const history: CompilationTemplate = {
+        id: 'events',
+        name: 'History',
+        kind: 'timeline',
+        config: {
+          entity: {
+            fields: [{ type: 'Event', description: 'Milestone', rule: '' }],
+          },
+          global_rules: 'Keep dates',
+        },
+      }
+      vi.mocked(compilationAPI.templates).mockResolvedValue([
+        { ...template, id: 'graph' },
+        history,
+      ])
+      await mount(editing ? group : undefined)
+      if (!editing) await fill(document.querySelector('input')!, 'World')
+      await submit()
+      const choice = (name: string) =>
+        document.querySelector<HTMLElement>(
+          '[role=checkbox][aria-label="' + name + '"]',
+        )!
+      const panel = (name: string) =>
+        choice(name).closest('label')!.parentElement!.querySelector('details')!
+      const rows = (name: string) =>
+        Array.from(
+          panel(name).querySelectorAll('fieldset'),
+          (row) => row.querySelector('textarea')!.value,
+        )
+      await until(() => expect(choice('History')).toBeTruthy())
+      if (!editing) await click(choice('Cities'))
+      await click(choice('History'))
+      const cities = panel('Cities')
+      await click(cities.querySelector('summary')!)
+      await click(
+        Array.from(cities.querySelectorAll('button')).find(
+          (button) => button.textContent === 'Add field',
+        )!,
+      )
+      const [type, description, rule] =
+        cities.querySelectorAll<HTMLTextAreaElement>(
+          ':scope > fieldset:last-of-type textarea',
+        )
+      await fill(type, 'City')
+      await fill(description, 'Harbor')
+      await fill(rule, 'By the sea')
+      await submit()
+      expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+      expect(type.getAttribute('aria-invalid')).toBe('true')
+      await fill(type, 'Port')
+      await click(choice('Cities'))
+      const events = panel('History')
+      await click(events.querySelector('summary')!)
+      expect(rows('History')).toEqual(['Event'])
+      await fill(
+        events.querySelector(':scope > fieldset textarea')!,
+        'Festival',
+      )
+      await click(choice('Cities'))
+      expect(rows('Cities')).toEqual(['City', 'Port'])
+      await click(choice('History'))
+      await click(choice('History'))
+      expect(rows('History')).toEqual(['Festival'])
+      expect(rows('Cities')).toEqual(['City', 'Port'])
+      await submit()
+      await until(() => expect(done).toHaveBeenCalledOnce())
+      const [payload] = vi.mocked(compilationAPI.saveGroup).mock.calls[0]
+      expect(payload.templates.map(({ id, kind }) => [id, kind])).toEqual([
+        [editing ? template.id : undefined, 'knowledge_graph'],
+        [undefined, 'timeline'],
+      ])
+      expect(payload.templates.map((item) => item.config)).toEqual([
+        {
+          global_rules: 'Retain locations',
+          entity: {
+            fields: [
+              { type: 'City', description: 'Settlement', rule: '' },
+              { type: 'Port', description: 'Harbor', rule: 'By the sea' },
+            ],
+          },
+        },
+        {
+          global_rules: 'Keep dates',
+          entity: {
+            fields: [{ type: 'Festival', description: 'Milestone', rule: '' }],
+          },
+        },
+      ])
+      expect(history.config.entity).toEqual({
+        fields: [{ type: 'Event', description: 'Milestone', rule: '' }],
+      })
+    },
+  )
+
   it('validates UTF-8 length of group and template names before submitting', async () => {
     await mount()
     const field = document.querySelector('input')!
