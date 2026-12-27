@@ -66,6 +66,7 @@ interface PipelineSelectorProps extends Pick<
   datasetId: string
   tenantId: string
   actorKey: number
+  showChangeHint?: boolean
   disabled: boolean
 }
 
@@ -85,6 +86,7 @@ function PipelineSearch({
   datasetId,
   tenantId,
   actorKey,
+  showChangeHint = true,
   disabled,
   ...control
 }: PipelineSelectorProps) {
@@ -194,7 +196,9 @@ function PipelineSearch({
           {catalog.selectedFailed && !catalog.isError && retry}
         </output>
       )}
-      <p className="text-xs text-fg-muted">{t(`${prefix}pipelineTip`)}</p>
+      {showChangeHint && (
+        <p className="text-xs text-fg-muted">{t(`${prefix}pipelineTip`)}</p>
+      )}
     </div>
   )
 }

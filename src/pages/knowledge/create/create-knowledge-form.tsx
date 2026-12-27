@@ -1,5 +1,6 @@
 import {
   useId,
+  useRef,
   useEffect,
   useMemo,
   type FC,
@@ -19,6 +20,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  DocumentPipelineSelector,
+  ParserModeSelector,
+} from '@/components/knowledge/document-parser/selectors'
+import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
 import { BuiltinParserSelect } from '@/components/knowledge/document-parser/builtin-select'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
@@ -47,6 +53,8 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
 }) => {
   const { t } = useTranslation()
   const id = useId()
+  const actor = useDocumentParserActor()
+  const nameInput = useRef<HTMLInputElement>(null)
   const {
     myLLMs: modelProviders,
     isLoading: isLoadingModels,
@@ -57,6 +65,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
     builtinEmbedding,
     canSubmit,
     parsers,
+    tenantId,
     formData,
     handleModelSelect,
     handleNameChange,
@@ -69,6 +78,10 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
   useEffect(() => {
     onSubmittingChange?.(isLoading)
   }, [isLoading, onSubmittingChange])
+
+  useEffect(() => {
+    if (nameError && !isLoading) nameInput.current?.focus()
+  }, [nameError, isLoading])
 
   const languageOptions = useMemo(
     () =>
@@ -110,6 +123,7 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
             <FormTooltip tooltip={t('knowledge.create.fields.nameTooltip')} />
           </div>
           <Input
+            ref={nameInput}
             id={id + '-name'}
             required
             aria-describedby={nameError ? id + '-error' : id + '-rule'}
@@ -237,16 +251,36 @@ export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
         </div>
 
         <div className="space-y-space-xs">
-          <Label htmlFor={id + '-parser'}>
-            {t('knowledge.settings.fields.chunkMethod')}
-          </Label>
-          <BuiltinParserSelect
-            id={id + '-parser'}
-            catalog={parsers}
-            value={formData.parser_id}
-            disabled={isLoading}
-            onChange={(value) => updateField('parser_id', value)}
+          <ParserModeSelector
+            value={formData.parseType}
+            onChange={(value) => updateField('parseType', value)}
+            disabled={isLoading || !tenantId}
           />
+          <Label htmlFor={id + '-parser'}>
+            {formData.parseType === 1
+              ? t('knowledge.settings.fields.chunkMethod')
+              : t('knowledge.settings.fields.pipeline')}
+          </Label>
+          {formData.parseType === 1 ? (
+            <BuiltinParserSelect
+              id={id + '-parser'}
+              catalog={parsers}
+              value={formData.parser_id}
+              disabled={isLoading}
+              onChange={(value) => updateField('parser_id', value)}
+            />
+          ) : (
+            <DocumentPipelineSelector
+              id={id + '-parser'}
+              datasetId="create"
+              actorKey={actor.key}
+              tenantId={tenantId ?? ''}
+              value={formData.pipeline_id}
+              disabled={isLoading || !tenantId}
+              onChange={(value) => updateField('pipeline_id', value)}
+              showChangeHint={false}
+            />
+          )}
         </div>
 
         <div className="flex items-start gap-space-sm rounded-radius-xl bg-info-soft p-space-base">
