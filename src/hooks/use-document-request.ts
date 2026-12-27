@@ -21,6 +21,8 @@ import {
   captureDocumentStatusRequest,
   type DocumentStatusRequest,
 } from '@/api/knowledge-document-status'
+import { apiClient } from '@/api/client'
+import { shareDocumentIngest } from './document-ingest-in-flight'
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeKeys } from './use-knowledge-request'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -277,49 +279,65 @@ export const useRunDocument = (datasetId: string) => {
   const queryClient = useQueryClient()
   const { mutateAsync, isPending, isError, error } = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: async (request: DocumentOperationRequest) => {
-      const { reparseOptions } = request
-      if (reparseOptions || request.run === 0) {
-        await knowledgeAPI.document.ingest(request.datasetId, request.docIds, {
-          run: request.run,
-          delete: reparseOptions?.deleteChunks ?? false,
-          apply_kb: reparseOptions?.applyMetadataSettings ?? false,
-        })
-      } else if (request.run === 1) {
-        await knowledgeAPI.document.parse(request.datasetId, request.docIds)
-      } else {
-        await knowledgeAPI.document.stop(request.datasetId, request.docIds)
-      }
+    mutationFn: async ({
+      request,
+      isCurrent,
+    }: {
+      request: DocumentOperationRequest
+      isCurrent: () => boolean
+    }) => {
+      await shareDocumentIngest(queryClient, request, isCurrent, async () => {
+        try {
+          const { reparseOptions } = request
+          if (reparseOptions || request.run === 0) {
+            await knowledgeAPI.document.ingest(
+              request.datasetId,
+              request.docIds,
+              {
+                run: request.run,
+                delete: reparseOptions?.deleteChunks ?? false,
+                apply_kb: reparseOptions?.applyMetadataSettings ?? false,
+              },
+            )
+          } else if (request.run === 1) {
+            await knowledgeAPI.document.parse(request.datasetId, request.docIds)
+          } else {
+            await knowledgeAPI.document.stop(request.datasetId, request.docIds)
+          }
+        } finally {
+          if (isCurrent()) {
+            await Promise.all(
+              [
+                documentKeys.datasetLists(request.datasetId),
+                documentKeys.filter(request.datasetId),
+                knowledgeKeys.detail(request.datasetId),
+                // The list shows which bases are parsing.
+                knowledgeKeys.lists(),
+                ...request.docIds.flatMap((id) => [
+                  documentKeys.detail(id),
+                  documentKeys.standaloneDetail(id),
+                  documentKeys.documentChunks(id),
+                  documentKeys.documentChunkList(id),
+                ]),
+              ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+            )
+          }
+        }
+      })
       return request
-    },
-    onSettled: async (_data, _error, request) => {
-      await Promise.all(
-        [
-          documentKeys.datasetLists(request.datasetId),
-          documentKeys.filter(request.datasetId),
-          knowledgeKeys.detail(request.datasetId),
-          // The list shows which bases are parsing.
-          knowledgeKeys.lists(),
-          ...request.docIds.flatMap((id) => [
-            documentKeys.detail(id),
-            documentKeys.standaloneDetail(id),
-            documentKeys.documentChunks(id),
-            documentKeys.documentChunkList(id),
-          ]),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      )
     },
   })
   return {
     runDocument: (params: Omit<DocumentOperationRequest, 'datasetId'>) =>
-      mutateAsync(
-        captureDocumentOperation(
+      mutateAsync({
+        isCurrent: apiClient.captureOwner(),
+        request: captureDocumentOperation(
           datasetId,
           params.docIds,
           params.run,
           params.reparseOptions,
         ),
-      ),
+      }),
     isLoading: isPending,
     isError,
     error,
