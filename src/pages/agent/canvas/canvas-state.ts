@@ -36,6 +36,10 @@ interface CanvasState {
   /** Where the typing starts. */
   noteField: 'title' | 'text'
   inspected: InspectedNode | null
+  /** How often the open settings were asked to close from outside the canvas. */
+  dismissals: number
+  /** Why the canvas cannot be replaced right now. */
+  held?: 'locked' | 'running'
 }
 
 /** A node to show with its settings, asked for from outside the canvas. */
@@ -54,6 +58,7 @@ export const useCanvasState = create<CanvasState>(() => ({
   editingNoteId: '',
   noteField: 'text',
   inspected: null,
+  dismissals: 0,
 }))
 
 export const resetCanvasState = () =>
@@ -91,6 +96,10 @@ export const editNote = (
 
 export const inspectNode = (nodeId: string, toolId?: string) =>
   useCanvasState.setState({ inspected: { nodeId, toolId } })
+
+/** Closes the settings of a node, for what lies under them. */
+export const dismissNodeForm = () =>
+  useCanvasState.setState(({ dismissals }) => ({ dismissals: dismissals + 1 }))
 
 /** How long the canvas travels to what it is asked to show, in milliseconds. */
 export const panDuration = () => motionDuration('--motion-panel')

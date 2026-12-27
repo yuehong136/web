@@ -1,4 +1,5 @@
 import isEqual from 'lodash/isEqual'
+import { hasGraphEdits } from '../draft'
 import { cleanConfig, record, type Snapshot } from './snapshot'
 import type { AgentGraphNode } from '@/types/agent'
 
@@ -35,6 +36,13 @@ const fieldNames = new Map<string, Setting>()
 for (const [group, keys] of Object.entries(groups)) {
   for (const key of keys) fieldNames.set(key, group as Setting)
 }
+
+/** Whether putting `version` back would change anything, down to where the
+ * nodes stand and what the comparison hides. */
+export const sameCanvas = (current: Snapshot, version: Snapshot) =>
+  !hasGraphEdits(current.graph, version.graph) &&
+  isEqual(current.variables, version.variables) &&
+  isEqual(current.globals, version.globals)
 
 function compareNode(from: AgentGraphNode, to: AgentGraphNode) {
   const changes = new Map<Setting, SettingChange>()

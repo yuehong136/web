@@ -124,7 +124,7 @@ export function useDocumentTableColumns({
         width: '10rem',
         cell: (record) => (
           <div className="flex flex-col items-start gap-space-xs">
-            <div className="flex flex-wrap items-center gap-space-xs">
+            <div className="flex flex-wrap items-center gap-space-xs md:flex-nowrap">
               <DocumentStatusBadge
                 document={record}
                 onRetry={() => onRetryParse(record)}
@@ -164,13 +164,14 @@ export function useDocumentTableColumns({
         header: t('knowledge.documents.table.createdAt'),
         width: '7rem',
         hideBelow: 'md',
-        cell: (record) => (
+        // `create_date` is the same moment in UTC, without saying so.
+        cell: ({ create_time: created }) => (
           <time
-            dateTime={record.create_date}
-            title={formatDocumentDate(record.create_date)}
+            dateTime={new Date(created).toISOString()}
+            title={formatDocumentDate(created)}
             className="text-xs whitespace-nowrap"
           >
-            {formatDocumentRelativeTime(record.create_date)}
+            {formatDocumentRelativeTime(created)}
           </time>
         ),
       },

@@ -153,7 +153,10 @@ describe('DesktopWorkbench', () => {
     expect(
       container.querySelector('[data-testid="context-panel"]'),
     ).not.toBeNull()
-    expect(container.querySelector('[data-testid="workspace"]')).not.toBeNull()
+    expect(
+      container.querySelector('main [data-testid="workspace"]'),
+    ).not.toBeNull()
+    expect(container.querySelectorAll('main')).toHaveLength(1)
     expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
 

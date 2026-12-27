@@ -5,16 +5,16 @@ import { ResourceCard, ResourceGrid } from '@/components/patterns/resource-card'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DataSourceStatusDot } from '../detail/status-display'
+import { dataSourceDetailPath } from '../source-path'
 import type { IDataSource, IDataSourceInfoMap } from '../types'
 import { ConnectorLogo } from './connector-logo'
-
-export const dataSourceDetailPath = (id: string) =>
-  `/settings/datasource-detail?id=${encodeURIComponent(id)}`
+import { LastSync } from './last-sync'
 
 /**
  * Connected sources as identity cards: the connector's logo tile, the
- * connection name, its type and sync status. The card opens the source's
- * settings; the settings link and delete stay separately reachable.
+ * connection name, its type and how syncing goes, with the last sync one press
+ * away. The card opens the source; the settings link and delete stay
+ * separately reachable.
  */
 export function ConnectedSources({
   sources,
@@ -42,6 +42,7 @@ export function ConnectedSources({
             leading={<ConnectorLogo icon={type.icon} size="lg" />}
             eyebrow={type.name}
             status={<DataSourceStatusDot status={source.status} />}
+            meta={<LastSync source={source} />}
             onOpen={() => navigate(dataSourceDetailPath(source.id))}
             actions={
               <>

@@ -84,17 +84,32 @@ export function toQuestion(input: BeginQuery): Question {
   )
 }
 
+/** What an optional question counts as that is left open, where that is not
+ * simply empty. The backend's Switch compares the value with a number and fails
+ * the run on null, so until it takes null these go as 0 and no. */
+export function openValue(
+  { input, kind }: Question,
+  draft: unknown,
+): 0 | false | undefined {
+  if (!input.optional) return undefined
+  if (kind === 'number' && draft === '') return 0
+  return input.type === BeginQueryType.Boolean && draft === undefined
+    ? false
+    : undefined
+}
+
 /** The answer as the backend takes it, or what is still wrong with it. */
 export function readAnswer(
-  { input, kind, choices, initial }: Question,
+  question: Question,
   draft: unknown,
 ): { value: unknown } | { problem: Problem } {
+  const { input, kind, choices, initial } = question
   const missing = (value: unknown, problem: Problem = 'required') =>
     input.optional ? { value } : { problem }
 
   switch (kind) {
     case 'number': {
-      if (draft === '') return missing(null)
+      if (draft === '') return missing(openValue(question, draft))
       const value = Number(draft)
       if (!Number.isFinite(value)) return { problem: 'notNumber' }
       return input.type === BeginQueryType.Integer &&
@@ -107,10 +122,7 @@ export function readAnswer(
     case 'list': {
       const choice = choices[draft as number]
       if (choice) return { value: choice.value }
-      return missing(
-        input.type === BeginQueryType.Boolean ? null : '',
-        'notChosen',
-      )
+      return missing(openValue(question, draft) ?? '', 'notChosen')
     }
     case 'file':
       return (draft as unknown[]).length ? { value: draft } : missing([])

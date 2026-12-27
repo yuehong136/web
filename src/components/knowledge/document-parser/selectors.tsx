@@ -9,10 +9,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { useDocumentParserPipelines } from '@/hooks/use-document-parser-pipelines'
 import { resolveLocalizedText } from '@/lib/agent'
-import {
-  DOCUMENT_PARSER_TYPE_LABELS,
-  DocumentParserType,
-} from '@/types/document-parser'
+import { DocumentParserType } from '@/types/document-parser'
 import type { Document } from '@/types/api'
 import { requiredSourceParser } from './draft'
 
@@ -73,7 +70,7 @@ export function DocumentBuiltinSelector({
   const required = requiredSourceParser(document)
   const options = Object.values(DocumentParserType).map((parser) => ({
     value: parser,
-    label: DOCUMENT_PARSER_TYPE_LABELS[parser],
+    label: t(`knowledge.documents.parserNames.${parser}`),
     disabled: !!required && required !== parser,
   }))
   return (

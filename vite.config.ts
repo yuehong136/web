@@ -8,6 +8,7 @@ import { visualizer } from 'rollup-plugin-visualizer'
 import { katexFonts } from './scripts/vite/katex-fonts.mjs'
 import { inlineScripts, slideCharts } from './scripts/vite/chart-builds.mjs'
 import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
+import { sharedChunkGroups } from './scripts/vite/shared-chunks.mjs'
 import { createRendererNetworkPolicyReceipt } from './desktop/build/network-policy.mjs'
 import {
   documentInputs,
@@ -389,10 +390,12 @@ export default defineConfig(({ mode }) => {
           chunkFileNames: 'js/[hash].js',
           assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
 
-          // One hand-written group: the framework, which every document
-          // runs on and which changes only on an upgrade. Everything else is
-          // left to automatic chunking, which gives a page exactly the code
-          // it imports. Measured alternatives (2026-12-10, rolldown 1.3):
+          // Written by hand: the framework, which every document runs on and
+          // which changes only on an upgrade, the icons, the Base UI layers,
+          // lodash and the few sets of modules in `shared-chunks.mjs` that a
+          // page loads together. Everything else is left to automatic
+          // chunking, which gives a page exactly the code it imports.
+          // Measured alternatives (2026-12-10, rolldown 1.3):
           // per-library groups made a page that needed one module of a
           // group download all of it (entry closure 624 KB against 269 KB);
           // a catch-all `entriesAware` group with a merge threshold loaded
@@ -414,9 +417,9 @@ export default defineConfig(({ mode }) => {
           // badly (108 of them: 24.5 KB one by one, 7.1 KB together). With
           // the group (10 KB gzip) Home asks for 23 fewer files, Search 34,
           // Agent 63 and the shared agent page 50, and each of them loads
-          // fewer bytes; the entry, which loads the whole group, grows by
-          // 6 KB. A lower threshold moves more icons into the entry (at 2:
-          // 19 KB, 12 KB more on the sign-in page); `entriesAware` made 15
+          // fewer bytes; whoever needs one of them, as the sign-in page does,
+          // loads all, 6 KB more. A lower threshold makes the group larger (at
+          // 2: 19 KB, 12 KB more on the sign-in page); `entriesAware` made 15
           // files and cost Home and Search 6 to 10 KB. An icon few pages use
           // stays with them. The icons import nothing but React, so the
           // group cannot close a chunk cycle.
@@ -442,7 +445,7 @@ export default defineConfig(({ mode }) => {
               },
               {
                 name: 'composer-icons',
-                test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lightbulb|notebook-pen|git-compare-arrows|scan-search|corner-down-right|minimize|arrow-up-left|share-2)\.mjs$/,
+                test: /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lightbulb|notebook-pen|git-compare-arrows|scan-search|corner-down-right|minimize|arrow-up-left|share-2|brain-circuit)\.mjs$/,
                 priority: 1,
               },
               {
@@ -455,6 +458,9 @@ export default defineConfig(({ mode }) => {
               // interaction layer. Menus, lists and cards stay with their users.
               { name: 'base-render', test: BASE_RENDER, priority: 5 },
               { name: 'base-interactions', test: BASE_INTERACTIONS },
+              // Below the groups above, which `document` would otherwise take
+              // along with its dependencies.
+              ...sharedChunkGroups(),
               // Claim isEqual and its helpers first. The drawing route needs
               // equality without the object utilities from the Agent editor.
               // Pool only modules shared by multiple lazy entries. Otherwise

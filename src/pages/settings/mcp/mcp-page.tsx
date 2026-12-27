@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ROUTES } from '@/constants'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Check,
@@ -19,7 +18,9 @@ import {
   type DataTableColumn,
 } from '@/components/patterns/data-table'
 import { FilterBar } from '@/components/patterns/filter-bar'
+import type { HeaderAction } from '@/components/patterns/header-actions'
 import { InlineStats } from '@/components/patterns/inline-stats'
+import { ListTime } from '@/components/patterns/list-time'
 import {
   PageEmptyState,
   PageErrorState,
@@ -28,27 +29,45 @@ import { MCPServerActions } from '@/components/mcp/mcp-server-actions'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useIsTight } from '@/hooks/use-media-query'
 import {
   getServerTools,
   useFetchMCPServers,
   useMCPStats,
   useTestMCPConnection,
 } from '@/hooks/use-mcp-request'
+import { useHomePlace } from '@/lib/chat-runs/home-activity'
 import { toast } from '@/lib/toast'
 import { cn, copyToClipboard } from '@/lib/utils'
-import { getCurrentLanguage } from '@/locales/i18n'
 import type { MCPServer } from '@/types/mcp'
+import { useSettingsCrumbs } from '../use-settings-crumbs'
 import { MCPBatchPanel } from './mcp-batch-panel'
 import { MCPServerDialogs, type ServerDialogState } from './mcp-server-dialogs'
 import { MCPTestPanel } from './mcp-test-panel'
 import { MCPToolsPanel } from './mcp-tools-panel'
 import {
   isMCPTab,
-  parseServerTime,
   protocolLabel,
-  serverSortTime,
+  serverUpdatedAt,
   type MCPTab,
 } from './mcp-utils'
+
+/** A server with discovered tools is ready (as in the footer stats). */
+function ToolCount({ server, label }: { server: MCPServer; label?: string }) {
+  const count = getServerTools(server).length
+  return (
+    <span className="inline-flex items-center gap-space-xs tabular-nums">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-1.5 rounded-radius-full',
+          count ? 'bg-success-fg' : 'bg-fg-subtle',
+        )}
+      />
+      {label} {count}
+    </span>
+  )
+}
 
 /**
  * MCP servers: one list with a side panel whose tabs run tools, batch
@@ -56,7 +75,10 @@ import {
  * `?server=` scopes it, so the retired sub-pages redirect here.
  */
 export function MCPPage() {
+  const homePlace = useHomePlace()
   const { t } = useTranslation()
+  const crumbs = useSettingsCrumbs()
+  const tight = useIsTight()
   const [params, setParams] = useSearchParams()
   const tab = isMCPTab(params.get('tab')) ? (params.get('tab') as MCPTab) : null
   const serverId = params.get('server')
@@ -65,6 +87,8 @@ export function MCPPage() {
   const [sort, setSort] = useState<'newest' | 'oldest'>('newest')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<ServerDialogState>(null)
+  /** How often the server beside the list was edited: its test starts over. */
+  const [edits, setEdits] = useState(0)
   const [returnFocus, setReturnFocus] = useState<HTMLElement | null>(null)
   const openDialog = (next: ServerDialogState, opener: HTMLElement | null) => {
     setReturnFocus(opener)
@@ -94,8 +118,8 @@ export function MCPPage() {
         )
         .sort((a, b) =>
           sort === 'newest'
-            ? serverSortTime(b) - serverSortTime(a)
-            : serverSortTime(a) - serverSortTime(b),
+            ? serverUpdatedAt(b) - serverUpdatedAt(a)
+            : serverUpdatedAt(a) - serverUpdatedAt(b),
         ),
     [servers, protocols, sort],
   )
@@ -126,13 +150,7 @@ export function MCPPage() {
   const quickTest = async (server: MCPServer) => {
     setTestingId(server.id)
     try {
-      const tools = await testConnection.mutateAsync({
-        url: server.url,
-        server_type: server.server_type,
-        timeout: 10,
-        headers: server.headers,
-        variables: server.variables,
-      })
+      const tools = await testConnection.mutateAsync(server.id)
       toast.success(t('mcp.servers.testSuccess', { count: tools.length }))
       void serversQuery.refetch()
     } catch {
@@ -152,13 +170,18 @@ export function MCPPage() {
     }
   }
 
-  const dateFormat = new Intl.DateTimeFormat(getCurrentLanguage(), {
-    dateStyle: 'medium',
-  })
+  const panelOpen = tab !== null
+  // The panel names the address it is about; the list beside it keeps to what
+  // tells one server from the next.
+  const wideOnly = (column: DataTableColumn<MCPServer>) =>
+    panelOpen ? [] : [column]
   const columns: DataTableColumn<MCPServer>[] = [
     {
       key: 'name',
       header: t('mcp.servers.columns.name'),
+      // Name and address share what the fixed columns leave and shorten there,
+      // so a long address cannot push the row's actions out of sight.
+      className: 'w-1/2 max-w-0',
       cell: (server) => (
         <div className="flex min-w-0 items-center gap-space-sm">
           <EntityAvatar
@@ -195,10 +218,11 @@ export function MCPPage() {
       hideBelow: 'sm',
       cell: (server) => protocolLabel(server.server_type),
     },
-    {
+    ...wideOnly({
       key: 'url',
       header: t('mcp.servers.columns.url'),
-      hideBelow: 'md',
+      hideBelow: 'xl',
+      className: 'w-1/2 max-w-0',
       cell: (server) => (
         <Button
           variant="ghost"
@@ -223,39 +247,27 @@ export function MCPPage() {
           )}
         </Button>
       ),
-    },
+    }),
     {
       key: 'tools',
       header: t('mcp.servers.columns.tools'),
       width: '5rem',
       align: 'end',
-      cell: (server) => {
-        const count = getServerTools(server).length
-        // A server with discovered tools is ready (as in the footer stats).
-        return (
-          <span className="inline-flex items-center gap-space-xs tabular-nums">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-radius-full',
-                count ? 'bg-success-fg' : 'bg-fg-subtle',
-              )}
-            />
-            {count}
-          </span>
-        )
-      },
+      cell: (server) => <ToolCount server={server} />,
     },
-    {
-      key: 'created',
-      header: t('mcp.servers.columns.createdAt'),
+    ...wideOnly({
+      key: 'updated',
+      header: t('mcp.servers.columns.updatedAt'),
       width: '8rem',
-      hideBelow: 'lg',
-      cell: (server) => {
-        const time = parseServerTime(server.create_time)
-        return time ? dateFormat.format(time) : '—'
-      },
-    },
+      hideBelow: 'xl',
+      cell: (server) => (
+        <ListTime
+          className="block text-fg-muted"
+          value={serverUpdatedAt(server) || null}
+          fallback="—"
+        />
+      ),
+    }),
   ]
 
   const hasFilters = Boolean(search.trim() || protocols.length)
@@ -268,14 +280,57 @@ export function MCPPage() {
       {t('mcp.servers.create')}
     </Button>
   )
-  const panelOpen = tab !== null
+  const actions: HeaderAction[] = [
+    {
+      key: 'refresh',
+      label: t('mcp.servers.refresh'),
+      icon: (
+        <RefreshCw
+          className={cn(
+            serversQuery.isFetching &&
+              'animate-spin motion-reduce:animate-none',
+          )}
+          aria-hidden="true"
+        />
+      ),
+      iconOnly: true,
+      variant: 'ghost',
+      size: 'icon',
+      disabled: serversQuery.isFetching,
+      onSelect: () => void serversQuery.refetch(),
+    },
+    {
+      key: 'playground',
+      label: t('mcp.servers.playgroundTitle'),
+      icon: <MessagesSquare aria-hidden="true" />,
+      iconOnly: tight,
+      variant: 'ghost',
+      to: homePlace,
+    },
+    {
+      key: 'workbench',
+      label: t('mcp.workbench.open'),
+      icon: <Wrench aria-hidden="true" />,
+      variant: 'ghost',
+      pressed: panelOpen,
+      onSelect: () => openPanel(tab ?? 'tools', activeServer),
+    },
+    {
+      key: 'create',
+      label: t('mcp.servers.create'),
+      icon: <Plus aria-hidden="true" />,
+      primary: true,
+      onSelect: (opener) => openDialog({ mode: 'create' }, opener),
+    },
+  ]
   const panelTitle = activeServer?.name ?? t('mcp.workbench.title')
 
   return (
     <>
       <CollectionTemplate
         title={t('mcp.servers.title')}
-        crumbs={[{ label: t('settings.title'), to: '/settings/profile' }]}
+        crumbs={crumbs}
+        actions={actions}
         filterBar={
           <FilterBar
             search={{
@@ -304,47 +359,6 @@ export function MCPPage() {
                 { value: 'oldest', label: t('mcp.servers.ascending') },
               ],
             }}
-            actions={
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('mcp.servers.refresh')}
-                  disabled={serversQuery.isFetching}
-                  onClick={() => void serversQuery.refetch()}
-                >
-                  <RefreshCw
-                    className={cn(
-                      'size-icon-sm',
-                      serversQuery.isFetching &&
-                        'animate-spin motion-reduce:animate-none',
-                    )}
-                    aria-hidden="true"
-                  />
-                </Button>
-                <Button asChild variant="ghost" size="sm">
-                  <Link to={ROUTES.HOME}>
-                    <MessagesSquare
-                      className="size-icon-sm"
-                      aria-hidden="true"
-                    />
-                    {t('mcp.servers.playgroundTitle')}
-                  </Link>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={panelOpen}
-                  leftIcon={
-                    <Wrench className="size-icon-sm" aria-hidden="true" />
-                  }
-                  onClick={() => openPanel(tab ?? 'tools', activeServer)}
-                >
-                  {t('mcp.workbench.open')}
-                </Button>
-                {addButton}
-              </>
-            }
           />
         }
         state={
@@ -452,7 +466,7 @@ export function MCPPage() {
               </TabsContent>
               <TabsContent value="test" className="mt-space-base">
                 <MCPTestPanel
-                  key={activeServer?.id ?? 'new'}
+                  key={activeServer ? `${activeServer.id}:${edits}` : 'new'}
                   server={activeServer}
                 />
               </TabsContent>
@@ -465,6 +479,39 @@ export function MCPPage() {
           columns={columns}
           rows={rows}
           getRowId={(server) => server.id}
+          record={(server) => ({
+            title: server.name,
+            leading: (
+              <EntityAvatar
+                name={server.name}
+                seed={server.id}
+                kind="mcp"
+                tone="kind"
+                size="md"
+              />
+            ),
+            facts: [
+              {
+                key: 'tools',
+                value: (
+                  <ToolCount
+                    server={server}
+                    label={t('mcp.servers.columns.tools')}
+                  />
+                ),
+              },
+              {
+                key: 'type',
+                label: t('mcp.servers.columns.type'),
+                value: protocolLabel(server.server_type),
+              },
+              {
+                key: 'url',
+                label: t('mcp.servers.columns.url'),
+                value: server.url,
+              },
+            ],
+          })}
           activeRowId={panelOpen ? (activeServer?.id ?? undefined) : undefined}
           onRowClick={(server) => openPanel(tab ?? 'tools', server)}
           selection={{
@@ -507,7 +554,11 @@ export function MCPPage() {
         state={dialog}
         returnFocus={returnFocus}
         onClose={() => setDialog(null)}
-        onSaved={() => void serversQuery.refetch()}
+        onSaved={() => {
+          if (dialog?.mode === 'edit' && dialog.server.id === serverId)
+            setEdits((count) => count + 1)
+          void serversQuery.refetch()
+        }}
         onDeleted={(id) => {
           setSelectedIds((ids) => ids.filter((item) => item !== id))
           if (id === serverId) closePanel()

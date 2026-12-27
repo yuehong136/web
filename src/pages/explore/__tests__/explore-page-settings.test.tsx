@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
@@ -8,10 +8,8 @@ import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { dialogAPI } from '@/api/dialog'
 import { useAuthStore } from '@/stores/auth'
 import type { DialogApp } from '@/types/api'
-import type { ExploreSidebar } from '../components/explore-sidebar'
+import { createExploreRouter } from './explore-router'
 import { useSettingsDrafts } from '../settings-drafts'
-
-type SidebarProps = Parameters<typeof ExploreSidebar>[0]
 
 const app = (id: string, name: string) =>
   ({
@@ -25,7 +23,6 @@ const app = (id: string, name: string) =>
     llm_setting: {},
   }) as unknown as DialogApp
 
-let sidebar: SidebarProps
 const sent = vi.hoisted(() => ({
   settings: {} as { name?: string; quote?: boolean },
 }))
@@ -63,6 +60,10 @@ vi.mock('@/hooks/use-llm-request', () => ({
 vi.mock('@/hooks/use-dialog-apps', async (original) => ({
   ...(await original<typeof import('@/hooks/use-dialog-apps')>()),
   useDialogApps: () => stable.apps,
+  useDialogAppById: (id: string | null) => ({
+    app: (stable.apps.data as DialogApp[]).find((item) => item.id === id),
+    error: null,
+  }),
 }))
 vi.mock('@/hooks/use-chat-upload', () => ({
   useChatUpload: () => ({
@@ -108,10 +109,7 @@ vi.mock('@/pages/explore/hooks/use-explore-send', () => ({
   },
 }))
 vi.mock('../components/explore-sidebar', () => ({
-  ExploreSidebar: (props: SidebarProps) => {
-    sidebar = props
-    return null
-  },
+  ExploreSidebar: () => null,
 }))
 // The thread and attachment list pull antd-x code blocks Vitest cannot load.
 vi.mock('../components/explore-thread', () => ({ ExploreThread: () => null }))
@@ -130,6 +128,7 @@ const { ExplorePage } = await import('../ExplorePage')
 
 let root: Root
 let host: HTMLDivElement
+let router: ReturnType<typeof createExploreRouter>
 let client: QueryClient
 /** What the server holds. */
 let stored: Record<string, DialogApp>
@@ -178,13 +177,12 @@ beforeEach(async () => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
+  router = createExploreRouter(<ExplorePage />)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <ExplorePage />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     ),
   )
@@ -236,12 +234,12 @@ it('folds away with the edits, marks the button and answers with what is saved',
 it('keeps the edits of each app apart and through a background refresh', async () => {
   await click('Chat settings')
   await type('Finance draft')
-  await act(async () => sidebar.onAppSelect('app-2'))
+  await act(async () => router.navigate('/explore/app-2'))
   await settle()
   expect(nameInput()!.value).toBe('People')
   expect(button('Chat settings')).toBeDefined()
 
-  await act(async () => sidebar.onAppSelect('app-1'))
+  await act(async () => router.navigate('/explore/app-1'))
   await settle()
   expect(nameInput()!.value).toBe('Finance draft')
 

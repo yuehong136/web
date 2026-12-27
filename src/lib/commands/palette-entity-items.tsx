@@ -19,10 +19,15 @@ import {
 } from '@/hooks/use-chat-request'
 import { useConversationTitles } from '@/hooks/use-conversation-titles'
 import { useDialogApps } from '@/hooks/use-dialog-apps'
+import {
+  useHomeConversation,
+  type HomeVisitRequest,
+} from '@/hooks/use-home-conversation'
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request'
 import { mcpServerListQueryOptions } from '@/hooks/use-mcp-request'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { buildAgentCanvasPath, resolveLocalizedText } from '@/lib/agent-entry'
+import { conversationPath } from '@/lib/conversation-address'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
@@ -57,10 +62,11 @@ export const usePaletteEntityItems = (
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const keywords = useDebouncedValue(query.trim(), 250)
-  const homeApp = useHomeStore((state) => state.selectedApps[0])
+  const home = useHomeConversation()
+  const homeApp = home.app
   const { data: apps = [], isLoading: appsLoading } = useDialogApps()
   // Loads the current app's list into the cache read below.
-  useFetchConversationsByDialog(homeApp?.id)
+  useFetchConversationsByDialog(home.appId, home.conversationId)
   const { knowledgeBases, isLoading: knowledgeLoading } = useFetchKnowledgeList(
     { keywords: keywords || undefined, page_size: 8 },
   )
@@ -102,13 +108,15 @@ export const usePaletteEntityItems = (
   const titles = useConversationTitles(partial)
 
   return React.useMemo(() => {
-    const openApp = (app: DialogApp, conversationId: string | null) => {
-      const home = useHomeStore.getState()
-      if (home.selectedApps[0]?.id === app.id) {
-        if (conversationId) home.selectConversation(conversationId)
-        else home.startNewConversation()
-      } else home.selectApp(app, conversationId)
-      navigate(ROUTES.HOME)
+    const openConversation = (app: DialogApp, id: string) => {
+      navigate(conversationPath(ROUTES.HOME, app.id, id))
+      onClose()
+    }
+    const startWith = (app: DialogApp) => {
+      useHomeStore.getState().selectApp(app)
+      navigate(ROUTES.HOME, {
+        state: { newChat: true } satisfies HomeVisitRequest,
+      })
       onClose()
     }
     const time = (value: number | string | undefined) =>
@@ -159,7 +167,7 @@ export const usePaletteEntityItems = (
             aria-hidden="true"
           />
         ),
-        run: () => openApp(app, conversation.id),
+        run: () => openConversation(app, conversation.id),
       }))
 
     const knowledgeItems = knowledgeBases
@@ -207,7 +215,7 @@ export const usePaletteEntityItems = (
             size="2xs"
           />
         ),
-        run: () => openApp(app, null),
+        run: () => startWith(app),
       }))
 
     const agentItems = (searching ? (agentPage?.canvas ?? []) : [])

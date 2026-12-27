@@ -27,6 +27,8 @@ export function MemoryOperationPanel({
   poll?: boolean
 }) {
   const { t } = useTranslation()
+  const word = (code: string) =>
+    t(`memory.recovery.states.${code}`, { defaultValue: code })
   const query = useMemoryOperation(memoryId, operationId, poll)
   const reconcile = useMemoryCommand(memoryId, () =>
     memoryAPI.revision.reconcile(memoryId, operationId),
@@ -99,13 +101,13 @@ export function MemoryOperationPanel({
       {query.data && (
         <dl className="grid grid-cols-2 gap-space-sm text-xs">
           <dt>{t('memory.revisions.publication')}</dt>
-          <dd>{query.data.status}</dd>
+          <dd>{word(query.data.status)}</dd>
           <dt>{t('memory.revisions.indexSync')}</dt>
-          <dd>{query.data.index_sync_status}</dd>
+          <dd>{word(query.data.index_sync_status)}</dd>
           {append && (
             <>
               <dt>{t('memory.writers.queueState')}</dt>
-              <dd>{query.data.queue_state ?? 'unknown'}</dd>
+              <dd>{word(query.data.queue_state ?? 'unknown')}</dd>
               {query.data.raw_source_id && (
                 <>
                   <dt>{t('memory.writers.rawSource')}</dt>
@@ -127,7 +129,7 @@ export function MemoryOperationPanel({
           {query.data.lifecycle && (
             <>
               <dt>{t('memory.deletion.lifecycle')}</dt>
-              <dd>{query.data.lifecycle}</dd>
+              <dd>{word(query.data.lifecycle)}</dd>
             </>
           )}
           {query.data.writer_drain &&
@@ -152,13 +154,13 @@ export function MemoryOperationPanel({
           {query.data.stop_supply && (
             <>
               <dt>{t('memory.revisions.supply')}</dt>
-              <dd>{query.data.stop_supply}</dd>
+              <dd>{word(query.data.stop_supply)}</dd>
             </>
           )}
           {query.data.projection_cleanup_status && (
             <>
               <dt>{t('memory.revisions.trackedCleanup')}</dt>
-              <dd>{query.data.projection_cleanup_status}</dd>
+              <dd>{word(query.data.projection_cleanup_status)}</dd>
             </>
           )}
           {query.data.physical_cleanup_complete !== undefined && (

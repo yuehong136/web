@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { GatewayLog } from '@/api/model-gateway'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
+import { RecordRow } from '@/components/patterns/record-list'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { cn } from '@/lib/utils'
@@ -70,6 +71,77 @@ export function rowTime(value: string | null, now: Date = new Date()): string {
   }).format(date)
 }
 
+const costText = (t: TFunction, log: GatewayLog) =>
+  log.cost === null || log.cost === undefined
+    ? t(`${PREFIX}.common.empty`)
+    : formatCost(log.cost)
+
+const rowLabel = (t: TFunction, log: GatewayLog) =>
+  t(`${PREFIX}.logs.rowLabel`, {
+    time: formatInstant(log.started_at) ?? '',
+    key: log.key_name,
+    model: log.model ?? '',
+    status: log.status_code,
+  })
+
+/** What went wrong with a call, and how loudly to say it. */
+function FailureCode({ log }: { log: GatewayLog }) {
+  return (
+    <span
+      className={cn(
+        'font-mono text-xs',
+        log.status_code >= 500 ? 'text-danger-fg' : 'text-warning-fg',
+      )}
+    >
+      {errorCodeOf(log)}
+    </span>
+  )
+}
+
+/** The same call as a list item on a phone. */
+export function LogRecord({
+  log,
+  selected,
+  onSelect,
+}: {
+  log: GatewayLog
+  selected: boolean
+  onSelect: () => void
+}) {
+  const { t } = useTranslation()
+  const column = (key: string) => t(`${PREFIX}.logs.columns.${key}`)
+  const failed = logFailed(log) && errorCodeOf(log) !== null
+  return (
+    <RecordRow
+      title={log.model ?? log.key_name}
+      label={rowLabel(t, log)}
+      status={<StatusCode code={log.status_code} />}
+      active={selected}
+      onOpen={onSelect}
+      facts={[
+        failed && { key: 'failure', value: <FailureCode log={log} /> },
+        {
+          key: 'time',
+          label: column('time'),
+          value: rowTime(log.started_at),
+        },
+        {
+          key: 'duration',
+          label: column('duration'),
+          value: formatDuration(log.duration_ms),
+        },
+        (!failed || log.total_tokens !== null) && {
+          key: 'usage',
+          label: column('usage'),
+          value: usageText(t, log),
+        },
+        { key: 'cost', label: column('cost'), value: costText(t, log) },
+        { key: 'key', label: column('key'), value: log.key_name },
+      ]}
+    />
+  )
+}
+
 export function LogRow({
   log,
   peakDuration,
@@ -96,12 +168,7 @@ export function LogRow({
         <button
           type="button"
           aria-pressed={selected}
-          aria-label={t(`${PREFIX}.logs.rowLabel`, {
-            time: formatInstant(log.started_at) ?? '',
-            key: log.key_name,
-            model: log.model ?? '',
-            status: log.status_code,
-          })}
+          aria-label={rowLabel(t, log)}
           title={formatInstant(log.started_at) ?? undefined}
           className="rounded-radius-sm font-mono text-xs text-fg-muted outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
           onClick={(event) => {
@@ -140,22 +207,13 @@ export function LogRow({
       <TableCell className="text-sm whitespace-nowrap text-fg-muted tabular-nums">
         {failure && log.total_tokens === null ? (
           // A failed call has no usage; what went wrong is the useful thing here.
-          <span
-            className={cn(
-              'font-mono text-xs',
-              log.status_code >= 500 ? 'text-danger-fg' : 'text-warning-fg',
-            )}
-          >
-            {failure}
-          </span>
+          <FailureCode log={log} />
         ) : (
           usageText(t, log)
         )}
       </TableCell>
       <TableCell className="text-right text-sm whitespace-nowrap text-fg-muted tabular-nums">
-        {log.cost === null || log.cost === undefined
-          ? t(`${PREFIX}.common.empty`)
-          : formatCost(log.cost)}
+        {costText(t, log)}
       </TableCell>
       <TableCell className="text-sm whitespace-nowrap text-fg-muted tabular-nums">
         <div className="flex items-center justify-end gap-space-sm">

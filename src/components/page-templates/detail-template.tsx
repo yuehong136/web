@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   PageTitleBar,
+  type PageTitleBarProps,
   type PageTitleCrumb,
 } from '@/components/patterns/page-title-bar'
 import {
@@ -19,13 +20,20 @@ export interface DetailTemplateProps {
   title: ReactNode
   /** Ancestors before the title, e.g. `[{ label: 'Knowledge', to: '/knowledge' }]`. */
   crumbs?: PageTitleCrumb[]
+  /** The way up on phones; defaults to the nearest crumb with a route. */
+  back?: PageTitleBarProps['back']
+  /** The small line over the title on phones; defaults to the last crumb. */
+  context?: ReactNode
   /** Usually the entity's `EntityAvatar`. */
   leading?: ReactNode
   count?: ReactNode
   countLabel?: string
   /** `InlineStats` or a one-line description under the title. */
   subline?: ReactNode
-  actions?: ReactNode
+  /** Announced page state, e.g. unsaved changes; null while there is none. */
+  status?: ReactNode
+  /** Primary last. A declared `HeaderAction` list folds on phones. */
+  actions?: PageTitleBarProps['actions']
   /**
    * Tab strip: `RouteTabs` for routed sections, or ui/tabs `TabsList` for
    * in-page tabs (wrap the template in `Tabs` so content can switch).
@@ -53,10 +61,13 @@ export interface DetailTemplateProps {
 export function DetailTemplate({
   title,
   crumbs,
+  back,
+  context,
   leading,
   count,
   countLabel,
   subline,
+  status,
   actions,
   tabs,
   toolbar,
@@ -77,10 +88,13 @@ export function DetailTemplate({
   const titleBar = {
     title,
     crumbs,
+    back,
+    context,
     leading,
     count,
     countLabel,
     subline,
+    status,
     actions,
   }
   const body = stateNode ? (

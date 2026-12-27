@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { CircleOff, RefreshCw, Trash2 } from 'lucide-react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ConsolePageTemplate } from '@/components/page-templates'
-import { PageHeader, PageLoadingState } from '@/components/patterns'
-import { Button } from '@/components/ui/button'
+import { DetailTemplate } from '@/components/page-templates'
+import { PageLoadingState } from '@/components/patterns'
 import {
   useCoreSpace,
   useCoreChildren,
@@ -14,10 +14,13 @@ import {
 import { coreVersions } from '@/api/skill-core-types'
 import { skillCoreAPI } from '@/api/skill-core'
 import { APIError } from '@/api/client'
-import { SkillSelect } from '../skill-select'
-import { SkillFileTree } from '../skill-file-tree'
-import { SkillDocument } from '../skill-document'
-import { SkillError, SkillDeleteDialog } from '../skill-shared'
+import {
+  SkillNotice,
+  SkillReader,
+  VersionItems,
+  VersionPicker,
+} from '../skill-reader'
+import { SkillDeleteDialog, SkillError, SkillErrorState } from '../skill-shared'
 
 export function CoreDetailPage() {
   const { spaceId = '', skillId = '' } = useParams()
@@ -41,9 +44,15 @@ export function CoreDetailPage() {
     tree.data?.[0]
   const content = useCoreFile(file?.id || '')
   const action = useCoreAction()
-  const [deleting, setDeleting] = useState<'skill' | 'version' | null>(null)
+  // What the question on screen is about. The list behind it can change while
+  // it is open; what is deleted cannot.
+  const [removal, setRemoval] = useState<{
+    id: string
+    name?: string
+    version?: string
+    opener: HTMLElement | null
+  } | null>(null)
   const [indexState, setIndexState] = useState<'ready' | 'removed' | null>(null)
-  const [pane, setPane] = useState<'files' | 'preview'>('preview')
   const change = (key: string, value: string) =>
     setParams(
       (previous) => {
@@ -55,196 +64,171 @@ export function CoreDetailPage() {
       { replace: true },
     )
   const writable = space.data?.status === 'active'
+  const idle = writable && !action.isPending
+  const choice = {
+    value: current?.id || skillId,
+    options: [
+      ...(versions.length
+        ? []
+        : [{ value: skillId, label: t('skills.core.legacyVersion') }]),
+      ...[
+        ...versions,
+        ...(children.data || []).filter(
+          (item) =>
+            item.type === 'folder' &&
+            !versions.some((version) => version.id === item.id),
+        ),
+      ].map((item) => ({
+        value: item.id,
+        label:
+          item === versions[0]
+            ? `${item.name} · ${t('skills.core.default')}`
+            : item.name,
+      })),
+    ],
+    onChange: (id: string) => change('version', id),
+  }
+  const versionName = current?.name ?? t('skills.core.legacyVersion')
+  const reindex = () =>
+    action.mutate(async () => {
+      const result = await skillCoreAPI.reindex(spaceId)
+      if (result.failed_count)
+        throw new APIError(200, 'CORE_INDEX_PARTIAL', 'Index incomplete')
+      setIndexState('ready')
+    })
+  const removeIndex = () => {
+    if (skill)
+      action.mutate(async () => {
+        await skillCoreAPI.deleteIndex(spaceId, skill.name)
+        setIndexState('removed')
+      })
+  }
+  const failed = space.error || siblings.error || children.error || tree.error
   return (
-    <ConsolePageTemplate
-      header={
-        <PageHeader
-          title={skill?.name || t('skills.title')}
-          description={t('skills.core.versionDescription')}
-          wrapActions
-          actions={
-            <>
-              <Button variant="outline" asChild>
-                <Link to={`/skills/${spaceId}`}>{t('skills.back')}</Link>
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={!skill || !writable || action.isPending}
-                onClick={() => setDeleting('skill')}
-              >
-                {t('skills.uninstall')}
-              </Button>
-            </>
-          }
-        />
+    <DetailTemplate
+      title={skill?.name || t('skills.reader.title')}
+      crumbs={[
+        { label: t('skills.title'), to: '/skills' },
+        ...(space.data
+          ? [{ label: space.data.name, to: `/skills/${spaceId}` }]
+          : []),
+      ]}
+      back={{ label: t('skills.back'), to: `/skills/${spaceId}` }}
+      status={
+        current && current.id === versions[0]?.id ? (
+          <span className="truncate text-xs text-fg-muted">
+            {t('skills.core.defaultVersion', { version: current.name })}
+          </span>
+        ) : null
       }
+      state={children.isLoading ? 'loading' : 'content'}
+      loadingState={
+        <PageLoadingState title={t('skills.loading')} description="" />
+      }
+      bodyScroll="none"
+      actions={[
+        {
+          key: 'version',
+          label: t('skills.version'),
+          control: <VersionPicker {...choice} label={versionName} />,
+          menu: <VersionItems {...choice} />,
+        },
+        {
+          key: 'reindex',
+          label: t('skills.reindex'),
+          icon: <RefreshCw aria-hidden="true" />,
+          more: true,
+          disabled: !idle,
+          onSelect: reindex,
+        },
+        {
+          key: 'remove-index',
+          label: t('skills.core.removeIndex'),
+          icon: <CircleOff aria-hidden="true" />,
+          more: true,
+          disabled: !skill || !idle,
+          onSelect: removeIndex,
+        },
+        current && {
+          key: 'delete-version',
+          label: t('skills.deleteVersion'),
+          icon: <Trash2 aria-hidden="true" />,
+          more: true,
+          danger: true,
+          disabled: !idle,
+          onSelect: (opener: HTMLElement | null) =>
+            setRemoval({
+              id: current.id,
+              name: skill?.name,
+              version: current.name,
+              opener,
+            }),
+        },
+        {
+          key: 'uninstall',
+          label: t('skills.uninstall'),
+          icon: <Trash2 aria-hidden="true" />,
+          more: true,
+          danger: true,
+          disabled: !skill || !idle,
+          onSelect: (opener: HTMLElement | null) =>
+            setRemoval({ id: skillId, name: skill?.name, opener }),
+        },
+      ]}
     >
-      <div className="flex flex-col gap-space-base p-space-lg">
-        <SkillError
-          error={
-            space.error ||
-            siblings.error ||
-            children.error ||
-            tree.error ||
-            action.error
-          }
+      {!!action.error && (
+        <div className="shrink-0 px-space-md py-space-sm">
+          <SkillError error={action.error} />
+        </div>
+      )}
+      {indexState && (
+        <SkillNotice tone="info">
+          {t(
+            indexState === 'ready'
+              ? 'skills.core.indexReady'
+              : 'skills.core.indexRemoved',
+          )}
+        </SkillNotice>
+      )}
+      {failed ? (
+        <SkillErrorState
+          title={t('skills.reader.openFailed')}
+          error={failed}
+          onRetry={() => {
+            for (const query of [space, siblings, children, tree])
+              if (query.error) void query.refetch()
+          }}
         />
-        {children.isLoading ? (
-          <PageLoadingState title={t('skills.loading')} description="" />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-space-base">
-              {!!versions.length && (
-                <span className="text-sm text-fg-muted">
-                  {t('skills.core.defaultVersion', {
-                    version: versions[0].name,
-                  })}
-                </span>
-              )}
-              {current && (
-                <Button
-                  variant="ghost"
-                  disabled={!writable || action.isPending}
-                  onClick={() => setDeleting('version')}
-                >
-                  {t('skills.deleteVersion')}
-                </Button>
-              )}
-              <details>
-                <summary className="cursor-pointer text-sm font-medium">
-                  {t('skills.history')}
-                </summary>
-                <SkillSelect
-                  label={t('skills.version')}
-                  value={current?.id || skillId}
-                  options={[
-                    ...(versions.length
-                      ? []
-                      : [
-                          {
-                            value: skillId,
-                            label: t('skills.core.legacyVersion'),
-                          },
-                        ]),
-                    ...[
-                      ...versions,
-                      ...(children.data || []).filter(
-                        (item) =>
-                          item.type === 'folder' &&
-                          !versions.some((version) => version.id === item.id),
-                      ),
-                    ].map((item) => ({ value: item.id, label: item.name })),
-                  ]}
-                  onChange={(id) => change('version', id)}
-                />
-              </details>
-            </div>
-            <div className="flex gap-space-sm md:hidden">
-              <Button
-                variant={pane === 'files' ? 'default' : 'outline'}
-                onClick={() => setPane('files')}
-              >
-                {t('skills.files')}
-              </Button>
-              <Button
-                variant={pane === 'preview' ? 'default' : 'outline'}
-                onClick={() => setPane('preview')}
-              >
-                {t('skills.preview')}
-              </Button>
-            </div>
-            <div className="grid min-h-0 gap-space-lg md:grid-cols-[minmax(180px,1fr)_minmax(0,3fr)]">
-              <nav
-                aria-label={t('skills.files')}
-                className={`${pane === 'files' ? '' : 'hidden'} min-w-0 overflow-auto md:block`}
-              >
-                {tree.isLoading ? (
-                  <PageLoadingState
-                    compact
-                    title={t('skills.loading')}
-                    description=""
-                  />
-                ) : (
-                  <SkillFileTree
-                    files={tree.data || []}
-                    selected={file?.path || ''}
-                    onSelect={(path) => {
-                      change('file', path)
-                      setPane('preview')
-                    }}
-                  />
-                )}
-              </nav>
-              <section
-                className={`${pane === 'preview' ? '' : 'hidden'} min-w-0 md:block`}
-              >
-                <SkillDocument
-                  path={file?.path || ''}
-                  blob={content.data}
-                  error={content.error}
-                />
-              </section>
-            </div>
-            <details className="border-t border-line pt-space-base">
-              <summary className="cursor-pointer text-sm font-medium">
-                {t('skills.advanced')}
-              </summary>
-              <div className="flex flex-wrap items-center gap-space-sm pt-space-base">
-                <Button
-                  variant="outline"
-                  disabled={!writable || action.isPending}
-                  onClick={() =>
-                    action.mutate(async () => {
-                      const result = await skillCoreAPI.reindex(spaceId)
-                      if (result.failed_count)
-                        throw new APIError(
-                          200,
-                          'CORE_INDEX_PARTIAL',
-                          'Index incomplete',
-                        )
-                      setIndexState('ready')
-                    })
-                  }
-                >
-                  {t('skills.reindex')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={!skill || !writable || action.isPending}
-                  onClick={() => {
-                    if (skill)
-                      action.mutate(async () => {
-                        await skillCoreAPI.deleteIndex(spaceId, skill.name)
-                        setIndexState('removed')
-                      })
-                  }}
-                >
-                  {t('skills.core.removeIndex')}
-                </Button>
-                {indexState && (
-                  <p aria-live="polite" className="text-sm text-fg-muted">
-                    {t(
-                      indexState === 'ready'
-                        ? 'skills.core.indexReady'
-                        : 'skills.core.indexRemoved',
-                    )}
-                  </p>
-                )}
-              </div>
-            </details>
-          </>
-        )}
-      </div>
+      ) : (
+        <SkillReader
+          files={tree.data || []}
+          loading={tree.isLoading}
+          path={file?.path || ''}
+          blob={content.data}
+          error={content.error}
+          onRetry={() => void content.refetch()}
+          onSelect={(path) => change('file', path)}
+        />
+      )}
       <SkillDeleteDialog
-        open={!!deleting}
+        open={!!removal}
+        title={
+          removal?.name &&
+          t(
+            removal.version
+              ? 'skills.confirmVersion'
+              : 'skills.confirmUninstall',
+            { name: removal.name, version: removal.version },
+          )
+        }
         pending={action.isPending}
-        onClose={() => setDeleting(null)}
-        onConfirm={() =>
+        returnFocus={removal?.opener}
+        onClose={() => setRemoval(null)}
+        onConfirm={() => {
+          if (!removal) return
           action.mutate(
             async () => {
-              const result = await skillCoreAPI.removeFiles([
-                deleting === 'version' && current ? current.id : skillId,
-              ])
+              const result = await skillCoreAPI.removeFiles([removal.id])
               if (
                 result !== true &&
                 (result.errors.length || result.success_count < 1)
@@ -257,17 +241,17 @@ export function CoreDetailPage() {
             },
             {
               onSuccess: () => {
-                if (deleting === 'skill') navigate(`/skills/${spaceId}`)
+                if (!removal.version) navigate(`/skills/${spaceId}`)
                 else {
-                  setDeleting(null)
+                  setRemoval(null)
                   setParams(new URLSearchParams(), { replace: true })
                   setIndexState(null)
                 }
               },
             },
           )
-        }
+        }}
       />
-    </ConsolePageTemplate>
+    </DetailTemplate>
   )
 }

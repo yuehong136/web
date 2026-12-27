@@ -261,33 +261,38 @@ export default {
     },
     create: {
       title: '创建知识库',
-      description: '创建一个新的知识库来管理和检索您的文档',
-      steps: {
-        label: '创建步骤',
-        details: '填写信息',
-        import: '添加文档',
-      },
+      description: '放入文件就能开始，也可以先创建一个空的知识库。',
       actions: {
-        createAndImport: '创建并添加文档',
         back: '返回',
         create: '创建',
         submit: '创建知识库',
-        creating: '创建中...',
+        creating: '正在创建…',
+        createAndUpload_one: '创建并上传 {{count}} 个文件',
+        createAndUpload_other: '创建并上传 {{count}} 个文件',
       },
       fields: {
         name: '知识库名称',
-        nameTooltip: '支持中文、空格和标点，最多 128 个 UTF-8 字节。',
-        namePlaceholder: '例如：my_knowledge_base',
-        nameRule: '支持中文、空格和标点，最多 128 个 UTF-8 字节。',
+        namePlaceholder: '例如：产品手册',
         description: '描述',
-        descriptionTooltip: '简要描述知识库的用途和内容，便于后续管理',
-        descriptionPlaceholder: '请输入知识库描述',
+        descriptionPlaceholder: '里面有哪些内容，用来做什么',
         language: '语言',
-        languageTooltip: '选择知识库主要文档的语言，影响文本处理和搜索效果',
+        languageHint: '文档的主要语言，影响分词和检索',
         languagePlaceholder: '请选择语言',
         permission: '权限设置',
-        permissionTooltip: '设置谁可以访问此知识库，可在创建后调整',
-        permissionPlaceholder: '请选择权限',
+        nameFromFile: '取自第一个文件的名称，可以修改',
+        embeddingModel: '嵌入模型',
+        embeddingModelHint:
+          '把内容变成可以检索的向量。有内容之后，只能换成兼容的模型。',
+        embeddingModelPlaceholder: '选择嵌入模型',
+        embeddingModelDefaultHint:
+          '这是工作区的默认模型。有内容之后，只能换成兼容的模型。',
+      },
+      files: {
+        label: '文件',
+        title: '把文件放在这里，或点击选择',
+        description:
+          '可选。支持 PDF、Word、Excel、PPT、Markdown、图片和音视频，一次最多 {{limit}} 个，单个不超过 1 GB。',
+        drop: '松开即可添加',
       },
       options: {
         language: {
@@ -302,11 +307,6 @@ export default {
           team: '团队可见',
         },
       },
-      tip: {
-        title: '提示',
-        description:
-          '创建知识库后，您可以上传文档进行解析和向量化处理，然后在应用中引用该知识库进行检索增强生成。',
-      },
       validation: {
         title: '验证失败',
         nameRequired: '知识库名称不能为空',
@@ -315,6 +315,14 @@ export default {
       success: {
         title: '创建成功',
         message: '知识库已成功创建',
+        away: '知识库“{{name}}”已创建',
+        open: '打开',
+      },
+      leave: {
+        title: '不创建这个知识库了吗？',
+        description: '已选的文件和填写的内容不会保留。',
+        stay: '继续创建',
+        confirm: '离开',
       },
       errors: {
         title: '创建失败',
@@ -361,29 +369,43 @@ export default {
       embeddingIncompatible:
         '所选模型与已有分块不兼容，请选择其他模型或重新解析文档。',
       formLabel: '设置表单',
-      previewLabel: '解析预览',
       sections: {
+        index: '设置分区',
         basic: '基本信息',
-        indexing: '全局索引',
-        pipeline: '数据管道',
-        datasource: '数据源',
+        basicNote: '名称、说明和谁可以使用',
+        parsing: '解析',
+        parsingNote: '文档怎样切成可以检索的文本块',
+        retrieval: '检索',
+        retrievalNote: '用什么模型，怎样找到相关内容',
+      },
+      help: {
+        more: '了解更多',
+        moreAbout: '了解更多：{{field}}',
+      },
+      advanced: {
+        title: '高级选项',
+        changed_one: '{{count}} 项与默认不同：{{names}}',
+        changed_other: '{{count}} 项与默认不同：{{names}}',
+        unchanged: '均为默认值',
       },
       fields: {
         avatar: '知识库头像',
         uploadAvatar: '上传头像',
-        avatarTip: '支持 JPG, PNG 格式，建议尺寸 128x128 像素',
+        avatarTip: 'JPG 或 PNG，建议 128 × 128 像素',
         name: '知识库名称',
         namePlaceholder: '请输入知识库名称',
         permission: '访问权限',
-        permissionTooltip:
-          '如果把知识库权限设为「团队」，则所有团队成员都可以操作该知识库。',
+        permissionHint: '团队可见时，所有成员都可以使用和修改',
         description: '描述信息',
         descriptionPlaceholder: '请输入知识库描述',
         embeddingModel: '嵌入模型',
+        embeddingModelHint: '已有内容时，只能换成与现有向量兼容的模型',
         globalIndexModel: '全局索引模型',
+        globalIndexModelHint: '用来生成知识图谱和 RAPTOR 摘要',
         globalIndexModelTip:
           'RAPTOR 和知识图谱生成使用此模型。修改后用于后续任务；已有文档保存的解析模型不会同步更换。',
         documentParserModel: '文档解析模型',
+        documentParserModelHint: '解析这份文档时使用的聊天模型',
         documentParserModelTip:
           '此文档保存的解析模型，用于需要聊天模型的解析步骤。仅更换模型不会改写已有解析结果；如需应用到已有内容，请重新解析。知识库级 RAPTOR 和知识图谱任务使用知识库的全局索引模型。',
         parserModelDefault: '未指定，运行时使用租户默认模型',
@@ -394,85 +416,91 @@ export default {
         embeddingModelPlaceholder: '请选择嵌入模型',
         loading: '加载中...',
         pageRank: 'PageRank权重',
+        pageRankHint: '数值越大，这个知识库的内容排得越靠前',
         pageRankTooltip:
           '知识库检索时，你可以为特定知识库设置较高的 PageRank 分数，该知识库中匹配文本块的混合相似度得分会自动叠加 PageRank 分数，从而提升排序权重。',
-        parseType: '解析类型',
+        parseType: '解析方式',
         chunkMethod: '分块方法',
-        chunkMethodTooltip:
-          '选择文档的解析方式，不同的解析器适用于不同类型的文档。',
-        chunkMethodPlaceholder: '请选择分块方法',
+        chunkMethodHint: '选最接近你的文档的一类，图中每个框是一个文本块',
         pipeline: '数据管道',
         pipelineTooltip:
-          '选择一个已创建的数据管道来处理文档。数据管道可以自定义解析流程。',
+          '用已经创建的数据管道处理文档，解析、清洗和分块的步骤都可以自定义。',
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
-        createFromScratch: '从头创建',
+        createFromScratch: '去创建数据管道',
         layoutParser: 'PDF解析器',
+        layoutParserHint: '只用于 PDF，其他格式不受影响',
         layoutParserTooltip:
           '使用视觉模型进行 PDF 布局分析，以更好地识别文档结构，找到标题、文本块、图像和表格的位置。如果选择纯文本选项，则只能获取 PDF 的纯文本。请注意该功能只适用于 PDF 文档，对其他文档不生效。',
         layoutParserPlaceholder: '请选择解析器',
         maxToken: '建议文本块大小',
+        maxTokenHint: '以 Token 计。越大上下文越完整，越小命中越精确',
         maxTokenTooltip:
           '建议的生成文本块的 token 数阈值。如果切分得到的小文本段 token 数达不到这一阈值就会不断与之后的文本段合并，直至再合并下一个文本段会超过这一阈值为止。',
         delimiter: '文本分段标识符',
+        delimiterHint: '在这些字符处断开，\\n 表示换行',
         delimiterTooltip:
           '支持多字符作为分隔符，多字符用两个反引号 `` 分隔符包裹。请在设置文本分段标识符前理解文本分段切片机制。',
         autoKeywords: '自动关键词提取',
+        autoKeywordsHint: '每块提取几个关键词，0 表示不提取',
         autoKeywordsTooltip:
           '自动为每个文本块中提取 N 个关键词，用以提升查询精度。该功能会产生更多 Token 消耗。',
         autoQuestions: '自动问题提取',
+        autoQuestionsHint: '为每块写几个它能回答的问题，0 表示不生成',
         autoQuestionsTooltip:
           '利用系统默认聊天模型对知识库的每个文本块提取 N 个问题以提高排名得分。开启后将消耗额外 token。',
         html4excel: '表格转HTML',
-        html4excelTooltip:
-          '与 General 切片方法配合使用。开启后，表格文件会被解析为 HTML 表格，并按行数拆分。',
+        html4excelHint: '保留表格结构，并按行数拆分',
         tocExtraction: '目录增强',
+        tocExtractionHint: '根据目录找到问题所在的章节',
         tocExtractionTooltip:
           '对于已有 chunk 生成层级目录信息。查询时，目录增强会帮助系统找到相关 chunk。',
         imageTableContext: '图像与表格上下文窗口',
+        imageTableContextHint:
+          '把图片和表格前后的文字一起放进文本块，0 表示不带',
         imageTableContextTooltip:
           '捕获图像与表格上下方 N 个 token 的文本内容，为该 chunk 提供更丰富的背景上下文信息。设置为 0 表示不捕获上下文。',
         parserType: '解析器类型',
         parserTypePlaceholder: '请选择解析器类型',
         mineruOptions: 'MinerU 选项',
         mineruParseMethod: '解析方法',
-        mineruParseMethodTooltip:
-          'PDF 解析方法：auto（自动检测）、txt（文本提取）、ocr（光学字符识别）。',
+        mineruParseMethodHint:
+          'auto 自动判断，txt 直接取文字，ocr 识别图像中的文字',
         mineruParseMethodPlaceholder: '请选择解析方法',
         mineruLanguage: 'OCR 语言',
-        mineruLanguageTooltip: 'MinerU OCR 首选语言设置。',
         mineruLanguagePlaceholder: '请选择语言',
         mineruFormula: '公式识别',
-        mineruFormulaTooltip:
-          '启用公式识别。注意：对于西里尔文档可能无法正常工作。',
+        mineruFormulaHint: '对俄语等西里尔字母的文档可能不准确',
         mineruTable: '表格识别',
-        mineruTableTooltip: '启用表格识别和提取。',
         builtInMetadata: '内置元数据',
         parseTime: '解析时间',
         builtInMetadataHint:
           '解析时自动写入所选字段，覆盖已有的同名值，无需调用模型。',
         autoMetadata: '自动元数据',
-        autoMetadataTooltip: '选择内置字段，或设置由 AI 提取的自定义字段。',
+        autoMetadataHint:
+          '解析时填写文件名、时间等信息，也可以让 AI 提取自定义字段',
         settings: '设置',
         childrenChunks: '子分块用于检索',
+        childrenChunksHint: '用小块匹配问题，返回它所在的大块',
         childrenChunksTooltip:
           '启用后，系统会使用子分隔符将父文本块进一步拆分为子文本块。检索时使用子文本块进行匹配，但返回对应的父文本块。',
         childDelimiter: '子分隔符',
+        childDelimiterHint: '在这些字符处把大块拆成小块',
         childDelimiterTooltip:
           '用于将父文本块拆分为子文本块的分隔符。支持转义字符如 \\n（换行）、\\t（制表符）等。',
         overlappedPercent: '重叠百分比',
+        overlappedPercentHint: '相邻两块重复的部分，避免一句话被切断',
         overlappedPercentTooltip:
           '相邻文本块之间的重叠比例。较高的重叠可以保持更好的上下文连续性，但会增加存储空间和处理时间。',
         tagSet: '标签集',
+        tagSetHint: '给每个文本块加上标签，标签相符的内容排得更靠前',
         tagSetTooltip1:
           '请选择一个或多个标签集或标签知识库，用于对知识库中的每个文本块进行标记。',
         tagSetTooltip2: '标签知识库需要使用 Tag 解析器创建。',
         tagSetPlaceholder: '选择标签知识库',
         tagSetSearchPlaceholder: '搜索知识库...',
         tagSetEmpty: '暂无可用的标签知识库',
-        tagSetTip: '暂无可用的标签知识库，请先创建一个使用 Tag 解析器的知识库',
-        topNTags: '标签数量',
-        topNTagsTooltip: '为每个文本块分配的最大标签数量。',
+        tagSetTip: '还没有标签集。先创建一个使用 Tag 方法的知识库。',
       },
       options: {
         permission: {
@@ -483,8 +511,8 @@ export default {
           plainText: '纯文本',
         },
         parseType: {
-          builtin: '内置',
-          manual: '手动设置',
+          builtin: '内置方法',
+          manual: '数据管道',
         },
         raptorScope: {
           dataset: '整个知识库',
@@ -514,107 +542,160 @@ export default {
         savedUnverified:
           '无法核对已保存的解析器。在选择替代解析器前，将保留原值。',
       },
+      parsers: {
+        unlisted:
+          '当前使用的是“{{name}}”，不在上面的列表里。选择其他方法之前会一直保留。',
+        naive: {
+          kind: '普通文档',
+          cut: '按设定的长度合并段落',
+        },
+        paper: {
+          kind: '论文',
+          cut: '按章节切分，摘要保持完整',
+        },
+        presentation: {
+          kind: '演示文稿',
+          cut: '每页一块',
+        },
+        table: {
+          kind: '数据表格',
+          cut: '每行一块，带上列名',
+        },
+        qa: {
+          kind: '问答对',
+          cut: '一问一答为一块',
+        },
+        book: {
+          kind: '书籍',
+          cut: '按章节标题切分',
+        },
+        manual: {
+          kind: '使用手册',
+          cut: '按小节切分，图表不拆开',
+        },
+        laws: {
+          kind: '法律法规',
+          cut: '每条一块，带上所属章节',
+        },
+        resume: {
+          kind: '简历',
+          cut: '提取姓名、经历和技能',
+        },
+        picture: {
+          kind: '图片',
+          cut: '每张一块，识别其中的文字',
+        },
+        audio: {
+          kind: '录音',
+          cut: '转成文字，每个文件一块',
+        },
+        email: {
+          kind: '邮件',
+          cut: '正文和附件分开切分',
+        },
+        one: {
+          kind: '不宜拆开的短文',
+          cut: '整个文件一块',
+        },
+        knowledge_graph: {
+          kind: '图谱素材',
+          cut: '较大的块，便于建图谱',
+        },
+        tag: {
+          kind: '标签集',
+          cut: '每行一块，说明加标签',
+        },
+      },
       parserDescription: {
-        fallbackTitle: '选择解析器类型',
-        fallbackDescription:
-          '请在左侧选择一种解析器类型，我们将展示相应的说明和示例',
-        unknownTitle: '未知解析器',
-        unknownDescription: '暂无描述',
         supportedFormats: '支持格式：',
-        methodDescription: '分块方法说明',
-        examples: '使用示例',
-        examplesDescription: '为帮助您更好地理解，我们提供了相关截图供您参考。',
+        examples: '说明和示例',
         exampleAlt: '示例 {{index}}',
-        exampleLabel: '示例 {{index}}',
-        defaultDescription: '请配置相应的解析参数以获得最佳效果。',
-        multipleFormats: '多种格式',
         details: {
           naive: {
             description:
-              '此方法将简单的方法应用于块文件：\n\n系统将使用视觉检测模型将连续文本分割成多个片段。接下来，这些连续的片段被合并成 Token 数不超过「Token数」的块。',
+              '先识别版面，把连续的文字分成小段，再把相邻的小段合并成一块，直到加上下一段就会超过设定的文本块大小。',
             supportedFormats:
               'MD、MDX、DOCX、XLSX、XLS、PPT、PDF、TXT、JPEG、JPG、PNG、TIF、GIF、CSV、JSON、EML、HTML',
           },
+          paper: {
+            description:
+              '按摘要、1.1、1.2 这样的章节切分，回答时能看到完整的一节，概括得更全面。文本块比较大，对话时会用到更多 Token。',
+            supportedFormats: 'PDF',
+          },
+          presentation: {
+            description: '每一页是一个文本块，并保存这一页的缩略图。',
+            supportedFormats: 'PDF、PPTX',
+          },
+          table: {
+            description:
+              '表格中的每一行是一个文本块。\n\n• 第一行必须是列标题\n• 列标题要有明确的含义，模型才能理解\n• 同义词用斜杠 / 分隔，可选值可以写在方括号里\n• CSV 或 TXT 文件的列之间用 TAB 分隔',
+            supportedFormats: 'XLSX、CSV、TXT',
+          },
           qa: {
             description:
-              '此块方法支持 excel 和 csv/txt 文件格式。\n\n如果文件是 excel 格式，则应由两个列组成没有标题：一个提出问题，另一个用于答案，答案列之前的问题列。多张纸是只要列正确结构，就可以接受。\n\n如果文件是 csv/txt 格式以 UTF-8 编码且用 TAB 作分开问题和答案的定界符。\n\n未能遵循上述规则的文本行将被忽略，并且每个问答对将被认为是一个独特的部分。',
+              '每个问答对是一个文本块。不符合下面格式的行会被忽略。\n\n• Excel：两列，不带表头，前一列是问题，后一列是答案；可以有多个工作表\n• CSV 或 TXT：UTF-8 编码，问题和答案之间用 TAB 分隔',
             supportedFormats: 'Excel、CSV、TXT',
           },
-          resume: {
+          book: {
             description:
-              '简历有多种格式，就像一个人的个性一样，但我们经常必须将它们组织成结构化数据，以便于搜索。\n\n我们不是将简历分块，而是将简历解析为结构化数据。作为 HR，你可以扔掉所有的简历，您只需与 RAGFlow 交谈即可列出所有符合资格的候选人。',
+              '适合篇幅很长的文档，按章节标题切分。PDF 可以在文档页为每本书设置页码范围，跳过不需要的部分，解析更快。',
             supportedFormats: 'DOCX、PDF、TXT',
           },
           manual: {
             description:
-              '我们假设手册具有分层部分结构。我们使用最低的部分标题作为对文档进行切片的枢轴。因此，同一部分中的图和表不会被分割，并且块大小可能会很大。',
+              '适合有多级标题的手册。以最小的一级标题为界切分，同一小节里的图和表不会被拆开，所以文本块可能比较大。',
             supportedFormats: 'PDF',
-          },
-          table: {
-            description:
-              '以下是一些提示：\n\n• 对于 csv 或 txt 文件，列之间的分隔符为 TAB\n• 第一行必须是列标题\n• 列标题必须是有意义的术语，以便我们的大语言模型能够理解\n• 列举一些同义词时最好使用斜杠 / 来分隔，甚至更好使用方括号枚举值\n\n表中的每一行都将被视为一个块。',
-            supportedFormats: 'XLSX、CSV、TXT',
-          },
-          paper: {
-            description:
-              '如果我们的模型运行良好，论文将按其部分进行切片，例如摘要、1.1、1.2 等。\n\n这样做的好处是 LLM 可以更好的概括论文中相关章节的内容，产生更全面的答案，帮助读者更好地理解论文。缺点是它增加了 LLM 对话的背景并增加了计算成本。',
-            supportedFormats: 'PDF',
-          },
-          book: {
-            description:
-              '由于一本书很长，并不是所有部分都有用，如果是 PDF，请为每本书设置页面范围，以消除负面影响并节省分析计算时间。',
-            supportedFormats: 'DOCX、PDF、TXT',
           },
           laws: {
             description:
-              '法律文件有非常严格的书写格式。我们使用文本特征来检测分割点。\n\nchunk 的粒度与 ARTICLE 一致，所有上层文本都会包含在 chunk 中。',
+              '按条文切分，每一条是一个文本块，并带上它所属的章、节标题。',
             supportedFormats: 'DOCX、PDF、TXT',
           },
-          presentation: {
+          resume: {
             description:
-              '每个页面都将被视为一个块。并且每个页面的缩略图都会被存储。\n\n您上传的所有 PPT 文件都会使用此方法自动分块，无需为每个 PPT 文件进行设置。',
-            supportedFormats: 'PDF、PPTX',
+              '不按长度切分，而是把各种版式的简历整理成姓名、经历、技能等结构化信息。之后可以直接提问，例如“列出所有会 Python 的候选人”。',
+            supportedFormats: 'DOCX、PDF、TXT',
           },
           picture: {
             description:
-              '图像文档处理，结合 OCR 技术提取图片中的文本信息。适合处理包含大量图片和图表的文档。',
+              '识别图片中的文字，每张图片是一个文本块。适合扫描件、照片和图表。',
             supportedFormats: 'JPEG、JPG、PNG、TIF、GIF、PDF',
-          },
-          one: {
-            description:
-              '对于一个文档，它将被视为一个完整的块，根本不会被分割。\n\n如果你要总结的东西需要一篇文章的全部上下文，并且所选 LLM 的上下文长度覆盖了文档长度，你可以尝试这种方法。',
-            supportedFormats: 'DOCX、EXCEL、PDF、TXT',
           },
           audio: {
             description:
-              '音频内容处理，支持语音转文本和语音分析。适合处理录音、播客等音频内容。',
+              '把录音转成文字，每个文件是一个文本块。适合会议、访谈和播客。',
             supportedFormats: 'MP3、WAV、M4A、FLAC',
           },
           email: {
             description:
-              '邮件格式专用，能够识别发件人、收件人、主题等邮件结构。适合处理邮件归档和分析。',
+              '识别发件人、收件人和主题，正文和附件分开切分。适合邮件归档。',
             supportedFormats: 'EML、MSG、MBOX',
           },
-          tag: {
+          one: {
             description:
-              '使用 Tag 分块方法的知识库用作标签集。其他知识库可以把标签集当中的标签按照相似度匹配到自己对应的文本块中，对这些知识库的查询也将根据此标签集对自己进行标记。\n\n标签集不会直接参与 RAG 检索过程。\n\n标签集中的每个文本分块是都是相互独立的标签和标签描述的文本对。\n\n如果文件为 XLSX 格式，则它应该包含两列无标题：一列用于标签描述，另一列用于标签，标签描述列位于标签列之前。\n\n如果文件为 CSV/TXT 格式，则必须使用 UTF-8 编码并以 TAB 作为分隔符来分隔内容和标签。\n\n在标签列中，标签之间使用英文逗号分隔。',
-            supportedFormats: 'XLSX、CSV、TXT',
+              '整个文件是一个文本块，不做切分。适合需要通读全文才能总结的内容，全文长度要在所选模型的上下文之内。',
+            supportedFormats: 'DOCX、EXCEL、PDF、TXT',
           },
           knowledge_graph: {
             description:
-              '知识图谱构建，提取实体关系构建结构化知识网络。通过实体识别和关系抽取技术，将文档转换为结构化的知识图谱。',
+              '把文字切成较大的文本块，便于从中提取实体和它们之间的关系，生成知识图谱。',
             supportedFormats: 'PDF、DOCX、TXT',
+          },
+          tag: {
+            description:
+              '用来创建标签集。其他知识库可以引用标签集，按相似度给自己的文本块加上标签；标签集本身不参与检索。\n\n• Excel：两列，不带表头，前一列是说明，后一列是标签\n• CSV 或 TXT：UTF-8 编码，说明和标签之间用 TAB 分隔\n• 多个标签用英文逗号分隔',
+            supportedFormats: 'XLSX、CSV、TXT',
           },
         },
       },
       graphrag: {
         enable: '提取知识图谱',
+        enableHint:
+          '整理出人物、组织等实体和它们的关系，帮助回答涉及多处内容的问题',
         enableTooltip:
-          '基于知识库内所有切好的文本块构建知识图谱，用以提升多跳和复杂问题回答的正确率。请注意：构建知识图谱将消耗大量 token 和时间。',
+          '知识图谱由知识库里的所有文本块生成，会消耗较多 Token 和时间。',
         entityTypes: '实体类型',
-        entityTypesTooltip:
-          '指定要从文档中提取的实体类型，如：组织、人物、地点、事件等。',
-        entityTypesPlaceholder: '输入实体类型后按回车添加',
+        entityTypesHint: '要从文档中找出的内容，例如人物、组织、地点',
         method: '方法',
         methodPlaceholder: '请选择方法',
         methodTooltipLight:
@@ -624,50 +705,56 @@ export default {
         methodTooltipNer:
           '使用 spaCy 中英文模型提取实体，按句子共现建立关系。提取无需 LLM；描述汇总、实体归一化和社区报告仍可能调用 LLM。',
         batchChunkTokenSize: '抽取批次 Token 数',
+        batchChunkTokenSizeHint: '每次交给模型的内容量，NER 方法不使用',
         batchChunkTokenSizeTooltip:
           '每批 LLM 抽取的目标 Token 数。超过目标的源文本块仍保持完整；NER 始终逐个处理源文本块。',
         resolution: '实体归一化',
-        resolutionTooltip:
-          '解析过程会将具有相同含义的实体合并在一起，从而使知识图谱更简洁、更准确。',
+        resolutionHint: '把同一事物的不同写法合并成一个，图谱更准确',
         community: '社区报告生成',
-        communityTooltip:
-          '区块被聚集成层次化的社区，实体和关系通过更高抽象层次将每个部分连接起来。然后，系统使用 LLM 生成每个社区的摘要。',
+        communityHint: '为每组相关的实体写一份摘要，会额外调用模型',
+        methodHint: {
+          light: '速度快，消耗较少',
+          general: '提示词更详细，消耗更多 Token',
+          ner: '在本地识别实体，提取时不调用大语言模型',
+        },
       },
       raptor: {
+        options: 'RAPTOR 摘要',
         afterParsing: '解析此文档后自动运行 RAPTOR',
         clusteringMethod: '聚类方法',
         clusteringMethodTooltip:
           'GMM 使用高斯混合聚类，AHC 使用层次聚类。修改将在下次 RAPTOR 任务中生效。',
-        enable: '使用召回增强 RAPTOR 策略',
+        enable: '用 RAPTOR 增强检索',
+        enableHint: '为相近的内容写摘要，帮助回答需要综合多处内容的问题',
         enableTooltip:
-          'RAPTOR 常应用于复杂的多跳问答任务。如需打开，请跳转至知识库的文件页面，点击生成 > RAPTOR 开启。',
+          '摘要会和原文一起参与检索，生成时会消耗 Token。已有的文档可以在文档页选择“生成 > RAPTOR”。',
         scope: '生成范围',
-        scopeTooltip: '选择 RAPTOR 的生成范围：整个知识库或单个文件。',
+        scopeHint: '一份摘要只汇总同一个文件，还是跨越整个知识库',
         prompt: '提示词',
-        promptTooltip:
-          '系统提示为大模型提供任务描述、规定回复方式，以及设置其他各种要求。',
+        promptHint:
+          '告诉模型怎样写摘要。生成时 {cluster_content} 会换成要总结的内容',
         promptPlaceholder: '请输入摘要生成提示词',
         defaultPrompt:
-          '请总结以下内容的核心要点。保持简洁、准确，突出关键信息。\n\n{content}\n\n总结：',
+          '请总结以下内容的核心要点。保持简洁、准确，突出关键信息。\n\n{cluster_content}\n\n总结：',
         maxToken: '最大 Token',
-        maxTokenTooltip: '用于设定每个被总结的文本块的最大 token 数。',
+        maxTokenHint: '每份摘要的长度上限',
         threshold: '聚类阈值',
+        thresholdHint: '越高，每组内容越少、越相近',
         thresholdTooltip:
           '在 RAPTOR 中，数据块会根据语义相似性进行聚类。阈值越高，每个聚类中的数据块越少；阈值越低，则每个聚类中的数据块越多。',
         maxCluster: '最大聚类数',
-        maxClusterTooltip: '最多可创建的聚类数。',
+        maxClusterHint: '最多把内容分成多少组',
         randomSeed: '随机种子',
+        randomSeedHint: '用同一个数字，重新生成时分组保持一致',
         randomSeedTitle: '生成随机种子',
       },
       configuration: {
-        basic: '基础配置',
-        enhancement: '智能增强',
-        selectParser: '请先选择解析器类型',
-        oneEmpty: '单页解析器将整个文档作为一个块处理，无需额外配置。',
+        selectParser: '先选择分块方法',
+        oneEmpty: '整个文档作为一个文本块，没有需要设置的内容。',
         pictureEmpty:
           '图片解析使用内置 OCR，文字不足时使用租户默认视觉模型。PDF 解析器选择不影响图片解析。',
-        qaEmpty: 'Q&A 解析器专门用于解析问答格式的文档，无需额外配置。',
-        resumeEmpty: '简历解析器使用专门的结构化解析，无需额外配置。',
+        qaEmpty: '每个问答对作为一个文本块，没有需要设置的内容。',
+        resumeEmpty: '按固定的结构提取，没有需要设置的内容。',
         table: {
           mode: '列配置模式',
           auto: '自动',
@@ -682,13 +769,7 @@ export default {
           empty: '上传并解析 CSV 或 Excel 文件后，即可配置列角色。',
           reparse: '重新解析已有文档后，新的列配置才会生效。',
         },
-        tagEmpty: '标签解析器用于创建标签知识库，无需额外配置。',
-      },
-      pipelinePreview: {
-        title: '数据管道',
-        description:
-          '使用数据管道可以自定义文档的处理流程，包括解析、清洗、分块等步骤。',
-        createTip: '如果没有合适的数据管道，请前往 Agent 工作区创建。',
+        tagEmpty: '标签集供其他知识库引用，没有需要设置的内容。',
       },
     },
     uploads: {
@@ -888,6 +969,23 @@ export default {
       clear: '清除',
       unknown: '未知',
       defaultParser: '默认',
+      parserNames: {
+        naive: '通用',
+        qa: '问答对',
+        resume: '简历',
+        manual: '使用手册',
+        table: '数据表格',
+        paper: '论文',
+        book: '书籍',
+        laws: '法律法规',
+        presentation: '演示文稿',
+        picture: '图片',
+        one: '整篇',
+        audio: '录音',
+        email: '邮件',
+        tag: '标签集',
+        knowledge_graph: '知识图谱',
+      },
       configureParser: '配置解析方式',
       table: {
         fileType: '文件类型',

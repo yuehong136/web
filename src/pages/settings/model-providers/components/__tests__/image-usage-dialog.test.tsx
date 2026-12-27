@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -51,6 +51,26 @@ const click = async (label: string) => {
   })
 }
 
+/** The page owns the button, as its head shows it. */
+function Harness() {
+  const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button
+        ref={opener}
+        aria-label="Image usage"
+        onClick={() => setOpen(true)}
+      />
+      <ImageUsageDialog
+        open={open}
+        onOpenChange={setOpen}
+        returnFocusRef={opener}
+      />
+    </>
+  )
+}
+
 beforeEach(async () => {
   vi.resetAllMocks()
   native = stubNativeDialog()
@@ -63,7 +83,7 @@ beforeEach(async () => {
   await act(async () =>
     root.render(
       <QueryClientProvider client={client}>
-        <ImageUsageDialog />
+        <Harness />
       </QueryClientProvider>,
     ),
   )

@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Tag } from 'lucide-react'
+import { Tag, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DataTable,
@@ -33,7 +33,7 @@ import {
   type DocumentRowHandlers,
 } from './document-action-cell'
 import { useDocumentTableColumns } from './document-table-columns'
-import { GenerateButton, GenerateTaskDock } from './generate'
+import { GenerateButton, GenerateSheet, GenerateTaskDock } from './generate'
 import { useGenerateState } from './generate/hooks'
 import {
   useDocumentActions,
@@ -42,6 +42,7 @@ import {
 } from './hooks/index'
 import { useDocumentInspector } from './hooks/use-document-inspector'
 import { useDocumentUpload } from './hooks/use-document-upload'
+import { preloadDocumentSettings } from './load'
 import './documents.css'
 
 export function KnowledgeDocumentsPage() {
@@ -81,7 +82,22 @@ function DocumentsPage() {
     actions,
     onDeleted: inspector.closeIfShowing,
   })
-  const chunkNum = currentKnowledgeBase?.chunk_num ?? 0
+  const openMetadata = () => pageModals.setMetadataModalOpen(true)
+  const tasks = {
+    disabled: (currentKnowledgeBase?.chunk_num ?? 0) <= 0,
+    graphStatus: generate.graph.status,
+    raptorStatus: generate.raptor.status,
+    graphTrace: generate.graph.traceData,
+    raptorTrace: generate.raptor.traceData,
+    isActionPending: generate.isActionPending,
+    onRun: generate.handleRun,
+    onPause: generate.handlePause,
+    onDelete: generate.handleDeleteRequest,
+  }
+  const [generating, setGenerating] = useState<{
+    open: boolean
+    opener: HTMLElement | null
+  }>({ open: false, opener: null })
   const { canDownloadInTenant } = useAbilities()
   const canDownload = canDownloadInTenant(currentKnowledgeBase?.tenant_id)
   const upload = useDocumentUpload(
@@ -153,42 +169,59 @@ function DocumentsPage() {
         countLabel={t('knowledge.documents.totalDocuments', {
           count: listState.total,
         })}
-        actions={
-          <>
-            <GenerateButton
-              disabled={chunkNum <= 0}
-              graphStatus={generate.graph.status}
-              raptorStatus={generate.raptor.status}
-              graphTrace={generate.graph.traceData}
-              raptorTrace={generate.raptor.traceData}
-              isActionPending={generate.isActionPending}
-              onRun={generate.handleRun}
-              onPause={generate.handlePause}
-              onDelete={generate.handleDeleteRequest}
-            />
-            <Button
-              variant="ghost"
-              className="max-lg:size-8 max-lg:p-0"
-              aria-label={t('knowledge.documents.manageMetadata')}
-              title={t('knowledge.documents.manageMetadata')}
-              onClick={() => pageModals.setMetadataModalOpen(true)}
-            >
-              <Tag className="size-icon-sm" aria-hidden="true" />
-              <span className="hidden lg:inline">
-                {t('knowledge.documents.manageMetadata')}
-              </span>
-            </Button>
-            <DocumentCreateMenu
-              dataset={
-                currentKnowledgeBase && currentKnowledgeBase.id === kbId
-                  ? currentKnowledgeBase
-                  : undefined
-              }
-              onOpenUpload={upload.openUpload}
-              onOpenCreate={pageModals.setCreateMode}
-            />
-          </>
-        }
+        actions={[
+          {
+            key: 'generate',
+            label: t('knowledge.documents.generate.button'),
+            icon: <WandSparkles aria-hidden="true" />,
+            disabled: tasks.disabled,
+            hint: t(
+              tasks.disabled
+                ? 'knowledge.documents.generate.disabledTooltip'
+                : 'knowledge.documents.generate.tooltip',
+            ),
+            onSelect: (opener) => setGenerating({ open: true, opener }),
+            control: <GenerateButton {...tasks} />,
+          },
+          {
+            key: 'metadata',
+            label: t('knowledge.documents.manageMetadata'),
+            icon: <Tag aria-hidden="true" />,
+            onSelect: openMetadata,
+            control: (
+              <Button
+                variant="ghost"
+                className="max-lg:size-8 max-lg:p-0"
+                aria-label={t('knowledge.documents.manageMetadata')}
+                title={t('knowledge.documents.manageMetadata')}
+                onPointerEnter={preloadDocumentSettings}
+                onFocus={preloadDocumentSettings}
+                onClick={openMetadata}
+              >
+                <Tag className="size-icon-sm" aria-hidden="true" />
+                <span className="hidden lg:inline">
+                  {t('knowledge.documents.manageMetadata')}
+                </span>
+              </Button>
+            ),
+          },
+          {
+            key: 'create',
+            label: t('documentCreate.menu'),
+            primary: true,
+            control: (
+              <DocumentCreateMenu
+                dataset={
+                  currentKnowledgeBase && currentKnowledgeBase.id === kbId
+                    ? currentKnowledgeBase
+                    : undefined
+                }
+                onOpenUpload={upload.openUpload}
+                onOpenCreate={pageModals.setCreateMode}
+              />
+            ),
+          },
+        ]}
         toolbar={<DocumentFilterBar listState={listState} />}
         state={state}
         loadingState={
@@ -208,17 +241,11 @@ function DocumentsPage() {
         inspector={inspectorPanel}
         bodyScroll="none"
       >
-        <GenerateTaskDock
-          kbId={kbId || ''}
-          graphStatus={generate.graph.status}
-          raptorStatus={generate.raptor.status}
-          graphTrace={generate.graph.traceData}
-          raptorTrace={generate.raptor.traceData}
-          disabled={chunkNum <= 0}
-          isActionPending={generate.isActionPending}
-          onRun={generate.handleRun}
-          onPause={generate.handlePause}
-          onDelete={generate.handleDeleteRequest}
+        <GenerateTaskDock kbId={kbId || ''} {...tasks} />
+        <GenerateSheet
+          {...tasks}
+          {...generating}
+          onOpenChange={(open) => setGenerating((now) => ({ ...now, open }))}
         />
         {/* The previous rows stay readable while the next ones are fetched. */}
         {slow ? <RefreshBar /> : null}

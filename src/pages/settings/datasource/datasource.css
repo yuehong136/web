@@ -1,0 +1,73 @@
+/* Data source pages. */
+
+/* The state in words beside its icon; the actions go below on a phone. */
+.ds-panel-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.ds-panel-actions {
+  grid-column: 1 / -1;
+}
+@media (width >= 48rem) {
+  .ds-panel-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .ds-panel-actions {
+    grid-column: auto;
+    max-width: 22rem;
+    align-self: start;
+    justify-content: flex-end;
+  }
+}
+
+.ds-raw-message {
+  max-height: 14rem;
+  padding: var(--space-sm);
+  padding-inline-end: calc(var(--control-height-sm) + var(--space-sm));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ds-run-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-lg);
+}
+
+/* Rows unfold in place, so everything keeps to the first line. */
+.ds-run > td {
+  padding-block: var(--space-sm);
+  vertical-align: top;
+}
+
+/* What gets the focus stays clear of the save bar, which has two lines on a
+ * phone. */
+.ds-scroll {
+  --ds-save-room: 8.5rem;
+  scroll-padding-bottom: var(--ds-save-room);
+}
+
+/* The bar floats over the bottom edge and takes no room of its own; the last
+ * field scrolls out from under it. */
+.ds-save-anchor {
+  margin-top: calc(var(--ds-save-room) - var(--space-xl));
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  height: 0;
+}
+.ds-save-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--space-md);
+}
+/* The column of the settings pages. */
+.ds-detail {
+  max-width: calc(65rem * var(--text-scale, 1) + 2 * var(--space-xl));
+  padding-bottom: 0;
+}
+.ds-history-frame {
+  border: 1px solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+}

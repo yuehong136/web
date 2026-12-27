@@ -3,6 +3,8 @@ export const searchSettingsResource = {
     title: '搜索设置',
     description: '配置检索来源、摘要与排序。保存后用于下一轮查询。',
     save: '保存配置',
+    loadFailed: '未能读取当前配置',
+    loadFailedDescription: '仍可继续检索。重试后即可修改配置。',
     modelsFailed: '模型列表加载失败，请重试。',
     avatar: '头像',
     uploadHint: '上传不超过 4 MB 的图片。',

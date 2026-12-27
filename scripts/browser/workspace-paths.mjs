@@ -7,6 +7,7 @@ import {
   verifyCitationPreview,
   verifyReturnToLatest,
 } from './workspace-controls.mjs'
+import { verifyConversationAddress } from './workspace-conversations.mjs'
 import assert from 'node:assert/strict'
 
 async function preferenceMenu(page) {
@@ -351,7 +352,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   assert.equal(await welcomeInput.inputValue(), '切换语言和外观后继续写的草稿')
   assert.equal(state.completions, beforePicker)
   await page
-    .getByRole('button', { name: 'Continue research', exact: true })
+    .getByRole('link', { name: 'Continue research', exact: true })
     .waitFor()
   await page
     .locator('textarea[aria-label]')
@@ -426,6 +427,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   await verifyHomeResources(page, { output, state, checks })
   networks.HomeArtifacts = await network(page)
   await verifyArtifactErrors(page, { baseURL, state, checks })
+  await verifyConversationAddress(page, { baseURL, checks })
 
   // Exercise the same source surface from Search, with a nonmodal wide dock.
   await page.goto(`${baseURL}/search/fixture-search`)

@@ -22,7 +22,6 @@ export const translations = {
   'skills.delete': '삭제',
   'skills.deleteSelected': '선택 항목 삭제',
   'skills.search': '검색',
-  'skills.directory': '디렉토리',
   'skills.files': '파일',
   'skills.version': '버전',
   'skills.embedding': 'Embedding 모델',

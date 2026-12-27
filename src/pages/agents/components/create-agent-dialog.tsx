@@ -1,20 +1,14 @@
-import { useId, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { APIError } from '@/api/client-types'
+import { CreateDialog } from '@/components/patterns/create-dialog'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+  ENTITY_KIND_ICON,
+  type EntityKind,
+} from '@/components/patterns/entity-kind'
+import { TypeCards } from '@/components/patterns/type-cards'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { AgentCanvasType } from '@/types/agent'
-import { cn } from '@/lib/utils'
-import { BrainCircuit, Route, Sparkles } from 'lucide-react'
 
 interface CreateAgentDialogProps {
   open: boolean
@@ -23,209 +17,114 @@ interface CreateAgentDialogProps {
     title: string
     kind: AgentCanvasType
   }) => Promise<void> | void
-  defaultTitle?: string
-  initialKind?: AgentCanvasType
-  allowKindChange?: boolean
-  title?: string
-  description?: string
 }
 
-const kindCards = [
+const KINDS: { value: AgentCanvasType; kind: EntityKind; tone: string }[] = [
   {
     value: AgentCanvasType.AGENT,
-    titleKey: 'agent.center.createAgent',
-    title: 'Agent workflow',
-    descriptionKey: 'agent.center.createAgentDescription',
-    description: 'Chat, tool calling, and multi-turn orchestration',
-    icon: BrainCircuit,
-    tone: 'bg-info-soft text-info-fg',
+    kind: 'agent',
+    tone: 'bg-avatar-7-bg text-avatar-7-fg',
   },
   {
     value: AgentCanvasType.PIPELINE,
-    titleKey: 'agent.center.createPipeline',
-    title: 'Ingestion pipeline',
-    descriptionKey: 'agent.center.createPipelineDescription',
-    description: 'File parsing, chunking, extraction, and indexing',
-    icon: Route,
-    tone: 'bg-success-soft text-success-fg',
+    kind: 'workflow',
+    tone: 'bg-avatar-4-bg text-avatar-4-fg',
   },
 ]
 
-export function CreateAgentDialog({
-  open,
+/** The service answers a second agent of the same name in plain English. */
+export const isNameTaken = (error: unknown) =>
+  error instanceof APIError && / already exists\.?$/.test(error.message)
+
+/** One state for the name and what is wrong with it; typing takes it back. */
+export function useAgentName(initial = '') {
+  const { t } = useTranslation()
+  const [name, setName] = useState(initial)
+  const [problem, setProblem] = useState<'required' | 'taken'>()
+  return {
+    name: name.trim(),
+    setProblem,
+    field: {
+      label: t('common.name'),
+      value: name,
+      maxLength: 255,
+      onChange: (event: { target: { value: string } }) => {
+        setName(event.target.value)
+        setProblem(undefined)
+      },
+      error: problem && t(`agents.createDialog.${problem}`),
+    },
+  }
+}
+
+/** Names a new agent or pipeline, creates it and opens its canvas. */
+export function CreateAgentDialog({ open, ...props }: CreateAgentDialogProps) {
+  return open ? <CreateAgentForm {...props} /> : null
+}
+
+function CreateAgentForm({
   onOpenChange,
   onConfirm,
-  defaultTitle = '',
-  initialKind = AgentCanvasType.AGENT,
-  allowKindChange = true,
-  title,
-  description,
-}: CreateAgentDialogProps) {
+}: Omit<CreateAgentDialogProps, 'open'>) {
   const { t } = useTranslation()
-  const [name, setName] = useState(defaultTitle)
-  const [kind, setKind] = useState(initialKind)
-  const [submitting, setSubmitting] = useState(false)
+  const { name, setProblem, field } = useAgentName()
+  const nameField = useRef<HTMLInputElement>(null)
+  const [kind, setKind] = useState(AgentCanvasType.AGENT)
+  const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const id = useId()
 
-  const resetInputs = [defaultTitle, initialKind, open]
-  const [previousInputs, setPreviousInputs] = useState<unknown[] | null>(null)
-  if (
-    previousInputs === null ||
-    resetInputs.some((value, index) => !Object.is(value, previousInputs[index]))
-  ) {
-    setPreviousInputs(resetInputs)
-
-    if (open) {
-      setName(defaultTitle)
-      setKind(initialKind)
-      setFailed(false)
-    }
-  }
-
-  const handleConfirm = async () => {
-    const nextName = name.trim()
-    if (!nextName) {
+  const submit = async () => {
+    setFailed(false)
+    if (!name) {
+      setProblem('required')
       return
     }
-
-    setSubmitting(true)
-    setFailed(false)
+    setPending(true)
     try {
-      await onConfirm({ title: nextName, kind })
+      await onConfirm({ title: name, kind })
       onOpenChange(false)
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      if (isNameTaken(error)) setProblem('taken')
+      else setFailed(true)
     } finally {
-      setSubmitting(false)
+      setPending(false)
     }
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!submitting) onOpenChange(next)
-      }}
+    <CreateDialog
+      modal
+      size="lg"
+      onClose={() => onOpenChange(false)}
+      title={t('agents.createAsset')}
+      description={t('agents.createDialog.description')}
+      submitLabel={t('agents.createDialog.submit')}
+      pending={pending}
+      initialFocus={nameField}
+      onSubmit={() => void submit()}
+      error={failed ? t('agents.createFailed') : undefined}
     >
-      <DialogContent size="lg" modal>
-        <DialogHeader>
-          <div className="mb-space-sm flex h-11 w-11 items-center justify-center rounded-radius-xl bg-surface">
-            <Sparkles className="h-5 w-5 text-accent-fg" />
-          </div>
-          <DialogTitle>
-            {title ?? t('agent.center.createTitle', 'Create Agent asset')}
-          </DialogTitle>
-          <DialogDescription>
-            {description ??
-              t(
-                'agent.center.createDescription',
-                'Choose a type and name it to start building.',
-              )}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-space-lg px-space-lg pb-space-lg">
-          {allowKindChange ? (
-            <div className="space-y-space-sm">
-              <p className="text-sm font-medium text-fg">
-                {t('agent.center.chooseAgentType', '选择智能体类型')}
-              </p>
-              <RadioGroup
-                value={kind}
-                onValueChange={(value) => setKind(value as AgentCanvasType)}
-                className="grid gap-space-sm md:grid-cols-2"
-                aria-label={t('agent.center.chooseAgentType', '选择智能体类型')}
-              >
-                {kindCards.map((item) => {
-                  const Icon = item.icon
-                  const active = kind === item.value
-
-                  return (
-                    <Label
-                      key={item.value}
-                      htmlFor={`${id}-${item.value}`}
-                      className={cn(
-                        'flex cursor-pointer items-center gap-space-base rounded-radius-lg border bg-transparent p-space-md transition-colors focus-within:ring-1 focus-within:ring-line-focus focus-within:outline-hidden',
-                        active
-                          ? 'border-line-focus bg-accent-soft text-fg shadow-elevation-low'
-                          : 'border-line text-fg-muted hover:border-line-strong hover:bg-sunken',
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          'flex h-10 w-10 shrink-0 items-center justify-center rounded-radius-lg',
-                          item.tone,
-                        )}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-base leading-tight font-semibold text-fg">
-                          {t(item.titleKey, item.title)}
-                        </p>
-                        <p className="mt-space-xs text-sm leading-snug text-fg-muted">
-                          {t(item.descriptionKey, item.description)}
-                        </p>
-                      </div>
-                      <RadioGroupItem
-                        id={`${id}-${item.value}`}
-                        value={item.value}
-                        className="shrink-0"
-                      />
-                    </Label>
-                  )
-                })}
-              </RadioGroup>
-            </div>
-          ) : null}
-
-          <div className="space-y-space-sm">
-            <Label
-              htmlFor={`${id}-name`}
-              className="text-sm font-medium text-fg"
-            >
-              {t('common.name', '名称')}
-            </Label>
-            <Input
-              id={`${id}-name`}
-              value={name}
-              disabled={submitting}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t(
-                'agent.center.namePlaceholder',
-                '例如：客服助手、文档分析器',
-              )}
-            />
-          </div>
-        </div>
-
-        {failed && (
-          <p role="alert" className="px-space-lg text-sm text-danger-fg">
-            {t('agents.createFailed')}
-          </p>
-        )}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={submitting}
-          >
-            {t('common.cancel', '取消')}
-          </Button>
-          <Button
-            onClick={() => {
-              void handleConfirm()
-            }}
-            disabled={!name.trim()}
-            loading={submitting}
-          >
-            {submitting
-              ? t('agent.center.creating', '创建中...')
-              : t('agent.center.continue', '继续')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <TypeCards
+        label={t('agents.type')}
+        value={kind}
+        onChange={setKind}
+        cards={KINDS.map(({ value, kind: entity, tone }) => {
+          const Icon = ENTITY_KIND_ICON[entity]
+          return {
+            value,
+            tone,
+            icon: <Icon />,
+            label: t(`agents.createDialog.${value}`),
+            description: t(`agents.createDialog.${value}Purpose`),
+          }
+        })}
+      />
+      <Input
+        {...field}
+        ref={nameField}
+        id="new-agent-name"
+        placeholder={t('agents.createDialog.namePlaceholder')}
+      />
+    </CreateDialog>
   )
 }

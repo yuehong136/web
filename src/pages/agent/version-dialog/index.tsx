@@ -5,6 +5,7 @@ import { GitCompareArrows, Rocket } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { agentVersionListQueryOptions } from '@/hooks/use-agent-query'
+import { useAuthStore } from '@/stores/auth'
 import { AgentCanvasCategory, type AgentDsl } from '@/types/agent'
 import { Publication } from './publication'
 import { VersionHistory, type Version } from './history'
@@ -13,6 +14,10 @@ export interface VersionDialogProps {
   canvasId: string
   title: string
   canvasCategory?: string
+  /** Has a history, but is neither published nor copied. */
+  pipeline?: boolean
+  /** Only the owner can save, and so restore. */
+  ownerId?: string
   draft?: () => AgentDsl
   initialTab?: 'history' | 'publish'
   embedded?: boolean
@@ -20,12 +25,16 @@ export interface VersionDialogProps {
   isPublished?: boolean
   lastPublishedAt?: number
   publishLoading?: boolean
-  publishedShareUrl?: string
-  tokenReady?: boolean
+  /** What the link to the published version carries; empty without a token. */
+  publishedToken?: string
   hideModal?: () => void
   onPublish: (note: string) => Promise<boolean | void>
+  /** Where a link can be made; left out where none may be handed on. */
+  onOpenShare?: () => void
   onOpenWebhook: () => void
   onOpenExplore: () => void
+  /** After an earlier version was put back, or could not be. */
+  onRestored?: (saved: boolean) => void
 }
 
 export function VersionDialog(props: VersionDialogProps) {
@@ -36,8 +45,15 @@ export function VersionDialog(props: VersionDialogProps) {
     draft,
     embedded,
     canvasCategory,
+    pipeline,
+    ownerId,
   } = props
   const { t, i18n } = useTranslation()
+  // An embedded page knows nothing of who is signed in here; there the server
+  // decides.
+  const userId = useAuthStore((state) =>
+    embedded ? undefined : state.user?.id,
+  )
   const [tab, setTab] = useState<string>(initialTab)
   const list = useQuery({
     ...agentVersionListQueryOptions(canvasId),
@@ -67,6 +83,7 @@ export function VersionDialog(props: VersionDialogProps) {
         createdAt: row.create_time || row.create_date || '',
         updatedAt: row.update_time || row.update_date,
         release: row.release === true,
+        empty: row.empty,
         description:
           typeof row.description === 'string' && row.description !== name
             ? row.description
@@ -82,8 +99,67 @@ export function VersionDialog(props: VersionDialogProps) {
       }),
     [i18n.language],
   )
-  const failed = !props.versions && list.isError
+  // A list that could not be refreshed is still a list.
+  const failed = !props.versions && list.isError && !list.data
   const loading = !props.versions && list.isPending
+  const history =
+    loading || failed || versions.length === 0 ? (
+      <div className="grid h-full min-h-0 place-items-center overflow-auto">
+        <div className="flex flex-col items-center gap-space-base px-space-md text-center text-sm text-fg-muted">
+          <GitCompareArrows aria-hidden className="size-icon-lg" />
+          <output>
+            {t(
+              failed
+                ? 'agent.delivery.checkpoint.listFailed'
+                : loading
+                  ? 'agent.delivery.checkpoint.loading'
+                  : 'agent.delivery.version.historyEmpty',
+            )}
+          </output>
+          {failed ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void list.refetch()}
+            >
+              {t('common.retry')}
+            </Button>
+          ) : (
+            !loading &&
+            !pipeline && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setTab('publish')}
+              >
+                {t('agent.delivery.checkpoint.publishDraft')}
+              </Button>
+            )
+          )}
+        </div>
+      </div>
+    ) : (
+      <VersionHistory
+        canvasId={canvasId}
+        title={title}
+        versions={versions}
+        timestamp={timestamp}
+        draft={draft}
+        active={tab === 'history'}
+        embedded={embedded}
+        allowCopy={canvasCategory === AgentCanvasCategory.AGENT}
+        pipeline={pipeline}
+        foreign={!!ownerId && !!userId && ownerId !== userId}
+        onRestored={() => props.hideModal?.()}
+        onSettled={props.onRestored}
+      />
+    )
+
+  if (pipeline)
+    return (
+      <div className="h-[min(38rem,76dvh)] border-t border-line">{history}</div>
+    )
+
   return (
     <Tabs
       value={tab}
@@ -104,52 +180,7 @@ export function VersionDialog(props: VersionDialogProps) {
         </TabsTrigger>
       </TabsList>
       <TabsContent forceMount value="history" className="mt-0 min-h-0 flex-1">
-        {loading || failed || versions.length === 0 ? (
-          <div className="grid h-full min-h-0 place-items-center overflow-auto">
-            <div className="flex flex-col items-center gap-space-base px-space-md text-center text-sm text-fg-muted">
-              <GitCompareArrows aria-hidden className="size-icon-lg" />
-              <output>
-                {t(
-                  failed
-                    ? 'agent.delivery.checkpoint.listFailed'
-                    : loading
-                      ? 'agent.delivery.checkpoint.loading'
-                      : 'agent.delivery.version.historyEmpty',
-                )}
-              </output>
-              {failed ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void list.refetch()}
-                >
-                  {t('common.retry')}
-                </Button>
-              ) : (
-                !loading && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setTab('publish')}
-                  >
-                    {t('agent.delivery.checkpoint.publishDraft')}
-                  </Button>
-                )
-              )}
-            </div>
-          </div>
-        ) : (
-          <VersionHistory
-            canvasId={canvasId}
-            title={title}
-            versions={versions}
-            timestamp={timestamp}
-            draft={draft}
-            active={tab === 'history'}
-            embedded={embedded}
-            allowCopy={canvasCategory === AgentCanvasCategory.AGENT}
-          />
-        )}
+        {history}
       </TabsContent>
       <TabsContent
         value="publish"

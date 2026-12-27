@@ -29,6 +29,7 @@ import {
 } from './awaiting-answers'
 import {
   NOT_A_NUMBER,
+  openValue,
   readAnswer,
   toQuestion,
   type Problem,
@@ -63,7 +64,8 @@ const keptAnswers = (inputs: BeginQuery[], questions: Question[]) => {
 
 /**
  * What a paused run asks of its reader. Nothing is filled in that the server
- * did not send, so an answer in the run is always one the reader gave.
+ * did not send, and a question that counts as something when it is left open
+ * says so next to its name.
  */
 export function AwaitingInputForm({
   canvasId,
@@ -249,11 +251,17 @@ function QuestionField({
   const label = input.name ?? input.key
   const labelId = `${id}-label`
   const problemId = `${id}-problem`
+  const openId = `${id}-open`
+  const counted = openValue(question, draft)
   const text = typeof draft === 'string' ? draft : ''
   const answered = typeof draft === 'number'
   const described = {
     'aria-invalid': problem ? true : undefined,
-    'aria-describedby': problem ? problemId : undefined,
+    'aria-describedby': problem
+      ? problemId
+      : counted === undefined
+        ? undefined
+        : openId,
   }
   const field = {
     id,
@@ -372,7 +380,7 @@ function QuestionField({
     labelled || kind === 'number' || kind === 'json' ? 'label' : 'span'
   return (
     <div data-question={index} data-invalid={problem && ''}>
-      <div className="mb-space-xs flex items-baseline gap-space-xs text-sm">
+      <div className="mb-space-xs flex flex-wrap items-baseline gap-x-space-xs text-sm">
         <Name
           id={labelId}
           {...(Name === 'label' && { htmlFor: id })}
@@ -381,8 +389,20 @@ function QuestionField({
           {label}
         </Name>
         {input.optional && (
-          <span className="shrink-0 text-xs text-fg-subtle">
+          <span className="text-xs text-fg-subtle">
             {t('agent.runtimePanel.inputForm.optional')}
+            {counted !== undefined && (
+              <>
+                {' · '}
+                <span id={openId} className="text-fg-muted">
+                  {t(
+                    counted === 0
+                      ? 'agent.runtimePanel.inputForm.openIsZero'
+                      : 'agent.runtimePanel.inputForm.openIsNo',
+                  )}
+                </span>
+              </>
+            )}
           </span>
         )}
         {input.optional && kind === 'cards' && answered && !disabled && (

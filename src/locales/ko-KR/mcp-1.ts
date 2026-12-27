@@ -38,7 +38,7 @@ export const translations = {
   'mcp.servers.title': 'MCP 서버',
   'mcp.servers.columns.name': '이름',
   'mcp.servers.columns.tools': '도구',
-  'mcp.servers.columns.createdAt': '생성됨',
+  'mcp.servers.columns.updatedAt': '업데이트됨',
   'mcp.servers.columns.actions': '작업',
   'mcp.servers.actions.testing': '테스트 중...',
   'mcp.servers.actions.test': '연결 테스트',

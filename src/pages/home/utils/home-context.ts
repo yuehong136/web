@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { resolveHomeModelIdentity } from './model-identity'
 import type { MyLLMProvider } from '@/stores/model'
 import type { UploadedFileInfo, UploadFile } from '@/config/chat'
-import i18n, { getCurrentLanguage } from '@/locales/i18n'
+import i18n from '@/locales/i18n'
 import {
   createContextManifest,
   type ContextResource,
@@ -96,6 +96,9 @@ export function getHomeContextResources({
   return resources
 }
 
+/** An answer is named after its question, here and when it is read back. */
+export const answerIdOf = (questionId: string) => `${questionId}-answer`
+
 /** A turn owns its context snapshot; API serializers explicitly persist model attribution only. */
 export function createHomeTurn({
   content,
@@ -106,7 +109,8 @@ export function createHomeTurn({
   scope: WorkspaceScope
   resources: readonly ContextResource[]
 }): { userMessage: ChatMessage; assistantMessage: ChatMessage } {
-  const assistantId = uuidv4()
+  const questionId = uuidv4()
+  const assistantId = answerIdOf(questionId)
   const contextManifest = createContextManifest({
     scope,
     messageId: assistantId,
@@ -117,10 +121,10 @@ export function createHomeTurn({
   const modelIdentity = model
     ? { reference: model.id, label: model.label, provider: model.provider }
     : undefined
-  const timestamp = new Date().toLocaleTimeString(getCurrentLanguage())
+  const timestamp = new Date().toISOString()
   return {
     userMessage: {
-      id: uuidv4(),
+      id: questionId,
       role: 'user',
       content: content.trim(),
       timestamp,

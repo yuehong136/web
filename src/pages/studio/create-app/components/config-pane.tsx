@@ -33,7 +33,7 @@ export function ConfigPane({
       <TabsList
         variant="segmented"
         aria-label={t('studio.editor.edit')}
-        className="m-space-sm grid shrink-0 grid-cols-2 sm:grid-cols-4"
+        className="studio-config-tabs m-space-sm shrink-0"
       >
         {(['prompt', 'knowledge', 'model', 'experience'] as const).map(
           (value) => (

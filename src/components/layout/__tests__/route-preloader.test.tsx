@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { whenSettled } from '@/lib/idle'
 import { preloadRoute } from '@/lib/route-data'
 import { RoutePreloader } from '../route-preloader'
 
@@ -150,6 +151,8 @@ it('leaves other sites, downloads and new-tab links alone', async () => {
 
 it('fetches the code of the main sections once the page has settled, one at a time and without data', async () => {
   await render()
+  const pageWarmUp = vi.fn()
+  whenSettled(pageWarmUp)
 
   // Not while the page may still be loading its own code and data.
   await act(async () => {
@@ -157,13 +160,20 @@ it('fetches the code of the main sections once the page has settled, one at a ti
   })
   expect(preload).not.toHaveBeenCalled()
 
-  // A quiet second, then an idle moment: the first section.
+  // A quiet second, then an idle moment for the page's own warm-up.
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300)
   })
+  expect(pageWarmUp).toHaveBeenCalledOnce()
+  expect(preload).not.toHaveBeenCalled()
+
+  // The next one brings the first section.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200)
+  })
   expect(preload.mock.calls).toEqual([[href('/knowledge')]])
 
-  // The next one waits for the first to arrive and for another idle moment.
+  // The second waits for the first to arrive and for another idle moment.
   await act(async () => {
     await vi.advanceTimersByTimeAsync(200)
   })
@@ -175,7 +185,7 @@ it('fetches the code of the main sections once the page has settled, one at a ti
 it('stops warming sections up when it unmounts', async () => {
   await render()
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1200)
+    await vi.advanceTimersByTimeAsync(1400)
   })
   expect(preload).toHaveBeenCalledTimes(1)
 

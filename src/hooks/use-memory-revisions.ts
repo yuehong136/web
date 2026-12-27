@@ -105,6 +105,12 @@ export function useMemoryOperation(
 }
 
 /** No command retries: a timeout may have committed. Read the original operation. */
+const isMemoryOperation = (value: unknown): value is MemoryOperation =>
+  typeof value === 'object' &&
+  value !== null &&
+  'operation_id' in value &&
+  'index_sync_status' in value
+
 export function useMemoryCommand<T, R>(
   memoryId: string,
   command: (input: T) => Promise<R>,
@@ -116,6 +122,13 @@ export function useMemoryCommand<T, R>(
     onSuccess: async (result) => {
       const source = operationWithdrawnSource(memoryId, result)
       if (source) await redactWithdrawnSource(cache, memoryId, source)
+      // A status read that left before the command may still come back empty.
+      // The command's own answer stands until the next read.
+      if (isMemoryOperation(result))
+        cache.setQueryData(
+          memoryRevisionKeys.operation(memoryId, result.operation_id),
+          result,
+        )
     },
     meta: { errorFeedback: MutationErrorFeedback.Local },
     onSettled: () => {

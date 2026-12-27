@@ -58,6 +58,18 @@ it('keeps its text while it closes, out of reach, and hands the focus to the dra
   expect(document.activeElement).toBe(host.querySelector('textarea'))
 })
 
+it('is not there before the first quote, and slides in with one that arrives', async () => {
+  const quote = () => host.querySelector('.composer-quote')
+  await render(<ComposerQuote quote="" onRemove={() => {}} />)
+  expect(host.childElementCount).toBe(0)
+  await render(<ComposerQuote quote="A passage" onRemove={() => {}} />)
+  expect(quote()?.hasAttribute('data-arrives')).toBe(true)
+  expect(quote()?.hasAttribute('data-open')).toBe(true)
+  // One the draft came with has nowhere to slide in from.
+  await render(<ComposerQuote key="new" quote="Kept" onRemove={() => {}} />)
+  expect(quote()?.hasAttribute('data-arrives')).toBe(false)
+})
+
 it('edits an earlier question with its quote, or without it', async () => {
   const onEdit = vi.fn(() => true)
   function Question({ content }: { content: string }) {

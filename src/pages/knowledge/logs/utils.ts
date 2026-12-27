@@ -1,4 +1,14 @@
 import { getCurrentLanguage } from '@/locales/i18n'
+import { ProcessingTypeI18nKey, type ProcessingType } from './constants'
+
+/** What a log's task did, in words; an unknown type is shown as it came. */
+export function taskTypeLabel(
+  taskType: string | undefined,
+  t: (key: string) => string,
+) {
+  const key = ProcessingTypeI18nKey[taskType as ProcessingType]
+  return key ? t(key) : taskType || '—'
+}
 
 export function formatSecondsToHumanReadable(seconds: number): string {
   const language = getCurrentLanguage()

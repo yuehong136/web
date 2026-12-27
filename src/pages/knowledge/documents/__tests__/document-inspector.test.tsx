@@ -178,6 +178,7 @@ afterEach(async () => {
   container.remove()
   nativeDialog.restore()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 const menuItems = () =>
@@ -228,6 +229,27 @@ it('shows six default columns and opens a row in the Inspector without leaving t
       ?.textContent,
   ).toBe('[ERROR] Page 3 skipped')
   expect(row.getAttribute('aria-current')).toBe('true')
+})
+
+it('says when a document was added in the time of its reader', async () => {
+  vi.stubEnv('TZ', 'Asia/Shanghai')
+  const added = Date.now() - 3 * 60_000
+  // As the service sends it: a UTC clock time that does not say so.
+  const create_date = new Date(added).toISOString().replace('Z', '')
+  mocks.list.mockResolvedValue({
+    docs: [doc('report', { create_time: added, create_date })],
+    total: 1,
+  })
+  await render()
+  const time = container.querySelector('tbody time')!
+  expect(time.textContent).toBe('3 minutes ago')
+  expect(time.getAttribute('datetime')).toBe(new Date(added).toISOString())
+  const exact = time.getAttribute('title')!
+  expect(exact).toContain(String(new Date(added).getMinutes()).padStart(2, '0'))
+  await act(async () =>
+    container.querySelector<HTMLElement>('tbody td:nth-child(3)')!.click(),
+  )
+  expect(panel()?.textContent).toContain(exact)
 })
 
 it('links the file name to its chunks page', async () => {

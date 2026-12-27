@@ -216,33 +216,33 @@ const UsersPanel: React.FC<{
       <SettingsTemplate
         width="wide"
         description={t('settings.admin.users.description')}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.refresh')}
-              disabled={isRefetching}
-              onClick={() => void refetch()}
-            >
+        actions={[
+          {
+            key: 'refresh',
+            label: t('common.refresh'),
+            icon: (
               <RefreshCw
                 className={cn(
-                  'size-icon-sm',
                   isRefetching && 'animate-spin motion-reduce:animate-none',
                 )}
                 aria-hidden="true"
               />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<LogOut className="size-icon-sm" aria-hidden="true" />}
-              onClick={onLogout}
-            >
-              {t('settings.admin.actions.exitAdministration')}
-            </Button>
-          </>
-        }
+            ),
+            variant: 'ghost',
+            size: 'icon-sm',
+            iconOnly: true,
+            disabled: isRefetching,
+            onSelect: () => void refetch(),
+          },
+          {
+            key: 'exit',
+            label: t('settings.admin.actions.exitAdministration'),
+            icon: <LogOut aria-hidden="true" />,
+            variant: 'outline',
+            size: 'sm',
+            onSelect: onLogout,
+          },
+        ]}
       >
         <SettingSection
           className={SETTINGS_CARD}

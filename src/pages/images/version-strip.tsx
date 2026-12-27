@@ -15,6 +15,7 @@ import { useVersions } from '@/hooks/use-artwork-request'
 import { useDocumentImage } from '@/hooks/use-document-image'
 import { useNearArtwork } from '@/pages/images/use-near-artwork'
 import { ns } from '@/pages/images/work-feedback'
+import { formatDate } from '@/lib/utils'
 
 interface Props {
   work: ArtworkDetail
@@ -36,7 +37,7 @@ function Tile({
   open: () => void
   disabled: boolean
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { root, visible } = useNearArtwork<HTMLButtonElement>()
   const { objectUrl } = useDocumentImage(
     visible && row.thumbnail_file_id
@@ -47,7 +48,7 @@ function Tile({
     if (active)
       root.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [active, root])
-  const time = new Date(row.created_at).toLocaleString(i18n.language)
+  const time = formatDate(row.created_at)
   return (
     <button
       className="work-tile focus-ring"

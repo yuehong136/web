@@ -1,49 +1,119 @@
 import { useEffect } from 'react'
-import { clearConversation } from '../session/threads'
+import type { HomeVisitRequest } from '@/hooks/use-home-conversation'
+import { useHomeStore } from '@/stores/home'
+import {
+  enterEntry,
+  findThread,
+  openThread,
+  startNewThread,
+} from '../session/threads'
 import type { HomeSession } from '../session/home-session'
 
-/** Shows `target` unless the session already does; returning to Home finds it. */
-function syncSelection(
-  session: HomeSession,
-  scope: string,
-  target: string | null,
-  loadHistory: (id: string) => Promise<void>,
-) {
-  const { synced } = session
-  if (synced?.scope === scope && synced.target === target) return
-  session.synced = { scope, target }
-  clearConversation(session)
-  if (target) void loadHistory(target)
+/** The visit that brought the reader here, from `useLocation`. */
+export interface HomeVisit {
+  /** The history entry: Back and Forward come to the same one again. */
+  key: string
+  state?: HomeVisitRequest | null
+}
+
+const scopeOf = (identity: string, appId?: string | null) =>
+  `${identity}|${appId ?? ''}`
+
+/**
+ * The conversation this visit opened without an address of its own and that
+ * has been given an id meanwhile. The page moves to its address, and until
+ * then it is the one that is open.
+ */
+export const createdConversation = (
+  { entry, synced }: HomeSession,
+  visit: HomeVisit,
+  identity: string,
+  appId: string | null,
+) =>
+  appId && entry === visit.key && synced?.scope === scopeOf(identity, appId)
+    ? synced.target
+    : null
+
+interface HomeScope {
+  session: HomeSession
+  identity: string
+  appId?: string | null
+  selectedConversationId?: string | null
+  visit: HomeVisit
+  onNewChat?: () => void
+  loadHistory: (id: string) => Promise<void>
+}
+
+/** Shows what the visit is about, unless the session already does. */
+function syncWithVisit({
+  session,
+  identity,
+  appId,
+  selectedConversationId,
+  visit: { key: entry, state: request },
+  onNewChat,
+  loadHistory,
+}: HomeScope) {
+  const { synced, entries } = session
+  const scope = scopeOf(identity, appId)
+  const target = selectedConversationId ?? null
+  const isFirstVisit = session.entry !== entry && !entries.has(entry)
+  const asked = isFirstVisit ? request : null
+  const left = enterEntry(session, entry)
+  if (synced?.scope !== scope || synced.target !== target) {
+    session.synced = { scope, target }
+    startNewThread(
+      session,
+      target ? (session.created.get(target) ?? target) : undefined,
+    )
+    if (target) void loadHistory(target)
+  } else if (asked?.newChat) startNewThread(session)
+  if (asked?.newChat) onNewChat?.()
+
+  const thread = left ?? asked?.thread
+  if (target || !thread) return
+  if (appId && findThread(session, thread)) {
+    // It was held with the model. The app was chosen after that.
+    session.synced = { scope: scopeOf(identity), target }
+    useHomeStore.getState().removeApp()
+  }
+  openThread(session, thread)
 }
 
 /**
- * Keeps the session on the selected app and conversation. Another app,
- * another conversation or another identity ends what was shown; leaving Home
- * does not.
+ * Keeps the session on what the address says is open. Another app, another
+ * conversation or another identity ends what was shown; leaving Home does
+ * not, and returning to Home finds it.
  */
 export function useHomeScope({
   session,
   identity,
   appId,
   selectedConversationId,
+  visit,
+  onNewChat,
   loadHistory,
-}: {
-  session: HomeSession
-  identity: string
-  appId?: string
-  selectedConversationId?: string | null
-  loadHistory: (id: string) => Promise<void>
-}) {
-  const scopeKey = `${identity}|${appId ?? ''}`
+}: HomeScope) {
   useEffect(() => {
     // The session of another identity is about to be replaced.
     if (session.identity !== identity) return
-    syncSelection(
+    syncWithVisit({
       session,
-      scopeKey,
-      selectedConversationId ?? null,
+      identity,
+      appId,
+      selectedConversationId,
+      visit,
+      onNewChat,
       loadHistory,
-    )
-  }, [session, identity, scopeKey, selectedConversationId, loadHistory])
-  return scopeKey
+    })
+  }, [
+    session,
+    identity,
+    appId,
+    selectedConversationId,
+    visit,
+    onNewChat,
+    loadHistory,
+  ])
+  return scopeOf(identity, appId)
 }

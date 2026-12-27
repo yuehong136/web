@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpRight, Search, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, Search } from 'lucide-react'
 import { memoryAPI } from '@/api/memory'
 import { memoryKeys } from '@/hooks/use-memory'
 import { Button } from '@/components/ui/button'
@@ -20,16 +20,20 @@ import {
   PageLoadingState,
 } from '@/components/patterns/page-states'
 import { MemoryTypeBadge } from './memory-labels'
+import { MemoryTime } from './memory-time'
 import type { MemoryMessage } from '@/types/memory'
 
 export function MemoryRecallPanel({
   memoryId,
   open,
+  ask,
   onOpenChange,
   onInspect,
 }: {
   memoryId: string
   open: boolean
+  /** A question asked elsewhere: a new object is asked as soon as it arrives. */
+  ask?: { query: string }
   onOpenChange: (open: boolean) => void
   onInspect: (message: MemoryMessage) => void
 }) {
@@ -40,6 +44,14 @@ export function MemoryRecallPanel({
     query: string
     similarity_threshold: number
   } | null>(null)
+  const [asked, setAsked] = useState<typeof ask>()
+  if (ask !== asked) {
+    setAsked(ask)
+    if (ask) {
+      setQuestion(ask.query)
+      setSubmitted({ query: ask.query, similarity_threshold: threshold })
+    }
+  }
   const result = useQuery({
     queryKey: [...memoryKeys.messages(memoryId), 'recall', submitted],
     queryFn: ({ signal }) =>
@@ -59,7 +71,7 @@ export function MemoryRecallPanel({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="flex w-full flex-col gap-0 p-0 sm:max-w-xl"
+        className="memory-view flex w-full flex-col gap-0 p-0 sm:max-w-xl"
         closeLabel={t('common.close')}
       >
         <SheetHeader className="pr-space-3xl border-b border-line-subtle p-space-lg">
@@ -108,7 +120,6 @@ export function MemoryRecallPanel({
             </div>
             <details className="text-xs text-fg-muted">
               <summary className="cursor-pointer">
-                <SlidersHorizontal className="mr-space-xs inline size-icon-xs" />
                 {t('memory.workspace.recallOptions')}
               </summary>
               <div className="mt-space-base flex items-center justify-between gap-space-base">
@@ -167,6 +178,7 @@ export function MemoryRecallPanel({
                   <div className="space-y-space-base">
                     {result.data.map((message, index) => (
                       <button
+                        type="button"
                         key={`${message.memory_id}-${message.message_id}`}
                         onClick={() => {
                           onOpenChange(false)
@@ -174,18 +186,21 @@ export function MemoryRecallPanel({
                         }}
                         className="block w-full space-y-space-sm rounded-radius-xl border border-line-subtle bg-surface p-space-base text-left hover:border-line focus-visible:ring-2 focus-visible:ring-line-focus"
                       >
-                        <div className="flex items-center justify-between gap-space-sm">
-                          <div className="flex items-center gap-space-sm">
-                            <span className="text-xs text-fg-subtle">
-                              {index + 1}
-                            </span>
-                            <MemoryTypeBadge type={message.message_type} />
-                          </div>
-                          <ArrowUpRight className="size-icon-sm text-fg-subtle" />
-                        </div>
-                        <p className="line-clamp-5 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                        <span className="line-clamp-5 block text-sm leading-relaxed break-words whitespace-pre-wrap">
                           {message.content}
-                        </p>
+                        </span>
+                        <span className="flex items-center gap-space-sm text-xs text-fg-subtle">
+                          <span className="tabular-nums">{index + 1}</span>
+                          <MemoryTypeBadge type={message.message_type} />
+                          <MemoryTime
+                            value={message.valid_at}
+                            className="flex-1 tabular-nums"
+                          />
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="size-icon-sm"
+                          />
+                        </span>
                       </button>
                     ))}
                   </div>

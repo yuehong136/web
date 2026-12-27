@@ -1,0 +1,23 @@
+.toolbar-row {
+  display: contents;
+}
+
+@media (width < 48rem) {
+  .toolbar-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    /* A line of its own, with room for the focus rings it would cut off. */
+    flex: 1 0 calc(100% + 2 * var(--space-xs));
+    margin: calc(-1 * var(--space-xs));
+    padding: var(--space-xs);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolbar-row > * {
+    flex-shrink: 0;
+  }
+  .toolbar-row:empty {
+    display: none;
+  }
+}

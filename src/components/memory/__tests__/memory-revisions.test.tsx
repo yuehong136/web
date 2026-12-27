@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { memoryKeys } from '@/hooks/use-memory'
@@ -457,9 +458,10 @@ it('redacts cached content and the stale edit draft after source withdrawal whil
       return operation(id)
     },
   )
-  await act(async () =>
-    root.render(
-      <QueryClientProvider client={client}>
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      element: (
         <MemoryMessageInspector
           memoryId="bank"
           message={
@@ -472,6 +474,13 @@ it('redacts cached content and the stale edit draft after source withdrawal whil
           }
           onClose={vi.fn()}
         />
+      ),
+    },
+  ])
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     ),
   )
@@ -487,9 +496,13 @@ it('redacts cached content and the stale edit draft after source withdrawal whil
     )!.set!.call(input, 'Sensitive unsent draft')
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  const region = document.querySelector<HTMLElement>(
-    'section[aria-label="memory.revisions.source 10"]',
-  )!
+  const region = await vi.waitFor(() => {
+    const section = document.querySelector<HTMLElement>(
+      'section[aria-label="memory.revisions.source 10"]',
+    )
+    expect(section?.querySelector('input')).toBeTruthy()
+    return section!
+  })
   await act(async () => {
     const input = region.querySelector('input')!
     Object.getOwnPropertyDescriptor(

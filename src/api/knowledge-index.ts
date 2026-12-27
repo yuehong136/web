@@ -10,6 +10,9 @@ export interface IndexTrace {
   begin_at: string
   create_date: string
   update_date: string
+  /** Epoch milliseconds; the dates above come without a time zone. */
+  create_time?: number
+  update_time?: number
   process_duration: number
   task_type: string
 }

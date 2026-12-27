@@ -202,6 +202,17 @@ test('Explore settings that attach a dataset PUT a retrievable prompt', async (t
   ])
 })
 
+test('Explore settings clear a description and an icon that were emptied', async (t) => {
+  const calls = mockChatsEndpoint(t)
+
+  await saveExploreSettings(exploreSettings({ description: '', icon: '' }))
+
+  // The API keeps the value of a field that is left out.
+  const body = calls[0].body as unknown as Record<string, unknown>
+  assert.equal(body.description, '')
+  assert.equal(body.icon, '')
+})
+
 test('Explore settings with only a Tavily key PUT a retrievable prompt', async (t) => {
   const calls = mockChatsEndpoint(t)
 

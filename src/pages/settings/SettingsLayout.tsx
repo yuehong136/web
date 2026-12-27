@@ -1,25 +1,19 @@
 import * as React from 'react'
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useUIStore } from '@/stores'
 import { SidebarUtilities } from '@/components/layout/sidebar-utilities'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
 import { ConsolePageTemplate } from '@/components/page-templates'
 import { ContextRail, type ContextRailGroup } from '@/components/patterns'
+import { PageTitleBar } from '@/components/patterns/page-title-bar'
 import { ROUTES } from '@/constants'
 import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import { usePendingTeamInvitations } from '@/hooks/use-pending-team-invitations'
+import { useHomeActivity } from '@/lib/chat-runs/home-activity'
 import { useTeamStore } from '@/stores/team'
 import { SettingsMenuFilter } from './settings-menu-filter'
 import { SETTINGS_GROUPS, settingsPages } from './settings-registry'
-import { MCP_PATH } from './settings-routes'
+import { useSettingsCrumbs } from './use-settings-crumbs'
 
 export const SettingsIndexRedirect = () => {
   const { state } = useLocation()
@@ -38,7 +32,7 @@ export const SettingsLayout: React.FC = () => {
       !origin.startsWith('//') &&
       !origin.startsWith('/settings')
       ? origin
-      : '/home'
+      : useHomeActivity.getState().place
   })
   const railCollapsed = useUIStore((state) => state.contextSidebarCollapsed)
   const setRailCollapsed = useUIStore(
@@ -79,45 +73,17 @@ export const SettingsLayout: React.FC = () => {
     settingsPages[0]
   const pageTitle = t(`layout.pageTitles.${current.title}`)
   const isDatasourceDetail = pathname === '/settings/datasource-detail'
-  const currentTitle = isDatasourceDetail
-    ? t('datasource.configuration')
+  const crumbs = useSettingsCrumbs(
+    isDatasourceDetail ? { label: pageTitle, to: current.path } : undefined,
+  )
+  const title = isDatasourceDetail
+    ? t('layout.pageTitles.datasourceDetail')
     : pageTitle
-  const parentHref = isDatasourceDetail ? current.path : undefined
-  // Data source details name the entity in their own h1, and the MCP page's
-  // collection title bar is its h1; every other page's h1 is this crumb.
-  const CurrentTitle =
-    isDatasourceDetail || pathname === MCP_PATH ? 'span' : 'h1'
-  const breadcrumb = React.useMemo(
-    () => (
-      <Breadcrumb>
-        <BreadcrumbList className="flex-nowrap gap-space-xs">
-          <BreadcrumbItem className="shrink-0">
-            <BreadcrumbLink asChild>
-              <Link to="/settings/profile">{t('settings.title')}</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          {parentHref && (
-            <>
-              <BreadcrumbItem className="shrink-0">
-                <BreadcrumbLink asChild>
-                  <Link to={parentHref}>{pageTitle}</Link>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-            </>
-          )}
-          <BreadcrumbItem className="min-w-0">
-            <CurrentTitle className="min-w-0 truncate text-sm font-medium">
-              <BreadcrumbPage className="font-medium">
-                {currentTitle}
-              </BreadcrumbPage>
-            </CurrentTitle>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-    ),
-    [CurrentTitle, currentTitle, parentHref, pageTitle, t],
+  // A page with its own title (connectors, team, one data source) takes this
+  // one's place in the bar, so there is always one h1.
+  const header = React.useMemo(
+    () => <PageTitleBar title={title} crumbs={crumbs} placement="workbench" />,
+    [crumbs, title],
   )
 
   const navigationManaged = useRegisterSecondaryNavigation(
@@ -127,13 +93,13 @@ export const SettingsLayout: React.FC = () => {
         title: t('settings.title'),
         groups: settingsGroups,
         filter: SettingsMenuFilter,
-        header: breadcrumb,
+        header,
         backLink: {
           href: returnTo,
           label: t('layout.sidebar.backToWorkspace'),
         },
       }),
-      [settingsGroups, breadcrumb, returnTo, t],
+      [settingsGroups, header, returnTo, t],
     ),
   )
 
@@ -166,7 +132,7 @@ export const SettingsLayout: React.FC = () => {
       header={
         !navigationManaged && (
           <div className="flex h-12 shrink-0 items-center border-b border-line-subtle px-space-lg">
-            {breadcrumb}
+            {header}
           </div>
         )
       }

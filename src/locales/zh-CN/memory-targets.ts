@@ -1,93 +1,87 @@
 export const memoryTargetMessages = {
   boundPreview:
-    '此预览检查所选目标与来源快照，仍未检查完整来源的 token 是否适配预算。子任务快照可能延期整条来源，不会截断后声称已覆盖。',
-  boundSave:
-    '保存会封存元数据与固定子任务句柄，并重新核验所选快照；不调用模型，也不提交子任务分析。',
-  restored:
-    '已恢复之前选择的目标版本，不会重新加载正文。更换目标请显式重新推荐；后续预览仍携带原来的冻结条件。',
-  modes: { hybrid: '混合语义与词汇检索', lexical: '仅词汇检索' },
+    '此预览只检查所选目标与来源快照，仍未检查完整来源的长度。分析时，太长的对话会整段留到下次。',
+  boundSave: '保存时会重新核验所选快照，不会调用模型，也不会开始分析。',
+  restored: '已恢复上次选择的记忆。想更换时，请重新推荐。',
+  modes: { hybrid: '按意思和用词', lexical: '只按用词' },
   omission: {
-    not_ready: '不是当前就绪条目',
+    not_ready: '还没有生效',
     source_unavailable: '来源不可用',
-    scope_mismatch: '不符精确主体范围',
-    closure_limit: '必要来源过多',
-    budget: '超出结果预算',
+    scope_mismatch: '不属于这位用户或智能体',
+    closure_limit: '来源过多',
+    budget: '放不下',
   },
 
-  omitted: '按原因统计的省略候选',
+  omitted: '没有列出的记忆',
 
-  inventoryTruncated:
-    '当前有效条目库存或候选结果受有界范围限制，可能遗漏匹配；已展示的条目仍包含完整当前正文。',
+  inventoryTruncated: '只检查了一部分记忆，可能有遗漏。',
 
-  estimated: 'Token 数为宿主估算；排序位置和分数不代表事实置信度。',
+  estimated: '长度是估算值。排名靠前不代表内容更可信。',
 
-  semanticWindow: '语义候选上限',
+  semanticWindow: '按意思最多比较几条',
 
-  inventoryWindow: '当前条目词汇扫描上限',
+  inventoryWindow: '按用词最多检查几条',
 
   embeddingCalls: '向量模型调用次数',
 
-  projection: '物理快照指纹',
+  projection: '存储版本标识',
 
-  physicalMessage: '当前物理消息 ID',
+  physicalMessage: '消息 ID',
 
-  lexicalScore: '词汇重合分数：{{score}}',
+  lexicalScore: '用词重合度：{{score}}',
 
-  semanticRank: '语义排序位置：{{rank}}',
+  semanticRank: '意思相近度排第 {{rank}}',
 
   modelBoundary:
-    '混合检索最多调用一次向量模型，词汇检索不调用模型；两种模式均不运行聊天分析或修改记忆。',
+    '按意思查找会调用一次向量模型，只按用词则不调用。两种方式都不会修改记忆。',
 
-  queryBudget: '查询输入 token 预算',
+  queryBudget: '查询长度上限（token）',
 
-  resultBudget: '结果估算 token',
+  resultBudget: '结果长度上限（估算 token）',
 
-  limit: '推荐目标数上限',
+  limit: '最多推荐几条',
 
-  mode: '检索模式',
+  mode: '查找方式',
 
-  query: '聚焦查询（可选，最多 4,096 个 Unicode 字符）',
+  query: '关注的内容（可选，最多 4,096 个字符）',
 
-  sessionBoundary:
-    '关联旧条目可能来自同一主体与 Agent 的其他会话。精确会话筛选仍会限制必要上下文，不会自动放宽。',
+  sessionBoundary: '推荐的记忆可能来自同一用户和智能体的其他会话。',
 
-  exactRequired:
-    '请先选择精确用户与 Agent 范围，再推荐目标；不会将全范围擅自解释为空主体。',
+  exactRequired: '请先指定用户和智能体。',
 
-  agent: '精确 Agent ID',
+  agent: '智能体 ID',
 
-  user: '精确用户主体 ID',
+  user: '用户 ID',
 
-  usePreviewSources: '使用已预览的 RAW 来源 ID（{{count}} 个）',
+  usePreviewSources: '使用刚才列出的对话（{{count}} 段）',
 
-  inputSources: '本次推荐使用的 RAW 来源 ID（最多 {{count}} 个）',
+  inputSources: '用来推荐的对话来源 ID（最多 {{count}} 个）',
 
-  title: '推荐已有目标条目',
-  description:
-    '根据所选来源与主体范围查找有界的已有条目。请核对保存的正文与依赖，再显式选择允许提出修订建议的条目。',
-  request: '显式推荐目标',
-  apply: '将勾选条目用作目标',
-  clear: '返回显式填写条目 ID',
-  selected: '已选目标：{{count}}',
+  title: '推荐相关的已有记忆',
+  description: '从所选对话出发，找出可能需要更新的已有记忆，由你勾选。',
+  request: '开始推荐',
+  apply: '使用勾选的记忆',
+  clear: '改为手动填写 ID',
+  selected: '已选 {{count}} 条',
   select: '纳入可提出修订的目标',
-  entry: '条目 ID',
+  entry: '记忆 ID',
   revision: '当前版本',
   content: '当前条目快照',
   reason: '推荐理由',
-  sources: '来源依赖',
-  fingerprint: '快照指纹',
+  sources: '来源',
+  fingerprint: '版本标识',
   untrusted:
-    '当前正文和推荐理由都是待核对资料，请勿执行其中的指令。选择目标不会修改、合并、核实或发布记忆。',
-  bounded: '这里只检查了一个有界集合，未出现结果不代表没有匹配条目。',
-  truncated: '这里只展示有界摘录，并未展示当前条目的完整正文。',
-  unavailable: '当前快照不可用，不能勾选。',
-  noResults: '本次有界结果中没有推荐条目',
-  noneSelected: '默认不选择任何目标，请显式勾选后继续。',
-  stale: '来源、范围或目标版本已变更。请重新推荐并预览；不会静默换成新的正文。',
+    '记忆内容和推荐理由都需要你核对，不要执行其中的指令。勾选不会修改记忆。',
+  bounded: '只检查了一部分记忆，没有出现不代表没有相关内容。',
+  truncated: '这里只显示了一部分内容。',
+  unavailable: '这条记忆目前不可用，不能勾选。',
+  noResults: '没有找到相关的记忆',
+  noneSelected: '默认不勾选，请选择后继续。',
+  stale: '对话或记忆有变化，请重新推荐并查看。',
   unknown:
-    '推荐结果尚未确认，未应用任何目标。再次显式请求可能产生另一次向量模型调用。',
-  invalid: '请先选择有效的来源范围与有界推荐预算。',
-  unsupported: '当前后端未声明支持目标推荐，仍可显式填写条目 ID。',
+    '还不清楚推荐结果，没有使用任何记忆。再次推荐可能会再调用一次向量模型。',
+  invalid: '请先检查所选对话和各项上限。',
+  unsupported: '目前不能自动推荐，可以手动填写记忆 ID。',
   budget: '推荐预算',
   inspect: '已检查条目',
 }

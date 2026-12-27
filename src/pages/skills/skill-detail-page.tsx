@@ -1,9 +1,9 @@
-import { SkillDocument } from './skill-document'
-import { lazy, Suspense, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { CircleCheck, CircleOff, Download, Info, Trash2 } from 'lucide-react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { SkillFileTree } from './skill-file-tree'
 import { skillsAPI } from '@/api/skills'
+import type { SkillVersion } from '@/api/skill-types'
 import {
   useSkillAction,
   useSkillCapabilities,
@@ -12,84 +12,54 @@ import {
   useSkillFiles,
   useSkillSpace,
 } from '@/hooks/use-skill-request'
-import { ConsolePageTemplate } from '@/components/page-templates'
-import { PageHeader, PageLoadingState } from '@/components/patterns'
+import { useIsTight } from '@/hooks/use-media-query'
+import { DetailTemplate } from '@/components/page-templates'
+import {
+  PageEmptyState,
+  PageErrorState,
+  PageLoadingState,
+} from '@/components/patterns'
+import { StatusDot, type StatusDotTone } from '@/components/patterns/status-dot'
 import { Button } from '@/components/ui/button'
-import { SkillSelect } from './skill-select'
+import { lazyPanel } from '@/components/ui/lazy-panel'
+import type { SkillDetailsProps } from './skill-details'
+import {
+  SkillNotice,
+  SkillReader,
+  VersionItems,
+  VersionPicker,
+} from './skill-reader'
 import {
   SkillDeleteDialog,
   SkillError,
+  SkillErrorState,
   SkillOperations,
   saveSkillBlob,
   useSkillOperationRoute,
 } from './skill-shared'
 
-const RenderEntry = lazy(() =>
-  import('./render-entry').then((m) => ({ default: m.RenderEntry })),
+const RenderAction = lazy(() =>
+  import('./render-entry').then((m) => ({ default: m.RenderAction })),
 )
-const ImportRecord = lazy(() =>
-  import('./import-record').then((m) => ({ default: m.ImportRecord })),
+const RenderNotice = lazy(() =>
+  import('./render-entry').then((m) => ({ default: m.RenderNotice })),
+)
+const SkillDetails = lazyPanel<SkillDetailsProps>(() =>
+  import('./skill-details').then((m) => ({ default: m.SkillDetails })),
 )
 
-function FilePreview({
-  space,
-  version,
-  path,
-}: {
-  space: string
-  version: string
-  path: string
-}) {
-  const query = useSkillFile(space, version, path)
-  return <SkillDocument path={path} blob={query.data} error={query.error} />
-}
-
-// A changed target or access check unmounts the confirmation. A version button
-// has no uninstall callback, even when a background refetch removes the version.
-function RemoveButton({
-  label,
-  title,
-  disabled,
-  destructive,
-  pending,
-  remove,
-}: {
-  label: string
-  title: string
-  disabled: boolean
-  destructive?: boolean
-  pending: boolean
-  remove: (done: () => void) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
-  return (
-    <>
-      <Button
-        variant={destructive ? 'destructive' : 'ghost'}
-        disabled={disabled || pending}
-        onClick={() => setOpen(true)}
-      >
-        {label}
-      </Button>
-      <SkillDeleteDialog
-        open={open && !disabled}
-        title={title}
-        pending={pending}
-        onClose={close}
-        onConfirm={() => {
-          if (open && !disabled && !pending) remove(close)
-        }}
-      />
-    </>
-  )
+const STATE_TONES: Partial<Record<SkillVersion['state'], StatusDotTone>> = {
+  staging: 'info',
+  install_failed: 'error',
+  delete_failed: 'error',
 }
 
 export function SkillDetailPage() {
   const { spaceId = '', skillId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { t } = useTranslation()
-  const [mobilePane, setMobilePane] = useState<'files' | 'preview'>('preview')
+  const tight = useIsTight()
+  const [details, setDetails] = useState(false)
   const tracker = useSkillOperationRoute()
   const action = useSkillAction(tracker.accepted)
   const detail = useSkillDetail(spaceId, skillId)
@@ -102,20 +72,92 @@ export function SkillDetailPage() {
     requestedVersion ?? skill?.active_version_id ?? versions[0]?.id ?? ''
   const version = versions.find((item) => item.id === chosenVersion)
   const missing = requestedVersion !== null && !version
-  const files = useSkillFiles(spaceId, version?.id || '')
-  const file =
+  const installed = version?.state === 'installed'
+  const active = !!version && version.id === skill?.active_version_id
+  // Files of an unfinished upload cannot be read.
+  const readable = installed ? version.id : ''
+  const files = useSkillFiles(spaceId, readable)
+  const path =
     params.get('file') ||
     files.data?.files.find((item) => item.path === 'SKILL.md')?.path ||
     files.data?.files[0]?.path ||
     ''
+  const file = useSkillFile(spaceId, readable, path)
+  const owned = space.data?.backend_owner === capabilities.data?.backend
   const writable = Boolean(
     !missing &&
     !capabilities.error &&
     capabilities.data?.writable &&
-    space.data?.backend_owner === capabilities.data?.backend &&
+    owned &&
     space.data?.state === 'active' &&
     skill?.state === 'active',
   )
+  const known = capabilities.data && space.data && skill
+  const barrier =
+    !known || writable
+      ? undefined
+      : !capabilities.data?.writable
+        ? 'readOnly'
+        : !owned
+          ? 'otherService'
+          : undefined
+  // What a disabled action says for itself.
+  const leaving = [skill?.state, space.data?.state].find(
+    (item) => item && item !== 'active',
+  )
+  const locked = barrier
+    ? t(`skills.reader.${barrier}`)
+    : missing
+      ? t('skills.missingVersion')
+      : leaving && t(`skills.states.${leaving}`)
+  const idle = writable && !action.isPending
+
+  // Names what is about to be removed and the access it was asked for: when
+  // either changes, the open question about it goes away.
+  const uninstallTarget = `skill-${skill?.id}-${skill?.revision}`
+  const versionTarget = `version-${skill?.id}-${skill?.revision}-${version?.id}-${version?.state}`
+  const [asked, ask] = useState<{
+    target: string
+    opener: HTMLElement | null
+  } | null>(null)
+  const uninstalling = writable && asked?.target === uninstallTarget
+  const deleting = writable && !active && asked?.target === versionTarget
+  const close = () => ask(null)
+
+  const confirmUninstall = () => {
+    if (!skill || !uninstalling || action.isPending) return
+    const key = action.requestKey(`uninstall/${skill.id}/${skill.revision}`)
+    action.mutate(() => skillsAPI.uninstall(spaceId, [skill.id], key), {
+      onSuccess: close,
+    })
+  }
+  const confirmDeletion = () => {
+    if (!skill || !version || !deleting || action.isPending) return
+    const key = action.requestKey(
+      `version/${skill.id}/${version.id}/${skill.revision}`,
+    )
+    action.mutate(() => skillsAPI.deleteVersion(spaceId, version.id, key), {
+      onSuccess: close,
+    })
+  }
+  const activate = (id: string | null) => {
+    if (!skill) return
+    const key = action.requestKey(
+      `activate/${skillId}/${id ?? 'none'}/${skill.revision}`,
+    )
+    action.mutate(() =>
+      skillsAPI.activate(spaceId, skillId, id, skill.revision, key),
+    )
+  }
+  const download = () => {
+    if (!skill || !version) return
+    action.mutate(async () =>
+      saveSkillBlob(
+        await skillsAPI.download(spaceId, version.id),
+        `${skill.name}-${version.version}.zip`,
+      ),
+    )
+  }
   const setSelection = (key: string, value: string) =>
     setParams(
       (previous) => {
@@ -126,296 +168,364 @@ export function SkillDetailPage() {
       },
       { replace: true },
     )
-  return (
-    <ConsolePageTemplate
-      header={
-        <PageHeader
-          title={skill?.name || t('skills.title')}
-          description={skill?.description}
-          wrapActions
-          actions={
-            <>
-              <Button variant="outline" asChild>
-                <Link to={tracker.href(`/skills/${spaceId}`)}>
-                  {t('skills.back')}
-                </Link>
+
+  const state = !version
+    ? ''
+    : t(
+        !installed
+          ? `skills.states.${version.state}`
+          : active
+            ? 'skills.active'
+            : 'skills.inactiveVersion',
+      )
+  const choice = {
+    value: chosenVersion,
+    options: versions.map((item) => ({
+      value: item.id,
+      label:
+        item.id === skill?.active_version_id
+          ? `${item.version} · ${t('skills.active')}`
+          : item.state === 'installed'
+            ? item.version
+            : `${item.version} · ${t(`skills.states.${item.state}`)}`,
+    })),
+    onChange: (id: string) => setSelection('version', id),
+  }
+  const reviewed = Boolean(capabilities.data?.reviewed_imports)
+  const render =
+    skill &&
+    installed &&
+    reviewed &&
+    owned &&
+    !capabilities.error &&
+    !files.error &&
+    files.data?.files.some((item) => item.path.startsWith('scripts/'))
+      ? {
+          active:
+            active &&
+            skill.state === 'active' &&
+            space.data?.state === 'active',
+          pin: {
+            provider: 'assets' as const,
+            skill_id: skillId,
+            space_id: spaceId,
+            version_id: version.id,
+            version: version.version,
+            digest: version.content_digest,
+          },
+        }
+      : undefined
+
+  const failed = detail.error || space.error || files.error
+  const retry = () => {
+    for (const query of [detail, space, files])
+      if (query.error) void query.refetch()
+  }
+  /** Fills the page while there is nothing to read: why, and the way out. */
+  const blank = (): ReactNode => {
+    if (failed)
+      return (
+        <SkillErrorState
+          title={t('skills.reader.openFailed')}
+          error={failed}
+          onRetry={retry}
+        />
+      )
+    if (installed) return null
+    if (!version)
+      return (
+        <PageEmptyState
+          role={missing ? 'alert' : undefined}
+          title={t('skills.reader.nothing')}
+          description={t(
+            missing ? 'skills.missingVersion' : 'skills.reader.noVersions',
+          )}
+          action={
+            missing &&
+            versions.length > 0 && (
+              <VersionPicker {...choice} label={t('skills.reader.choose')} />
+            )
+          }
+        />
+      )
+    if (version.state !== 'install_failed')
+      return (
+        <PageEmptyState
+          title={state}
+          description={
+            version.state === 'staging' && t('skills.reader.staging')
+          }
+        />
+      )
+    return (
+      <PageErrorState
+        role="alert"
+        title={state}
+        description={t('skills.reader.notInstalled')}
+        action={
+          <Button
+            variant="outline"
+            disabled={!idle}
+            onClick={(event) =>
+              ask({ target: versionTarget, opener: event.currentTarget })
+            }
+          >
+            {t('skills.deleteVersion')}
+          </Button>
+        }
+      />
+    )
+  }
+
+  /** One line above the text, only while something stands in the way. */
+  const problem = (): ReactNode => {
+    if (!skill || !version) return null
+    if (!skill.active_version_id)
+      return (
+        <SkillNotice
+          action={
+            writable && (
+              <Button
+                size="sm"
+                loading={action.isPending}
+                onClick={() => activate(version.id)}
+              >
+                {t('skills.setActive')}
               </Button>
-              {skill && (
-                <RemoveButton
-                  key={`${skill.id}-${skill.revision}-${writable}`}
-                  label={t('skills.uninstall')}
-                  title={t('skills.confirmUninstall', { name: skill.name })}
-                  destructive
-                  disabled={!writable}
-                  pending={action.isPending}
-                  remove={(done) => {
-                    const key = action.requestKey(
-                      `uninstall/${skill.id}/${skill.revision}`,
-                    )
-                    action.mutate(
-                      () => skillsAPI.uninstall(spaceId, [skill.id], key),
-                      { onSuccess: done },
-                    )
-                  }}
-                />
-              )}
-            </>
+            )
           }
-        />
+        >
+          {t('skills.reader.noActive')}
+        </SkillNotice>
+      )
+    if (active && version.index_state === 'failed')
+      return (
+        <SkillNotice
+          action={
+            writable && (
+              <Button
+                size="sm"
+                variant="outline"
+                loading={action.isPending}
+                onClick={() => {
+                  const key = action.requestKey(`reindex/${spaceId}`)
+                  action.mutate(() => skillsAPI.reindex(spaceId, key))
+                }}
+              >
+                {t('skills.reindex')}
+              </Button>
+            )
+          }
+        >
+          {t('skills.reader.indexFailed')}
+        </SkillNotice>
+      )
+    return render ? (
+      <Suspense fallback={null}>
+        <RenderNotice key={render.pin.version_id} {...render} />
+      </Suspense>
+    ) : null
+  }
+
+  // Elsewhere it is the page's main action, or the answer to its problem.
+  const offerActivation = installed && !active && !!skill?.active_version_id
+  const error = capabilities.error || action.error
+
+  return (
+    <DetailTemplate
+      title={skill?.name || t('skills.reader.title')}
+      crumbs={[
+        { label: t('skills.title'), to: tracker.href('/skills') },
+        ...(space.data
+          ? [{ label: space.data.name, to: tracker.href(`/skills/${spaceId}`) }]
+          : []),
+      ]}
+      back={{ label: t('skills.back'), to: tracker.href(`/skills/${spaceId}`) }}
+      subline={skill?.description || undefined}
+      status={
+        version ? (
+          <span className="flex min-w-0 items-center gap-space-xs">
+            {/* The picker is in the menu on phones. */}
+            <span className="truncate text-fg-muted md:hidden">
+              {version.version}
+            </span>
+            <StatusDot
+              tone={
+                active ? 'success' : (STATE_TONES[version.state] ?? 'neutral')
+              }
+              label={state}
+            />
+          </span>
+        ) : null
       }
+      state={detail.isLoading ? 'loading' : 'content'}
+      loadingState={
+        <PageLoadingState title={t('skills.loading')} description="" />
+      }
+      bodyScroll="none"
+      actions={
+        skill && [
+          version && {
+            key: 'version',
+            label: t('skills.version'),
+            control: <VersionPicker {...choice} label={version.version} />,
+            menu: <VersionItems {...choice} />,
+          },
+          version && {
+            key: 'details',
+            label: t('skills.reader.details'),
+            icon: <Info aria-hidden="true" />,
+            iconOnly: tight,
+            variant: 'ghost',
+            pressed: details,
+            onIntent: () => void SkillDetails.preload(),
+            onSelect: () => setDetails(!details),
+          },
+          installed && {
+            key: 'download',
+            label: t('skills.download'),
+            icon: <Download aria-hidden="true" />,
+            more: true,
+            disabled: action.isPending,
+            onSelect: download,
+          },
+          active && {
+            key: 'clear',
+            label: t('skills.clearActive'),
+            icon: <CircleOff aria-hidden="true" />,
+            more: true,
+            disabled: !idle,
+            hint: locked,
+            onSelect: () => activate(null),
+          },
+          version &&
+            !active &&
+            !(offerActivation && writable) && {
+              key: 'activate-menu',
+              label: t('skills.setActive'),
+              icon: <CircleCheck aria-hidden="true" />,
+              more: true,
+              disabled: !idle || !installed,
+              hint:
+                locked ??
+                (installed ? undefined : t('skills.reader.afterInstall')),
+              onSelect: () => activate(version.id),
+            },
+          version && {
+            key: 'delete-version',
+            label: t('skills.deleteVersion'),
+            icon: <Trash2 aria-hidden="true" />,
+            more: true,
+            danger: true,
+            disabled: !idle || active,
+            hint:
+              locked ?? (active ? t('skills.reader.keepActive') : undefined),
+            onSelect: (opener) => ask({ target: versionTarget, opener }),
+          },
+          {
+            key: 'uninstall',
+            label: t('skills.uninstall'),
+            icon: <Trash2 aria-hidden="true" />,
+            more: true,
+            danger: true,
+            disabled: !idle,
+            hint: locked,
+            onSelect: (opener) => ask({ target: uninstallTarget, opener }),
+          },
+          render?.active && {
+            key: 'render',
+            label: t('skills.reader.render'),
+            primary: true,
+            control: (
+              <Suspense fallback={null}>
+                <RenderAction key={render.pin.version_id} {...render} />
+              </Suspense>
+            ),
+          },
+          offerActivation &&
+            writable && {
+              key: 'activate',
+              label: t('skills.setActive'),
+              primary: true,
+              pending: action.isPending,
+              onSelect: () => activate(version.id),
+            },
+        ]
+      }
+      inspector={{
+        open: details && !!version,
+        onOpenChange: setDetails,
+        title: t('skills.reader.details'),
+        scopeKey: skillId,
+        content: skill && version && (
+          <SkillDetails
+            skill={skill}
+            version={version}
+            note={
+              barrier &&
+              t(
+                barrier === 'readOnly'
+                  ? 'skills.readOnly'
+                  : 'skills.ownerMismatch',
+              )
+            }
+            reviewed={reviewed}
+            pin={render?.pin}
+          />
+        ),
+      }}
     >
-      <div className="flex flex-col gap-space-base p-space-lg">
-        <SkillOperations tracker={tracker} />
-        <SkillError
-          error={
-            detail.error || space.error || capabilities.error || action.error
-          }
-        />
-        {detail.isLoading ? (
-          <PageLoadingState title={t('skills.loading')} description="" />
-        ) : (
-          skill &&
-          (missing ? (
-            <div className="flex flex-col items-start gap-space-sm">
-              <p role="alert" className="text-sm text-warning-fg">
-                {t('skills.missingVersion')}
-              </p>
-              {versions.length > 0 && (
-                <SkillSelect
-                  label={t('skills.version')}
-                  value="missing"
-                  options={[
-                    {
-                      value: 'missing',
-                      label: t('skills.unavailable'),
-                      disabled: true,
-                    },
-                    ...versions.map((item) => ({
-                      value: item.id,
-                      label: item.version,
-                    })),
-                  ]}
-                  onChange={(id) => setSelection('version', id)}
-                />
-              )}
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-fg-muted">{t('skills.immutable')}</p>
-              {!writable && capabilities.data && (
-                <p className="text-sm text-warning-fg">
-                  {t(
-                    capabilities.data?.writable === false
-                      ? 'skills.readOnly'
-                      : 'skills.ownerMismatch',
-                  )}
-                </p>
-              )}
-              <div className="flex flex-wrap items-end gap-space-sm">
-                <SkillSelect
-                  label={t('skills.version')}
-                  value={chosenVersion}
-                  options={versions.map((item) => ({
-                    value: item.id,
-                    label: `${item.version}${item.id === skill.active_version_id ? ` · ${t('skills.active')}` : ''}`,
-                  }))}
-                  onChange={(id) => setSelection('version', id)}
-                />
-                <Button
-                  variant="outline"
-                  disabled={
-                    !writable ||
-                    action.isPending ||
-                    !version ||
-                    version.state !== 'installed' ||
-                    version.id === skill.active_version_id
-                  }
-                  onClick={() => {
-                    if (!version) return
-                    const key = action.requestKey(
-                      `activate/${skillId}/${version.id}/${skill.revision}`,
-                    )
-                    action.mutate(() =>
-                      skillsAPI.activate(
-                        spaceId,
-                        skillId,
-                        version.id,
-                        skill.revision,
-                        key,
-                      ),
-                    )
-                  }}
-                >
-                  {t('skills.setActive')}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    !writable ||
-                    action.isPending ||
-                    !skill.active_version_id ||
-                    version?.id !== skill.active_version_id
-                  }
-                  onClick={() => {
-                    const key = action.requestKey(
-                      `activate/${skillId}/none/${skill.revision}`,
-                    )
-                    action.mutate(() =>
-                      skillsAPI.activate(
-                        spaceId,
-                        skillId,
-                        null,
-                        skill.revision,
-                        key,
-                      ),
-                    )
-                  }}
-                >
-                  {t('skills.clearActive')}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    !version ||
-                    version.state !== 'installed' ||
-                    action.isPending
-                  }
-                  onClick={() => {
-                    if (!version) return
-                    action.mutate(async () =>
-                      saveSkillBlob(
-                        await skillsAPI.download(spaceId, version.id),
-                        `${skill.name}-${version.version}.zip`,
-                      ),
-                    )
-                  }}
-                >
-                  {t('skills.download')}
-                </Button>
-                {version && (
-                  <RemoveButton
-                    key={`${skill.id}-${skill.revision}-${version.id}-${version.state}-${writable}`}
-                    label={t('skills.deleteVersion')}
-                    title={t('skills.confirmVersion', {
-                      name: skill.name,
-                      version: version.version,
-                    })}
-                    disabled={
-                      !writable || version.id === skill.active_version_id
-                    }
-                    pending={action.isPending}
-                    remove={(done) => {
-                      const key = action.requestKey(
-                        `version/${skill.id}/${version.id}/${skill.revision}`,
-                      )
-                      action.mutate(
-                        () => skillsAPI.deleteVersion(spaceId, version.id, key),
-                        { onSuccess: done },
-                      )
-                    }}
-                  />
-                )}
-              </div>
-              {version && (
-                <p className="text-sm">
-                  {t(`skills.states.${version.state}`)} ·{' '}
-                  {t(`skills.states.${version.index_state}`)} ·{' '}
-                  {t('skills.size', {
-                    count: version.file_count,
-                    bytes: version.total_size.toLocaleString(),
-                  })}
-                </p>
-              )}
-              {version?.state === 'installed' &&
-                capabilities.data?.reviewed_imports && (
-                  <Suspense fallback={<output>{t('skills.loading')}</output>}>
-                    <ImportRecord
-                      key={version.id}
-                      name={skill.name + ' · ' + version.version}
-                      space={spaceId}
-                      version={version.id}
-                      digest={version.content_digest}
-                    />
-                  </Suspense>
-                )}
-              {version?.state === 'installed' &&
-                capabilities.data?.reviewed_imports &&
-                !capabilities.error &&
-                space.data?.backend_owner === capabilities.data.backend &&
-                !files.error &&
-                files.data?.files.some((f) =>
-                  f.path.startsWith('scripts/'),
-                ) && (
-                  <Suspense fallback={<output>{t('skills.loading')}</output>}>
-                    <RenderEntry
-                      key={version.id}
-                      active={
-                        skill.active_version_id === version.id &&
-                        skill.state === 'active' &&
-                        space.data?.state === 'active'
-                      }
-                      pin={{
-                        provider: 'assets',
-                        skill_id: skillId,
-                        space_id: spaceId,
-                        version_id: version.id,
-                        version: version.version,
-                        digest: version.content_digest,
-                      }}
-                    />
-                  </Suspense>
-                )}
-              <SkillError error={files.error} />
-              <div className="flex gap-space-sm md:hidden">
-                <Button
-                  variant={mobilePane === 'files' ? 'default' : 'outline'}
-                  onClick={() => setMobilePane('files')}
-                >
-                  {t('skills.files')}
-                </Button>
-                <Button
-                  variant={mobilePane === 'preview' ? 'default' : 'outline'}
-                  onClick={() => setMobilePane('preview')}
-                >
-                  {t('skills.preview')}
-                </Button>
-              </div>
-              <div className="grid min-h-0 gap-space-lg md:grid-cols-[minmax(180px,1fr)_minmax(0,3fr)]">
-                <nav
-                  aria-label={t('skills.files')}
-                  className={`${mobilePane === 'files' ? '' : 'hidden'} min-w-0 overflow-auto md:block`}
-                >
-                  {files.isLoading ? (
-                    <PageLoadingState
-                      compact
-                      title={t('skills.loading')}
-                      description=""
-                    />
-                  ) : (
-                    <SkillFileTree
-                      files={files.data?.files || []}
-                      selected={file}
-                      onSelect={(path) => {
-                        setSelection('file', path)
-                        setMobilePane('preview')
-                      }}
-                    />
-                  )}
-                </nav>
-                <section
-                  className={`${mobilePane === 'preview' ? '' : 'hidden'} min-w-0 md:block`}
-                >
-                  <FilePreview
-                    space={spaceId}
-                    version={version?.id || ''}
-                    path={file}
-                  />
-                </section>
-              </div>
-            </>
-          ))
-        )}
-      </div>
-    </ConsolePageTemplate>
+      {tracker.ids.length > 0 && (
+        <div className="scroll-area max-h-1/2 shrink-0 overflow-y-auto border-b border-line-subtle p-space-base">
+          <SkillOperations tracker={tracker} />
+        </div>
+      )}
+      {!!error && (
+        <div className="shrink-0 px-space-md py-space-sm">
+          <SkillError error={error} />
+        </div>
+      )}
+      {blank() ?? (
+        <>
+          {problem()}
+          <SkillReader
+            files={files.data?.files ?? []}
+            loading={files.isLoading}
+            path={path}
+            blob={file.data}
+            error={file.error}
+            onRetry={() => void file.refetch()}
+            onSelect={(next) => setSelection('file', next)}
+          />
+        </>
+      )}
+      {skill && (
+        <>
+          <SkillDeleteDialog
+            key={uninstallTarget}
+            open={uninstalling}
+            title={t('skills.confirmUninstall', { name: skill.name })}
+            pending={action.isPending}
+            returnFocus={asked?.opener}
+            onClose={close}
+            onConfirm={confirmUninstall}
+          />
+          {version && (
+            <SkillDeleteDialog
+              key={versionTarget}
+              open={deleting}
+              title={t('skills.confirmVersion', {
+                name: skill.name,
+                version: version.version,
+              })}
+              pending={action.isPending}
+              returnFocus={asked?.opener}
+              onClose={close}
+              onConfirm={confirmDeletion}
+            />
+          )}
+        </>
+      )}
+    </DetailTemplate>
   )
 }

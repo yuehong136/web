@@ -14,6 +14,8 @@ export interface InspectorPanelProps {
   footer?: ReactNode
   /** Panel body. */
   content: ReactNode
+  /** The content fills the panel to its edges and scrolls by itself. */
+  flush?: boolean
   /** Changing it (e.g. another knowledge base) closes the panel. */
   scopeKey?: string
 }
@@ -40,6 +42,7 @@ export function Inspector({
   actions,
   footer,
   content,
+  flush = false,
   scopeKey = 'inspector',
   children,
 }: InspectorProps) {
@@ -95,6 +98,8 @@ export function Inspector({
             actions={actions}
             footer={footer}
             width="full"
+            scroll={flush ? 'none' : 'auto'}
+            bodyClassName={flush ? 'p-0' : undefined}
             className="border-l-0 outline-hidden"
             onClose={() => onOpenChange(false)}
             closeLabel={t('common.patterns.inspector.close')}

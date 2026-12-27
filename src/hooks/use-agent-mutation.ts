@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import i18n from '@/locales/i18n'
 import { APIError } from '@/api/client-types'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { agentAPI } from '@/api/agent'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
@@ -21,6 +25,34 @@ interface UseSetAgentOptions {
   errorFeedback?: MutationErrorFeedback
 }
 
+/** What the pages read about an agent, after a save that went through. The
+ * name stays as it is when none was sent. */
+export function agentSaved(
+  client: QueryClient,
+  id: string,
+  sent: Pick<SetAgentPayload, 'dsl' | 'release'> & { title?: string },
+) {
+  void client.invalidateQueries({ queryKey: agentQueryKeys.lists() })
+  void client.invalidateQueries({ queryKey: agentQueryKeys.tagCounts() })
+  if (!id) return
+  // The canvas goes on from what it sent. The read that follows can take a
+  // while or fail, and until then the next save starts from this.
+  client.setQueryData<AgentFlow>(
+    agentQueryKeys.detail(id),
+    (current) =>
+      current && {
+        ...current,
+        ...(sent.title === undefined ? {} : { title: sent.title }),
+        // A saved canvas is the published one only when it was sent as such.
+        ...(sent.dsl
+          ? { dsl: sent.dsl as AgentDsl, release: sent.release === true }
+          : {}),
+      },
+  )
+  void client.invalidateQueries({ queryKey: agentQueryKeys.detail(id) })
+  void client.invalidateQueries({ queryKey: agentQueryKeys.versions(id) })
+}
+
 export const useSetAgent = (options?: UseSetAgentOptions) => {
   const queryClient = useQueryClient()
   const showToast = options?.showToast ?? true
@@ -30,34 +62,12 @@ export const useSetAgent = (options?: UseSetAgentOptions) => {
 
   const mutation = useMutation({
     meta: { errorFeedback },
+    // Saves wait for each other: without a connection one has to fail, not wait.
+    networkMode: 'always',
     mutationFn: async (payload: SetAgentPayload) =>
       adaptAgentFlow(await agentAPI.setAgent(payload)),
     onSuccess: (data, variables) => {
-      void queryClient.invalidateQueries({ queryKey: agentQueryKeys.lists() })
-      void queryClient.invalidateQueries({
-        queryKey: agentQueryKeys.tagCounts(),
-      })
-      if (variables.id) {
-        // The canvas goes on from what it sent. The read that follows can take
-        // a while or fail, and until then the next save starts from this.
-        queryClient.setQueryData<AgentFlow>(
-          agentQueryKeys.detail(variables.id),
-          (current) =>
-            current && {
-              ...current,
-              title: variables.title,
-              ...(variables.dsl ? { dsl: variables.dsl as AgentDsl } : {}),
-            },
-        )
-      }
-      if (variables.id || data.id) {
-        void queryClient.invalidateQueries({
-          queryKey: agentQueryKeys.detail(variables.id || data.id),
-        })
-        void queryClient.invalidateQueries({
-          queryKey: agentQueryKeys.versions(variables.id || data.id),
-        })
-      }
+      agentSaved(queryClient, variables.id || data.id, variables)
       if (showToast) {
         toast.success(i18n.t('common.saved'))
       }

@@ -180,7 +180,7 @@ export default {
       description: '连接外部工具，管理工作区可用的 MCP 服务器。',
       create: '创建服务器',
       playgroundTitle: 'MCP 实验场',
-      playgroundDescription: '探索模型与 MCP Server 的自由组合和碰撞',
+      playgroundDescription: '试试不同的模型搭配 MCP 服务器会有什么效果',
       searchPlaceholder: '搜索服务器...',
       typePlaceholder: '筛选类型',
       allTypes: '全部类型',
@@ -207,7 +207,7 @@ export default {
         type: '类型',
         url: '地址',
         tools: '工具数',
-        createdAt: '创建时间',
+        updatedAt: '更新时间',
         actions: '操作',
       },
       actions: {

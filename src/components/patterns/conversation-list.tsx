@@ -1,5 +1,12 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { MoreHorizontal } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   ActionMenu,
@@ -15,6 +22,8 @@ export interface ConversationListItem {
   label: string
   /** Items with the same group are listed under one heading, in order. */
   group?: string
+  /** The conversation's own address: its row is a link instead of a button. */
+  href?: string
 }
 
 export interface ConversationListAction {
@@ -44,7 +53,8 @@ export interface ConversationListRename {
 export interface ConversationListProps {
   items: ConversationListItem[]
   activeKey?: string
-  onSelect: (key: string) => void
+  /** Opens a conversation without an address. */
+  onSelect?: (key: string) => void
   /** The "new conversation" button above the list. */
   creation?: { label: string; icon?: ReactNode; onClick: () => void }
   groupLabel?: (group: string) => ReactNode
@@ -138,7 +148,7 @@ function ConversationRow({
   const failedName = rename?.failed[item.key]
   const renaming =
     rename !== undefined && (wantsRename || failedName !== undefined)
-  const row = useRef<HTMLButtonElement>(null)
+  const row = useRef<HTMLElement>(null)
   const menu = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef(false)
   useLayoutEffect(() => {
@@ -147,6 +157,16 @@ function ConversationRow({
     row.current?.focus()
   }, [renaming])
   const hasMenu = rename !== undefined || actions.length > 0
+  const face = {
+    'data-conversation': item.key,
+    'aria-current': active ? ('true' as const) : undefined,
+    className: cn(
+      'flex w-full min-w-0 items-center rounded-radius-md px-space-sm py-space-xs text-start text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
+      hasMenu && 'pe-space-2xl',
+      active ? 'bg-fill-selected text-fg' : 'text-fg hover:bg-fill-hover',
+    ),
+    children: <span className="truncate">{item.label}</span>,
+  }
   return (
     <li className="group/conversation relative">
       {rename && renaming ? (
@@ -161,21 +181,15 @@ function ConversationRow({
             else if (failedName !== undefined) rename.onDiscard(item.key)
           }}
         />
+      ) : item.href ? (
+        <Link ref={row as Ref<HTMLAnchorElement>} to={item.href} {...face} />
       ) : (
         <button
-          ref={row}
+          ref={row as Ref<HTMLButtonElement>}
           type="button"
-          data-conversation={item.key}
-          aria-current={active ? 'true' : undefined}
-          onClick={() => onSelect(item.key)}
-          className={cn(
-            'flex w-full min-w-0 items-center rounded-radius-md px-space-sm py-space-xs text-start text-sm outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none',
-            hasMenu && 'pe-space-2xl',
-            active ? 'bg-fill-selected text-fg' : 'text-fg hover:bg-fill-hover',
-          )}
-        >
-          <span className="truncate">{item.label}</span>
-        </button>
+          onClick={() => onSelect?.(item.key)}
+          {...face}
+        />
       )}
       {hasMenu ? (
         <ActionMenu>

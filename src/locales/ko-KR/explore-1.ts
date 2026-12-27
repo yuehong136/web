@@ -1,6 +1,5 @@
 export const translations = {
   'explore.tabs.workspace': '작업 공간',
-  'explore.tabs.settings': '설정',
   'explore.conversations.new': '새 대화',
   'explore.conversations.fallbackName': '새 대화',
   'explore.conversations.rename': '이름 변경',

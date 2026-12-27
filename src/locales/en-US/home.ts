@@ -67,7 +67,6 @@ export default {
     input: {
       welcomePlaceholder: 'Ask a question or describe a task',
       chatPlaceholder: 'Type a message, press Enter to send',
-      loadingHistory: 'Loading conversation history...',
       stop: 'Stop receiving',
       selectSkills: 'Select connectors or apps',
       addAttachment: 'Add attachment',
@@ -91,7 +90,6 @@ export default {
       serverError: 'The service is temporarily unavailable. Try again later.',
       business: 'The reply couldn’t be completed.',
       failed: 'The request failed. Try again later.',
-      partial: 'What was received is kept above and may be incomplete.',
       restored: 'There is no new reply, so the previous one is back.',
     },
     queue: {

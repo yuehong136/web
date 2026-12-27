@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import zhLayout from '@/locales/zh-CN/layout'
 import enLayout from '@/locales/en-US/layout'
+import { conversationRoute } from '@/lib/conversation-address'
 import { appRoutes } from '@/lib/router'
 import { setProductLanguage } from '@/locales/i18n'
 import { RouteDocument, usePageEntityTitle } from '../route-document'
@@ -46,7 +47,7 @@ const routes: RouteObject[] = [
         element: <Shell />,
         children: [
           {
-            path: '/home',
+            path: conversationRoute('/home'),
             handle: routeMeta('home', 'home'),
             element: <h1>Home</h1>,
           },
@@ -129,6 +130,20 @@ describe('route document', () => {
     await act(async () => router.navigate('/knowledge/kb-1/documents?page=2'))
     await act(async () => vi.advanceTimersByTime(300))
     expect(document.activeElement).toBe(document.body)
+    router.dispose()
+  })
+
+  it('takes another conversation for the same page', async () => {
+    vi.useFakeTimers()
+    const router = await render('/home/app-1/one')
+    const announcer = container.querySelector('[data-route-announcer]')!
+    for (const path of ['/home/app-1/two', '/home']) {
+      await act(async () => router.navigate(path))
+      await act(async () => vi.advanceTimersByTime(300))
+      expect(announcer.textContent).toBe('')
+      expect(document.activeElement).toBe(document.body)
+    }
+    expect(document.title).toBe('首页 · Cairvo')
     router.dispose()
   })
 

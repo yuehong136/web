@@ -52,16 +52,18 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       }
       await page.goto(`${baseURL}/memory/owned-memory/maintenance`)
       await page
-        .getByLabel(en ? 'RAW source IDs' : 'RAW 来源 ID', { exact: true })
+        .getByLabel(en ? 'Conversation source IDs' : '对话来源 ID', {
+          exact: true,
+        })
         .fill(fixture.sourceId)
       await page
         .getByRole('button', {
-          name: en ? 'Create input snapshot' : '创建输入快照',
+          name: en ? 'Create task' : '创建任务',
           exact: true,
         })
         .click()
       const submit = page.getByRole('button', {
-        name: en ? 'Submit background analysis' : '提交后台分析',
+        name: en ? 'Start analysis' : '开始分析',
         exact: true,
       })
       await submit.waitFor()
@@ -107,7 +109,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await capture('queued')
       await page
         .getByRole('link', {
-          name: en ? 'Open job and candidates' : '打开任务与候选',
+          name: en ? 'Open task and candidates' : '查看任务与候选',
           exact: true,
         })
         .click()
@@ -115,7 +117,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       fixture.setExecution('running')
       await page
         .getByRole('button', {
-          name: en ? 'Read latest status' : '读取最新状态',
+          name: en ? 'Refresh status' : '刷新状态',
           exact: true,
         })
         .first()
@@ -131,8 +133,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       const attention = page
         .getByText(
           en
-            ? 'An earlier attempt may still have live requests. An operator must independently confirm they have settled before recovery can proceed.'
-            : '旧尝试可能仍有在途请求，管理员须独立确认它们已经结束后，才能继续恢复。',
+            ? 'An earlier request may still be running. An administrator has to confirm that it has ended before this can go on.'
+            : '之前的请求可能还在运行。需要管理员确认它已经结束，才能继续。',
           { exact: true },
         )
         .first()
@@ -142,7 +144,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       assert.equal(
         await page
           .getByRole('button', {
-            name: en ? 'Reconcile this operation' : '对账此操作',
+            name: en ? 'Reconcile this operation' : '继续完成此操作',
             exact: true,
           })
           .count(),
@@ -152,7 +154,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       fixture.setExecution('succeeded')
       await page
         .getByRole('button', {
-          name: en ? 'Read latest status' : '读取最新状态',
+          name: en ? 'Refresh status' : '刷新状态',
           exact: true,
         })
         .first()
@@ -177,9 +179,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         .check()
       await page
         .getByRole('button', {
-          name: en
-            ? 'Publish selected approved candidates (1)'
-            : '发布已选批准候选（1）',
+          name: en ? 'Publish selected candidates (1)' : '发布所选候选（1）',
           exact: true,
         })
         .click()
@@ -190,8 +190,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       const unknown = page
         .getByText(
           en
-            ? 'The result is unconfirmed. Read the original operation and keep its ID; do not submit a replacement.'
-            : '结果尚未确认。请读取原操作并保留 ID，不要替换成新命令。',
+            ? 'The result is not known yet. Keep the operation ID and refresh the status; do not submit again.'
+            : '还不清楚结果。请保留操作编号并刷新状态，不要重新提交。',
           { exact: true },
         )
         .first()
@@ -202,12 +202,12 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await capture('unknown')
       await page
         .getByRole('button', {
-          name: en ? 'Reconcile this operation' : '对账此操作',
+          name: en ? 'Reconcile this operation' : '继续完成此操作',
           exact: true,
         })
         .click()
       const another = page.getByRole('button', {
-        name: en ? 'Prepare another reviewed batch' : '准备另一批已审核候选',
+        name: en ? 'Publish another batch' : '再发布一批',
         exact: true,
       })
       await another.waitFor()
@@ -222,13 +222,13 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page
         .getByText(
           en
-            ? 'This memory has been deleted. Only minimal deletion audit remains available; backup and client copies are not certified erased.'
-            : '记忆库已删除，现在仅可读取最小删除审计；备份和客户端副本未获物理清除认证。',
+            ? 'This memory bank was deleted. Only the record of the deletion is kept here. Backups and other copies are not covered.'
+            : '记忆库已删除，这里只保留删除记录。备份和其他副本不在清理范围内。',
           { exact: true },
         )
         .waitFor()
       await page
-        .getByText(en ? 'Not certified complete' : '未确认全部完成', {
+        .getByText(en ? 'Not everything is finished' : '还没有全部完成', {
           exact: true,
         })
         .waitFor()

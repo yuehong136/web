@@ -66,7 +66,7 @@ const initialState = {
   activeTab: 'my-team' as TeamActiveTab,
   memberSearchQuery: '',
   teamSearchQuery: '',
-  timeFormat: 'detailed' as TimeFormat,
+  timeFormat: 'relative' as TimeFormat,
   selectedManagedTenantId: null as string | null,
   inviteDialogOpen: false,
   batchInviteResults: null as BatchInviteResponse | null,

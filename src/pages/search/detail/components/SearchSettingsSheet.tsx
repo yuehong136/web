@@ -5,7 +5,7 @@ import {
   toMetadataSemiAutoFields,
 } from '@/components/chat/metadata-config'
 import { ReferenceMetadataSettings } from '@/components/chat/reference-metadata-settings'
-import { memo, useCallback, useMemo, type FC } from 'react'
+import { memo, useCallback, useId, useMemo, type FC } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -66,6 +66,7 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
   onConfigChange,
 }) => {
   const { t } = useTranslation()
+  const id = useId()
   const {
     chatModelProviders,
     rerankModels,
@@ -229,11 +230,12 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
         </div>
 
         <div className="space-y-space-sm">
-          <Label className="text-sm">
+          <Label htmlFor={`${id}-name`} className="text-sm">
             <span className="mr-1 text-danger-fg">*</span>
             {t('searchPage.settings.name')}
           </Label>
           <Input
+            id={`${id}-name`}
             value={name}
             onChange={(event) =>
               onBasicInfoChange({ name: event.target.value })
@@ -244,10 +246,11 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
         </div>
 
         <div className="space-y-space-sm">
-          <Label className="text-sm">
+          <Label htmlFor={`${id}-description`} className="text-sm">
             {t('searchPage.settings.descriptionLabel')}
           </Label>
           <Textarea
+            id={`${id}-description`}
             value={description || ''}
             onChange={(event) =>
               onBasicInfoChange({ description: event.target.value })

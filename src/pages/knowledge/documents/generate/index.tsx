@@ -6,5 +6,6 @@
  */
 
 export { GenerateButton } from './generate-button'
+export { GenerateSheet } from './generate-tasks'
 export { TaskDock as GenerateTaskDock } from './task-dock'
 export { GenerateDeleteConfirm } from './generate-delete-confirm'

@@ -37,11 +37,14 @@ export function ContinueRow({
   leading,
   description,
   meta,
+  href,
   onOpen,
 }: Pick<
   ResourceItemProps,
   'name' | 'avatar' | 'leading' | 'description' | 'meta'
-> & { onOpen: () => void }) {
+> &
+  // Somewhere to go is a link; anything else is a button.
+  ({ href: string; onOpen?: never } | { href?: never; onOpen: () => void })) {
   return (
     <li className="relative flex min-w-0 items-center gap-space-base rounded-radius-md px-space-sm py-space-base hover:bg-fill-hover">
       <ResourceLeading
@@ -54,6 +57,7 @@ export function ContinueRow({
         <h3 className="flex text-sm font-medium text-fg">
           <ResourceName
             name={name}
+            href={href}
             onOpen={onOpen}
             className="after:absolute after:inset-0 hover:no-underline"
           />

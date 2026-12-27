@@ -13,15 +13,19 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ShareEmbedDialog } from '../share-embed-dialog'
 import { buildAgentWidgetShareUrl, parseAgentShareAccess } from '../access'
 import {
+  chooseWidgetTheme,
   defaultWidgetSettings,
   normalizeWidgetSettings,
   normalizeWidgetFooterLink,
   widgetSettingsGlobalKey,
+  widgetSurfaceOf,
+  widgetSurfaces,
 } from '../widget-settings'
 import { WidgetShell } from '../widget-shell'
 import { WidgetTheme } from '../widget-theme'
 import { playWidgetSound } from '../widget-sound'
 import { useWidgetSettings } from '../use-widget-settings'
+import { resetDraft, savedGraph } from '../../draft'
 
 const i18n = createInstance()
 let root: Root
@@ -72,6 +76,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
   queryClient.clear()
+  resetDraft()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -93,6 +98,10 @@ function button(label: string) {
   expect(value).toBeTruthy()
   return value!
 }
+
+/** Names, footer and colors are folded away until they are asked for. */
+const openLook = () =>
+  act(async () => button(i18n.t('agent.shareEmbed.customization')).click())
 
 it('round trips encoded text, colors and common access fields from generated widget URLs', () => {
   const url = buildAgentWidgetShareUrl({
@@ -180,7 +189,7 @@ it.each(['en-US', 'zh-CN'])(
     await act(async () =>
       button(i18n.t('agent.shareEmbed.saveSettings')).click(),
     )
-    expect(onSave).toHaveBeenCalledWith(saved)
+    expect(onSave).toHaveBeenCalledWith(saved, {})
     await act(async () =>
       document
         .querySelector<HTMLButtonElement>('[data-slot="dialog-close"]')
@@ -189,13 +198,14 @@ it.each(['en-US', 'zh-CN'])(
     // An actual unmount/remount covers the editor's conditional dialog mount.
     await act(async () => root.render(null))
     await render(<Dialog />)
+    await openLook()
     expect(
       document.querySelector<HTMLInputElement>('#widgetTitle')?.value,
     ).toBe(saved.widgetTitle)
     await act(async () =>
       button(i18n.t('agent.shareEmbed.saveSettings')).click(),
     )
-    expect(onSave).toHaveBeenLastCalledWith(saved)
+    expect(onSave).toHaveBeenLastCalledWith(saved, {})
   },
 )
 it('reports a rejected save without losing form edits', async () => {
@@ -214,6 +224,7 @@ it('reports a rejected save without losing form edits', async () => {
       onSaveWidgetSettings={onSave}
     />,
   )
+  await openLook()
   await act(async () => button(i18n.t('agent.shareEmbed.saveSettings')).click())
   expect(document.querySelector<HTMLInputElement>('#widgetTitle')?.value).toBe(
     saved.widgetTitle,
@@ -281,6 +292,7 @@ it('persists through the real mutation contract while retaining graph, globals a
     dsl: baseDsl,
     release: true,
   })
+  savedGraph.current = { id: 'test', nodes: [], edges: [] }
   let persisted: unknown = baseDsl
   const setAgent = vi
     .spyOn(agentAPI, 'setAgent')
@@ -310,7 +322,7 @@ it('persists through the real mutation contract while retaining graph, globals a
       </Routes>
     </MemoryRouter>,
   )
-  await act(async () => save!.saveWidgetSettings(saved))
+  await act(async () => save!.saveWidgetSettings(saved, {}))
   const payload = setAgent.mock.calls[0][0]
   expect(payload).not.toHaveProperty('release')
   expect(payload.dsl).toMatchObject({
@@ -322,6 +334,20 @@ it('persists through the real mutation contract while retaining graph, globals a
   expect(queryClient.getQueryData(agentQueryKeys.detail('test'))).toMatchObject(
     { dsl: { globals: { [widgetSettingsGlobalKey]: saved } } },
   )
+})
+
+it('leaves the colors alone when a theme is chosen, but for a dark surface offered with it', () => {
+  expect(chooseWidgetTheme(defaultWidgetSettings, 'dark')).toEqual({
+    theme: 'dark',
+  })
+  const dark = { ...defaultWidgetSettings, ...widgetSurfaces.dark }
+  expect(widgetSurfaceOf(dark)).toBe('dark')
+  expect({ ...dark, ...chooseWidgetTheme(dark, 'light') }).toEqual(
+    defaultWidgetSettings,
+  )
+  const branded = { ...dark, widgetBackgroundColor: '#fef3c7' }
+  expect(widgetSurfaceOf(branded)).toBeUndefined()
+  expect(chooseWidgetTheme(branded, 'light')).toEqual({ theme: 'light' })
 })
 
 it.each([

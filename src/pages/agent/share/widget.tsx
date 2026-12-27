@@ -78,11 +78,17 @@ export default function AgentWidgetPage() {
         settings={access.widgetSettings}
       >
         {access.mode === 'master' && isStandalone ? (
-          <WidgetStandalonePreview muted={access.widgetSettings.muteWidget}>
+          <WidgetStandalonePreview
+            muted={access.widgetSettings.muteWidget}
+            startOpen={access.widgetSettings.startOpen}
+          >
             <WidgetChatWindow access={access} shellVariant="panel" />
           </WidgetStandalonePreview>
         ) : access.mode === 'master' ? (
-          <WidgetLauncher muted={access.widgetSettings.muteWidget} />
+          <WidgetLauncher
+            muted={access.widgetSettings.muteWidget}
+            startOpen={access.widgetSettings.startOpen}
+          />
         ) : (
           <WidgetChatWindow access={access} />
         )}
@@ -110,6 +116,7 @@ function WidgetChatWindow({
   const shareQuery = useFetchExternalAgentInputs(
     access.agentId,
     access.betaToken,
+    access.release,
   )
   const { uploadCanvasFile, isLoading: uploading } = useUploadPublicCanvasFile(
     access.betaToken,

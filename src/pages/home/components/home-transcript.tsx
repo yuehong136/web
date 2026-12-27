@@ -258,14 +258,16 @@ function HomeAnswerRow({
     }),
     [contextManifest, providers, modelIdentity, timestamp, brand],
   )
+  const inApp = Boolean(message.turn)
   const notice = useMemo(
     () => (
       <AnswerStatusNotice
         status={status}
+        inApp={inApp}
         onRetry={onRetry ? () => onRetry(id) : undefined}
       />
     ),
-    [status, onRetry, id],
+    [status, inApp, onRetry, id],
   )
   const body = useMemo(
     () => (

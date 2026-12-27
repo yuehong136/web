@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Bot,
@@ -10,6 +10,7 @@ import {
   Settings2,
   SlidersHorizontal,
 } from 'lucide-react'
+import { Alert } from '@/components/ui/alert'
 import { DetailTemplate } from '@/components/page-templates/detail-template'
 import { EmptyStart } from '@/components/patterns/empty-start'
 import {
@@ -17,6 +18,7 @@ import {
   PageErrorState,
   PageLoadingState,
 } from '@/components/patterns/page-states'
+import { ToolbarRow } from '@/components/patterns/toolbar-row'
 import { KindStackIllustration } from '@/components/studio'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,7 +36,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useMemoryCapabilities } from '@/hooks/use-memory-revisions'
-import { MemoryManagedNotice } from '@/components/memory/memory-managed-notice'
+import {
+  MemoryManagedStatus,
+  unavailableMemoryWrites,
+} from '@/components/memory/memory-managed-status'
 import { MemorySourceEntry } from '@/components/memory/memory-source-entry'
 import { MemorySourcePagination } from '@/components/memory/memory-source-pagination'
 import { MemoryMessageInspector } from '@/components/memory/memory-message-inspector'
@@ -56,6 +61,7 @@ import {
   MemoryIdentityMeta,
   useMemoryCrumbs,
 } from './detail/memory-identity'
+import { MemorySearch } from './detail/memory-search'
 import {
   MemoryEntryList,
   countMemoryStates,
@@ -88,8 +94,9 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
   const [state, setState] = useState<MemoryStateFilter>('all')
   const [inspecting, setInspecting] = useState<MemoryMessage | null>(null)
   const [recallOpen, setRecallOpen] = useState(false)
+  const [question, setQuestion] = useState<{ query: string }>()
   const inspectTrigger = useRef<HTMLElement | null>(null)
-  const recallTrigger = useRef<HTMLButtonElement | null>(null)
+  const recallTrigger = useRef<HTMLElement | null>(null)
   const inspect = (message: MemoryMessage) => {
     inspectTrigger.current =
       document.activeElement instanceof HTMLElement
@@ -128,6 +135,7 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
   )
   const { data: capabilities } = useMemoryCapabilities(memoryId)
   const managed = capabilities?.revisions?.managed === true
+  const missing = managed ? unavailableMemoryWrites(capabilities) : []
   const update = useUpdateMessageState()
   const forget = useForgetMessage()
   const filtered = !!sessionFilter || agent !== 'all'
@@ -138,6 +146,7 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
       <SegmentedControl
         aria-label={t('memory.detail.viewLabel')}
         size="sm"
+        className="scrollbar-none overflow-x-auto"
         value={view}
         onValueChange={(value) => {
           setView(value)
@@ -171,8 +180,103 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
         ]}
       />
       {view === 'sources' && <MemorySourceEntry memoryId={memoryId} />}
-      {/* Four states with counts outgrow a phone row; scroll them, not the page. */}
-      <div className="max-w-full overflow-x-auto">
+      {/* Four states with counts outgrow a phone row beside the view switch. */}
+      <ToolbarRow
+        after={
+          <div className="ml-auto flex min-w-0 flex-1 basis-72 items-center justify-end gap-space-sm">
+            <MemorySearch
+              onSearch={(query) => {
+                // A new object each time: the same words asked twice are two questions.
+                recallTrigger.current =
+                  document.activeElement as HTMLElement | null
+                setQuestion({ query })
+                setRecallOpen(true)
+              }}
+            />
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button size="sm" variant={filtered ? 'secondary' : 'outline'}>
+                  <SlidersHorizontal
+                    aria-hidden="true"
+                    className="size-icon-sm"
+                  />
+                  {t('common.filter')}
+                  {filtered && (
+                    <span className="font-mono text-xs text-fg-muted tabular-nums">
+                      {Number(!!sessionFilter) + Number(agent !== 'all')}
+                    </span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                aria-label={t('common.filter')}
+                align="end"
+                className="w-80"
+              >
+                <form
+                  className="space-y-space-base"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    setSessionFilter(session.trim())
+                    setPage(1)
+                    setFilterOpen(false)
+                  }}
+                >
+                  <Input
+                    aria-label={t('memory.messages.sessionId')}
+                    placeholder={t('memory.workspace.sessionPlaceholder')}
+                    value={session}
+                    onChange={(e) => setSession(e.target.value)}
+                  />
+                  <Select
+                    value={agent}
+                    onValueChange={(value) => {
+                      setAgent(value)
+                      setPage(1)
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={t('memory.workspace.agentFilter')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">
+                        {t('memory.workspace.allAgents')}
+                      </SelectItem>
+                      {agents.map(([id, name]) => (
+                        <SelectItem key={id} value={id}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="flex justify-end gap-space-sm">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSession('')
+                        setSessionFilter('')
+                        setAgent('all')
+                        setPage(1)
+                        setFilterOpen(false)
+                      }}
+                    >
+                      {t('memory.common.clear')}
+                    </Button>
+                    <Button type="submit" size="sm">
+                      {t('common.filter')}
+                    </Button>
+                  </div>
+                </form>
+              </PopoverContent>
+            </Popover>
+            {managed && <MemoryManagedStatus capabilities={capabilities} />}
+          </div>
+        }
+      >
         <SegmentedControl
           aria-label={t('memory.workspace.stateFilter')}
           size="sm"
@@ -190,83 +294,7 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
             ),
           }))}
         />
-      </div>
-      <span className="flex-1" aria-hidden="true" />
-      <Popover open={filterOpen} onOpenChange={setFilterOpen}>
-        <PopoverTrigger asChild>
-          <Button size="sm" variant={filtered ? 'secondary' : 'outline'}>
-            <SlidersHorizontal aria-hidden="true" className="size-icon-sm" />
-            {t('common.filter')}
-            {filtered && (
-              <span className="font-mono text-xs text-fg-muted tabular-nums">
-                {Number(!!sessionFilter) + Number(agent !== 'all')}
-              </span>
-            )}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          aria-label={t('common.filter')}
-          align="end"
-          className="w-80"
-        >
-          <form
-            className="space-y-space-base"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSessionFilter(session.trim())
-              setPage(1)
-              setFilterOpen(false)
-            }}
-          >
-            <Input
-              aria-label={t('memory.messages.sessionId')}
-              placeholder={t('memory.workspace.sessionPlaceholder')}
-              value={session}
-              onChange={(e) => setSession(e.target.value)}
-            />
-            <Select
-              value={agent}
-              onValueChange={(value) => {
-                setAgent(value)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger aria-label={t('memory.workspace.agentFilter')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  {t('memory.workspace.allAgents')}
-                </SelectItem>
-                {agents.map(([id, name]) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="flex justify-end gap-space-sm">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSession('')
-                  setSessionFilter('')
-                  setAgent('all')
-                  setPage(1)
-                  setFilterOpen(false)
-                }}
-              >
-                {t('memory.common.clear')}
-              </Button>
-              <Button type="submit" size="sm">
-                {t('common.filter')}
-              </Button>
-            </div>
-          </form>
-        </PopoverContent>
-      </Popover>
+      </ToolbarRow>
     </div>
   )
 
@@ -324,24 +352,34 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
         crumbs={crumbs}
         leading={<MemoryAvatar memory={memory} memoryId={memoryId} />}
         subline={<MemoryIdentityMeta memory={memory} />}
-        actions={
-          <>
-            <Button size="sm" variant="outline" asChild>
-              <Link to={settingsPath}>
-                <Settings2 aria-hidden="true" className="size-icon-sm" />
-                {t('memory.workspace.strategy')}
-              </Link>
-            </Button>
-            <Button
-              ref={recallTrigger}
-              size="sm"
-              onClick={() => setRecallOpen(true)}
-            >
-              <Search aria-hidden="true" className="size-icon-sm" />
-              {t('memory.workspace.testRecall')}
-            </Button>
-          </>
-        }
+        back={{
+          label: t('common.patterns.header.backTo', {
+            name: t('memory.common.allMemories'),
+          }),
+          to: ROUTES.MEMORY,
+        }}
+        actions={[
+          {
+            key: 'settings',
+            label: t('memory.workspace.strategy'),
+            icon: <Settings2 aria-hidden="true" />,
+            size: 'sm',
+            variant: 'outline',
+            to: settingsPath,
+          },
+          {
+            key: 'recall',
+            label: t('memory.workspace.testRecall'),
+            icon: <Search aria-hidden="true" />,
+            size: 'sm',
+            primary: true,
+            onSelect: (opener) => {
+              recallTrigger.current = opener
+              setQuestion(undefined)
+              setRecallOpen(true)
+            },
+          },
+        ]}
         toolbar={toolbar}
         state={
           query.isPending ? 'loading' : query.isError ? 'error' : 'content'
@@ -355,13 +393,13 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
           className="scroll-area min-h-0 flex-1 overflow-y-auto px-space-md py-space-sm sm:px-space-lg"
         >
           {sources.length > 0 && (
-            <div className="mb-space-sm flex flex-wrap items-center justify-between gap-space-sm text-xs text-fg-subtle">
-              <p className="tabular-nums">
-                {t('memory.workspace.pageOverview', {
-                  sources: sources.length,
-                  memories: entries.length,
-                })}{' '}
-                · {t('memory.workspace.enabledCount', { count: enabled })}
+            <div className="mb-space-sm flex items-center justify-between gap-space-sm text-xs text-fg-subtle">
+              <p>
+                {t(
+                  view === 'memories'
+                    ? 'memory.workspace.memoriesIntro'
+                    : 'memory.workspace.sourcesIntro',
+                )}
               </p>
               <Popover>
                 <PopoverTrigger asChild>
@@ -378,13 +416,27 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
                   align="end"
                   className="max-w-sm space-y-space-sm text-xs leading-relaxed"
                 >
+                  <p className="tabular-nums">
+                    {t('memory.workspace.pageOverview', {
+                      sources: sources.length,
+                      memories: entries.length,
+                    })}
+                  </p>
                   <p>{t('memory.workspace.pageScope', { count: enabled })}</p>
                   <p>{t('memory.workspace.lifecycleHint')}</p>
                 </PopoverContent>
               </Popover>
             </div>
           )}
-          {managed && <MemoryManagedNotice capabilities={capabilities} />}
+          {missing.length > 0 && (
+            <Alert variant="warning" className="mb-space-sm">
+              {t('memory.writers.missing', {
+                features: missing
+                  .map((feature) => t(`memory.writers.${feature}`))
+                  .join(t('memory.detail.listSeparator')),
+              })}
+            </Alert>
+          )}
           {!sources.length ? (
             empty
           ) : (
@@ -428,6 +480,7 @@ function MemoryWorkspace({ memoryId }: { memoryId: string }) {
       <MemoryRecallPanel
         memoryId={memoryId}
         open={recallOpen}
+        ask={question}
         onOpenChange={setRecallOpen}
         onInspect={inspect}
       />

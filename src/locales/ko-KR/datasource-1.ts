@@ -16,7 +16,7 @@ export const translations = {
   'datasource.statusRunning': '실행 중',
   'datasource.statusCompleted': '완료',
   'datasource.statusFailed': '실패',
-  'datasource.resume': '이력서',
+  'datasource.resume': '재개',
   'datasource.logStatus': '상태',
   'datasource.seafileScope_account': '계정',
   'datasource.seafileScope_directory': '디렉토리',

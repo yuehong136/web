@@ -14,6 +14,7 @@ import {
 import { Tooltip } from '@/components/ui/tooltip'
 import { NavigationFlyout } from '@/components/patterns/navigation-flyout'
 import { SecondaryNavigationContent } from '@/components/patterns/secondary-navigation-content'
+import { usePageHref } from '@/hooks/use-page-href'
 import { WorkbenchQuickActions } from '@/components/layout/workbench-quick-actions'
 import { BrandGlyph } from '@/components/layout/brand-glyph'
 import {
@@ -58,6 +59,7 @@ export const Sidebar = ({
 }: SidebarProps) => {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const pageHref = usePageHref()
   const homeActivity = useHomeActivityLabel()
   const homeActivityId = React.useId()
   const scope = `${pathname}:${secondaryCollapsed}`
@@ -96,10 +98,11 @@ export const Sidebar = ({
           const definition = navigation[itemSection]
           const title = t(item.titleKey)
           const Icon = item.icon
-          const activity = item.href === ROUTES.HOME ? homeActivity : undefined
+          const isHome = item.href === ROUTES.HOME
+          const activity = isHome ? homeActivity : undefined
           const link = (
             <Link
-              to={item.href}
+              to={pageHref(item.href)}
               onKeyDown={(event) => {
                 if (
                   !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
@@ -134,17 +137,17 @@ export const Sidebar = ({
                   : 'text-fg-muted hover:bg-fill-hover hover:text-fg',
               )}
             >
-              <span className="relative">
+              {activity ? (
+                <span className="relative">
+                  <Icon className="size-icon-md" aria-hidden="true" />
+                  <HomeActivityMark className="absolute -top-space-2xs -right-space-xs" />
+                  <span id={homeActivityId} className="sr-only">
+                    {activity}
+                  </span>
+                </span>
+              ) : (
                 <Icon className="size-icon-md" aria-hidden="true" />
-                {activity && (
-                  <>
-                    <HomeActivityMark className="absolute -top-space-2xs -right-space-xs" />
-                    <span id={homeActivityId} className="sr-only">
-                      {activity}
-                    </span>
-                  </>
-                )}
-              </span>
+              )}
             </Link>
           )
           return secondaryCollapsed ? (

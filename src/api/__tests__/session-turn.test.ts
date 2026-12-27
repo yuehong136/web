@@ -73,10 +73,11 @@ test('preserves the server id behind distinct display ids and removes only the c
 test('session edits confirm returned ids and rating values and send no delete payload', async () => {
   const session = { chat_id: 'app', id: 'session', messages: [user, assistant] }
   const down = { thumbup: false, feedback: 'Evidence is missing.' }
-  result = { ...session, messages: [user, { ...assistant, ...down }] }
+  const saved = { ...down, created_at: 1766640000.25 }
+  result = { ...session, messages: [user, { ...assistant, ...saved }] }
   assert.deepEqual(await changeSessionTurn('app', 'session', 'q1', down), {
     id: 'q1',
-    ...down,
+    ...saved,
   })
   result = { ...session, messages: [user, { ...assistant, thumbup: true }] }
   assert.equal(

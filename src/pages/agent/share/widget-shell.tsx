@@ -15,14 +15,21 @@ function postWidgetHostMessage(message: WidgetHostMessage) {
   window.parent.postMessage(message, '*')
 }
 
-export function WidgetLauncher({ muted = false }: { muted?: boolean }) {
-  const [open, setOpen] = useState(false)
+export function WidgetLauncher({
+  muted = false,
+  startOpen = false,
+}: {
+  muted?: boolean
+  startOpen?: boolean
+}) {
+  const [open, setOpen] = useState(startOpen)
 
   useEffect(() => {
     const url = new URL(window.location.href)
     url.searchParams.set('mode', 'window')
     postWidgetHostMessage({ type: 'CREATE_CHAT_WINDOW', src: url.href })
-  }, [])
+    if (startOpen) postWidgetHostMessage({ type: 'TOGGLE_CHAT', isOpen: true })
+  }, [startOpen])
 
   const toggle = () => {
     const nextOpen = !open
@@ -38,7 +45,7 @@ export function WidgetLauncher({ muted = false }: { muted?: boolean }) {
   )
 }
 
-function WidgetToggleButton({
+export function WidgetToggleButton({
   open,
   onToggle,
 }: {
@@ -70,13 +77,15 @@ function WidgetToggleButton({
 export function WidgetStandalonePreview({
   children,
   muted = false,
+  startOpen = false,
 }: {
   children: ReactNode
   muted?: boolean
+  startOpen?: boolean
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [hasOpened, setHasOpened] = useState(false)
+  const [open, setOpen] = useState(startOpen)
+  const [hasOpened, setHasOpened] = useState(startOpen)
 
   const toggle = () => {
     if (!open) playWidgetSound(muted)

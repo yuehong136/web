@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { Button, Input } from '@/components/ui'
@@ -11,14 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ChunkMethodModal, ReparseConfirmModal } from '@/components/knowledge'
-import { MetadataManageType as MetadataType } from '@/types/api'
+import { prefersLessData, whenSettled } from '@/lib/idle'
 import type { KnowledgeBase } from '@/types/api'
-import { ManageMetadataModal } from '../../metadata'
 import { DocumentUploadModal } from '../../uploads/load'
+import { DocumentSettingsDialogs, preloadDocumentSettings } from '../load'
 import { DocumentCreateModal } from '../document-create-modal'
 import { DocumentCreationMode } from '@/api/knowledge-rest'
-import { metadataConfigToFields } from '@/api/knowledge-metadata'
 import { GenerateDeleteConfirm } from '../generate'
 import type { DocumentListState } from '../types'
 import type { useDocumentPageModals } from '../hooks/use-document-page-modals'
@@ -54,10 +52,19 @@ export function DocumentPageModals({
   isDeleting = false,
 }: DocumentPageModalsProps) {
   const { t } = useTranslation()
-  const metadata = pageModals.singleFileMetadataDoc?.parser_config?.metadata
-  const metadataSettings = useMemo(
-    () => metadataConfigToFields(metadata),
-    [metadata],
+  const settingsOpen =
+    pageModals.metadataModalOpen ||
+    pageModals.docMetadataModalOpen ||
+    pageModals.reparseModalOpen ||
+    pageModals.chunkMethodModalOpen ||
+    pageModals.singleFileMetadataModalOpen
+  // Stays once opened, so a dialog keeps what it plays or saves while closing.
+  const [settingsUsed, setSettingsUsed] = useState(false)
+  if (settingsOpen && !settingsUsed) setSettingsUsed(true)
+  useEffect(
+    () =>
+      prefersLessData() ? undefined : whenSettled(preloadDocumentSettings),
+    [],
   )
 
   return (
@@ -149,74 +156,13 @@ export function DocumentPageModals({
         />
       )}
 
-      {kbId && (
-        <ManageMetadataModal
-          open={pageModals.metadataModalOpen}
-          onClose={() => pageModals.setMetadataModalOpen(false)}
+      {kbId && settingsUsed && (
+        <DocumentSettingsDialogs
           kbId={kbId}
-          mode={MetadataType.MANAGE}
-          onSuccess={listState.refetch}
-          onNavigateToSettings={() => {
-            navigate(`/knowledge/${kbId}/settings?openMetadata=true`)
-          }}
-        />
-      )}
-
-      {pageModals.editingDocMeta && kbId && (
-        <ManageMetadataModal
-          open={pageModals.docMetadataModalOpen}
-          onClose={() => {
-            pageModals.setDocMetadataModalOpen(false)
-            pageModals.setEditingDocMeta(null)
-          }}
-          kbId={kbId}
-          mode={MetadataType.UPDATE_SINGLE}
-          documentId={pageModals.editingDocMeta.id}
-          onSuccess={listState.refetch}
-        />
-      )}
-
-      <ReparseConfirmModal
-        open={pageModals.reparseModalOpen}
-        onClose={pageModals.closeReparse}
-        options={pageModals.reparseOptions}
-        onOptionsChange={pageModals.setReparseOptions}
-        onConfirm={pageModals.handleConfirmParse}
-        documents={pageModals.reparsingDocs}
-        knowledgeBase={currentKnowledgeBase}
-        isLoading={pageModals.isReparsing}
-      />
-
-      <ChunkMethodModal
-        open={pageModals.chunkMethodModalOpen}
-        onClose={pageModals.closeChunkMethodModal}
-        datasetId={kbId ?? ''}
-        tenantId={currentKnowledgeBase?.tenant_id ?? ''}
-        actorKey={pageModals.parserModalActorKey}
-        session={pageModals.parserModalSession}
-        errorKey={pageModals.parserModalErrorKey}
-        document={pageModals.editingParserDoc}
-        onSubmit={pageModals.handleChunkMethodSubmit}
-        onMetadataSettingsClick={
-          pageModals.handleShowSingleFileMetadataSettings
-        }
-        savedMetadataSettings={pageModals.savedMetadataSettings}
-        isLoading={pageModals.isUpdatingParser}
-      />
-
-      {pageModals.singleFileMetadataDoc && kbId && (
-        <ManageMetadataModal
-          open={pageModals.singleFileMetadataModalOpen}
-          onClose={() => {
-            pageModals.setSingleFileMetadataModalOpen(false)
-            pageModals.setSingleFileMetadataDoc(null)
-          }}
-          kbId={kbId}
-          mode={MetadataType.SINGLE_FILE_SETTING}
-          documentId={pageModals.singleFileMetadataDoc.id}
-          initialSettings={metadataSettings}
-          initialConfig={metadata}
-          onSuccess={pageModals.handleSingleFileMetadataSaved}
+          knowledgeBase={currentKnowledgeBase}
+          pageModals={pageModals}
+          onChanged={listState.refetch}
+          navigate={navigate}
         />
       )}
 

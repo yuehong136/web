@@ -303,6 +303,15 @@ it('supports directional primary navigation and a skip link to the existing task
   )
 })
 
+it('is the one main landmark: the bar and the task, without the navigation', async () => {
+  await render()
+  const landmarks = container.querySelectorAll('main')
+  expect(landmarks).toHaveLength(1)
+  expect(landmarks[0].querySelector('[data-main-task-area]')).not.toBeNull()
+  expect(landmarks[0].querySelector('header')).not.toBeNull()
+  expect(container.querySelector('main [data-primary-navigation]')).toBeNull()
+})
+
 it('returns focus to a visible navigation control when resizing hides the original mobile trigger', async () => {
   await resize(390)
   await render()

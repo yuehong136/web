@@ -3,6 +3,6 @@
  */
 
 export { RoleBadge } from './RoleBadge'
-export { TeamSelector } from './TeamSelector'
+export { TeamChoices, TeamSelector } from './TeamSelector'
 export { BatchInviteDialog } from './BatchInviteDialog'
 export { InviteResultsView } from './InviteResultsView'

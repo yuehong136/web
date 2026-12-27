@@ -28,6 +28,7 @@ import { issueKey } from '@/pages/images/series-stage'
 import type { SeriesStudio } from '@/pages/images/use-series-studio'
 import { WorkError } from '@/pages/images/work-feedback'
 import { useAuthStore } from '@/stores/auth'
+import { formatDate } from '@/lib/utils'
 
 type Props = { s: SeriesStudio }
 export function SeriesReview({ s }: Props) {
@@ -270,7 +271,7 @@ function Receipt({
   )
 }
 export function SeriesResults({ s, openVersion }: ResultsProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { status, pack, mutation, owner } = s.delivery
   const render = useVersionRender(s.saved.artwork_id)
@@ -370,7 +371,7 @@ export function SeriesResults({ s, openVersion }: ResultsProps) {
             label:
               t(sk + 'run', { revision: r.revision }) +
               ' · ' +
-              new Date(r.created_at).toLocaleString(i18n.language) +
+              formatDate(r.created_at) +
               ' · ' +
               t(sk + 'state.' + r.state),
           }))}

@@ -16,9 +16,11 @@ import type {
   GatewayModelState,
 } from '@/api/model-gateway'
 import { FilterChip, PageEmptyState } from '@/components/patterns'
+import { ToolbarRow } from '@/components/patterns/toolbar-row'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useIsPhone } from '@/hooks/use-media-query'
 import {
   groupCatalog,
   hasCapability,
@@ -41,6 +43,16 @@ import { ModelSettingsDialog } from './model-settings-dialog'
 import { NewModelsDefault } from './new-models-default'
 import { UnsupportedProviderCard } from './unsupported-provider-card'
 
+const CAPABILITIES = [
+  'chat',
+  'image2text',
+  'embedding',
+  'rerank',
+  'image_generation',
+  'video_generation',
+  'speech2text',
+  'tts',
+] as const satisfies readonly CapabilityFilter[]
 const STATES: GatewayModelState[] = ['callable', 'closed', 'unavailable']
 
 function matchesSearch(model: GatewayCatalogModel, query: string) {
@@ -60,6 +72,7 @@ function matchesSearch(model: GatewayCatalogModel, query: string) {
  */
 export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
   const { t } = useTranslation()
+  const phone = useIsPhone()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [capability, setCapability] = useState<CapabilityFilter>('all')
@@ -81,6 +94,10 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
   const counted = catalog.models.filter(
     (model) => !unsupported.has(model.provider),
   )
+  const capabilities = CAPABILITIES.map((value) => ({
+    value,
+    label: t(`${PREFIX}.capabilities.${value}`),
+  }))
   const providerOptions = [
     ...new Set(catalog.models.map((model) => model.provider)),
   ].map((provider) => ({ value: provider, label: provider }))
@@ -134,96 +151,91 @@ export function ModelsPanel({ catalog }: { catalog: GatewayCatalog }) {
             leftIcon={<Search className="size-icon-sm" aria-hidden="true" />}
           />
         </div>
-        <SegmentedControl
-          size="sm"
-          className="max-w-full overflow-x-auto"
-          aria-label={t(`${PREFIX}.capabilityFilter.label`)}
-          value={capability}
-          onValueChange={setCapability}
-          options={[
-            { value: 'all', label: t(`${PREFIX}.capabilityFilter.all`) },
-            { value: 'chat', label: t(`${PREFIX}.capabilities.chat`) },
-            {
-              value: 'image2text',
-              label: t(`${PREFIX}.capabilities.image2text`),
-            },
-            {
-              value: 'embedding',
-              label: t(`${PREFIX}.capabilities.embedding`),
-            },
-            {
-              value: 'rerank',
-              label: t(`${PREFIX}.capabilities.rerank`),
-            },
-            {
-              value: 'image_generation',
-              label: t(`${PREFIX}.capabilities.image_generation`),
-            },
-            {
-              value: 'video_generation',
-              label: t(`${PREFIX}.capabilities.video_generation`),
-            },
-            {
-              value: 'speech2text',
-              label: t(`${PREFIX}.capabilities.speech2text`),
-            },
-            { value: 'tts', label: t(`${PREFIX}.capabilities.tts`) },
-          ]}
-        />
-        <FilterChip
-          filter={{
-            key: 'provider',
-            label: t(`${PREFIX}.models.allProviders`),
-            options: providerOptions,
-            value: providers,
-            selection: 'single',
-          }}
-          onChange={setProviders}
-        />
-        <FilterChip
-          filter={{
-            key: 'state',
-            label: t(`${PREFIX}.models.allStates`),
-            options: STATES.map((state) => ({
-              value: state,
-              label: t(`${PREFIX}.models.stateFilter.${state}`),
-            })),
-            value: states,
-            selection: 'single',
-          }}
-          onChange={setStates}
-        />
-        {connections.length > 1 ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            leftIcon={
-              anyOpen ? (
-                <ChevronsDownUp className="size-icon-sm" aria-hidden="true" />
-              ) : (
-                <ChevronsUpDown className="size-icon-sm" aria-hidden="true" />
-              )
-            }
-            onClick={() => expansion.setAll(connectionIds, !anyOpen)}
-          >
-            {t(`${PREFIX}.models.${anyOpen ? 'collapseAll' : 'expandAll'}`)}
-          </Button>
-        ) : null}
-        <p className="ml-auto text-sm text-fg-subtle" aria-live="polite">
-          {[
-            t(`${PREFIX}.models.summary`, {
-              open: counted.filter(isCallable).length,
-              total: counted.length,
-            }),
-            unsupported.size > 0
-              ? t(`${PREFIX}.models.unsupportedSummary`, {
-                  count: unsupported.size,
-                })
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        <ToolbarRow
+          after={
+            <p className="ml-auto text-sm text-fg-subtle" aria-live="polite">
+              {[
+                t(`${PREFIX}.models.summary`, {
+                  open: counted.filter(isCallable).length,
+                  total: counted.length,
+                }),
+                unsupported.size > 0
+                  ? t(`${PREFIX}.models.unsupportedSummary`, {
+                      count: unsupported.size,
+                    })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          }
+        >
+          {phone ? (
+            <FilterChip
+              filter={{
+                key: 'capability',
+                label: t(`${PREFIX}.capabilityFilter.allCapabilities`),
+                options: capabilities,
+                value: capability === 'all' ? [] : [capability],
+                selection: 'single',
+              }}
+              onChange={([value]) =>
+                setCapability((value as CapabilityFilter | undefined) ?? 'all')
+              }
+            />
+          ) : (
+            <SegmentedControl
+              size="sm"
+              className="max-w-full overflow-x-auto"
+              aria-label={t(`${PREFIX}.capabilityFilter.label`)}
+              value={capability}
+              onValueChange={setCapability}
+              options={[
+                { value: 'all', label: t(`${PREFIX}.capabilityFilter.all`) },
+                ...capabilities,
+              ]}
+            />
+          )}
+          <FilterChip
+            filter={{
+              key: 'provider',
+              label: t(`${PREFIX}.models.allProviders`),
+              options: providerOptions,
+              value: providers,
+              selection: 'single',
+            }}
+            onChange={setProviders}
+          />
+          <FilterChip
+            filter={{
+              key: 'state',
+              label: t(`${PREFIX}.models.allStates`),
+              options: STATES.map((state) => ({
+                value: state,
+                label: t(`${PREFIX}.models.stateFilter.${state}`),
+              })),
+              value: states,
+              selection: 'single',
+            }}
+            onChange={setStates}
+          />
+          {connections.length > 1 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              leftIcon={
+                anyOpen ? (
+                  <ChevronsDownUp className="size-icon-sm" aria-hidden="true" />
+                ) : (
+                  <ChevronsUpDown className="size-icon-sm" aria-hidden="true" />
+                )
+              }
+              onClick={() => expansion.setAll(connectionIds, !anyOpen)}
+            >
+              {t(`${PREFIX}.models.${anyOpen ? 'collapseAll' : 'expandAll'}`)}
+            </Button>
+          ) : null}
+        </ToolbarRow>
       </div>
 
       {groups.length === 0 ? (
@@ -287,7 +299,7 @@ function Intro({ catalog }: { catalog: GatewayCatalog }) {
       <p className="max-w-2xl min-w-0 flex-1 basis-80 text-sm text-fg-muted">
         {t(`${PREFIX}.models.intro`)}
       </p>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-space-lg gap-y-space-sm">
+      <div className="flex flex-wrap items-center gap-x-space-lg gap-y-space-sm md:shrink-0">
         {/* Older servers have no model routes. */}
         {routes ? (
           <Button

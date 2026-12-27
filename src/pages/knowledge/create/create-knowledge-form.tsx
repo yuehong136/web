@@ -1,14 +1,14 @@
-import {
-  useId,
-  useEffect,
-  useMemo,
-  type FC,
-  type FormEvent,
-  type ReactNode,
-} from 'react'
-import { ArrowRight, Loader2, Sparkles } from 'lucide-react'
+import { useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Loader2 } from 'lucide-react'
+import { stackedLabelClass } from '@/components/forms/stacked-field'
+import { ModelSelect } from '@/components/models/model-select'
+import { modelOptions } from '@/components/models/model-select-options'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import {
   Select,
   SelectContent,
@@ -16,273 +16,250 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { FormTooltip } from '@/components/ui/tooltip'
-import { EmbeddingModelSelector } from '@/components/knowledge/EmbeddingModelSelector'
-import { cn } from '@/lib/utils'
+import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { LANGUAGE_OPTIONS, PERMISSION_OPTIONS } from './constants'
+import { CreateFiles } from './create-files'
 import { useCreateKnowledge } from './use-create-knowledge'
-import type { KnowledgePermission } from './types'
 
-interface CreateKnowledgeFormProps {
-  bodyClassName?: string
-  footerClassName?: string
-  onCancel: () => void
-  onCreated?: (knowledgeBaseId: string) => void
-  onSubmittingChange?: (isSubmitting: boolean) => void
-  submitLabel?: ReactNode
+/** One field: its name above, and below it a short line where one helps. */
+function Field({
+  id,
+  label,
+  required,
+  hint,
+  error,
+  children,
+}: {
+  /** Of the control; the help has the same with `-hint`. */
+  id: string
+  label: string
+  required?: boolean
+  hint?: string
+  error?: string | null
+  children: ReactNode
+}) {
+  return (
+    <div className="space-y-space-sm">
+      <Label htmlFor={id} className={stackedLabelClass}>
+        {label}
+        {required && (
+          <span aria-hidden="true" className="ml-space-2xs text-danger-fg">
+            *
+          </span>
+        )}
+      </Label>
+      {children}
+      {error ? (
+        <p
+          role="alert"
+          id={`${id}-hint`}
+          className="text-xs leading-relaxed text-danger-fg"
+        >
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-xs leading-relaxed text-fg-subtle">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
-export const CreateKnowledgeForm: FC<CreateKnowledgeFormProps> = ({
-  bodyClassName,
-  footerClassName,
+/** Everything a knowledge base starts with: its files, a name and a model. */
+export function CreateKnowledgeForm({
   onCancel,
   onCreated,
-  onSubmittingChange,
-  submitLabel,
-}) => {
+}: {
+  onCancel: () => void
+  onCreated: (knowledgeBaseId: string) => void
+}) {
   const { t } = useTranslation()
   const id = useId()
-  const {
-    myLLMs: modelProviders,
-    isLoading: isLoadingModels,
-    isError: modelsFailed,
-    refetch: retryModels,
-  } = useFetchMyLLMs()
+  const nameInput = useRef<HTMLInputElement>(null)
+  const models = useFetchMyLLMs()
   const {
     canSubmit,
+    files,
     formData,
+    handleFilesChange,
     handleModelSelect,
     handleNameChange,
+    handleRejected,
+    isDefaultModel,
     isLoading,
     nameError,
+    namedByFile,
     submit,
+    unsaved,
     updateField,
-  } = useCreateKnowledge({ onCreated })
-
-  useEffect(() => {
-    onSubmittingChange?.(isLoading)
-  }, [isLoading, onSubmittingChange])
-
-  const languageOptions = useMemo(
-    () =>
-      LANGUAGE_OPTIONS.map((value) => ({
-        value,
-        label: t(`knowledge.create.options.language.${value}`),
-      })),
-    [t],
-  )
-
-  const permissionOptions = useMemo(
-    () =>
-      PERMISSION_OPTIONS.map((value) => ({
-        value,
-        label: t(`knowledge.create.options.permission.${value}`),
-      })),
-    [t],
-  )
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    void submit()
-  }
+  } = useCreateKnowledge({
+    onCreated,
+    onNameRefused: () => nameInput.current?.focus(),
+  })
+  const leaving = useLeaveGuard(unsaved)
+  const label = (field: string) => t(`knowledge.create.fields.${field}`)
+  const nameHint = namedByFile ? label('nameFromFile') : undefined
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className={cn('space-y-space-lg p-space-lg', bodyClassName)}>
-        <div className="space-y-space-xs">
-          <div className="flex items-center gap-space-xs">
-            <Label
-              htmlFor={id + '-name'}
-              className="text-sm font-medium text-fg"
-            >
-              {t('knowledge.create.fields.name')}
-              <span aria-hidden="true" className="ml-space-2xs text-danger-fg">
-                *
-              </span>
-            </Label>
-            <FormTooltip tooltip={t('knowledge.create.fields.nameTooltip')} />
-          </div>
-          <Input
-            id={id + '-name'}
-            required
-            aria-describedby={nameError ? id + '-error' : id + '-rule'}
-            variant={nameError ? 'destructive' : 'default'}
-            aria-invalid={!!nameError}
-            disabled={isLoading}
-            onChange={(event) => handleNameChange(event.target.value)}
-            placeholder={t('knowledge.create.fields.namePlaceholder')}
-            value={formData.name}
-          />
-          {nameError ? (
-            <p
-              role="alert"
-              id={id + '-error'}
-              className="text-xs text-danger-fg"
-            >
-              {nameError}
-            </p>
-          ) : null}
-          <p id={id + '-rule'} className="text-xs text-fg-subtle">
-            {t('knowledge.create.fields.nameRule')}
-          </p>
-        </div>
+    <form
+      className="space-y-space-lg"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <CreateFiles
+        files={files}
+        onChange={handleFilesChange}
+        onRejected={handleRejected}
+        disabled={isLoading}
+      />
 
-        <div className="space-y-space-xs">
-          <div className="flex items-center gap-space-xs">
-            <Label
-              htmlFor={id + '-description'}
-              className="text-sm font-medium text-fg"
-            >
-              {t('knowledge.create.fields.description')}
-            </Label>
-            <FormTooltip
-              tooltip={t('knowledge.create.fields.descriptionTooltip')}
-            />
-          </div>
-          <Textarea
-            id={id + '-description'}
-            disabled={isLoading}
-            onChange={(event) => updateField('description', event.target.value)}
-            placeholder={t('knowledge.create.fields.descriptionPlaceholder')}
-            rows={3}
-            value={formData.description}
-          />
-        </div>
-
-        <div className="space-y-space-xs">
-          <div className="flex items-center gap-space-xs">
-            <Label
-              htmlFor={id + '-language'}
-              className="text-sm font-medium text-fg"
-            >
-              {t('knowledge.create.fields.language')}
-            </Label>
-            <FormTooltip
-              tooltip={t('knowledge.create.fields.languageTooltip')}
-            />
-          </div>
-          <Select
-            disabled={isLoading}
-            onValueChange={(value) => updateField('language', value)}
-            placeholder={t('knowledge.create.fields.languagePlaceholder')}
-            value={formData.language}
-          >
-            <SelectTrigger
-              id={id + '-language'}
-              aria-label={t('knowledge.create.fields.language')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {languageOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <EmbeddingModelSelector
-          isLoadingModels={isLoadingModels}
-          error={modelsFailed ? t('common.modelPicker.loadFailed') : undefined}
-          onRetry={retryModels}
-          modelProviders={modelProviders}
-          onSelect={handleModelSelect}
-          selectedModelId={formData.embd_id || null}
+      <Field
+        id={`${id}-name`}
+        label={label('name')}
+        required
+        error={nameError}
+        hint={nameHint}
+      >
+        {/* Read only while saving, so that a refused name can be focused. */}
+        <Input
+          ref={nameInput}
+          id={`${id}-name`}
+          required
+          readOnly={isLoading}
+          variant={nameError ? 'destructive' : 'default'}
+          aria-invalid={!!nameError}
+          aria-describedby={
+            nameError || nameHint ? `${id}-name-hint` : undefined
+          }
+          onChange={(event) => handleNameChange(event.target.value)}
+          placeholder={label('namePlaceholder')}
+          value={formData.name}
         />
+      </Field>
 
-        <div className="space-y-space-xs">
-          <div className="flex items-center gap-space-xs">
-            <Label
-              htmlFor={id + '-permission'}
-              className="text-sm font-medium text-fg"
-            >
-              {t('knowledge.create.fields.permission')}
-            </Label>
-            <FormTooltip
-              tooltip={t('knowledge.create.fields.permissionTooltip')}
-            />
-          </div>
-          <Select
-            disabled={isLoading}
-            onValueChange={(value) =>
-              updateField('permission', value as KnowledgePermission)
-            }
-            placeholder={t('knowledge.create.fields.permissionPlaceholder')}
-            value={formData.permission}
+      <Field id={`${id}-description`} label={label('description')}>
+        <Textarea
+          id={`${id}-description`}
+          disabled={isLoading}
+          onChange={(event) => updateField('description', event.target.value)}
+          placeholder={label('descriptionPlaceholder')}
+          rows={2}
+          value={formData.description}
+        />
+      </Field>
+
+      <Field
+        id={`${id}-language`}
+        label={label('language')}
+        hint={label('languageHint')}
+      >
+        <Select
+          disabled={isLoading}
+          onValueChange={(value) => updateField('language', value)}
+          placeholder={label('languagePlaceholder')}
+          value={formData.language}
+        >
+          <SelectTrigger
+            id={`${id}-language`}
+            aria-label={label('language')}
+            aria-describedby={`${id}-language-hint`}
           >
-            <SelectTrigger
-              id={id + '-permission'}
-              aria-label={t('knowledge.create.fields.permission')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {permissionOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LANGUAGE_OPTIONS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`knowledge.create.options.language.${value}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
 
-        <div className="flex items-start gap-space-sm rounded-radius-xl bg-info-soft p-space-base">
-          <Sparkles
-            className="size-icon-sm shrink-0 text-info-fg"
-            aria-hidden="true"
-          />
-          <div className="space-y-space-2xs">
-            <p className="text-sm font-medium text-fg">
-              {t('knowledge.create.tip.title')}
-            </p>
-            <p className="text-sm leading-relaxed text-fg-muted">
-              {t('knowledge.create.tip.description')}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          'flex flex-wrap items-center justify-end gap-space-sm border-t border-line bg-sunken px-space-lg py-space-base',
-          footerClassName,
+      <Field
+        id={`${id}-model`}
+        label={label('embeddingModel')}
+        required
+        hint={label(
+          isDefaultModel ? 'embeddingModelDefaultHint' : 'embeddingModelHint',
         )}
       >
-        <Button
+        <ModelSelect
+          {...modelOptions(models.myLLMs, ['embedding'])}
+          id={`${id}-model`}
+          ariaLabel={label('embeddingModel')}
+          aria-describedby={`${id}-model-hint`}
+          value={formData.embd_id}
+          onChange={(value) => handleModelSelect(value || null)}
+          loading={models.isLoading}
+          error={models.isError}
+          onRetry={models.refetch}
           disabled={isLoading}
-          onClick={onCancel}
+          placeholder={label('embeddingModelPlaceholder')}
+        />
+      </Field>
+
+      <Field
+        id={`${id}-permission`}
+        label={label('permission')}
+        hint={t('knowledge.settings.fields.permissionHint')}
+      >
+        <SegmentedControl
+          id={`${id}-permission`}
+          aria-label={label('permission')}
+          aria-describedby={`${id}-permission-hint`}
+          disabled={isLoading}
+          value={formData.permission}
+          onValueChange={(value) => updateField('permission', value)}
+          options={PERMISSION_OPTIONS.map((value) => ({
+            value,
+            label: t(`knowledge.create.options.permission.${value}`),
+          }))}
+        />
+      </Field>
+
+      <div className="flex flex-wrap items-center justify-end gap-space-sm border-t border-line-subtle pt-space-md">
+        <Button
           type="button"
           variant="outline"
+          disabled={isLoading}
+          onClick={onCancel}
         >
           {t('knowledge.common.cancel')}
         </Button>
-        <Button
-          className="gap-space-xs"
-          disabled={!canSubmit || isLoading}
-          type="submit"
-        >
-          {isLoading ? (
-            <>
-              <Loader2
-                className="size-icon-sm animate-spin"
-                aria-hidden="true"
-              />
-              {t('knowledge.create.actions.creating')}
-            </>
-          ) : (
-            <>
-              {submitLabel ?? t('knowledge.create.actions.submit')}
-              <ArrowRight className="size-icon-sm" aria-hidden="true" />
-            </>
+        <Button type="submit" disabled={!canSubmit || isLoading}>
+          {isLoading && (
+            <Loader2
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
           )}
+          {isLoading
+            ? t('knowledge.create.actions.creating')
+            : files.length
+              ? t('knowledge.create.actions.createAndUpload', {
+                  count: files.length,
+                })
+              : t('knowledge.create.actions.submit')}
         </Button>
       </div>
+      <ConfirmDialog
+        open={leaving.held}
+        onOpenChange={(open) => {
+          if (!open) leaving.stay()
+        }}
+        title={t('knowledge.create.leave.title')}
+        description={t('knowledge.create.leave.description')}
+        cancelLabel={t('knowledge.create.leave.stay')}
+        confirmLabel={t('knowledge.create.leave.confirm')}
+        variant="destructive"
+        onConfirm={leaving.leave}
+      />
     </form>
   )
 }

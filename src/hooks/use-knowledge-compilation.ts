@@ -25,8 +25,9 @@ export const compilationKeys = {
   dataset: (id: string) => ['compilation', 'dataset', id] as const,
   trace: (id: string, kind: CompilationKind) =>
     [...compilationKeys.dataset(id), 'trace', kind] as const,
+  results: (id: string) => [...compilationKeys.dataset(id), 'result'] as const,
   result: (id: string, kind: string, ...parts: (string | number)[]) =>
-    [...compilationKeys.dataset(id), 'result', kind, ...parts] as const,
+    [...compilationKeys.results(id), kind, ...parts] as const,
 }
 export function useTemplateGroups(enabled = true) {
   const client = useQueryClient()

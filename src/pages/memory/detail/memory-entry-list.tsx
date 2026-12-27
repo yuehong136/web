@@ -5,7 +5,6 @@ import {
   Bot,
   ChevronRight,
   History,
-  MessageSquare,
   Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,8 +16,10 @@ import { MemoryTypeBadge } from '@/components/memory/memory-labels'
 import {
   getMemoryEntries,
   getMemoryLifecycle,
+  parseMemoryConversation,
   type MemoryLifecycle,
 } from '@/components/memory/memory-lifecycle'
+import { MemoryTime } from '@/components/memory/memory-time'
 import { cn } from '@/lib/utils'
 import { editableMemoryId } from '@/hooks/use-memory-revisions'
 import type { MemoryMessage } from '@/types/memory'
@@ -74,9 +75,9 @@ export interface MemoryEntryListProps {
 }
 
 /**
- * Extracted memories or conversation sources as cards: id, type and status
- * on the first line, the content (opens the inspector), then who and when.
- * Each record keeps its own switch and forget action.
+ * Extracted memories or conversation sources as cards: what is remembered
+ * first (opens the inspector), then its type, state, agent and time in small
+ * print. Each record keeps its own switch and forget action.
  */
 export function MemoryEntryList({
   sources,
@@ -125,94 +126,88 @@ export function MemoryEntryList({
                   data-lifecycle={lifecycle}
                   className="flex flex-col gap-space-xs rounded-radius-xl border border-line-subtle bg-surface px-space-base py-space-sm transition-colors hover:border-line motion-reduce:transition-none"
                 >
-                  <div className="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs">
-                    <span className="font-mono text-xs text-fg-muted tabular-nums">
-                      #{message.message_id}
-                    </span>
-                    <MemoryTypeBadge type={message.message_type} />
-                    <MemoryLifecycleDot message={message} />
-                    <span className="flex-1" aria-hidden="true" />
-                    {view === 'memories' && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-xs text-fg-muted"
-                        onClick={() => onInspect(source)}
-                      >
-                        {t('memory.workspace.source')}
-                        <ArrowUpRight
-                          aria-hidden="true"
-                          className="size-icon-xs"
-                        />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('memory.detail.forgetMessage', {
-                        id: message.message_id,
-                      })}
-                      title={t('memory.messages.forget')}
-                      disabled={controlsDisabled}
-                      onClick={() => setForgetting(message)}
-                    >
-                      <History aria-hidden="true" className="size-icon-sm" />
-                    </Button>
-                    <Switch
-                      checked={message.status}
-                      disabled={controlsDisabled}
-                      aria-label={t('memory.workspace.toggleMessage', {
-                        id: message.message_id,
-                      })}
-                      onCheckedChange={(status) =>
-                        onStatusChange(message.message_id, status)
-                      }
-                    />
-                  </div>
                   <button
                     type="button"
                     className={cn(
-                      'block w-full rounded-radius-sm text-left text-sm leading-relaxed outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
+                      'block w-full rounded-radius-sm text-left text-base leading-relaxed outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus',
                       lifecycle === 'enabled' ? 'text-fg' : 'text-fg-muted',
                     )}
                     onClick={() => onInspect(message)}
                   >
-                    {view === 'memories' ? (
-                      <span className="line-clamp-3 break-words">
-                        {message.content || t('memory.workspace.noContent')}
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-space-sm font-medium">
-                        <MessageSquare
-                          aria-hidden="true"
-                          className="size-icon-sm shrink-0 text-fg-subtle"
-                        />
-                        <span className="truncate font-mono text-xs">
-                          {message.session_id}
-                        </span>
-                        <ArrowUpRight
-                          aria-hidden="true"
-                          className="size-icon-xs shrink-0 text-fg-subtle"
-                        />
-                      </span>
-                    )}
+                    <span className="line-clamp-3 break-words">
+                      {view === 'memories'
+                        ? message.content || t('memory.workspace.noContent')
+                        : parseMemoryConversation(message.content).user ||
+                          t('memory.workspace.conversationWith', {
+                            name:
+                              source.agent_name ||
+                              source.agent_id ||
+                              t('memory.workspace.unknownAgent'),
+                          })}
+                    </span>
                   </button>
                   <div className="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs text-xs text-fg-subtle">
-                    <span className="flex max-w-48 min-w-0 items-center gap-space-xs">
-                      <Bot
-                        aria-hidden="true"
-                        className="size-icon-xs shrink-0"
-                      />
-                      <span className="truncate">
-                        {source.agent_name || source.agent_id || '—'}
-                      </span>
-                    </span>
-                    <time className="tabular-nums">{message.valid_at}</time>
-                    {forgotten && (
-                      <span className="tabular-nums">
-                        {t('memory.messages.forgetAt')} {message.forget_at}
+                    <MemoryTypeBadge type={message.message_type} />
+                    <MemoryLifecycleDot message={message} />
+                    {(source.agent_name || source.agent_id) && (
+                      <span className="flex max-w-48 min-w-0 items-center gap-space-xs">
+                        <Bot
+                          aria-hidden="true"
+                          className="size-icon-xs shrink-0"
+                        />
+                        <span className="truncate">
+                          {source.agent_name || source.agent_id}
+                        </span>
                       </span>
                     )}
+                    <MemoryTime
+                      value={message.valid_at}
+                      className="tabular-nums"
+                    />
+                    {forgotten && !!message.forget_at && (
+                      <span className="tabular-nums">
+                        {t('memory.messages.forgetAt')}{' '}
+                        <MemoryTime value={message.forget_at} />
+                      </span>
+                    )}
+                    <div className="ml-auto flex items-center gap-space-xs">
+                      {view === 'memories' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs text-fg-muted"
+                          onClick={() => onInspect(source)}
+                        >
+                          {t('memory.workspace.source')}
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="size-icon-xs"
+                          />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('memory.detail.forgetMessage', {
+                          id: message.message_id,
+                        })}
+                        title={t('memory.messages.forget')}
+                        disabled={controlsDisabled}
+                        onClick={() => setForgetting(message)}
+                      >
+                        <History aria-hidden="true" className="size-icon-sm" />
+                      </Button>
+                      <Switch
+                        checked={message.status}
+                        disabled={controlsDisabled}
+                        aria-label={t('memory.workspace.toggleMessage', {
+                          id: message.message_id,
+                        })}
+                        onCheckedChange={(status) =>
+                          onStatusChange(message.message_id, status)
+                        }
+                      />
+                    </div>
                   </div>
                   {view === 'sources' && !!message.extract?.length && (
                     <details className="group text-xs text-fg-muted">
@@ -237,7 +232,9 @@ export function MemoryEntryList({
                                 {extract.content ||
                                   t('memory.workspace.noContent')}
                               </span>
-                              <MemoryLifecycleDot message={extract} />
+                              <span className="shrink-0">
+                                <MemoryLifecycleDot message={extract} />
+                              </span>
                             </button>
                           </li>
                         ))}

@@ -54,6 +54,7 @@ export function DefaultTemplates({ datasetId }: { datasetId: string }) {
               className="flex min-w-0 items-start gap-space-xs text-sm"
             >
               <Checkbox
+                className="mt-space-2xs"
                 checked={checked}
                 disabled={!checked && taken}
                 aria-label={group.name}

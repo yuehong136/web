@@ -3,16 +3,24 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Link,
-  Settings,
-  Unlink,
-  RefreshCw,
   Database,
+  Link,
   Loader2,
+  MoreHorizontal,
+  RefreshCw,
+  SlidersHorizontal,
+  Unlink,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/lib/utils'
+import {
+  ActionMenu,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+} from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
 import {
   Dialog,
@@ -22,7 +30,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { Tooltip } from '@/components/ui/tooltip'
 import {
   useListDataSource,
   useDataSourceByKb,
@@ -35,94 +42,89 @@ import {
   DataSourceKey,
 } from '@/pages/settings/datasource/types'
 
-// 导出类型供外部使用
-export type DataSourceItem = IConnector
+/** The logo and name of a kind of source, also of one this app does not know. */
+function useSourceKind() {
+  const { dataSourceInfo } = useDataSourceInfo()
+  return (source: string) =>
+    dataSourceInfo[source as DataSourceKey] || {
+      icon: <Database className="size-icon text-fg-subtle" />,
+      name: source,
+    }
+}
 
-// 单个数据源项卡片
-interface DataSourceItemCardProps {
+interface LinkedSourceProps {
   item: IConnector
+  autoParse: boolean
   onUnbind: () => void
   onAutoParse: (autoParse: boolean) => void
   onRebuild: () => void
   onSettings: () => void
-  isUpdating?: boolean
 }
 
-function DataSourceItemCard({
+function LinkedSource({
   item,
+  autoParse,
   onUnbind,
   onAutoParse,
   onRebuild,
   onSettings,
-  isUpdating,
-}: DataSourceItemCardProps) {
+}: LinkedSourceProps) {
   const { t } = useTranslation()
-  const { dataSourceInfo } = useDataSourceInfo()
-  const sourceInfo = dataSourceInfo[item.source as DataSourceKey] || {
-    icon: <Database className="h-5 w-5 text-fg-subtle" />,
-    name: item.source,
-  }
+  const { icon, name } = useSourceKind()(item.source)
 
   return (
-    <div className="group flex h-12 items-center justify-between gap-2 rounded-lg border border-border px-3 transition-colors hover:bg-sunken">
-      <div className="flex items-center gap-2">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center">
-          {sourceInfo.icon}
-        </div>
-        <div className="text-sm font-medium text-fg">{sourceInfo.name}</div>
-        <div className="text-sm text-fg-muted">{item.name}</div>
+    <li className="flex min-h-[var(--control-height-lg)] items-center gap-space-sm py-space-xs">
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="truncate font-medium text-fg">{item.name}</p>
+        <p className="truncate text-xs text-fg-subtle">{name}</p>
       </div>
-      <div className="flex items-center gap-1">
-        {/* 自动解析开关 */}
-        <div className="mr-3 hidden items-center gap-2 group-hover:flex">
-          <span className="text-xs text-fg-subtle">
-            {t('datasource.autoParse')}
-          </span>
-          <Switch
-            checked={item.auto_parse === '1'}
-            onCheckedChange={onAutoParse}
-            disabled={isUpdating}
-            className="scale-75"
-          />
-        </div>
-        {/* 重新解析按钮 */}
-        <Tooltip content={t('datasource.rebuild')}>
+      <label className="flex shrink-0 items-center gap-space-sm text-xs text-fg-muted">
+        <span aria-hidden="true">{t('datasource.autoParse')}</span>
+        <Switch
+          aria-label={t('knowledge.uploads.actionFor', {
+            action: t('datasource.autoParse'),
+            name: item.name,
+          })}
+          checked={autoParse}
+          onCheckedChange={onAutoParse}
+        />
+      </label>
+      <ActionMenu>
+        <ActionMenuTrigger asChild>
           <Button
-            variant="ghost"
-            size="sm"
             type="button"
-            className="hidden h-8 w-8 p-0 group-hover:flex"
-            onClick={onRebuild}
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
-        </Tooltip>
-        {/* 设置按钮 */}
-        <Tooltip content={t('common.settings')}>
-          <Button
             variant="ghost"
-            size="sm"
-            type="button"
-            className="hidden h-8 w-8 p-0 group-hover:flex"
-            onClick={onSettings}
+            size="icon-sm"
+            aria-label={t('knowledge.list.rowActions.more', {
+              name: item.name,
+            })}
           >
-            <Settings className="h-4 w-4" />
+            <MoreHorizontal aria-hidden="true" />
           </Button>
-        </Tooltip>
-        {/* 解除绑定按钮 */}
-        <Tooltip content={t('datasource.unbind')}>
-          <Button
-            variant="ghost"
-            size="sm"
-            type="button"
-            className="hidden h-8 w-8 p-0 text-danger-fg group-hover:flex hover:text-danger-fg"
-            onClick={onUnbind}
-          >
-            <Unlink className="h-4 w-4" />
-          </Button>
-        </Tooltip>
-      </div>
-    </div>
+        </ActionMenuTrigger>
+        <ActionMenuContent align="end">
+          <ActionMenuItem onSelect={onRebuild}>
+            <RefreshCw aria-hidden="true" className="size-icon-sm" />
+            {t('datasource.rebuild')}
+          </ActionMenuItem>
+          <ActionMenuItem onSelect={onSettings}>
+            <SlidersHorizontal aria-hidden="true" className="size-icon-sm" />
+            {t('common.settings')}
+          </ActionMenuItem>
+          <ActionMenuSeparator />
+          <ActionMenuItem danger onSelect={onUnbind}>
+            <Unlink aria-hidden="true" className="size-icon-sm" />
+            {t('datasource.unbind')}
+          </ActionMenuItem>
+        </ActionMenuContent>
+      </ActionMenu>
+    </li>
   )
 }
 
@@ -144,7 +146,7 @@ function LinkDataSourceModal({
 }: LinkDataSourceModalProps) {
   const { t } = useTranslation()
   const { list, isFetching } = useListDataSource()
-  const { dataSourceInfo } = useDataSourceInfo()
+  const sourceKind = useSourceKind()
   const [selected, setSelected] = useState<string | null>(null)
 
   // 过滤掉已链接的数据源
@@ -169,59 +171,46 @@ function LinkDataSourceModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="max-h-[320px] space-y-3 overflow-y-auto px-6 py-4">
+        <div className="max-h-80 overflow-y-auto px-space-lg py-space-md">
           {isFetching ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-6 w-6 animate-spin text-fg-subtle" />
             </div>
           ) : availableSources.length > 0 ? (
-            availableSources.map((source) => {
-              const sourceInfo = dataSourceInfo[
-                source.source as DataSourceKey
-              ] || {
-                icon: <Database className="h-5 w-5 text-fg-subtle" />,
-                name: source.source,
-              }
-              const isSelected = selected === source.id
-              return (
-                <div
-                  key={source.id}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between rounded-xl border-2 px-4 py-3 transition-all',
-                    isSelected
-                      ? 'border-line-focus bg-accent-soft'
-                      : 'border-border hover:border-line-strong hover:bg-sunken',
-                  )}
-                  onClick={() => setSelected(source.id)}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sunken">
-                      {sourceInfo.icon}
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium text-fg">
-                        {sourceInfo.name}
-                      </span>
-                      <span className="text-xs text-fg-subtle">
+            <RadioGroup
+              aria-label={t('datasource.dataSources')}
+              value={selected ?? ''}
+              onValueChange={setSelected}
+            >
+              {availableSources.map((source) => {
+                const { icon, name } = sourceKind(source.source)
+                return (
+                  <label
+                    key={source.id}
+                    className="flex cursor-pointer items-center gap-space-base rounded-radius-lg border border-line px-space-md py-space-base transition-colors hover:bg-fill-hover has-data-checked:border-accent-solid has-data-checked:bg-accent-soft"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-radius-md bg-sunken"
+                    >
+                      {icon}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-fg">
                         {source.name}
                       </span>
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      'flex h-5 w-5 items-center justify-center rounded-full border-2 transition-all',
-                      isSelected
-                        ? 'border-line-focus bg-accent-solid'
-                        : 'border-border',
-                    )}
-                  >
-                    {isSelected && (
-                      <div className="h-2 w-2 rounded-full bg-surface" />
-                    )}
-                  </div>
-                </div>
-              )
-            })
+                      <span className="block text-xs text-fg-subtle">
+                        {name}
+                      </span>
+                    </span>
+                    <RadioGroupItem
+                      value={source.id}
+                      aria-label={source.name}
+                    />
+                  </label>
+                )
+              })}
+            </RadioGroup>
           ) : (
             <div className="py-space-2xl text-center">
               <Database
@@ -261,31 +250,21 @@ function LinkDataSourceModal({
 }
 
 // 主组件
-interface LinkDataSourceProps {
-  kbId: string
-  className?: string
-}
-
-export function LinkDataSource({ kbId, className }: LinkDataSourceProps) {
+export function LinkDataSource({ kbId }: { kbId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [openLinkModal, setOpenLinkModal] = useState(false)
 
   // 获取已链接的数据源
-  const { dataSources, isFetching, refetch: _refetch } = useDataSourceByKb(kbId)
-  const {
-    link,
-    unlink,
-    updateAutoParse,
-    isLinking,
-    isUnlinking: _isUnlinking,
-  } = useLinkDataSource(kbId)
+  const { dataSources, isFetching } = useDataSourceByKb(kbId)
+  const { link, unlink, updateAutoParse, savingAutoParse, isLinking } =
+    useLinkDataSource(kbId)
   const { handleRebuild } = useDataSourceRebuild()
 
-  // 转换为 IConnector 类型
-  const linkedSources: IConnector[] = dataSources.map((ds) => ({
-    ...ds,
-    auto_parse: '0' as const, // 默认值，后端应该返回实际值
+  // The list says whether each one parses what it brings in.
+  const linkedSources: IConnector[] = dataSources.map((source) => ({
+    auto_parse: '0',
+    ...source,
   }))
 
   const handleLink = (connectorId: string) => {
@@ -306,15 +285,18 @@ export function LinkDataSource({ kbId, className }: LinkDataSourceProps) {
   }
 
   return (
-    <div className={cn('space-y-3', className)}>
-      {/* 标题和链接按钮 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-medium text-fg">
+    <div className="space-y-space-xs">
+      <div className="flex items-start justify-between gap-space-md">
+        <div className="space-y-space-2xs">
+          <h3 className="text-sm font-medium text-fg">
             {t('datasource.dataSources')}
           </h3>
-          <p className="mt-0.5 text-xs text-fg-subtle">
-            {t('datasource.manageLinkedSources')}
+          <p className="text-xs leading-relaxed text-fg-subtle">
+            {t(
+              linkedSources.length
+                ? 'datasource.manageLinkedSources'
+                : 'datasource.linkSourcesTip',
+            )}
           </p>
         </div>
         <Button
@@ -322,42 +304,36 @@ export function LinkDataSource({ kbId, className }: LinkDataSourceProps) {
           variant="outline"
           size="sm"
           onClick={() => setOpenLinkModal(true)}
-          className="gap-1.5"
         >
-          <Link className="h-4 w-4" />
+          <Link aria-hidden="true" />
           {t('datasource.linkDataSource')}
         </Button>
       </div>
 
-      {/* 已链接的数据源列表 */}
-      {isFetching ? (
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-fg-subtle" />
-        </div>
-      ) : linkedSources.length > 0 ? (
-        <div className="space-y-2">
+      {linkedSources.length > 0 ? (
+        <ul className="divide-y divide-line-subtle">
           {linkedSources.map((item) => (
-            <DataSourceItemCard
+            <LinkedSource
               key={item.id}
               item={item}
+              autoParse={
+                savingAutoParse?.connectorId === item.id
+                  ? savingAutoParse.autoParse
+                  : item.auto_parse === '1'
+              }
               onUnbind={() => handleUnbind(item.id)}
               onAutoParse={(autoParse) => handleAutoParse(item.id, autoParse)}
               onRebuild={() => handleRebuild(item.id)}
               onSettings={() => handleSettings(item.id)}
             />
           ))}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-8">
-          <Database className="mb-2 h-10 w-10 text-fg-subtle" />
-          <p className="text-sm text-fg-subtle">
-            {t('datasource.noLinkedSources')}
-          </p>
-          <p className="mt-1 text-xs text-fg-subtle">
-            {t('datasource.linkSourcesTip')}
-          </p>
-        </div>
-      )}
+        </ul>
+      ) : isFetching ? (
+        <Loader2
+          aria-hidden="true"
+          className="size-icon animate-spin text-fg-subtle motion-reduce:animate-none"
+        />
+      ) : null}
 
       {/* 链接数据源对话框 */}
       <LinkDataSourceModal

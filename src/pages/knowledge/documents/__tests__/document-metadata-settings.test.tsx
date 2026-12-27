@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { NaiveConfiguration } from '@/pages/knowledge/settings/configuration/naive'
 import { useFormContext } from 'react-hook-form'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { apiClient, APIError } from '@/api/client'
 import { toast } from '@/lib/toast'
 import { ManageMetadataModal } from '@/pages/knowledge/metadata/ManageMetadataModal'
@@ -13,6 +13,7 @@ import { setProductLanguage } from '@/locales/i18n'
 import type { Document } from '@/types/api'
 import { useDocumentPageModals } from '../hooks/use-document-page-modals'
 import { DocumentPageModals } from '../components/document-page-modals'
+import { DocumentSettingsDialogs } from '../load'
 
 vi.mock('@/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -179,6 +180,8 @@ async function reload() {
   await render()
 }
 
+// The page fetches these dialogs once it has settled.
+beforeAll(() => DocumentSettingsDialogs.preload())
 beforeEach(async () => {
   vi.stubGlobal(
     'ResizeObserver',

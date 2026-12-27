@@ -207,8 +207,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await operation
         .getByText(
           en
-            ? 'Deletion accepted. Waiting for writers and tracked cleanup.'
-            : '删除已受理，正在等待写入排空与已跟踪数据清理。',
+            ? 'Deleting. Waiting for writes in progress to end and data to be cleaned up.'
+            : '正在删除，等待进行中的写入结束并清理数据。',
           { exact: true },
         )
         .waitFor()
@@ -219,7 +219,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       )
       await dialog.waitFor({ state: 'hidden' })
       const reconcile = operation.getByRole('button', {
-        name: en ? 'Reconcile this operation' : '对账此操作',
+        name: en ? 'Reconcile this operation' : '继续完成此操作',
         exact: true,
       })
       assert.equal(await reconcile.count(), 0)
@@ -229,7 +229,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         operationId,
       )
       await operation
-        .getByText(en ? 'Not certified complete' : '未确认全部完成', {
+        .getByText(en ? 'Not everything is finished' : '还没有全部完成', {
           exact: true,
         })
         .waitFor()
@@ -247,7 +247,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       const getBefore = gets
       await page.reload()
       const readStatus = operation.getByRole('button', {
-        name: en ? 'Read latest status' : '读取最新状态',
+        name: en ? 'Refresh status' : '刷新状态',
         exact: true,
       })
       await readStatus.waitFor()
@@ -261,8 +261,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await operation
         .getByText(
           en
-            ? 'A previous attempt may still be running. Keep this operation ID, wait and inspect its status. Manual verification may be needed before reconciliation can proceed.'
-            : '先前尝试可能仍在运行。请保留此操作 ID，等待并查询状态；继续对账前可能需要人工核验。',
+            ? 'An earlier request may still be running. Keep the operation ID and refresh the status later. An administrator may have to check before it can go on.'
+            : '之前的请求可能还在运行。请保留操作编号，稍后刷新状态；继续之前，可能需要管理员检查。',
           { exact: true },
         )
         .waitFor()
@@ -292,6 +292,12 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       )
       await page.goto(`${baseURL}/memory/other-memory`)
       await page
+        .getByRole('button', {
+          name: en ? 'Changes and writing' : '修改与写入状态',
+          exact: true,
+        })
+        .click()
+      await page
         .getByText(en ? 'New conversations: Supported' : '新增对话: 已支持', {
           exact: true,
         })
@@ -304,7 +310,9 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         .waitFor()
       await page
         .getByText(
-          en ? 'FIFO capacity retention: Supported' : 'FIFO 容量保留: 已支持',
+          en
+            ? 'Removing the oldest records when full: Supported'
+            : '容量满时清理最早的记录: 已支持',
           { exact: true },
         )
         .waitFor()

@@ -192,6 +192,31 @@ it('preserves embedded creation and toggle messages, including every access para
   }
 })
 
+it('opens by itself where the site asks for it, and can still be closed', async () => {
+  await render(<WidgetLauncher startOpen />)
+  expect(postMessage.mock.calls.map(([message]) => message.type)).toEqual([
+    'CREATE_CHAT_WINDOW',
+    'TOGGLE_CHAT',
+  ])
+  expect(postMessage).toHaveBeenLastCalledWith(
+    { type: 'TOGGLE_CHAT', isOpen: true },
+    '*',
+  )
+  await click(enAgent.agent.share.closeWidget)
+  expect(postMessage).toHaveBeenLastCalledWith(
+    { type: 'TOGGLE_CHAT', isOpen: false },
+    '*',
+  )
+
+  await render(
+    <WidgetStandalonePreview key="alone" startOpen>
+      <ChatProbe />
+    </WidgetStandalonePreview>,
+  )
+  expect(container.querySelector('[data-testid="chat"]')).not.toBeNull()
+  expect(container.querySelector('[hidden]')).toBeNull()
+})
+
 it('restores document styles after StrictMode cleanup and actual unmount', async () => {
   const original = {
     html: document.documentElement.style.background,

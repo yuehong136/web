@@ -12,6 +12,7 @@ import {
   type FC,
 } from 'react'
 import { RotateCw } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
@@ -22,10 +23,18 @@ import { ROUTES } from '@/constants'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
 import { ModelOwner } from '@/hooks/model-owner'
-import { useDialogApps } from '@/hooks/use-dialog-apps'
+import { useDialogAppById, useDialogApps } from '@/hooks/use-dialog-apps'
+import {
+  conversationFailure,
+  type ConversationFailure,
+} from '@/lib/chat/conversation-failure'
+import { useConversationAddress } from '@/lib/conversation-address'
+import type { DialogApp } from '@/types/api'
 import { useKnowledgeBases, useRerankModels } from '@/hooks/use-chat-settings'
 import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
+import { useExploreAddress } from './hooks/use-explore-address'
+import { useExploreCloseGuard } from './hooks/use-explore-close-guard'
 import { useExploreDraft } from './hooks/use-explore-draft'
 import { useExploreDrop } from './hooks/use-explore-drop'
 import { useExploreSettings } from './hooks/use-explore-settings'
@@ -35,7 +44,6 @@ import { SessionTurnContext } from '@/components/chat/session-turn-actions'
 import { applyTurnChange } from '@/lib/chat/session-turn'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
-import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { ComposerEntrance } from '@/components/chat/composer-entrance'
 import {
@@ -43,7 +51,11 @@ import {
   type ComposerOrigin,
 } from '@/components/chat/composer-origin'
 import { MessageQueue } from '@/components/chat/message-queue'
-import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import {
+  ConversationSkeleton,
+  ConversationUnavailable,
+  NothingSavedYet,
+} from '@/components/patterns/chat/conversation-states'
 import { ExploreSidebar, type ExploreTab } from './components/explore-sidebar'
 import {
   ExploreAppModel,
@@ -51,38 +63,61 @@ import {
 } from './components/explore-composer'
 import { ExploreDropOverlay } from './components/explore-drop-overlay'
 import { ExploreEmpty } from './components/explore-empty'
+import { ExploreHeader } from './components/explore-header'
 import { ExploreMarket } from './components/explore-market'
 import { ExploreSettingsButton } from './components/explore-settings-button'
 import { ExploreThread } from './components/explore-thread'
 
+/** The address names the app; without one it is the first in the workspace. */
 export const ExplorePage: FC = () => {
+  const [params] = useSearchParams()
+  const { appId, isBroken } = useConversationAddress(ROUTES.EXPLORE)
+  const isMarket = !appId && params.get('view') === 'market'
   const apps = useDialogApps()
-  const [choice, setSelectedApp] = useState<string>()
-  const selectedApp =
-    choice ?? apps.data?.find((app) => app.status === '1')?.id ?? ''
-  const current = apps.data?.find((app) => app.id === selectedApp)
+  const named = useDialogAppById(appId)
+  const first =
+    isMarket || isBroken
+      ? undefined
+      : apps.data?.find((app) => app.status === '1')
+  const app = appId ? named.app : first
+  const selectedApp = appId ?? app?.id ?? ''
   const owner = selectedApp
-    ? current?.tenant_id || null
+    ? app?.tenant_id || null
     : apps.isLoading
       ? null
       : undefined
+  const failure = isBroken
+    ? 'missing'
+    : named.error && conversationFailure(named.error)
   return (
     <ModelOwner.Provider value={owner}>
-      <ExploreWorkspace {...{ apps, selectedApp, setSelectedApp }} />
+      <ExploreWorkspace
+        {...{ apps, app, selectedApp, isMarket }}
+        appFailure={failure}
+        readApp={named.refetch}
+      />
     </ModelOwner.Provider>
   )
 }
 
 function ExploreWorkspace({
   apps,
+  app: currentApp,
   selectedApp,
-  setSelectedApp,
+  isMarket,
+  appFailure,
+  readApp,
 }: {
   apps: ReturnType<typeof useDialogApps>
+  /** The selected app, once it has been read. */
+  app?: DialogApp
   selectedApp: string
-  setSelectedApp: (id: string) => void
+  isMarket: boolean
+  appFailure: ConversationFailure | null
+  readApp: () => unknown
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { myLLMs, modelRequest } = useModelSelectorRequest()
 
   const {
@@ -92,8 +127,11 @@ function ExploreWorkspace({
   } = apps
 
   // 状态管理
-  const [activeTab, setActiveTab] = useState<ExploreTab>('workspace')
-  const [mode, setMode] = useState<'chat' | 'market'>('chat')
+  const { conversationId } = useConversationAddress(ROUTES.EXPLORE)
+  const [activeTab, setActiveTab] = useState<ExploreTab>(
+    conversationId ? 'topics' : 'workspace',
+  )
+  const mode = isMarket ? 'market' : 'chat'
   const conversation = useExploreConversation()
   const {
     transcript,
@@ -101,15 +139,25 @@ function ExploreWorkspace({
     activeConversationKey,
     isStreaming,
     isLoadingConversation,
-    resetConversation,
     fetchConversationDetail,
     abortChat,
   } = conversation
+  // Not a new chat while it loads, nor when it cannot be read.
+  const failure = appFailure ?? conversation.failure
+  const isOpening =
+    !failure &&
+    (conversationId
+      ? selectedConversationDetail?.id !== conversationId
+      : !!selectedApp && !currentApp)
   // The page follows only whether there is a thread; its rows follow the rest.
   const isEmptyThread = useTranscript(
     transcript,
     (state) => state.ids.length === 0,
   )
+  const hasQuestion = useTranscript(transcript, (state) =>
+    state.messages.some(({ role }) => role === 'user'),
+  )
+  useExploreCloseGuard(conversation)
   const drafting = useExploreDraft()
   const { draft, setText: setInputValue, quote, setQuote } = drafting
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
@@ -137,7 +185,7 @@ function ExploreWorkspace({
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
-  const appSettings = useExploreSettings(selectedApp)
+  const appSettings = useExploreSettings(currentApp ? selectedApp : '')
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -172,6 +220,11 @@ function ExploreWorkspace({
     clearUploadFiles()
     setQuote('')
   }, [clearUploadFiles, setQuote])
+  const openConversation = useExploreAddress({
+    conversation,
+    selectedApp,
+    onLeave: clearAdditions,
+  })
 
   const { knowledgeBases, loadKnowledgeBases } = useKnowledgeBases()
   const rerankModels = useRerankModels(myLLMs)
@@ -200,6 +253,9 @@ function ExploreWorkspace({
     !editing &&
     !isStreaming &&
     !isLoadingConversation &&
+    !isOpening &&
+    // The app of the address may still be on its way.
+    (!selectedApp || !!currentApp) &&
     !hasUploadingFiles &&
     !hasUploadError
 
@@ -230,6 +286,16 @@ function ExploreWorkspace({
 
   const composerInput = useRef<ChatComposerRef>(null)
   const focusComposer = useCallback(() => composerInput.current?.focus(), [])
+  // The buttons of a failure leave with it. The composer that takes its place,
+  // at once or after the outline, takes the keyboard too.
+  const failed = useRef(false)
+  useEffect(() => {
+    if (failure) failed.current = true
+    else if (failed.current && composerInput.current) {
+      failed.current = false
+      if (document.activeElement === document.body) focusComposer()
+    }
+  }, [failure, isOpening, focusComposer])
   const askAbout = useCallback(
     (text: string) => {
       setQuote(text)
@@ -284,8 +350,6 @@ function ExploreWorkspace({
     )
   }
 
-  const currentApp = dialogApps.find((app) => app.id === selectedApp)
-
   const handleCopyContent = useCallback(
     (content: string) =>
       void copyToClipboardWithFeedback(
@@ -296,55 +360,25 @@ function ExploreWorkspace({
     [t],
   )
 
-  const handleDiscoverClick = useCallback(() => {
-    resetConversation()
-    clearAdditions()
-    setMode('market')
-    setSelectedApp('')
-  }, [clearAdditions, resetConversation, setSelectedApp])
-
-  const handleAppSelect = useCallback(
-    (appId: string) => {
-      setMode('chat')
-      setSelectedApp(appId)
-      setActiveTab('workspace')
-      resetConversation()
-      clearAdditions()
-    },
-    [clearAdditions, resetConversation, setSelectedApp],
-  )
-
-  const handleTopicsClick = useCallback(() => {
-    setActiveTab('topics')
-    setMode('chat')
-    resetConversation()
-    clearAdditions()
-  }, [clearAdditions, resetConversation])
-
-  const handleConversationSelect = useCallback(
-    (key?: string) => {
-      clearAdditions()
-      if (key && selectedApp) void fetchConversationDetail(selectedApp, key)
-      else resetConversation()
-    },
-    [clearAdditions, fetchConversationDetail, resetConversation, selectedApp],
-  )
-
   const changes = useExploreConversationChanges({
     conversation,
     conversations: dialogConversations,
     selectedApp,
-    openConversation: handleConversationSelect,
+    conversationId: conversationId ?? activeConversationKey,
+    openConversation,
   })
 
-  const appName = currentApp?.name || t('explore.assistantFallback')
-  const conversationTitle = activeTab === 'topics' ? changes.title : undefined
-  // On the topics tab a chosen conversation has to load first.
-  const showComposer =
-    activeTab !== 'topics' ||
-    !activeConversationKey ||
-    !!selectedConversationDetail
-  const composer = showComposer ? (
+  // No answer has been completed in it, or none that the service has yet.
+  const isUnsaved =
+    !!conversationId && !isOpening && !hasQuestion && !changes.isBlank
+  const note = isUnsaved && (
+    <NothingSavedYet
+      onRefresh={() =>
+        void fetchConversationDetail(selectedApp, conversationId)
+      }
+    />
+  )
+  const composer = (
     <ExploreDraftComposer
       inputRef={composerInput}
       placement={isEmptyThread ? 'empty' : 'thread'}
@@ -380,7 +414,7 @@ function ExploreWorkspace({
         ) : undefined
       }
     />
-  ) : null
+  )
 
   return (
     <ChatWorkspace
@@ -392,7 +426,8 @@ function ExploreWorkspace({
         <ExploreSidebar
           activeTab={activeTab}
           mode={mode}
-          selectedApp={selectedApp}
+          selectedApp={appFailure ? '' : selectedApp}
+          app={currentApp}
           dialogApps={dialogApps}
           dialogAppsLoading={dialogAppsLoading}
           dialogAppsError={dialogAppsError}
@@ -400,15 +435,11 @@ function ExploreWorkspace({
           dialogConversationsLoading={dialogConversationsLoading}
           dialogConversationsError={dialogConversationsError}
           dialogConversationsPaging={dialogConversationsPaging}
-          activeConversationKey={activeConversationKey}
+          activeConversationKey={conversationId ?? activeConversationKey}
           failedConversationNames={changes.failedNames}
           t={t}
           onTabChange={setActiveTab}
-          onTopicsClick={handleTopicsClick}
-          onDiscoverClick={handleDiscoverClick}
-          onAppSelect={handleAppSelect}
           onCreateConversation={changes.create}
-          onConversationSelect={handleConversationSelect}
           onRenameConversation={changes.rename}
           onDiscardConversationName={changes.discardRename}
           onDeleteConversation={changes.remove}
@@ -416,27 +447,13 @@ function ExploreWorkspace({
 
         <div className="flex min-w-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
-            <ChatThreadHeader
-              title={
-                mode === 'market'
-                  ? t('explore.header.market')
-                  : conversationTitle || appName
-              }
-              identity={
-                mode === 'chat' && currentApp && conversationTitle ? (
-                  <>
-                    <EntityAvatar
-                      name={currentApp.name}
-                      src={currentApp.icon}
-                      seed={currentApp.id}
-                      size="2xs"
-                    />
-                    <span className="truncate">{currentApp.name}</span>
-                  </>
-                ) : undefined
-              }
+            <ExploreHeader
+              mode={mode}
+              app={currentApp}
+              title={changes.title}
+              isOpening={isOpening}
               actions={
-                mode === 'chat' && (
+                !appFailure && (
                   <ExploreSettingsButton
                     ref={settingsButton}
                     open={settingsPanelOpen}
@@ -449,16 +466,32 @@ function ExploreWorkspace({
 
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {mode === 'market' ? (
-                <ExploreMarket
-                  apps={dialogApps}
-                  loading={dialogAppsLoading}
-                  onOpenApp={handleAppSelect}
+                <ExploreMarket apps={dialogApps} loading={dialogAppsLoading} />
+              ) : failure ? (
+                <ConversationUnavailable
+                  failure={failure}
+                  titleAs="h2"
+                  onRetry={() => {
+                    if (appFailure) void readApp()
+                    if (conversation.failure && conversationId)
+                      void fetchConversationDetail(selectedApp, conversationId)
+                  }}
+                  onNewChat={() =>
+                    currentApp
+                      ? openConversation()
+                      : void navigate(ROUTES.EXPLORE)
+                  }
                 />
+              ) : isOpening ? (
+                <ConversationSkeleton />
               ) : isEmptyThread ? (
                 <ExploreEmpty
                   app={currentApp}
                   composer={
-                    composer && <div ref={emptyComposer}>{composer}</div>
+                    <>
+                      {note}
+                      <div ref={emptyComposer}>{composer}</div>
+                    </>
                   }
                   onSuggestion={setInputValue}
                 />
@@ -494,27 +527,26 @@ function ExploreWorkspace({
                       />
                     </SessionTurnContext.Provider>
                   </div>
-                  {composer && (
-                    <div className="shrink-0 px-space-sm pt-space-xs pb-space-sm sm:px-space-lg sm:pb-space-md">
-                      <ComposerEntrance
-                        origin={dockFrom}
-                        focusTarget={composerInput}
-                        className="mx-auto w-full max-w-2xl"
-                      >
-                        <MessageQueue
-                          items={queue.items}
-                          paused={queue.paused}
-                          running={isStreaming}
-                          onSendNow={queue.sendNow}
-                          onEdit={editQueued}
-                          onRemove={queue.take}
-                          onResume={queue.resume}
-                          focusComposer={focusComposer}
-                        />
-                        {composer}
-                      </ComposerEntrance>
-                    </div>
-                  )}
+                  <div className="shrink-0 px-space-sm pt-space-xs pb-space-sm sm:px-space-lg sm:pb-space-md">
+                    <ComposerEntrance
+                      origin={dockFrom}
+                      focusTarget={composerInput}
+                      className="mx-auto w-full max-w-2xl"
+                    >
+                      {note}
+                      <MessageQueue
+                        items={queue.items}
+                        paused={queue.paused}
+                        running={isStreaming}
+                        onSendNow={queue.sendNow}
+                        onEdit={editQueued}
+                        onRemove={queue.take}
+                        onResume={queue.resume}
+                        focusComposer={focusComposer}
+                      />
+                      {composer}
+                    </ComposerEntrance>
+                  </div>
                 </>
               )}
             </div>

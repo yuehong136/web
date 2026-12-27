@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   LockKeyhole,
   MoreHorizontal,
@@ -21,6 +22,7 @@ import {
   ActionMenuSeparator,
   ActionMenuTrigger,
 } from '@/components/ui/action-menu'
+import { ListTime } from '@/components/patterns/list-time'
 import { StatusDot } from '@/components/studio'
 import { Button } from '@/components/ui/button'
 
@@ -41,11 +43,13 @@ export interface SkillSpaceItem {
   description?: string
   /** Route to the space, including any tracked operation parameters. */
   href: string
-  /** Omitted while the space is active. */
+  /** Left out while there is nothing to say, i.e. the space is in use. */
   status?: SkillStatus
   personal?: boolean
   /** Why changes are disabled (read-only service, other backend). */
   note?: string
+  /** Epoch milliseconds of the last change. */
+  updated?: number
   selection?: ResourceSelection
   onImport?: () => void
   importDisabled?: boolean
@@ -61,20 +65,45 @@ export interface SkillAssetItem {
   name: string
   description?: string
   href: string
+  /** Left out for a skill that is ready to use. */
   status?: SkillStatus
   /** Version, tags, score… */
   meta?: ReactNode
   selection?: ResourceSelection
 }
 
-function StatusBadge({ status }: { status?: SkillStatus }) {
-  if (!status) return null
+function StatusBadge({ status }: { status: SkillStatus }) {
   return (
     <StatusDot
       tone={status.tone === 'default' || !status.tone ? 'neutral' : status.tone}
       label={status.label}
     />
   )
+}
+
+/** What sets a space apart from the others; most have nothing to add. */
+function spaceMark(space: SkillSpaceItem, t: TFunction) {
+  if (space.status) return <StatusBadge status={space.status} />
+  if (space.personal)
+    return (
+      <span
+        title={t('skills.sessionOnly')}
+        className="inline-flex shrink-0 items-center gap-space-xs text-xs text-fg-muted"
+      >
+        <LockKeyhole aria-hidden="true" className="size-icon-xs" />
+        {t('skills.personal')}
+      </span>
+    )
+  if (space.note)
+    return (
+      <span
+        title={space.note}
+        className="max-w-60 truncate text-xs text-fg-subtle max-sm:max-w-24"
+      >
+        {space.note}
+      </span>
+    )
+  return null
 }
 
 function SpaceActions({ space }: { space: SkillSpaceItem }) {
@@ -126,7 +155,7 @@ function SpaceActions({ space }: { space: SkillSpaceItem }) {
   )
 }
 
-/** Skill spaces as rows: name, description, state, note and actions. */
+/** Skill spaces as rows: name, description, what is special, last change. */
 export function SkillSpaceList({
   spaces,
   selectAll,
@@ -141,14 +170,14 @@ export function SkillSpaceList({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const timed = spaces.some((space) => space.updated)
   return (
     <ResourceList
       label={t('skills.spaces')}
       header={
         <ResourceListHeader
           name={t('common.name')}
-          status={t('common.status')}
-          meta={t('skills.access')}
+          meta={timed ? t('common.updateTime') : undefined}
           selection={
             selectAll
               ? { ...selectAll, label: t('skills.selectPage') }
@@ -163,31 +192,8 @@ export function SkillSpaceList({
           name={space.name}
           description={space.description || t('skills.spaceDescription')}
           avatar={{ seed: space.id, badge: 'skill' }}
-          status={
-            space.personal && !space.status ? (
-              <span className="inline-flex items-center gap-space-xs text-xs text-fg-muted md:hidden">
-                <LockKeyhole aria-hidden="true" className="size-icon-xs" />
-                {t('skills.personal')}
-              </span>
-            ) : (
-              <StatusBadge status={space.status} />
-            )
-          }
-          meta={
-            space.personal ? (
-              <span
-                title={t('skills.sessionOnly')}
-                className="inline-flex items-center gap-space-xs"
-              >
-                <LockKeyhole aria-hidden="true" className="size-icon-xs" />
-                {t('skills.personal')}
-              </span>
-            ) : space.note ? (
-              <span className="truncate" title={space.note}>
-                {space.note}
-              </span>
-            ) : undefined
-          }
+          activity={spaceMark(space, t)}
+          meta={timed ? <ListTime value={space.updated} /> : undefined}
           selection={space.selection}
           onOpen={() => navigate(space.href)}
           actionsVisibility="always"
@@ -221,7 +227,6 @@ export function SkillAssetList({
       header={
         <ResourceListHeader
           name={t('common.name')}
-          status={t('common.status')}
           meta={metaLabel}
           selection={
             selectAll
@@ -237,7 +242,7 @@ export function SkillAssetList({
           name={skill.name}
           description={skill.description || undefined}
           avatar={{ seed: skill.key, badge: 'skill' }}
-          status={<StatusBadge status={skill.status} />}
+          activity={skill.status && <StatusBadge status={skill.status} />}
           meta={skill.meta}
           selection={skill.selection}
           onOpen={() => navigate(skill.href)}

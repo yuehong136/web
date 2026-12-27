@@ -166,11 +166,11 @@ const FileSummary = ({ docInfo }: { docInfo: ChunkListDocument }) => {
         />
         <InfoRow
           label={t('knowledge.chunks.info.createTime')}
-          value={formatDate(docInfo.create_date)}
+          value={formatDate(docInfo.create_time)}
         />
         <InfoRow
           label={t('knowledge.chunks.info.updateTime')}
-          value={formatDate(docInfo.update_date)}
+          value={formatDate(docInfo.update_time)}
         />
         <InfoRow
           label={t('knowledge.chunks.info.fileSize')}

@@ -29,18 +29,16 @@ export interface ChunkMetadataEntry {
 }
 
 const vectorFieldPattern = /^q_\d+_vec$/
+/** The words a text was cut into for the index: noise to a reader. */
+const tokenFieldPattern = /_l?tks$/
 const hiddenMetadataFields = new Set([
-  'content_ltks',
-  'content_sm_ltks',
+  'ck_type',
   'content_with_weight',
   'doc_type_kwd',
-  'q_1024_vec',
-  'q_1536_vec',
-  'q_2048_vec',
+  'keywords',
+  'questions',
   'summary',
   'text',
-  'title_sm_tks',
-  'title_tks',
 ])
 
 function isRecord(value: unknown): value is PipelineOutputChunk {
@@ -55,6 +53,13 @@ function toStringValue(value: unknown): string {
     return String(value)
   }
   return ''
+}
+
+/** The text of a field that may hold one or several, one to a line. */
+export function getFieldText(value: unknown): string {
+  return Array.isArray(value)
+    ? value.map(toStringValue).filter(Boolean).join('\n')
+    : toStringValue(value)
 }
 
 function normalizeType(value: string): PipelineResultChunkType {
@@ -75,25 +80,19 @@ export function isVectorField(fieldName: string): boolean {
   return vectorFieldPattern.test(fieldName)
 }
 
+/** The list of chunks in an output; undefined when it holds something else. */
+export function findChunkList(output: unknown): unknown[] | undefined {
+  if (Array.isArray(output)) return output
+  if (!isRecord(output)) return undefined
+  return ['chunks', 'data', 'items', 'result', 'output']
+    .map((fieldName) => output[fieldName])
+    .find(Array.isArray)
+}
+
 export function normalizePipelineOutputChunks(
   output: unknown,
 ): PipelineOutputChunk[] {
-  if (Array.isArray(output)) {
-    return output.filter(isRecord)
-  }
-
-  if (!isRecord(output)) {
-    return []
-  }
-
-  for (const fieldName of ['chunks', 'data', 'items', 'result', 'output']) {
-    const value = output[fieldName]
-    if (Array.isArray(value)) {
-      return value.filter(isRecord)
-    }
-  }
-
-  return []
+  return (findChunkList(output) ?? []).filter(isRecord)
 }
 
 export function getChunkText(chunk: PipelineOutputChunk): string {
@@ -111,20 +110,12 @@ export function getChunkText(chunk: PipelineOutputChunk): string {
   return ''
 }
 
-export function getChunkTitle(chunk: PipelineOutputChunk): string {
-  for (const fieldName of ['title_tks', 'title_sm_tks', 'title', 'section']) {
-    const value = chunk[fieldName]
-    if (typeof value === 'string' && value.trim()) {
-      return value
-    }
-  }
-  return ''
-}
-
 export function getChunkType(
   chunk: PipelineOutputChunk,
 ): PipelineResultChunkType {
-  const explicitType = toStringValue(chunk.doc_type_kwd || chunk.type)
+  const explicitType = toStringValue(
+    chunk.doc_type_kwd || chunk.ck_type || chunk.type,
+  )
   if (explicitType) {
     return normalizeType(explicitType)
   }
@@ -138,21 +129,6 @@ export function getChunkType(
     return PipelineResultChunkType.Text
   }
   return PipelineResultChunkType.Other
-}
-
-export function getChunkOrder(
-  chunk: PipelineOutputChunk,
-  fallbackIndex: number,
-): number {
-  const value = chunk.chunk_order_int
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value
-  }
-  const parsed = Number(value)
-  if (Number.isFinite(parsed)) {
-    return parsed
-  }
-  return fallbackIndex + 1
 }
 
 export function getChunkVectorFields(chunk: PipelineOutputChunk): string[] {
@@ -195,7 +171,12 @@ export function getChunkMetadataEntries(
   chunk: PipelineOutputChunk,
 ): ChunkMetadataEntry[] {
   return Object.entries(chunk)
-    .filter(([key]) => !hiddenMetadataFields.has(key) && !isVectorField(key))
+    .filter(
+      ([key]) =>
+        !hiddenMetadataFields.has(key) &&
+        !isVectorField(key) &&
+        !tokenFieldPattern.test(key),
+    )
     .map(([key, value]) => ({ key, value }))
 }
 
@@ -241,7 +222,9 @@ export function filterPipelineChunks(
   query: string,
   type: PipelineResultChunkType,
 ): PipelineOutputChunk[] {
-  const normalizedQuery = query.trim().toLowerCase()
+  const normalizedQuery = query.trim().replace(/\s+/g, ' ').toLowerCase()
+  // "#12" asks for that chunk, by the number it is shown under.
+  const number = /^#(\d+)$/.exec(normalizedQuery)?.[1]
 
   return chunks.filter((chunk, index) => {
     const chunkType = getChunkType(chunk)
@@ -253,21 +236,92 @@ export function filterPipelineChunks(
       return true
     }
 
+    if (number) return index + 1 === Number(number)
+
+    // What can be read, not the markup it is written in.
     const searchableText = [
-      getChunkText(chunk),
-      getChunkTitle(chunk),
-      getChunkOrder(chunk, index),
+      plainChunkText(chunk),
+      chunk.summary,
+      chunk.keywords,
+      chunk.questions,
       chunk.img_id,
       chunk.id,
       chunk.chunk_id,
-      chunk.doc_type_kwd,
     ]
-      .map(toStringValue)
-      .join(' ')
+      .map(getFieldText)
+      .join('\n')
       .toLowerCase()
 
     return searchableText.includes(normalizedQuery)
   })
+}
+
+const TAG = /(<\/?[a-z][^>]*>)/i
+/** What stands for a character in the HTML that parsers write. */
+const ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#x27;': "'",
+  '&#39;': "'",
+  '&amp;': '&',
+}
+
+/** Chunk text without its markup, on as few lines as it can. */
+export function plainChunkText(chunk: PipelineOutputChunk): string {
+  return getChunkText(chunk)
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')
+    .replace(
+      /&(?:nbsp|lt|gt|quot|#x27|#39|amp);/gi,
+      (entity) => ENTITIES[entity.toLowerCase()],
+    )
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const escapeQuery = (query: string) =>
+  query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Plain text cut at every match: the odd parts are the matches. */
+export function splitMatches(text: string, query: string): string[] {
+  const needle = escapeQuery(query)
+  return needle
+    ? text.split(new RegExp(`(${needle.replace(/\s+/g, '\\s+')})`, 'gi'))
+    : [text]
+}
+
+/**
+ * Marks every match in chunk text that may hold markup (parsers write tables
+ * as HTML). It is still untrusted: show it through `ChunkContent` only.
+ */
+export function markChunkText(html: string, query: string): string {
+  // A character may be written as an entity, which is marked whole or not.
+  const needle = escapeQuery(query).replace(/\s+|[<>"'&]/g, (char) =>
+    char.trim()
+      ? `(?:${Object.keys(ENTITIES)
+          .filter((entity) => ENTITIES[entity] === char)
+          .join('|')}|${char})`
+      : '(?:\\s|&nbsp;)+',
+  )
+  if (!needle) return html
+  const pattern = new RegExp(`(${needle})|&#?\\w+;`, 'gi')
+  return html
+    .split(TAG)
+    .map((part, index) =>
+      // Every other part is a tag.
+      index % 2
+        ? part
+        : part.replace(pattern, (all, match?: string) =>
+            match ? `<em>${match}</em>` : all,
+          ),
+    )
+    .join('')
+}
+
+/** The name of the file a run processed, when its output says so. */
+export function getProcessedFileName(output: unknown): string | undefined {
+  return isRecord(output) ? toStringValue(output.name) || undefined : undefined
 }
 
 export function createDisplayJson(value: unknown): unknown {

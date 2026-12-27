@@ -306,11 +306,18 @@ it.each(['runtime', 'pipeline'] as const)(
     expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
       'Stopped receiving output. The cancellation request failed. Try again later.',
     )
-    if (!pipeline)
+    if (!pipeline) {
       await act(async () => {
         body.end()
         await run.pending
       })
+      // The part that arrived stays in the conversation, marked as stopped.
+      expect(hook.runtime.rows.getMessages().at(-1)).toMatchObject({
+        content: 'prefix',
+        isStreaming: false,
+        locallyStopped: true,
+      })
+    }
   },
 )
 

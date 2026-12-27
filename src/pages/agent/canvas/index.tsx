@@ -90,6 +90,9 @@ interface AgentCanvasProps {
   editorMode: 'agent' | 'pipeline'
   /** Stands to the right of the canvas while no panel does. */
   rail?: ReactNode
+  railOpen?: boolean
+  /** Whether a panel stands where the rail is. */
+  onRailCovered?: (covered: boolean) => void
   runtimeWorkbenchOpen: boolean
   runtimeWorkbenchView: string
   onRuntimeWorkbenchOpenChange: (open: boolean) => void
@@ -102,6 +105,8 @@ interface AgentCanvasProps {
 export default function AgentCanvas({
   editorMode,
   rail,
+  railOpen = true,
+  onRailCovered,
   runtimeWorkbenchOpen,
   runtimeWorkbenchView,
   onRuntimeWorkbenchOpenChange,
@@ -135,9 +140,12 @@ export default function AgentCanvas({
   const columns = useEditorColumns({
     form: formOpen ? formOpening : undefined,
     run: runtimeWorkbenchOpen,
-    rail: Boolean(rail),
+    rail: Boolean(rail) && railOpen,
   })
   const { canvasSize, stacked } = columns
+  // Docked beside the canvas or floating over the page, a panel hides the rail.
+  const railCovered = columns.formShown || runtimeWorkbenchOpen
+  useEffect(() => onRailCovered?.(railCovered), [onRailCovered, railCovered])
   useOpenNodeInView(reactFlowInstance, columns)
 
   const { addCanvasNode, addNoteNode } = useAddNode(reactFlowInstance)
@@ -159,15 +167,16 @@ export default function AgentCanvas({
 
   useEffect(
     () =>
-      useCanvasState.subscribe(({ inspected }, { inspected: before }) => {
-        if (!inspected || inspected === before) return
+      useCanvasState.subscribe(({ inspected, dismissals }, before) => {
+        if (dismissals !== before.dismissals) hideFormDrawer()
+        if (!inspected || inspected === before.inspected) return
         const { nodeId, toolId } = inspected
         useGraphStore.getState().selectNodeIds([nodeId])
         if (reactFlowInstance)
           goToNode(reactFlowInstance, nodeId, canvasSize({ form: true }))
         openNodeForm(nodeId, toolId)
       }),
-    [canvasSize, openNodeForm, reactFlowInstance],
+    [canvasSize, hideFormDrawer, openNodeForm, reactFlowInstance],
   )
 
   const addNodeAt = useCallback(
@@ -287,6 +296,9 @@ export default function AgentCanvas({
   const railNodeElapsedMap = isPipelineMode
     ? NO_ELAPSED
     : agentRuntimeController.nodeElapsedMap
+
+  const held = locked ? 'locked' : railSendLoading ? 'running' : undefined
+  useEffect(() => useCanvasState.setState({ held }), [held])
 
   // Every node and edge reads this context: a new value draws all of them.
   const actions = useMemo(

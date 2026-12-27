@@ -276,16 +276,12 @@ export default {
         draftHint:
           'Save “{{name}}” as an inactive connection? Credentials, models and other entries in this form will be discarded. You can finish setup in Connections.',
         manageModels: 'Manage models',
-        addMatches: 'Add matching models ({{total}})',
         removeLimit:
           'Filter the list to remove at most 100 models per request.',
         removeMatches: 'Remove matching models ({{total}})',
         addConfirm: 'Add {{total}} models to {{name}}?',
         removeConfirm: 'Remove {{total}} models from {{name}}?',
-        batchFailed: 'Added {{added}}. These models still need attention.',
         batchSaved: 'Changes saved.',
-        registered: 'Registered',
-        eligible: 'Available',
         modelTypeRequired: 'Select at least one model type.',
         region: 'Region (optional)',
         baseUrl: 'Base URL',
@@ -710,7 +706,7 @@ export default {
         loadFailed: 'Could not load the overview',
         endpointTitle: 'Base URL',
         endpointHint:
-          'Point the base_url of an OpenAI-compatible SDK here and call it with a gateway key.',
+          'Use this as the base URL in any OpenAI-compatible SDK or app, with a gateway key.',
         copyBaseUrl: 'Copy base URL',
         providers_one: '{{count}} provider',
         providers_other: '{{count}} providers',
@@ -1278,6 +1274,7 @@ export default {
           errors_one: '{{count}} failed',
           errors_other: '{{count}} failed',
           cached: '{{value}} cached',
+          tokenCount: '{{value}} tokens',
           unknownClient: 'Unrecognized client',
           rowLabel: 'Session of {{client}} with {{key}}, {{time}}',
           loadFailed: 'Could not load the sessions',

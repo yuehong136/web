@@ -62,7 +62,6 @@ export const translations = {
   'knowledge.create.success.title': '생성됨',
   'knowledge.settings.validationTitle': '유효성 검사 실패',
   'knowledge.settings.successTitle': '업데이트됨',
-  'knowledge.settings.sections.datasource': '데이터 소스',
   'knowledge.settings.fields.description': '설명',
   'knowledge.settings.fields.embeddingModel': 'Embedding 모델',
   'knowledge.settings.fields.embeddingModelPlaceholder': 'Embedding 모델 선택',
@@ -75,13 +74,10 @@ export const translations = {
   'knowledge.settings.fields.mineruLanguagePlaceholder': '언어 선택',
   'knowledge.settings.fields.mineruFormula': '수식 인식',
   'knowledge.settings.fields.mineruTable': '표 인식',
-  'knowledge.settings.fields.mineruTableTooltip':
-    '표 인식 및 추출을 활성화합니다.',
   'knowledge.settings.fields.autoMetadata': '자동 메타데이터',
   'knowledge.settings.fields.settings': '설정',
   'knowledge.settings.options.permission.me': '나만',
   'knowledge.settings.options.raptorScope.file': '단일 파일',
-  'knowledge.settings.parserDescription.unknownDescription': '설명 없음',
   'knowledge.settings.parserDescription.examples': '예시',
   'knowledge.settings.graphrag.enable': '지식 그래프 추출',
   'knowledge.settings.graphrag.entityTypes': '엔티티 유형',
@@ -383,19 +379,13 @@ export const translations = {
     '비전 모델로 PDF 레이아웃과 구조를 분석하여 제목, 텍스트 블록, 이미지와 표를 찾습니다. 일반 텍스트 방식은 PDF에서 텍스트만 추출합니다. PDF 문서에만 적용됩니다.',
   'knowledge.settings.fields.maxTokenTooltip':
     '청크 생성 시 권장하는 토큰 수 기준입니다. 다음 구절을 합치면 기준을 넘게 될 때까지 짧은 구절들을 합칩니다.',
-  'knowledge.settings.fields.autoMetadataTooltip':
-    '문서에서 메타데이터를 자동으로 추출합니다. 활성화하면 AI 모델이 미리 정의된 필드 템플릿에 따라 메타데이터를 추출합니다.',
   'knowledge.settings.graphrag.enableTooltip':
     '지식 베이스의 모든 청크로 지식 그래프를 만들어 여러 단계를 거치는 복잡한 질문에 더 잘 답하도록 합니다. 많은 토큰과 시간이 필요할 수 있습니다.',
   'knowledge.settings.graphrag.methodTooltipLight':
     '간단하고 빠른 검색 증강 생성 방식인 LightRAG의 개체 및 관계 추출 프롬프트를 사용합니다.',
   'knowledge.settings.graphrag.methodTooltipGeneral':
     '그래프 기반의 모듈형 검색 증강 생성 시스템인 Microsoft GraphRAG의 개체 및 관계 추출 프롬프트를 사용합니다.',
-  'knowledge.settings.graphrag.resolutionTooltip':
-    '파싱 중 의미가 같은 개체를 병합해 지식 그래프를 정리하고 정확도를 높입니다.',
   'knowledge.settings.graphrag.community': '커뮤니티 보고서 생성',
-  'knowledge.settings.graphrag.communityTooltip':
-    '청크를 계층형 커뮤니티로 묶고 LLM으로 각 커뮤니티의 요약을 생성합니다.',
   'knowledge.settings.raptor.clusteringMethodTooltip':
     'GMM은 가우시안 혼합 군집화를, AHC는 계층적 군집화를 사용합니다. 다음 RAPTOR 실행부터 변경 사항이 적용됩니다.',
   'knowledge.settings.raptor.afterParsing': '이 문서 분석 후 RAPTOR 자동 실행',

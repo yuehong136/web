@@ -1,6 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useReturnFocus } from '@/components/chat/use-return-focus'
 import { ContextPanel } from '@/components/patterns/context-panel'
+import {
+  PageErrorState,
+  PageLoadingState,
+} from '@/components/patterns/page-states'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -13,7 +17,15 @@ import { lazyPanel } from '@/components/ui/lazy-panel'
 
 const SearchSettingsFields = lazyPanel(() => import('./SearchSettingsSheet'))
 
+export interface UnreadSettings {
+  failed: boolean
+  onRetry: () => void
+}
+
 interface SearchSettingsDrawerProps extends SearchSettingsFieldsProps {
+  /** Set until the settings have been read. They are saved as a whole, so an
+   * older copy of them must not be edited. */
+  unread?: UnreadSettings
   onOpenChange: (open: boolean) => void
   onSave: () => void
   isSaving: boolean
@@ -24,6 +36,7 @@ interface SearchSettingsDrawerProps extends SearchSettingsFieldsProps {
  * The portal mounts its children on first open and owns the exit transition.
  * The page owns the draft, even when a loading sheet closes. */
 export function SearchSettingsDrawer({
+  unread,
   onOpenChange,
   onSave,
   isSaving,
@@ -59,13 +72,24 @@ export function SearchSettingsDrawer({
               className="w-full"
               loading={isSaving}
               onClick={onSave}
-              disabled={isSaving || !isDirty}
+              disabled={isSaving || !isDirty || Boolean(unread)}
             >
               {t('searchPage.settings.save')}
             </Button>
           }
         >
-          <SearchSettingsFields {...fields} />
+          {!unread ? (
+            <SearchSettingsFields {...fields} />
+          ) : unread.failed ? (
+            <PageErrorState
+              compact
+              title={t('searchPage.settings.loadFailed')}
+              description={t('searchPage.settings.loadFailedDescription')}
+              onRetry={unread.onRetry}
+            />
+          ) : (
+            <PageLoadingState compact />
+          )}
         </ContextPanel>
       </SheetContent>
     </Sheet>

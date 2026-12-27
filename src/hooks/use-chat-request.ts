@@ -18,7 +18,6 @@ import {
   type ConversationSession,
   type DialogConversationSummary,
 } from '@/api/conversation'
-import { useHomeStore } from '@/stores/home'
 
 // Query Keys 统一管理
 export const chatKeys = {
@@ -131,11 +130,15 @@ export function useConversationPages(
 /**
  * 根据 dialog_id 获取对话列表（用于首页应用历史），按页加载。
  *
- * The conversation open in Home belongs to the list even when its page has
- * not been loaded: it is read on its own, so the sidebar can mark it and the
- * header can name it. Lists sort by update time, which puts it in its group.
+ * The conversation that is open (`openId`) belongs to the list even when its
+ * page has not been loaded: it is read on its own, so the sidebar can mark it
+ * and the header can name it. Lists sort by update time, which puts it in its
+ * group.
  */
-export const useFetchConversationsByDialog = (dialogId?: string | null) => {
+export const useFetchConversationsByDialog = (
+  dialogId?: string | null,
+  openId?: string | null,
+) => {
   const id = dialogId || ''
   const { loaded, isLoaded, ...list } = useConversationPages(
     chatKeys.conversationsByDialog(id),
@@ -146,11 +149,6 @@ export const useFetchConversationsByDialog = (dialogId?: string | null) => {
       gcTime: LIST_KEPT_MS,
       refetchOnWindowFocus: false,
     },
-  )
-  const openId = useHomeStore((state) =>
-    id && state.selectedApps[0]?.id === id
-      ? state.selectedConversationId
-      : null,
   )
   const outside =
     isLoaded && !!openId && !loaded.some((item) => item.id === openId)

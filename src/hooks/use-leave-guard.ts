@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { ROUTES } from '@/constants'
 import { createTabGuard } from '@/lib/tab-guard'
@@ -34,9 +34,18 @@ export function useLeaveGuard(
     return () => askBeforeClosing(false)
   }, [watching])
 
+  // The router takes one answer and throws at another. The second click of a
+  // double click, or a dialog that closes, can give it before the next render.
+  const answered = useRef<typeof blocker>(null)
+  const answer = (how: 'proceed' | 'reset') => {
+    if (answered.current === blocker) return
+    answered.current = blocker
+    blocker[how]?.()
+  }
+
   return {
     held: blocker.state === 'blocked',
-    stay: () => blocker.reset?.(),
-    leave: () => blocker.proceed?.(),
+    stay: () => answer('reset'),
+    leave: () => answer('proceed'),
   }
 }

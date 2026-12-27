@@ -19,6 +19,7 @@ import {
   ResourceRow,
   type ResourceItemProps,
 } from '@/components/patterns'
+import { ListTime } from '@/components/patterns/list-time'
 import {
   ActionMenu,
   ActionMenuContent,
@@ -30,7 +31,7 @@ import { useTeamStore } from '@/stores/team'
 import { useCollectionView } from '@/stores/collection-view'
 import { TenantRole, type JoinedTeam } from '@/types/team'
 import { useFilteredJoinedTeams } from './hooks'
-import { formatTeamTime } from './utils'
+import { teamTime } from './utils'
 import { RoleBadge } from './components/RoleBadge'
 import { TeamFilterBar } from './components/team-filter-bar'
 
@@ -151,10 +152,11 @@ export function JoinedTeamsTab({
       avatar: { src: team.avatar, seed: team.tenant_id, badge: 'team' },
       status: <RoleBadge role={team.role} />,
       meta: (
-        <span>
-          {formatTeamTime(team.update_date, team.delta_seconds, timeFormat) ??
-            t('settings.team.unknownTime')}
-        </span>
+        <ListTime
+          value={teamTime(team)}
+          format={timeFormat}
+          fallback={t('settings.team.unknownTime')}
+        />
       ),
       actions: (
         <JoinedTeamActions

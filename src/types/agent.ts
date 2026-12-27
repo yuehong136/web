@@ -118,8 +118,12 @@ export interface AgentFlow {
   tenant_id?: string
   permission: string
   tags?: string
+  /** The owner's name and picture, as the list sends them. */
   nickname?: string
+  tenant_avatar?: string | null
   release?: boolean
+  /** When it was last published. The list sends this and not `release`, and
+   * null for an agent that never was. */
   release_time?: number
   last_publish_time?: number
   datasets?: Array<{
@@ -246,6 +250,8 @@ export interface AgentVersionSummary {
   update_date?: string
   release_time?: number
   last_publish_time?: number
+  /** Set while reading the list: only the start is on this canvas. */
+  empty?: boolean
   [key: string]: unknown
 }
 

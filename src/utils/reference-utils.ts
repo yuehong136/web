@@ -113,6 +113,29 @@ export function findAllReferenceMatches(text: string): ReferenceMatch[] {
   return matches
 }
 
+/** Sentence punctuation right after a marker: it belongs to the claim before it. */
+export function punctuationAt(text: string, index: number): string {
+  const punctuation = /[。．，、；：！？.,;:!?]*/y
+  punctuation.lastIndex = index
+  return punctuation.exec(text)![0]
+}
+
+/**
+ * Models write "claim [ID:0].": once the marker is gone from between them, its
+ * space would stand before the full stop. The space of a bullet, a number or a
+ * heading sign is Markdown and stays, and so does the one that ends an address:
+ * a "。" would become part of the link.
+ */
+export function withoutMarkerSpace(claim: string): string {
+  const start = claim.lastIndexOf('\n') + 1
+  const line = claim.slice(start)
+  const words = line.replace(/[ \t]+$/, '')
+  return /^(?:[ \t>#*+-]|\d+[.)])*$/.test(words) ||
+    /(?<![(<])(?:https?:\/\/|www\.)\S*$/.test(words)
+    ? claim
+    : claim.slice(0, start) + words
+}
+
 /** A plain-text preview omits citations but keeps literals such as code examples. */
 export function withoutCitationMarkers(text: string): string {
   let result = ''
@@ -120,6 +143,7 @@ export function withoutCitationMarkers(text: string): string {
   for (const match of findAllReferenceMatches(text)) {
     result += text.slice(cursor, match.start)
     cursor = match.end
+    if (punctuationAt(text, cursor)) result = withoutMarkerSpace(result)
   }
   return result + text.slice(cursor)
 }

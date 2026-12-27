@@ -178,6 +178,33 @@ it('honors an explicit original URL handle even when another pending operation i
   ).toBe(true)
 })
 
+it('keeps the lookup by number folded away and opens the operation it is given', async () => {
+  await render()
+  const field = () =>
+    document.querySelector<HTMLInputElement>('#memory-known-operation')
+  expect(field()).toBeNull()
+  await act(async () => button('memory.recovery.knownOperation').click())
+  await vi.waitFor(() => expect(field()).not.toBeNull())
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(field()!, ' from-support ')
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => field()!.form!.requestSubmit())
+  await vi.waitFor(() =>
+    expect(host.querySelector('[data-location]')?.textContent).toContain(
+      'operation=from-support',
+    ),
+  )
+  expect(memoryAPI.revision.operation).toHaveBeenCalledWith(
+    'bank',
+    'from-support',
+    expect.anything(),
+  )
+})
+
 it('requires operator settlement without offering reconciliation or resubmitting model work', async () => {
   operation = {
     ...original(),

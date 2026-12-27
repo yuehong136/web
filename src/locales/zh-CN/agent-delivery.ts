@@ -1,6 +1,6 @@
 export const deliveryMessages = {
   version: {
-    title: '发布 Agent',
+    title: '发布智能体',
     asset: '资产',
     published: '已发布',
     unpublished: '未发布',
@@ -8,10 +8,7 @@ export const deliveryMessages = {
     lastPublished: '上次发布：{{time}}',
     releaseNote: '发布说明',
     releaseNotePlaceholder: '记录本次发布的变更点',
-    releaseHint:
-      '发布时会保存当前画布并生成新版本。运行时可用 release=true 调用已发布版本。',
-    tokenMissing:
-      '第一个系统 API 令牌缺少 beta 值。发布时不会自动创建令牌。如需分享链接，请先在系统令牌管理中创建或刷新令牌。',
+    releaseHint: '发布会保存当前画布，并把它作为新版本提供给访客和接口调用。',
     publishing: '发布中...',
     publish: '确认发布',
     publishDone: '发布完成',
@@ -49,7 +46,7 @@ export const deliveryMessages = {
     variables: '全局变量',
     copy: '创建副本',
     copyTitle: '从历史版本创建副本',
-    copyName: '新 Agent 名称',
+    copyName: '新智能体名称',
     copyDefault: '{{title}} · 副本',
     copyHint: '副本仅自己可见。原草稿和已发布版本保持不变。',
     omitted:
@@ -57,15 +54,47 @@ export const deliveryMessages = {
     source: '来源版本',
     copyDone: '已创建独立副本',
     openCopy: '在新标签页打开副本',
-    copyInList: '可在 Agent 列表中找到副本。',
+    copyInList: '可在智能体列表中找到副本。',
     creating: '正在创建副本…',
     copyFailed:
-      '未能确认创建结果。请先在 Agent 列表中核对同名副本，避免重复创建。',
+      '未能确认创建结果。请先在智能体列表中核对同名副本，避免重复创建。',
     retryCopy: '已核对，重新创建',
-    differentTitle: '请输入与原 Agent 不同的名称。',
-    unsupported: '此版本无法安全地复制为 Agent。',
+    differentTitle: '请输入与原智能体不同的名称。',
+    unsupported: '此版本无法安全地复制为智能体。',
+    emptyBadge: '空画布',
+    foundLost: '现在的画布是空的，这是最近一个有内容的版本。',
+    restore: '恢复此版本',
+    restoring: '正在恢复…',
+    restoreTitle: '恢复这个版本？',
+    restoreHint: {
+      draft:
+        '现在的画布会先存进版本历史，需要时可以换回来。名称、标签和权限保持不变。指向「正在编辑的画布」的分享链接会立刻用上恢复后的画布。',
+      published:
+        '现在的画布会先存进版本历史，需要时可以换回来。已发布的版本和正在使用它的人不受影响，直到你下次发布。指向「正在编辑的画布」的分享链接会立刻用上恢复后的画布。',
+      webhook:
+        '现在的画布会先存进版本历史，需要时可以换回来。已发布的版本不变，但 Webhook 和指向「正在编辑的画布」的分享链接会立刻用上恢复后的画布。',
+      pipeline:
+        '现在的画布会先存进版本历史，需要时可以换回来。使用这条流水线的知识库，之后会按恢复后的版本解析文件。',
+    },
+    restoreGraphOnly:
+      '服务器只存了这个版本的画布，没有它的运行配置。恢复后请先试运行一次。',
+    restoreKeepFailed: '现在的画布没能存进版本历史，所以没有恢复。请再试一次。',
+    restoreFailed: '没有恢复成功，画布保持原样。请再试一次。',
+    restoreUnanswered:
+      '没有等到服务器的答复，还不确定是否已恢复。请再试一次，不会重复恢复。',
+    restored: '已恢复到 {{version}} 的版本',
+    restoreKept: '恢复前的画布在版本历史里。',
+    restoreUndone: '已换回恢复前的画布',
+    restoreUndoFailed: '没能换回恢复前的画布，它仍在版本历史里。',
+    notRestorable: {
+      empty: '这个版本只有起始节点，没有可以恢复的内容。',
+      same: '现在的画布就是这个版本。',
+      foreign: '只有创建者可以恢复版本。',
+      locked: '画布已锁定，解锁后才能恢复。',
+      running: '正在运行，结束后才能恢复。',
+    },
     exportFailed: '无法导出这个版本。',
-    releaseSuccess: '发布成功，可复制分享链接。',
+    releaseSuccess: '发布成功，访客现在可以使用这个版本。',
     fields: {
       name: '名称',
       kind: '节点类型',
@@ -109,7 +138,7 @@ export const deliveryMessages = {
     testEndpoint: 'Test endpoint: {{url}}',
     testing: '测试中...',
     trigger: '触发测试',
-    refreshTrace: '刷新 Trace',
+    refreshTrace: '刷新执行记录',
     jwtWarning:
       'JWT 测试需要手动替换 Authorization header，前端不会生成或签名 JWT。',
     tabs: {

@@ -31,6 +31,7 @@ import { TemplateForm, TemplateImage } from '@/pages/images/template-form'
 import type { Studio } from '@/pages/images/use-version-studio'
 import { ns, WorkError } from '@/pages/images/work-feedback'
 import { useAuthStore } from '@/stores/auth'
+import { formatDate } from '@/lib/utils'
 import '@/pages/images/templates.css'
 
 const Editor = lazyPanel(async () => ({
@@ -363,9 +364,7 @@ export function TemplateLibrary({
                             revision: item.revision,
                           }) +
                             ' · ' +
-                            new Date(item.updated_at).toLocaleString(
-                              i18n.language,
-                            )}
+                            formatDate(item.updated_at)}
                         </p>
                       </div>
                       <Button

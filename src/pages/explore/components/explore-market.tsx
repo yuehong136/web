@@ -7,6 +7,8 @@ import {
   PageEmptyState,
   PageLoadingState,
 } from '@/components/patterns/page-states'
+import { ROUTES } from '@/constants'
+import { conversationPath } from '@/lib/conversation-address'
 import type { DialogApp } from '@/types/api'
 
 /**
@@ -16,12 +18,9 @@ import type { DialogApp } from '@/types/api'
 export function ExploreMarket({
   apps,
   loading,
-  onOpenApp,
 }: {
   apps: DialogApp[]
   loading: boolean
-  /** Starts a conversation with an app that is already in the workspace. */
-  onOpenApp?: (appId: string) => void
 }) {
   const { t } = useTranslation()
   if (loading)
@@ -61,7 +60,9 @@ export function ExploreMarket({
                     : t('explore.market.addToWorkspace')}
                 </Button>
               }
-              onOpen={added && onOpenApp ? () => onOpenApp(app.id) : undefined}
+              href={
+                added ? conversationPath(ROUTES.EXPLORE, app.id) : undefined
+              }
             />
           )
         })}

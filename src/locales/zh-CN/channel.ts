@@ -86,9 +86,9 @@ export default {
       error: '渠道加载失败',
       errorDescription: '暂时无法读取渠道信息，请稍后重试。',
       empty: '还没有渠道',
-      emptyDescription: '选择可用平台，并绑定一个 MultiRAG Agent 或对话应用。',
+      emptyDescription: '选择可用平台，并绑定一个智能体或对话应用。',
       providersUnavailable:
-        '暂时取不到渠道类型元数据，无法新建或编辑渠道；已有渠道的启停与删除不受影响。',
+        '暂时读取不到可接入的平台，无法新建或编辑渠道；已有渠道的启停与删除不受影响。',
     },
     form: {
       createTitle: '新建渠道',
@@ -103,7 +103,7 @@ export default {
       title: '已保存渠道（{{count}}）',
     },
     filter: {
-      placeholder: '搜索渠道或平台…',
+      placeholder: '搜索渠道…',
       matched: '匹配 {{count}} 个',
       noMatch: '没有匹配的渠道。',
       noMatchProvider: '没有匹配的平台。',
@@ -218,8 +218,8 @@ export default {
       versionLabel: '版本 {{number}}',
       notConfigured: '尚未绑定',
       types: {
-        canvasAgent: 'MultiRAG Agent',
-        dialog: 'MultiRAG 对话应用',
+        canvasAgent: '智能体',
+        dialog: '对话应用',
       },
     },
     policy: {

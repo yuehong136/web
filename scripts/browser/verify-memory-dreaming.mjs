@@ -297,15 +297,19 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         })
         .waitFor()
       const create = page.getByRole('button', {
-        name: en ? 'Create input snapshot' : '创建输入快照',
+        name: en ? 'Create task' : '创建任务',
         exact: true,
       })
       await page
-        .getByLabel(en ? 'RAW source IDs' : 'RAW 来源 ID', { exact: true })
+        .getByLabel(en ? 'Conversation source IDs' : '对话来源 ID', {
+          exact: true,
+        })
         .fill(`${sourceId}\n${deferredId}`)
       await page
         .getByLabel(
-          en ? 'Target entry IDs (optional)' : '目标条目 ID（可选）',
+          en
+            ? 'IDs of memories it may change (optional)'
+            : '可以修改的记忆 ID（可选）',
           { exact: true },
         )
         .fill(entryId)
@@ -313,8 +317,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page
         .getByRole('button', {
           name: en
-            ? 'Inspect / register selected sources'
-            : '检查／登记所选来源',
+            ? 'View and register the conversations'
+            : '查看和登记所选对话',
           exact: true,
         })
         .click()
@@ -323,7 +327,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         exact: true,
       })
       const register = selectedSource.getByRole('button', {
-        name: en ? 'Register source for withdrawal' : '登记来源以便撤回',
+        name: en ? 'Register this conversation' : '登记这段对话',
         exact: true,
       })
       await register.waitFor()
@@ -332,7 +336,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         .getByRole('checkbox', {
           name: en
             ? 'I understand this applies to the entire memory bank.'
-            : '我理解此影响适用于整个记忆库。',
+            : '我明白这会对整个记忆库生效。',
           exact: true,
         })
         .check()
@@ -341,14 +345,12 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page.waitForFunction(
         () =>
           ![...document.querySelectorAll('button')].find((button) =>
-            ['Create input snapshot', '创建输入快照'].includes(
-              button.textContent,
-            ),
+            ['Create task', '创建任务'].includes(button.textContent),
           )?.disabled,
       )
       // Close the explicit source controls so review stays in its own workspace.
       await page
-        .getByText(en ? 'Selected source controls' : '所选来源管理', {
+        .getByText(en ? 'Chosen conversations' : '所选对话', {
           exact: true,
         })
         .click()
@@ -370,7 +372,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await capture('input')
       await create.click()
       const run = page.getByRole('button', {
-        name: en ? 'Run analysis explicitly' : '显式运行分析',
+        name: en ? 'Start analysis' : '开始分析',
         exact: true,
       })
       await run.waitFor()
@@ -400,17 +402,15 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         .check()
       await page
         .getByRole('button', {
-          name: en
-            ? 'Publish selected approved candidates (1)'
-            : '发布已选批准候选（1）',
+          name: en ? 'Publish selected candidates (1)' : '发布所选候选（1）',
           exact: true,
         })
         .click()
       await page
         .getByText(
           en
-            ? 'Completion has not been confirmed. Read the latest status, or reconcile this operation to resume pending work.'
-            : '尚未确认完成。可读取最新状态，或明确发起对账以继续待处理工作。',
+            ? 'This has not finished. Refresh the status, or have it continue.'
+            : '还没有完成。可以刷新状态，也可以让它继续。',
           { exact: true },
         )
         .waitFor()
@@ -419,9 +419,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       assert.equal(
         await page
           .getByRole('button', {
-            name: en
-              ? 'Prepare another reviewed batch'
-              : '准备另一批已审核候选',
+            name: en ? 'Publish another batch' : '再发布一批',
             exact: true,
           })
           .count(),
@@ -429,7 +427,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         'Index-ready with published status is not complete',
       )
       const reconcile = page.getByRole('button', {
-        name: en ? 'Reconcile this operation' : '对账此操作',
+        name: en ? 'Reconcile this operation' : '继续完成此操作',
         exact: true,
       })
       await reconcile.waitFor()
@@ -441,7 +439,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await reconcile.click()
       await page
         .getByRole('button', {
-          name: en ? 'Prepare another reviewed batch' : '准备另一批已审核候选',
+          name: en ? 'Publish another batch' : '再发布一批',
           exact: true,
         })
         .waitFor()

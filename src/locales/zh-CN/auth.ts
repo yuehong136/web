@@ -24,7 +24,7 @@ export const authResource = {
         evening: '晚上好，先确认一下你是谁。',
       },
       description:
-        '{{brand}} 连接着组织的知识库、Agent 与模型。登录后直接开始提问。',
+        '{{brand}} 连接着组织的知识库、智能体与模型。登录后直接开始提问。',
       expiredTitle: '你离开了一会儿，登录过期了。',
       expiredDescription: '重新确认身份后，回到你刚才的位置。',
       emailLabel: '工作邮箱',

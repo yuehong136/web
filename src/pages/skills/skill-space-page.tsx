@@ -30,7 +30,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SkillConfigDialog } from './skill-config-dialog'
-import { SpaceImportDialog } from './space-import-dialog'
+import { SpaceImportDialog, useWarmImport } from './space-import-dialog'
 import {
   SkillAssetList,
   SkillNotices,
@@ -111,7 +111,7 @@ export function SkillSpacePage() {
         description: skill.description,
         href: tracker.href(`/skills/${spaceId}/skills/${skill.id}`),
         status: skill.active_version_id
-          ? { label: t('skills.active'), tone: 'success' }
+          ? undefined
           : { label: t('skills.noActive'), tone: 'warning' },
         meta: skill.tags.length ? skill.tags.join(' · ') : undefined,
         selection: {
@@ -134,6 +134,17 @@ export function SkillSpacePage() {
         ? 'empty'
         : 'content'
   const reviewed = capabilities.data?.reviewed_imports === true
+  useWarmImport(
+    capabilities.data && capabilities.data.reviewed_imports === true,
+  )
+  const readOnly =
+    space.data && !writable && capabilities.data
+      ? t(
+          capabilities.data.writable === false
+            ? 'skills.readOnly'
+            : 'skills.ownerMismatch',
+        )
+      : undefined
   const canUpload = writable && Boolean(capabilities.data?.storage_available)
 
   return (
@@ -165,24 +176,25 @@ export function SkillSpacePage() {
                 .join(' · ')
             : space.data?.description || undefined
         }
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              disabled={!writable}
-              onClick={() => setDialog('config')}
-            >
-              <Settings2 className="size-icon-sm" aria-hidden="true" />
-              {t('skills.configuration')}
-            </Button>
-            {state === 'empty' && !retrieving && !keywords ? null : (
-              <Button disabled={!canUpload} onClick={() => setDialog('upload')}>
-                <Upload className="size-icon-sm" aria-hidden="true" />
-                {t(reviewed ? 'skills.imports.title' : 'skills.upload')}
-              </Button>
-            )}
-          </>
-        }
+        actions={[
+          {
+            key: 'config',
+            label: t('skills.configuration'),
+            icon: <Settings2 aria-hidden="true" />,
+            variant: 'ghost',
+            disabled: !writable,
+            hint: readOnly,
+            onSelect: () => setDialog('config'),
+          },
+          (state !== 'empty' || retrieving || Boolean(keywords)) && {
+            key: 'upload',
+            label: t(reviewed ? 'skills.imports.title' : 'skills.upload'),
+            icon: <Upload aria-hidden="true" />,
+            primary: true,
+            disabled: !canUpload,
+            onSelect: () => setDialog('upload'),
+          },
+        ]}
         filterBar={
           <div className="flex flex-col gap-space-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-space-sm">
@@ -201,7 +213,7 @@ export function SkillSpacePage() {
               />
               {retrieving ? (
                 <SkillSearchForm
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 max-md:basis-full"
                   draft={draft}
                   onDraftChange={setDraft}
                   mode={searchMode}
@@ -231,7 +243,7 @@ export function SkillSpacePage() {
                 />
               ) : (
                 <FilterBar
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 max-md:basis-full"
                   search={{
                     value: keywords,
                     onChange: (value) => {
@@ -279,14 +291,8 @@ export function SkillSpacePage() {
                   error={action.error || space.error || capabilities.error}
                 />
               ) : null}
-              {space.data && !writable && capabilities.data ? (
-                <p className="text-sm text-warning-fg">
-                  {t(
-                    capabilities.data.writable === false
-                      ? 'skills.readOnly'
-                      : 'skills.ownerMismatch',
-                  )}
-                </p>
+              {readOnly ? (
+                <p className="text-sm text-warning-fg">{readOnly}</p>
               ) : null}
               {capabilities.data && !capabilities.data.storage_available ? (
                 <p className="text-sm text-warning-fg">

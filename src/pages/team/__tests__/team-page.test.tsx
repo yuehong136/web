@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
 import { useTeamStore } from '@/stores/team'
@@ -66,8 +67,10 @@ const members = [
     avatar: null,
     role: 'invite',
     status: 1,
-    update_date: '2026-11-03T10:00:00Z',
-    delta_seconds: 60,
+    // A minute ago, as a server on Asia/Shanghai sends it: a UTC clock time
+    // that does not say so, and the seconds from it to the local clock.
+    update_date: new Date(Date.now() - 60_000).toISOString().slice(0, 19),
+    delta_seconds: 60 + 8 * 3600,
   },
 ] as unknown as TeamMember[]
 const joined = [
@@ -81,6 +84,11 @@ const joined = [
     delta_seconds: 60,
   },
 ] as unknown as JoinedTeam[]
+const page = (
+  <MemoryRouter>
+    <TeamPage />
+  </MemoryRouter>
+)
 let root: Root
 let container: HTMLDivElement
 const button = (text: string, scope: ParentNode = document) =>
@@ -109,9 +117,12 @@ afterEach(async () => {
 })
 
 it('titles the page, uses two tabs and inline totals instead of stat cards', async () => {
-  await act(async () => root.render(<TeamPage />))
+  await act(async () => root.render(page))
   const header = container.querySelector('[data-slot="page-title-bar"]')!
   expect(header.querySelector('h1')?.textContent).toBe('Team')
+  expect(
+    header.querySelector('nav[aria-label="Breadcrumb"] a')?.textContent,
+  ).toBe('Settings')
   expect(header.textContent).toContain('Members: 3')
   const stats = header.querySelector('[data-slot="inline-stats"]')!
   expect(stats.textContent).toContain('Admins1')
@@ -122,6 +133,10 @@ it('titles the page, uses two tabs and inline totals instead of stat cards', asy
   const cards = container.querySelectorAll('[data-slot="resource-card"]')
   expect(cards).toHaveLength(3)
   expect(container.textContent).toContain('Owner One (you)')
+  // How long ago, with the exact time one hover away.
+  const time = cards[0].querySelector('time')!
+  expect(time.textContent).toBe('1 minute ago')
+  expect(time.title).toMatch(/\d{4}.*:\d{2}:\d{2}/)
   expect(
     container.querySelector('[data-slot="resource-grid"] [style]'),
   ).toBeNull()
@@ -135,7 +150,7 @@ it('titles the page, uses two tabs and inline totals instead of stat cards', asy
 
 it('keeps rows for members once the list view is chosen', async () => {
   useCollectionViewStore.getState().choose('team-members', 'list')
-  await act(async () => root.render(<TeamPage />))
+  await act(async () => root.render(page))
   const rows = container.querySelectorAll('[data-slot="resource-row"]')
   expect(rows).toHaveLength(3)
   expect(
@@ -144,7 +159,7 @@ it('keeps rows for members once the list view is chosen', async () => {
 })
 
 it('removes a member through the shared confirm dialog', async () => {
-  await act(async () => root.render(<TeamPage />))
+  await act(async () => root.render(page))
   const trigger = container.querySelector<HTMLButtonElement>(
     'button[aria-label="Member actions for Admin Two"]',
   )!
@@ -166,7 +181,7 @@ it('removes a member through the shared confirm dialog', async () => {
 
 it('accepts a pending team invitation from the joined teams tab', async () => {
   useTeamStore.setState({ activeTab: 'joined-teams' })
-  await act(async () => root.render(<TeamPage />))
+  await act(async () => root.render(page))
   const header = container.querySelector('[data-slot="page-title-bar"]')!
   expect(header.textContent).toContain('Teams: 1')
   expect(button('Invite members', header)).toBeUndefined()
@@ -182,7 +197,7 @@ it('accepts a pending team invitation from the joined teams tab', async () => {
 
 it('moves the invite action into the empty member list', async () => {
   api.members = []
-  await act(async () => root.render(<TeamPage />))
+  await act(async () => root.render(page))
   const header = container.querySelector('[data-slot="page-title-bar"]')!
   expect(button('Invite members', header)).toBeUndefined()
   expect(container.textContent).toContain('No team members yet')

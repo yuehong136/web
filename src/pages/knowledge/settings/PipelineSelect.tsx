@@ -1,17 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
 import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { ROUTES } from '@/constants'
+import { ArrowUpRight } from 'lucide-react'
+import { StackedField } from '@/components/forms/stacked-field'
 import { DocumentPipelineSelector } from '@/components/knowledge/document-parser/selectors'
+import { FormField } from '@/components/ui/form'
+import { ROUTES } from '@/constants'
 import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
-import {
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-  FormMessage,
-} from '@/components/ui/form'
 
 export function PipelineSelect({
   datasetId,
@@ -26,15 +21,15 @@ export function PipelineSelect({
   const form = useFormContext()
   const actor = useDocumentParserActor()
   return (
-    <FormField
-      control={form.control}
-      name="pipeline_id"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel tooltip={t('knowledge.settings.fields.pipelineTooltip')}>
-            {t('knowledge.settings.fields.pipeline')}
-          </FormLabel>
-          <FormControl>
+    <div className="space-y-space-sm">
+      <FormField
+        control={form.control}
+        name="pipeline_id"
+        render={({ field }) => (
+          <StackedField
+            label={t('knowledge.settings.fields.pipeline')}
+            hint={t('knowledge.settings.fields.pipelineTooltip')}
+          >
             <DocumentPipelineSelector
               value={field.value || ''}
               onChange={field.onChange}
@@ -43,15 +38,16 @@ export function PipelineSelect({
               actorKey={actor.key}
               disabled={disabled}
             />
-          </FormControl>
-          <Button asChild variant="outline" size="sm">
-            <Link to={ROUTES.AGENTS}>
-              {t('knowledge.settings.fields.createFromScratch')}
-            </Link>
-          </Button>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
+          </StackedField>
+        )}
+      />
+      <Link
+        to={ROUTES.AGENTS}
+        className="inline-flex items-center gap-space-2xs rounded-radius-sm text-sm text-accent-fg focus-ring hover:underline"
+      >
+        {t('knowledge.settings.fields.createFromScratch')}
+        <ArrowUpRight aria-hidden="true" className="size-icon-sm" />
+      </Link>
+    </div>
   )
 }

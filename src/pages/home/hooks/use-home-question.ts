@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ROUTES } from '@/constants'
 import { useHomeStore } from '@/stores/home'
+import type { DialogApp } from '@/types/api'
 import { useStartingModel } from './use-starting-model'
 
 interface HomeQuestionOptions {
   identity: string
+  /** The saved conversation that is open, and its app. */
+  conversationId: string | null
+  app?: DialogApp
   /** An answer is running, a send is being accepted, or messages are queued. */
   busy: boolean
   /** The shown conversation has no messages yet. */
@@ -41,6 +46,8 @@ const focusComposer = () =>
  */
 export function useHomeQuestion({
   identity,
+  conversationId,
+  app,
   busy,
   isEmpty,
   draft,
@@ -49,14 +56,9 @@ export function useHomeQuestion({
   loadView,
   send,
 }: HomeQuestionOptions) {
-  const {
-    question,
-    takeQuestion,
-    selectedConversationId,
-    selectConversation,
-    selectedApps,
-    selectedModelId,
-  } = useHomeStore()
+  const { question, takeQuestion, selectApp, selectedApps, selectedModelId } =
+    useHomeStore()
+  const navigate = useNavigate()
   const { state: visit } = useLocation()
   const asked = question && visit?.question === question.id ? question : null
   const startingModel = useStartingModel()
@@ -74,10 +76,11 @@ export function useHomeQuestion({
         takeQuestion()
         return
       }
-      if (!busy && selectedConversationId) {
-        // Leaves the saved conversation first; the question follows with the
-        // draft and the send of a new one.
-        selectConversation(null)
+      if (!busy && conversationId) {
+        // Leaves the saved conversation first, not its app; the question
+        // follows with the draft and the send of a new one.
+        if (app) selectApp(app)
+        navigate(ROUTES.HOME, { state: visit, replace: true })
         return
       }
       takeQuestion()
@@ -97,22 +100,25 @@ export function useHomeQuestion({
     const text = waiting.current
     if (text === null) return
     const movedOn =
-      busy || !isEmpty || selectedConversationId !== null || draft !== text
+      busy || !isEmpty || conversationId !== null || draft !== text
     if (!movedOn && !(ready ? viewLoaded : startingModel === null)) return
     waiting.current = null
     if (!movedOn && ready && send(text) !== false) setDraft(() => '')
   }, [
     asked,
     identity,
+    conversationId,
+    app,
     busy,
     isEmpty,
     draft,
     ready,
-    selectedConversationId,
     startingModel,
     viewLoaded,
+    visit,
+    navigate,
+    selectApp,
     takeQuestion,
-    selectConversation,
     startNewChat,
     setDraft,
     send,

@@ -37,15 +37,15 @@ export function formatDocumentFileSize(size: number): string {
   return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
-export function formatDocumentDate(dateStr: string): string {
+export function formatDocumentDate(moment: string | number): string {
   return new Intl.DateTimeFormat(
     getCurrentLanguage(),
     DATE_TIME_OPTIONS,
-  ).format(new Date(dateStr))
+  ).format(new Date(moment))
 }
 
-export function formatDocumentRelativeTime(dateStr: string): string {
-  const date = new Date(dateStr)
+export function formatDocumentRelativeTime(timestamp: number): string {
+  const date = new Date(timestamp)
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
 

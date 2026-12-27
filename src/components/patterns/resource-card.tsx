@@ -65,6 +65,7 @@ export function ResourceCard({
   meta,
   actions,
   onOpen,
+  href,
   selection,
   current = false,
   eyebrow,
@@ -106,6 +107,7 @@ export function ResourceCard({
             <h3 className="flex min-w-0 text-sm font-semibold text-fg">
               <ResourceName
                 name={name}
+                href={href}
                 onOpen={onOpen}
                 className="min-w-0 after:absolute after:inset-0 after:rounded-[inherit] hover:no-underline"
               />
@@ -128,7 +130,7 @@ export function ResourceCard({
           ) : null}
         </div>
         {description ? (
-          onOpen ? (
+          onOpen || href ? (
             <p
               data-slot="resource-description"
               className="line-clamp-2 min-h-[2lh] text-sm wrap-anywhere text-fg-muted"

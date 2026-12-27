@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 /**
  * MCP 服务器相关的 TanStack Query Hooks
@@ -18,7 +18,6 @@ import type {
   MCPTool,
   CreateMCPServerRequest,
   UpdateMCPServerRequest,
-  TestMCPRequest,
 } from '@/types/mcp'
 import { toast } from '@/lib/toast'
 
@@ -126,6 +125,22 @@ export const useFetchMCPServerDetail = (mcpId: string, enabled = true) => {
 }
 
 /**
+ * The stored server for a form that edits or tests it. The list leaves out the
+ * request headers, and a form filled without them would erase them on saving.
+ * Read anew each time a form opens, also beside another one that has it open,
+ * and not again under what is typed there.
+ */
+export const useMCPServerRecord = (mcpId: string) => {
+  const form = useId()
+  return useQuery({
+    queryKey: [...mcpQueryKeys.all, 'record', mcpId, form],
+    queryFn: () => mcpAPI.getServerDetail(mcpId),
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+/**
  * 获取多个服务器的工具列表（用于测试连接）
  * 注意：这会实际调用后端测试接口，请谨慎使用
  */
@@ -208,13 +223,21 @@ export const useDeleteMCPServer = () => {
   })
 }
 
-/**
- * 测试 MCP 连接
- */
+/** Tests a stored server as it is, with the headers the list leaves out. */
 export const useTestMCPConnection = () => {
   const { t } = useTranslation()
   return useMutation({
-    mutationFn: (data: TestMCPRequest) => mcpAPI.testConnection(data),
+    mutationFn: async (mcpId: string) => {
+      const { url, server_type, headers, variables } =
+        await mcpAPI.getServerDetail(mcpId)
+      return mcpAPI.testConnection({
+        url,
+        server_type,
+        timeout: 10,
+        headers,
+        variables,
+      })
+    },
     onError: (error) => {
       toast.error(t(mcpConnectionErrorKey(error) ?? 'mcp.form.testFailed'))
     },

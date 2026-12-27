@@ -119,26 +119,26 @@ export function EvidenceSourceReader({
   )
 }
 
-function OriginalDocument({
-  source,
-  chunk,
-}: {
+export interface OriginalDocumentProps {
   source: Extract<OriginalSource, { kind: 'document' }>
-  chunk: ReferenceChunk
-}) {
+  /** The passage to open at; the document opens at its start without one. */
+  chunk?: Pick<ReferenceChunk, 'id' | 'content' | 'positions'>
+}
+
+/** The original alone, for panels that have a header of their own. */
+export function OriginalDocument({ source, chunk }: OriginalDocumentProps) {
   const watermark = useSourceWatermark()
   const resource = usePreviewResource({
     docId: source.documentId,
     docName: source.documentName,
   })
+  const { id, content, positions } = chunk ?? {}
   const location = useMemo(
     () =>
-      createSourceLocation({
-        id: chunk.id,
-        content: chunk.content,
-        positions: chunk.positions,
-      }),
-    [chunk.id, chunk.content, chunk.positions],
+      id === undefined
+        ? undefined
+        : createSourceLocation({ id, content, positions }),
+    [id, content, positions],
   )
   return (
     <Watermark

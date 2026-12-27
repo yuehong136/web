@@ -441,6 +441,81 @@ it('shows no history references when answers and reference groups disagree', asy
   expect(chat.transcript.getMessages()[2].content).toBe('回答 1 [ID:0]')
 })
 
+it('sends each kept answer back with its rating and time when a later one is regenerated', async () => {
+  const question = (id: string) => ({ role: 'user', id, content: id })
+  const reply = (id: string, saved: object) => ({
+    role: 'assistant',
+    id,
+    content: `Answer ${id}`,
+    ...saved,
+  })
+  const liked = { thumbup: true, created_at: 1766640000.25 }
+  const disliked = {
+    thumbup: false,
+    feedback: 'No source.',
+    created_at: 1766640060,
+  }
+  histories.set('conversation-2', {
+    messages: [
+      { role: 'assistant', content: 'Welcome' },
+      question('q1'),
+      reply('q1', liked),
+      question('q2'),
+      reply('q2', disliked),
+      question('q3'),
+      reply('q3', { created_at: 1766640120 }),
+    ],
+  })
+  await renderSurface({
+    ...appOptions,
+    selectedConversationId: 'conversation-2',
+  })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  const post = vi
+    .spyOn(apiClient, 'post')
+    .mockResolvedValue(sse(delta('Again'), done))
+  await act(async () => {
+    expect(chat.retryAnswer(answer()!.id)).toBe(true)
+    await flush()
+  })
+  const body = JSON.parse(JSON.stringify(post.mock.calls[0][1]))
+  expect(body.pass_all_history_messages).toBe(true)
+  expect(body.messages).toEqual([
+    { role: 'assistant', content: 'Welcome' },
+    question('q1'),
+    reply('q1', liked),
+    question('q2'),
+    reply('q2', disliked),
+    expect.objectContaining({ role: 'user', content: 'q3' }),
+  ])
+})
+
+it('shows when the server saved each answer, and no time where it kept none', async () => {
+  histories.set('conversation-2', {
+    messages: [
+      { role: 'assistant', content: 'Welcome' },
+      { role: 'user', id: 'q1', content: 'Q' },
+      { role: 'assistant', id: 'q1', content: 'A', created_at: 1766640000 },
+      { role: 'user', id: 'q2', content: 'Q' },
+      { role: 'assistant', id: 'q2', content: 'A', created_at: 'soon' },
+    ],
+  })
+  await renderSurface({
+    ...appOptions,
+    selectedConversationId: 'conversation-2',
+  })
+  await vi.waitFor(() => expect(chat.isLoadingHistory).toBe(false))
+  expect(
+    chat.transcript.getMessages().map(({ timestamp }) => timestamp),
+  ).toEqual([
+    undefined,
+    undefined,
+    new Date(1766640000 * 1000).toISOString(),
+    undefined,
+    undefined,
+  ])
+})
+
 it('restores model attribution paired to the saved turn without borrowing another turn or current app', async () => {
   histories.set('identity-history', {
     messages: [

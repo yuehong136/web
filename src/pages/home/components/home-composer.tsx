@@ -1,4 +1,4 @@
-import { useInRouterContext } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useContext, useEffect, useRef, type RefObject } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
@@ -8,12 +8,16 @@ import {
 } from '@/components/patterns/chat/composer-pill'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
+import { ROUTES } from '@/constants'
+import { useNewChat } from '@/hooks/use-home-conversation'
+import { conversationPath } from '@/lib/conversation-address'
 import { useHomeStore } from '@/stores/home'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ChatInputBox } from './ChatInputBox'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { HomeMethodsContext } from '../hooks/use-home-methods'
 import { useAtTrigger } from '../hooks/useAtTrigger'
+import { useHomeSelection } from '../hooks/use-home-selection'
 import { useStartingModel } from '../hooks/use-starting-model'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
@@ -83,7 +87,6 @@ export function HomeComposer({
   const user = useAuthStore((state) => state.user)
   const openImage = useContext(OpenImageComposer)
   const methods = useContext(HomeMethodsContext)
-  const routed = useInRouterContext()
   const ownInput = useRef<ChatComposerRef>(null)
   const sender = inputRef ?? ownInput
   const atButtonRef = useRef<HTMLButtonElement>(null)
@@ -96,20 +99,24 @@ export function HomeComposer({
   } = useFetchMyLLMs()
   const startingModel = useStartingModel()
   const {
-    selectedMCPIds,
-    selectedMCPServers,
-    selectedAppIds,
-    selectedApps,
-    selectedModelId,
-    selectedConversationId,
+    selectedMCPIds: chosenMCPIds,
     selectApp,
-    selectConversation,
     removeApp,
     selectSkill,
     removeSkill,
     setSelectedModelId,
-    startNewConversation,
   } = useHomeStore()
+  const {
+    appId,
+    app,
+    apps,
+    conversationId,
+    mcpIds: selectedMCPIds,
+    mcpServers: selectedMCPServers,
+    modelId: selectedModelId,
+  } = useHomeSelection()
+  const navigate = useNavigate()
+  const startNewChat = useNewChat()
   const locked = request.phase !== 'idle'
   const {
     skillPanelOpen,
@@ -128,7 +135,7 @@ export function HomeComposer({
       !window.matchMedia?.('(pointer: coarse)').matches
     )
       sender.current?.focus()
-  }, [placement, selectedConversationId, sender])
+  }, [placement, conversationId, sender])
   // Model and MCP turns take files; app turns have no attachment contract.
   const shared = useHomeAttachmentsContext()
   const tray = shared?.enabled ? shared : null
@@ -145,13 +152,13 @@ export function HomeComposer({
   const contextManifest = createContextManifest({
     scope: {
       identity: `${user?.id ?? ''}:${user?.tenant_id ?? ''}`,
-      threadId: selectedConversationId ?? 'home:draft',
+      threadId: conversationId ?? 'home:draft',
     },
     messageId: 'draft',
     stage: 'selected',
     resources: getHomeContextResources({
       modelProviders: myLLMs,
-      selectedApp: selectedApps[0],
+      selectedApp: app,
       selectedModelId,
       selectedMCPIds,
       selectedMCPServers,
@@ -159,9 +166,9 @@ export function HomeComposer({
     }),
   })
   useEffect(() => {
-    if (!selectedApps.length && !selectedModelId && startingModel)
+    if (!appId && !selectedModelId && startingModel)
       setSelectedModelId(startingModel)
-  }, [selectedApps, selectedModelId, setSelectedModelId, startingModel])
+  }, [appId, selectedModelId, setSelectedModelId, startingModel])
   const change = (next: string) => {
     const cursor = sender.current?.inputElement?.selectionStart ?? next.length
     handleAtInput(next, value, cursor)
@@ -171,20 +178,31 @@ export function HomeComposer({
     const next = removeAtSymbol(value)
     if (next !== value) onChange(next)
   }
+  // A conversation keeps its app. Anything else chosen here is for a new one.
+  const leaveConversation = () => {
+    if (conversationId) navigate(ROUTES.HOME)
+  }
+  const leaveApp = () => {
+    removeApp()
+    leaveConversation()
+  }
   const chooseSkill = (server: MCPServer) => {
     if (!locked) {
       cleanAt()
-      selectSkill(server)
+      // One chosen before the conversation was opened is not taken back.
+      if (!conversationId || !chosenMCPIds.includes(server.id))
+        selectSkill(server)
+      leaveConversation()
     }
   }
-  const chooseApp = (app: DialogApp, conversationId?: string | null) => {
+  const chooseApp = (chosen: DialogApp, thread?: string | null) => {
     if (!locked) {
       cleanAt()
-      // selectApp toggles the active app off. Its history changes only the thread.
-      if (conversationId && selectedAppIds.includes(app.id)) {
-        selectConversation(conversationId)
-      } else {
-        selectApp(app, conversationId)
+      if (thread) navigate(conversationPath(ROUTES.HOME, chosen.id, thread))
+      else if (chosen.id === appId) leaveApp()
+      else {
+        selectApp(chosen)
+        leaveConversation()
       }
       setSkillPanelOpen(false)
     }
@@ -217,9 +235,7 @@ export function HomeComposer({
       leadingAddons={
         <>
           {tray && <HomeAttachmentPill attachments={tray} disabled={locked} />}
-          {methods && !selectedApps.length && (
-            <MethodPill desk={methods} disabled={locked} />
-          )}
+          {methods && !appId && <MethodPill desk={methods} disabled={locked} />}
 
           <button
             type="button"
@@ -232,7 +248,7 @@ export function HomeComposer({
             <ImageIcon aria-hidden="true" />
             <span className="hidden sm:inline">{t('home.images.short')}</span>
           </button>
-          {!selectedApps.length && selectedMCPServers.length > 0 && (
+          {!appId && selectedMCPServers.length > 0 && (
             <McpRunOptions disabled={locked} />
           )}
         </>
@@ -241,10 +257,9 @@ export function HomeComposer({
         tray?.open ||
         methods?.choices.length ||
         (methods &&
-          routed &&
           new URLSearchParams(window.location.search).has('trial')) ? (
           <>
-            {methods && routed && <HomeTrialReturn />}
+            {methods && <HomeTrialReturn />}
             {tray?.open && <HomeAttachmentTray attachments={tray} />}
             {methods && methods.choices.length > 0 && (
               <ChosenMethods desk={methods} disabled={locked} />
@@ -270,9 +285,9 @@ export function HomeComposer({
               : 'home.input.chatPlaceholder',
       )}
       selectedMCPServers={selectedMCPServers}
-      selectedApps={selectedApps}
+      selectedApps={apps}
       onRemoveSkill={removeSkill}
-      onRemoveApp={removeApp}
+      onRemoveApp={leaveApp}
       onRemoveFile={tray?.remove}
       isSkillPanelOpen={skillPanelOpen}
       onSkillPanelToggle={setSkillPanelOpen}
@@ -287,27 +302,25 @@ export function HomeComposer({
             onStartNewConversation={() => {
               if (!locked) {
                 cleanAt()
-                startNewConversation()
+                startNewChat()
                 setSkillPanelOpen(false)
               }
             }}
             selectedSkillIds={selectedMCPIds}
-            selectedAppIds={selectedAppIds}
-            selectedConversationId={selectedConversationId}
+            selectedAppIds={appId ? [appId] : []}
+            selectedConversationId={conversationId}
           />
         )
       }
       models={myLLMs}
-      selectedModelId={
-        selectedApps[0] ? selectedApps[0].llm_id || '' : selectedModelId
-      }
+      selectedModelId={appId ? app?.llm_id || '' : selectedModelId}
       onModelSelect={(id) => setSelectedModelId(id || '')}
       modelsLoading={modelsLoading || modelsPending}
       modelsError={modelsError ? t('common.modelPicker.loadFailed') : undefined}
       onRetryModels={retryModels}
-      isModelLocked={selectedAppIds.length > 0}
+      isModelLocked={!!appId}
       modelTask={{
-        tools: !selectedApps.length && selectedMCPIds.length > 0,
+        tools: !appId && selectedMCPIds.length > 0,
         vision: Boolean(needsVision),
       }}
       variant={placement === 'welcome' ? 'welcome' : 'chat'}

@@ -178,9 +178,11 @@ it('calls an entity something where it came without a name', async () => {
     ])
     await act(async () => entries[0].click())
     expect(host.querySelector('output')?.textContent).toBe('Unnamed entity')
-    expect(host.querySelector('details li')?.textContent).toContain(
-      'Unnamed entity',
-    )
+    const list = [...host.querySelectorAll('button')].find((button) =>
+      button.textContent?.startsWith('Entities (2)'),
+    )!
+    await act(async () => list.click())
+    expect(host.querySelector('ul li')?.textContent).toContain('Unnamed entity')
   } finally {
     await act(async () => root.unmount())
     host.remove()

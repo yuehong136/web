@@ -167,45 +167,43 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
             <PromptInputTools>{slots?.leading}</PromptInputTools>
             <div className="flex min-w-0 items-center gap-space-xs">
               {slots?.configuration}
-              <div className="flex items-center">
-                {onQueue && (
-                  <span
-                    className="composer-queue-slot"
-                    data-open={canQueue || undefined}
-                    inert={!canQueue}
+              {onQueue && (
+                <span
+                  className="composer-queue-slot"
+                  data-open={canQueue || undefined}
+                  inert={!canQueue}
+                >
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="rounded-radius-full"
+                    aria-label={t('chat.composer.queue')}
+                    title={t('chat.composer.queue')}
+                    onClick={(event) => {
+                      // The button leaves with the draft; the next message
+                      // is written where this one was.
+                      event.currentTarget.form
+                        ?.querySelector('textarea')
+                        ?.focus({ preventScroll: true })
+                      submit()
+                    }}
                   >
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      className="rounded-radius-full"
-                      aria-label={t('chat.composer.queue')}
-                      title={t('chat.composer.queue')}
-                      onClick={(event) => {
-                        // The button leaves with the draft; the next message
-                        // is written where this one was.
-                        event.currentTarget.form
-                          ?.querySelector('textarea')
-                          ?.focus({ preventScroll: true })
-                        submit()
-                      }}
-                    >
-                      <ListPlus aria-hidden="true" className="size-icon-sm" />
-                    </Button>
-                  </span>
-                )}
-                <ComposerSendButton
-                  running={state.kind === 'running'}
-                  canSend={canSubmit}
-                  onSend={submit}
-                  onStop={() => {
-                    if (state.kind === 'running') state.stop()
-                  }}
-                  sendLabel={labels?.submit ?? t('common.submit')}
-                  stopLabel={labels?.stop ?? t('chat.stream.stop')}
-                  className="rounded-radius-full"
-                />
-              </div>
+                    <ListPlus aria-hidden="true" className="size-icon-sm" />
+                  </Button>
+                </span>
+              )}
+              <ComposerSendButton
+                running={state.kind === 'running'}
+                canSend={canSubmit}
+                onSend={submit}
+                onStop={() => {
+                  if (state.kind === 'running') state.stop()
+                }}
+                sendLabel={labels?.submit ?? t('common.submit')}
+                stopLabel={labels?.stop ?? t('chat.stream.stop')}
+                className="rounded-radius-full"
+              />
             </div>
           </PromptInputFooter>
         </PromptInput>

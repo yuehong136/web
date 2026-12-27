@@ -15,21 +15,3 @@ export enum DocumentParserType {
   Tag = 'tag',
   KnowledgeGraph = 'knowledge_graph',
 }
-
-export const DOCUMENT_PARSER_TYPE_LABELS: Record<DocumentParserType, string> = {
-  [DocumentParserType.Naive]: 'General',
-  [DocumentParserType.Qa]: 'Q&A',
-  [DocumentParserType.Resume]: 'Resume',
-  [DocumentParserType.Manual]: 'Manual',
-  [DocumentParserType.Table]: 'Table',
-  [DocumentParserType.Paper]: 'Paper',
-  [DocumentParserType.Book]: 'Book',
-  [DocumentParserType.Laws]: 'Laws',
-  [DocumentParserType.Presentation]: 'Presentation',
-  [DocumentParserType.Picture]: 'Picture',
-  [DocumentParserType.One]: 'One',
-  [DocumentParserType.Audio]: 'Audio',
-  [DocumentParserType.Email]: 'Email',
-  [DocumentParserType.Tag]: 'Tag',
-  [DocumentParserType.KnowledgeGraph]: 'Knowledge Graph',
-}

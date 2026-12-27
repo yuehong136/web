@@ -1,13 +1,15 @@
 import isEqual from 'lodash/isEqual.js'
 import type { RefObject } from 'react'
 import { create } from 'zustand'
+import type { AgentDsl } from '@/types/agent'
 import useGraphStore from './store'
 import type { IGraph } from './types'
 import { isIterationContainerNode } from './iteration-layout'
 import { withoutPlaceholder } from './utils/placeholder'
 
-/** The open canvas as the server has it. */
-export type SavedGraph = IGraph & { id: string }
+/** The open canvas as the server has it. `dsl` holds the variables that go
+ * with these nodes. */
+export type SavedGraph = IGraph & { id: string; dsl?: AgentDsl }
 export type HydratedGraph = RefObject<SavedGraph | null>
 
 /** Null until a graph has been read. Like the graph store there is one: every
@@ -18,17 +20,38 @@ export type DraftPhase = 'saved' | 'unsaved' | 'saving' | 'failed'
 
 interface AgentDraft {
   phase: DraftPhase
+  /** The save under way sends what the server has already, as a run does. */
+  unchanged?: boolean
   /** When a save last succeeded since the canvas was opened. */
   savedAt?: number
   /** The name as typed, for as long as the server has another one. */
   title?: string
   /** The name of the newest save, until the page has read it back. */
   savedTitle?: string
+  /** Counts how often another version took the place of the open canvas, which
+   * starts over with it. */
+  replaced?: number
 }
 
 export const useAgentDraft = create<AgentDraft>(() => ({ phase: 'saved' }))
 
+/** Set when the canvas was opened with a copy from an earlier visit. The first
+ * save makes sure that it stands on what the server has now. */
+let catchUp: (() => Promise<void>) | undefined
+
+export const openedFromCopy = () => !!catchUp
+
+/** Nothing is sent before `read` has worked. Each save tries until it did. */
+export function holdSaves(read: () => Promise<void>) {
+  const attempt = async () => {
+    await read()
+    if (catchUp === attempt) catchUp = undefined
+  }
+  catchUp = attempt
+}
+
 export function resetDraft() {
+  catchUp = undefined
   savedGraph.current = null
   useAgentDraft.setState(useAgentDraft.getInitialState(), true)
 }
@@ -111,26 +134,46 @@ let queue: Promise<unknown> = Promise.resolve()
 /** Settles once every save that has been asked for is answered. */
 export const pendingSaves = () => queue
 
-/** Saves go out one at a time: an older graph must not land on a newer one.
- * Resolves to null when nothing was saved, because the request failed or the
+/** Whatever writes the canvas goes out one at a time: an older graph must not
+ * land on a newer one. By its turn another canvas can be open, so `work` has
+ * to look before it reads the graph. */
+export function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
+  const turn = queue.then(() => catchUp?.()).then(work)
+  queue = turn.catch(() => undefined)
+  return turn
+}
+
+/** Resolves to null when nothing was saved, because the request failed or the
  * store no longer holds this canvas. */
 export function saveDraft<Result>(
-  { id, title, nodes }: { id: string; title: string; nodes?: IGraph['nodes'] },
-  send: () => Promise<Result>,
+  id: string,
+  /** Called when it is this save's turn, so it sends the graph of then. */
+  build: () => { title: string; dsl: AgentDsl },
+  send: (built: { title: string; dsl: AgentDsl }) => Promise<Result>,
 ): Promise<Result | null> {
-  const run = async () => {
-    if (savedGraph.current?.id !== id) return null
-    const live = useGraphStore.getState()
-    const sent = { id, nodes: nodes ?? live.nodes, edges: live.edges }
-    setPhase('saving')
-    const result = await send().catch(() => null)
+  const isOpen = () => savedGraph.current?.id === id
+  const begin = () =>
+    useAgentDraft.setState({ phase: 'saving', unchanged: !isDraftDirty() })
+  // No other save shows that this one is waiting.
+  if (catchUp && isOpen()) begin()
+  return inTurn(async () => {
+    if (!isOpen()) return null
+    const { nodes, edges } = useGraphStore.getState()
+    begin()
+    let built: ReturnType<typeof build> | undefined
+    const sending = async () => {
+      built = build()
+      return send(built)
+    }
+    const result = await sending().catch(() => null)
     // The canvas may have been closed in the meantime.
-    if (savedGraph.current?.id !== id) return result
-    if (!result) {
+    if (!isOpen()) return result
+    if (!result || !built) {
       setPhase('failed')
       return null
     }
-    savedGraph.current = sent
+    const { title, dsl } = built
+    savedGraph.current = { id, nodes, edges, dsl }
     useAgentDraft.setState({
       phase: 'saved',
       savedAt: Date.now(),
@@ -142,8 +185,9 @@ export function saveDraft<Result>(
     })
     trackDraft()
     return result
-  }
-  const turn = queue.then(run)
-  queue = turn
-  return turn
+  }).catch(() => {
+    // Nobody knows what the server has, so nothing was sent.
+    if (isOpen()) setPhase('failed')
+    return null
+  })
 }

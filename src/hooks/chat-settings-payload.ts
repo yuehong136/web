@@ -50,9 +50,10 @@ export function settingsToDialogUpdate(
   )
 
   return {
-    icon: settings.icon || undefined,
+    // A field left out keeps its old value, so an emptied one is sent as such.
+    icon: settings.icon ?? '',
     name: settings.name || undefined,
-    description: settings.description || undefined,
+    description: settings.description ?? '',
     dataset_ids: settings.kbIds,
     similarity_threshold: settings.similarityThreshold,
     vector_similarity_weight: settings.vectorSimilarityWeight,

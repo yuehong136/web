@@ -1,6 +1,6 @@
-import { act, useState } from 'react'
+import { act, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { setProductLanguage } from '@/locales/i18n'
@@ -15,7 +15,12 @@ const queries = vi.hoisted(() => ({
 vi.mock('@/hooks/use-mcp-request', () => ({
   useFetchMCPServers: queries.connectors,
 }))
-vi.mock('@/hooks/use-dialog-apps', () => ({ useDialogApps: queries.apps }))
+vi.mock('@/hooks/use-dialog-apps', () => ({
+  useDialogApps: queries.apps,
+  useDialogAppById: (id: string | null) => ({
+    app: apps.find((app) => app.id === id),
+  }),
+}))
 vi.mock('@/hooks/use-chat-request', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-chat-request')>()),
   useFetchConversationsByDialog: (id: string) => ({
@@ -94,8 +99,10 @@ function Composer({
   placement?: 'welcome' | 'conversation'
 }) {
   const [value, onChange] = useState('')
+  const { pathname } = useLocation()
   return (
-    <MemoryRouter>
+    <>
+      <output>{pathname}</output>
       <HomeComposer
         value={value}
         onChange={onChange}
@@ -103,11 +110,22 @@ function Composer({
         request={locked ? { phase: 'preparing' } : { phase: 'idle' }}
         placement={placement}
       />
-    </MemoryRouter>
+    </>
   )
 }
-const render = (locked = false) =>
-  act(async () => root.render(<Composer locked={locked} />))
+function Go({ to }: { to: string }) {
+  const navigate = useNavigate()
+  useEffect(() => void navigate(to), [navigate, to])
+  return null
+}
+const show = (composer: ReactNode) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={['/home']}>{composer}</MemoryRouter>,
+    ),
+  )
+const render = (locked = false) => show(<Composer locked={locked} />)
+const place = () => host.querySelector('output')?.textContent
 const panel = () => document.querySelector<HTMLElement>('[data-home-picker]')
 const trigger = () =>
   host.querySelector<HTMLButtonElement>(
@@ -286,10 +304,7 @@ it('drills into history and changes threads on the same app without toggling it 
   await click(history())
   await fill(search(), 'research')
   await press(search(), 'Enter')
-  expect(useHomeStore.getState()).toMatchObject({
-    selectedAppIds: ['library'],
-    selectedConversationId: 'previous',
-  })
+  expect(place()).toBe('/home/library/previous')
   await click(trigger())
   await click(history())
   expect(
@@ -297,19 +312,32 @@ it('drills into history and changes threads on the same app without toggling it 
   ).toContain('Research')
   await fill(search(), 'review')
   await press(search(), 'Enter')
-  expect(useHomeStore.getState()).toMatchObject({
-    selectedAppIds: ['library'],
-    selectedConversationId: 'current',
-  })
-  const serial = useHomeStore.getState().newChatRequest
+  expect(place()).toBe('/home/library/current')
   await click(trigger())
   await click(history())
   await click(item('Start a new conversation'))
-  expect(useHomeStore.getState()).toMatchObject({
-    selectedAppIds: ['library'],
-    selectedConversationId: null,
-    newChatRequest: serial + 1,
-  })
+  expect(place()).toBe('/home')
+})
+
+it('leaves an open conversation for whatever else is chosen', async () => {
+  const openConversation = async () => {
+    await click(trigger())
+    await click(item('Apps'))
+    await click(history())
+    await click(item('Research'))
+    expect(place()).toBe('/home/library/previous')
+  }
+  await openConversation()
+  await click(trigger())
+  await click(item('Catalog'))
+  expect(place()).toBe('/home')
+  expect(useHomeStore.getState().selectedAppIds).toEqual(['catalog'])
+
+  await openConversation()
+  await click(trigger())
+  await click(item('Librarian'))
+  expect(place()).toBe('/home')
+  expect(useHomeStore.getState().selectedAppIds).toEqual([])
 })
 
 it('keeps failed connector, app and history loads retryable inside the picker', async () => {
@@ -337,10 +365,8 @@ it('keeps failed connector, app and history loads retryable inside the picker', 
   await click(item('Retry'))
   expect(retry).toHaveBeenCalledTimes(3)
   await click(item('Start a new conversation'))
-  expect(useHomeStore.getState()).toMatchObject({
-    selectedAppIds: ['library'],
-    selectedConversationId: null,
-  })
+  expect(useHomeStore.getState().selectedAppIds).toEqual(['library'])
+  expect(place()).toBe('/home')
 })
 
 it('restores focus when a reopened thread remounts the composer and respects an existing focus', async () => {
@@ -348,17 +374,19 @@ it('restores focus when a reopened thread remounts the composer and respects an 
   await click(item('Apps'))
   await click(history())
   await click(item('Research'))
-  await act(async () => {
-    root.render(
-      <Composer key="docked" locked={false} placement="conversation" />,
-    )
-  })
+  await show(<Composer key="docked" locked={false} placement="conversation" />)
   expect(document.activeElement).toBe(input())
   const outside = document.createElement('button')
   document.body.append(outside)
   try {
     outside.focus()
-    await act(async () => useHomeStore.getState().selectConversation('current'))
+    await show(
+      <>
+        <Go to="/home/library/current" />
+        <Composer key="docked" locked={false} placement="conversation" />
+      </>,
+    )
+    expect(place()).toBe('/home/library/current')
     expect(document.activeElement).toBe(outside)
   } finally {
     outside.remove()
@@ -380,7 +408,7 @@ it('keeps no-match and unconfigured states distinct, and ignores Enter with no r
   await press(search(), 'Enter')
   expect(panel()?.textContent).toContain('No matching conversations')
   expect(useHomeStore.getState().selectedAppIds).toEqual([])
-  expect(useHomeStore.getState().selectedConversationId).toBeNull()
+  expect(place()).toBe('/home')
 })
 
 it('closes an open picker when a pending run locks the scope and never reopens it on unlock', async () => {

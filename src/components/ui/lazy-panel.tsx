@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -19,7 +20,8 @@ import { cn } from './utils'
  * placeholder it has shown for 300 ms, also when the code arrives sooner. */
 export function lazyPanel<Props extends object>(
   load: () => Promise<{ default: ComponentType<Props> }>,
-  placeholder?: ReactNode,
+  /** Shown while loading; a function when it depends on what was passed. */
+  placeholder?: ReactNode | ((props: Props) => ReactNode),
   /** For the "loading" and "failed, retry" messages. */
   messageClassName?: string,
 ) {
@@ -41,6 +43,7 @@ export function lazyPanel<Props extends object>(
   function AsyncPanel(props: Props) {
     const { t } = useTranslation()
     const [Panel, setPanel] = useState(create)
+    const focusedBefore = useRef<EventTarget>(null)
     return (
       <ErrorBoundary
         fallback={(retry) => (
@@ -55,7 +58,14 @@ export function lazyPanel<Props extends object>(
               type="button"
               variant="outline"
               size="sm"
+              onFocus={(event) => {
+                focusedBefore.current = event.relatedTarget
+              }}
               onClick={() => {
+                // This button leaves with its message. A dialog that opens
+                // now returns the focus to the button that asked for it.
+                if (focusedBefore.current instanceof HTMLElement)
+                  focusedBefore.current.focus({ preventScroll: true })
                 setPanel(create)
                 retry()
               }}
@@ -67,7 +77,9 @@ export function lazyPanel<Props extends object>(
       >
         <Suspense
           fallback={
-            placeholder ?? (
+            (typeof placeholder === 'function'
+              ? placeholder(props)
+              : placeholder) ?? (
               <output
                 className={cn(
                   'inline-flex min-w-20 flex-col gap-space-sm text-sm text-fg-muted',

@@ -42,6 +42,9 @@ vi.mock('@/hooks/use-mcp-request', () => ({
   }),
   useDeleteMCPServer: () => ({ mutateAsync: mocks.remove, isPending: false }),
   useTestMCPConnection: () => ({ mutateAsync: mocks.testConnection }),
+  useMCPServerRecord: (id: string) => ({
+    data: mocks.servers.find((server) => server.id === id),
+  }),
   useMCPStats: () => ({
     totalServers: 2,
     activeServers: 1,
@@ -96,6 +99,7 @@ vi.mock('react-resizable-panels', () => ({
 
 let root: Root
 let container: HTMLDivElement
+let phone = false
 const server = (id: string, type: string, created: string): MCPServer =>
   ({
     id,
@@ -168,8 +172,10 @@ const render = async (path = '/settings/mcp', { shell = false } = {}) => {
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  vi.stubGlobal('matchMedia', () =>
-    Object.assign(new EventTarget(), { matches: true }),
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: (query === '(width < 48rem)') === phone,
+    }),
   )
   vi.stubGlobal(
     'ResizeObserver',
@@ -220,6 +226,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  phone = false
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -276,13 +283,23 @@ it('lists servers in one table under its own page heading', async () => {
   await click(button('Copy URL for new-server'))
   expect(mocks.copy).toHaveBeenCalledWith('https://example.com/new-server')
   await click(button('Test connection to new-server'))
-  expect(mocks.testConnection).toHaveBeenCalledWith(
-    expect.objectContaining({
-      url: 'https://example.com/new-server',
-      server_type: 'streamable-http',
-    }),
-  )
+  // By its id: the list has no request headers to test it with.
+  expect(mocks.testConnection).toHaveBeenCalledWith('new-server')
   expect(mocks.refetch).toHaveBeenCalledOnce()
+})
+
+it('lists servers as rows on a phone, each with its tools, address and menu', async () => {
+  phone = true
+  await render()
+  expect(container.querySelector('table')).toBeNull()
+  const [row] = container.querySelectorAll('ul[aria-label="Connectors"] li')
+  expect(row.textContent).toContain('https://example.com/new-server')
+  expect(button('Actions for new-server')).toBeTruthy()
+  await click(textButton('new-server'))
+  expect(location()).toContain('new-server')
+  // One action stays in the head, the others fold into its menu.
+  expect(textButton('Create server')).toBeTruthy()
+  expect(button('More actions')).toBeTruthy()
 })
 
 it('confirms deletion, never deletes on cancel, restores focus and retries failures', async () => {

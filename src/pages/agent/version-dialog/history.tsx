@@ -1,17 +1,14 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowRight,
   ChevronDown,
   CircleCheck,
-  CopyPlus,
-  Download,
   GitCommitHorizontal,
   History,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import {
   Select,
   SelectContent,
@@ -19,20 +16,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { agentVersionQueryOptions } from '@/hooks/use-agent-query'
-import { downloadJsonFile } from '@/lib/download'
-import { toast } from '@/lib/toast'
+import {
+  agentQueryKeys,
+  agentVersionQueryOptions,
+} from '@/hooks/use-agent-query'
 import { cn } from '@/lib/utils'
 import type { AgentDsl, AgentFlow } from '@/types/agent'
+import { isBlankCanvas } from '../adapters/version'
+import { VersionActions } from './actions'
 import { VersionChanges } from './changes'
 import { compareSnapshots } from './compare'
 import { CopyDialog, type CopySource } from './copy-dialog'
-import {
-  isAgentSnapshot,
-  exportGraph,
-  readSnapshot,
-  readVersion,
-} from './snapshot'
+import { RestoreDialog, type RestoreSource } from './restore-dialog'
+import { readSnapshot, readVersion } from './snapshot'
 import './history.css'
 
 export interface Version {
@@ -42,6 +38,8 @@ export interface Version {
   updatedAt?: string | number
   description?: string
   release?: boolean
+  /** Only the start is on it. */
+  empty?: boolean
 }
 
 type HistoryProps = {
@@ -53,12 +51,24 @@ type HistoryProps = {
   draft?: () => AgentDsl
   embedded?: boolean
   allowCopy: boolean
+  pipeline?: boolean
+  /** Somebody else's agent, which can be read but not saved. */
+  foreign?: boolean
+  /** An earlier version is on the canvas. */
+  onRestored: () => void
+  /** Tells a host page whether the canvas was saved. */
+  onSettled?: (saved: boolean) => void
 }
 
-function useSnapshot(canvasId: string, id: string, active: boolean) {
+function useSnapshot(
+  canvasId: string,
+  id: string,
+  active: boolean,
+  pipeline?: boolean,
+) {
   const select = useCallback(
-    (raw: AgentFlow) => readVersion(raw, canvasId, id),
-    [canvasId, id],
+    (raw: AgentFlow) => readVersion(raw, canvasId, id, pipeline),
+    [canvasId, id, pipeline],
   )
   return useQuery({
     ...agentVersionQueryOptions(canvasId, id),
@@ -105,11 +115,17 @@ export function VersionHistory({
   draft,
   embedded,
   allowCopy,
+  pipeline,
+  foreign,
+  onRestored,
+  onSettled,
 }: HistoryProps) {
   const { t } = useTranslation()
+  const client = useQueryClient()
   const [sourceId, setSourceId] = useState<string>()
   const [compareId, setCompareId] = useState('')
   const [copy, setCopy] = useState<CopySource>()
+  const [restore, setRestore] = useState<RestoreSource>()
   const [timelineOpen, setTimelineOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const summaryId = useId()
@@ -118,33 +134,42 @@ export function VersionHistory({
     for (const v of versions) counts.set(v.name, (counts.get(v.name) ?? 0) + 1)
     return counts
   }, [versions])
-  const source = versions.find((v) =>
-    sourceId === undefined ? Boolean(v.id) : v.id === sourceId,
-  )
+  // Who comes here with an empty canvas is looking for the one that was lost.
+  const [lost] = useState(() => {
+    const flow = client.getQueryData<AgentFlow>(agentQueryKeys.detail(canvasId))
+    return !!flow && isBlankCanvas(flow.dsl)
+  })
+  const found = lost ? versions.find((v) => v.id && !v.empty) : undefined
+  const source =
+    sourceId === undefined
+      ? (found ?? versions.find((v) => v.id))
+      : versions.find((v) => v.id === sourceId)
   const destination = versions.find((v) => v.id && v.id === compareId)
-  const from = useSnapshot(canvasId, source?.id ?? '', active)
-  const to = useSnapshot(canvasId, destination?.id ?? '', active)
+  const from = useSnapshot(canvasId, source?.id ?? '', active, pipeline)
+  const to = useSnapshot(canvasId, destination?.id ?? '', active, pipeline)
   const current = useMemo(() => {
-    if (!active || compareId || !draft) return null
+    if (!active || !draft) return null
     try {
-      return readSnapshot(draft())
+      // As it would come back from the server.
+      return readSnapshot(JSON.stringify(draft()))
     } catch {
       return null
     }
-  }, [active, compareId, draft])
+  }, [active, draft])
   const origin = from.isError ? null : from.data
   const target = compareId ? (to.isError ? null : to.data) : current
   const changes = useMemo(
     () => (origin && target ? compareSnapshots(origin, target) : null),
     [origin, target],
   )
-  const copyable = origin && isAgentSnapshot(origin)
-  const time = ({ createdAt, updatedAt }: Version) => {
+  const made = ({ createdAt }: Version) => {
     const created = new Date(createdAt).getTime()
-    if (Number.isFinite(created))
-      return t('agent.delivery.version.created', {
-        time: timestamp.format(created),
-      })
+    return Number.isFinite(created) ? timestamp.format(created) : ''
+  }
+  const time = (version: Version) => {
+    const created = made(version)
+    if (created) return t('agent.delivery.version.created', { time: created })
+    const { updatedAt } = version
     const updated = new Date(updatedAt ?? '').getTime()
     return Number.isFinite(updated)
       ? t('agent.delivery.version.updated', { time: timestamp.format(updated) })
@@ -158,14 +183,15 @@ export function VersionHistory({
     setTimelineOpen(false)
     if (timelineOpen) toggle.current?.focus()
   }
-  function exportVersion() {
-    if (!origin || !source) return
-    try {
-      downloadJsonFile(exportGraph(origin), source.name + '.json')
-    } catch {
-      toast.error(t('agent.delivery.checkpoint.exportFailed'))
-    }
-  }
+  // It can be far down the list.
+  const list = useRef<HTMLOListElement>(null)
+  const foundId = found?.id
+  useEffect(() => {
+    if (foundId)
+      list.current
+        ?.querySelector('[aria-pressed="true"]')
+        ?.scrollIntoView({ block: 'nearest' })
+  }, [foundId])
   const busy =
     active &&
     ((Boolean(source) && from.isFetching) ||
@@ -210,6 +236,7 @@ export function VersionHistory({
           />
         </button>
         <ol
+          ref={list}
           aria-label={t('agent.delivery.version.history')}
           className={cn(
             'scroll-area min-h-0 overflow-y-auto overscroll-contain md:block',
@@ -273,6 +300,11 @@ export function VersionHistory({
                     <span className="mt-space-xs block text-xs leading-relaxed text-fg-muted">
                       {time(item)}
                     </span>
+                    {item.empty && (
+                      <span className="mt-space-xs block text-xs leading-relaxed text-fg-muted">
+                        {t('agent.delivery.checkpoint.emptyBadge')}
+                      </span>
+                    )}
                     {item.description && (
                       <span className="mt-space-xs block text-xs leading-relaxed text-fg-muted">
                         {item.description}
@@ -298,7 +330,7 @@ export function VersionHistory({
             </span>
             <h3
               title={source ? label(source) : undefined}
-              className="flex min-h-[var(--control-height)] items-center text-sm font-semibold"
+              className="flex min-h-[var(--control-height)] min-w-0 items-center text-sm font-semibold"
             >
               <span className="truncate">{source ? label(source) : null}</span>
             </h3>
@@ -348,10 +380,19 @@ export function VersionHistory({
           aria-busy={busy}
           className="agent-version-changes scroll-area min-h-0 flex-1 overflow-y-auto overscroll-contain"
         >
+          {found && source === found && (
+            <p className="mb-space-base text-sm">
+              {t('agent.delivery.checkpoint.foundLost')}
+            </p>
+          )}
           {busy ? (
             <output className="text-sm text-fg-muted">
               {t('agent.delivery.checkpoint.loading')}
             </output>
+          ) : source?.empty && !from.isError && !origin ? (
+            <p className="text-sm text-fg-muted">
+              {t('agent.delivery.checkpoint.notRestorable.empty')}
+            </p>
           ) : !source || !origin ? (
             <VersionError
               failed={from.isError}
@@ -370,53 +411,31 @@ export function VersionHistory({
             <VersionChanges data={changes} />
           )}
         </div>
-        {/* shadcn/ui CheckpointDemo (MIT). Its action uses our selected, read-only snapshot. */}
         {source && origin && (
-          <div className="shrink-0 px-space-md py-space-base md:px-space-lg">
-            <Marker variant="separator" className="gap-space-xs">
-              <MarkerContent className="inline-flex max-w-full flex-wrap items-center justify-center gap-space-sm">
-                <MarkerIcon className="hidden md:inline-flex">
-                  <GitCommitHorizontal />
-                </MarkerIcon>
-                <span className="hidden max-w-48 truncate md:inline">
-                  {source.name}
-                </span>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t('agents.exportJson')}
-                  title={t('agents.exportJson')}
-                  disabled={from.isFetching}
-                  onClick={exportVersion}
-                >
-                  <Download aria-hidden />
-                </Button>
-                {allowCopy && copyable && (
-                  <Button
-                    type="button"
-                    disabled={from.isFetching}
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true })
-                      setCopy({
-                        versionId: source.id,
-                        label: label(source),
-                        snapshot: origin,
-                      })
-                    }}
-                  >
-                    <CopyPlus aria-hidden />
-                    {t('agent.delivery.checkpoint.copy')}
-                  </Button>
-                )}
-              </MarkerContent>
-            </Marker>
-            {(!copyable || !allowCopy) && (
-              <p className="text-sm text-fg-muted">
-                {t('agent.delivery.checkpoint.unsupported')}
-              </p>
-            )}
-          </div>
+          <VersionActions
+            canvasId={canvasId}
+            version={source}
+            snapshot={origin}
+            current={current}
+            published={versions.some((version) => version.release)}
+            allowCopy={allowCopy}
+            pipeline={pipeline}
+            foreign={foreign}
+            loading={from.isFetching}
+            onCopy={() => {
+              setSourceId(source.id)
+              setCopy({
+                versionId: source.id,
+                label: label(source),
+                snapshot: origin,
+              })
+            }}
+            onRestore={(version) => {
+              // Saving the current canvas adds a version to the list.
+              setSourceId(source.id)
+              setRestore({ ...version, name: source.name, time: made(source) })
+            }}
+          />
         )}
       </section>
       {copy && (
@@ -426,6 +445,15 @@ export function VersionHistory({
           canvasId={canvasId}
           embedded={embedded}
           onClose={() => setCopy(undefined)}
+        />
+      )}
+      {restore && (
+        <RestoreDialog
+          source={restore}
+          canvasId={canvasId}
+          onClose={() => setRestore(undefined)}
+          onRestored={onRestored}
+          onSettled={onSettled}
         />
       )}
     </div>

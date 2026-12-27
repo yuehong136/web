@@ -9,8 +9,11 @@ import {
   getChunkText,
   getChunkType,
   getChunkVectorDimensions,
+  getProcessedFileName,
+  markChunkText,
   normalizePipelineOutputChunks,
   PipelineResultChunkType,
+  plainChunkText,
 } from '../pipeline-result-utils'
 
 test('normalizes common pipeline output shapes into chunk records', () => {
@@ -67,6 +70,66 @@ test('filters chunks by query and document type', () => {
   )
 })
 
+test('finds a chunk by its number, and by what was derived from it', () => {
+  const chunks = [
+    { text: 'Clause 2 applies' },
+    { text: 'Payment', questions: 'When is it due?' },
+  ]
+  const find = (query: string) =>
+    filterPipelineChunks(chunks, query, PipelineResultChunkType.All)
+
+  assert.deepEqual(find('#2'), [chunks[1]])
+  assert.deepEqual(find('#3'), [])
+  assert.deepEqual(find('2'), [chunks[0]])
+  assert.deepEqual(find('due?'), [chunks[1]])
+})
+
+test('searches what can be read, not how it is written', () => {
+  const chunks = [
+    {
+      text: '<table><tr><td>R&amp;D</td>\n<td>Budget</td></tr></table>',
+      keywords: ['cost', 'plan'],
+    },
+    { text: 'Research  and\ndevelopment' },
+  ]
+  const find = (query: string) =>
+    filterPipelineChunks(chunks, query, PipelineResultChunkType.All)
+
+  assert.deepEqual(find('td'), [])
+  assert.deepEqual(find('amp'), [])
+  assert.deepEqual(find('r&d budget'), [chunks[0]])
+  assert.deepEqual(find('plan'), [chunks[0]])
+  assert.deepEqual(find('research and  development'), [chunks[1]])
+})
+
+test('marks matches in text, never inside its markup', () => {
+  assert.equal(
+    markChunkText('<table><tr><td>Table (1)</td></tr></table>', 'table'),
+    '<table><tr><td><em>Table</em> (1)</td></tr></table>',
+  )
+  assert.equal(markChunkText('a (1) b', '(1)'), 'a <em>(1)</em> b')
+  assert.equal(markChunkText('a < b', ' '), 'a < b')
+  assert.equal(
+    markChunkText('<td>A&amp;B map</td>', 'a'),
+    '<td><em>A</em>&amp;B m<em>a</em>p</td>',
+  )
+  assert.equal(
+    markChunkText('<td>R&amp;D&nbsp;cost</td>', 'r&d cost'),
+    '<td><em>R&amp;D&nbsp;cost</em></td>',
+  )
+  assert.equal(markChunkText('one\ntwo', 'one two'), '<em>one\ntwo</em>')
+  assert.equal(
+    plainChunkText({ text: '<tr><td>One</td>\n<td>Two</td></tr>' }),
+    'One Two',
+  )
+})
+
+test('names the processed file only when the output does', () => {
+  assert.equal(getProcessedFileName({ name: 'a.pdf', chunks: [] }), 'a.pdf')
+  assert.equal(getProcessedFileName({ name: '' }), undefined)
+  assert.equal(getProcessedFileName([]), undefined)
+})
+
 test('extracts page metadata and hides raw vectors from display json', () => {
   const chunk = {
     text: 'body',
@@ -76,6 +139,8 @@ test('extracts page metadata and hides raw vectors from display json', () => {
     img_id: 'image-2',
   }
 
+  // What the index cut the text into says nothing to a reader.
+  assert.equal(getChunkMetadataEntries({ title_tks: 'a b' }).length, 0)
   assert.deepEqual(getChunkPages(chunk), [2, 3])
   assert.deepEqual(getChunkMetadataEntries(chunk), [
     { key: 'page_num_int', value: [2, 2, 3] },

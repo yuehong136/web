@@ -29,6 +29,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* No room for the line beside three actions. */
+  @media (max-width: 47.99rem) {
+    .agent-version-actions {
+      justify-content: center;
+    }
+
+    .agent-version-actions::before,
+    .agent-version-actions::after {
+      display: none;
+    }
+  }
+
   @media (min-width: 48rem) {
     .agent-version-history {
       grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);

@@ -3,6 +3,7 @@ import { useMemo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useParams } from 'react-router-dom'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
+import { isOutage } from '@/lib/is-outage'
 import { PageErrorState } from '@/components/patterns'
 import { useRegisterSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import { usePageEntityTitle } from '@/components/layout/route-document'
@@ -22,6 +23,7 @@ const KnowledgeDetailLayout: FC = () => {
   const {
     knowledgeBase: currentKnowledgeBase,
     isError,
+    error,
     refetch,
   } = useFetchKnowledgeDetail(id)
   usePageEntityTitle(currentKnowledgeBase?.name)
@@ -52,7 +54,8 @@ const KnowledgeDetailLayout: FC = () => {
     [navigationManaged],
   )
 
-  if (isError) {
+  // Settings with unsaved work must not close because a refresh failed.
+  if (isError && !(currentKnowledgeBase && isOutage(error))) {
     return (
       <PageErrorState
         title={t('knowledge.detail.errorTitle')}

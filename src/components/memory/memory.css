@@ -1,0 +1,57 @@
+/* Parts of the memory pages that wait behind their name: one look for all of
+   them, opened and closed with the motion the rest of the product uses. */
+.memory-view {
+  interpolate-size: allow-keywords;
+}
+.memory-view details > summary:not(.list-none) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  list-style: none;
+}
+.memory-view details > summary:not(.list-none):hover {
+  color: var(--color-fg);
+}
+.memory-view details > summary:not(.list-none):focus-visible {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: 2px;
+}
+.memory-view details > summary:not(.list-none)::before {
+  content: '';
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 0.4em;
+  height: 0.4em;
+  margin-inline: 0.2em;
+  border: solid currentcolor;
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+  transition: rotate var(--motion-fast) var(--ease-out);
+}
+.memory-view details[open] > summary:not(.list-none)::before {
+  rotate: 135deg;
+}
+.memory-view details::details-content {
+  height: 0;
+  overflow: clip;
+  /* Room for the focus rings of what is inside. */
+  overflow-clip-margin: var(--space-xs);
+  opacity: 0;
+  transition:
+    height var(--motion-panel) var(--ease-out),
+    opacity var(--motion-panel) var(--ease-out),
+    content-visibility var(--motion-panel) allow-discrete;
+}
+.memory-view details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-view details > summary:not(.list-none)::before,
+  .memory-view details::details-content {
+    transition: none;
+  }
+}

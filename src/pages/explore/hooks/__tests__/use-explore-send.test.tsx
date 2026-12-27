@@ -272,6 +272,46 @@ describe('Explore send lifecycle and ownership', () => {
     ])
   })
 
+  it('sends the answers before a regenerated one back with their rating and time', async () => {
+    selectedApp = 'app-A'
+    const saved = {
+      thumbup: false,
+      feedback: 'No source.',
+      created_at: 1766640000.25,
+    }
+    vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
+      id: 'saved-conversation',
+      messages: [
+        { role: 'user', id: 'q1', content: 'First' },
+        { role: 'assistant', id: 'q1', content: 'One', ...saved },
+        { role: 'user', id: 'q2', content: 'Second' },
+        { role: 'assistant', id: 'q2', content: 'Two', thumbup: true },
+      ],
+      reference: [],
+    })
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Probe />
+        </QueryClientProvider>,
+      ),
+    )
+    await act(async () => {
+      await session.fetchConversationDetail('app-A', 'saved-conversation')
+    })
+    await act(async () => {
+      await send('Second', { base: shown().slice(0, 2) })
+    })
+    const request = vi.mocked(conversationAPI.completion).mock.calls.at(-1)![0]
+    expect(request.regenerate).toBe(true)
+    expect(request.messages).toEqual([
+      { role: 'user', id: 'q1', content: 'First' },
+      { role: 'assistant', id: 'q1', content: 'One', ...saved },
+      expect.objectContaining({ role: 'user', content: 'Second' }),
+    ])
+    expect(request.messages[2].thumbup).toBeUndefined()
+  })
+
   it('clears the draft when it is sent, and leaves it when an earlier question is asked again', async () => {
     await act(async () => {
       await send('Question')

@@ -15,7 +15,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useIsPhone } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
+import { RecordList, RecordRow, type RecordContent } from './record-list'
 
 export interface DataTableColumn<T> {
   key: string
@@ -25,7 +27,7 @@ export interface DataTableColumn<T> {
   width?: string
   align?: 'start' | 'center' | 'end'
   /** Hide the column below this breakpoint to keep narrow screens readable. */
-  hideBelow?: 'sm' | 'md' | 'lg'
+  hideBelow?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
 }
 
@@ -60,6 +62,11 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void
   /** The row shown in an open Inspector. */
   activeRowId?: string
+  /**
+   * Phones: each row as a list item, name and status first. For tables whose
+   * columns would otherwise be hidden or cut off there.
+   */
+  record?: (row: T) => RecordContent
   /** Shown in place of the body when there are no rows. */
   emptyState?: ReactNode
   density?: 'default' | 'compact'
@@ -72,6 +79,7 @@ const HIDE = {
   sm: 'hidden sm:table-cell',
   md: 'hidden md:table-cell',
   lg: 'hidden lg:table-cell',
+  xl: 'hidden xl:table-cell',
 }
 const ALIGN = { start: 'text-left', center: 'text-center', end: 'text-right' }
 const INTERACTIVE =
@@ -118,12 +126,14 @@ export function DataTable<T>({
   rowActions,
   onRowClick,
   activeRowId,
+  record,
   emptyState,
   density = 'default',
   stickyHeader = true,
   className,
 }: DataTableProps<T>) {
   const { t } = useTranslation()
+  const phone = useIsPhone()
   const ids = rows.map(getRowId)
   const selected = new Set(selection?.selectedIds ?? [])
   const selectedOnPage = ids.filter((id) => selected.has(id)).length
@@ -175,6 +185,55 @@ export function DataTable<T>({
     onRowClick?.(row)
   }
 
+  const checkbox = (row: T, id: string) =>
+    selection ? (
+      <Checkbox
+        aria-label={selection.rowLabel(row)}
+        checked={selected.has(id)}
+        onCheckedChange={(value) => toggle(id, value === true)}
+        onClick={(event) => {
+          extend.current = event.shiftKey
+        }}
+        onMouseDown={(event) => {
+          if (!selection.range || !event.shiftKey) return
+          // Shift+click would also select the text in between.
+          event.preventDefault()
+          event.currentTarget.focus()
+        }}
+      />
+    ) : null
+  const selectAllLabel =
+    selection?.allLabel ?? t('common.patterns.table.selectAll')
+  const someSelected = selectedOnPage > 0 && !allSelected
+
+  if (record && phone && rows.length > 0)
+    return (
+      <RecordList
+        label={label}
+        className={className}
+        selectAll={
+          selection && {
+            label: selectAllLabel,
+            checked: allSelected,
+            indeterminate: someSelected,
+            onToggle: toggleAll,
+          }
+        }
+      >
+        {rows.map((row, index) => (
+          <RecordRow
+            key={ids[index]}
+            {...record(row)}
+            active={activeRowId === ids[index]}
+            selected={selected.has(ids[index])}
+            onOpen={onRowClick && (() => onRowClick(row))}
+            checkbox={checkbox(row, ids[index])}
+            actions={rowActions?.(row)}
+          />
+        ))}
+      </RecordList>
+    )
+
   return (
     <Table
       aria-label={label}
@@ -188,11 +247,9 @@ export function DataTable<T>({
           {selection ? (
             <TableHead className="h-auto w-10 py-space-xs pr-0 pl-space-md">
               <Checkbox
-                aria-label={
-                  selection.allLabel ?? t('common.patterns.table.selectAll')
-                }
+                aria-label={selectAllLabel}
                 checked={allSelected}
-                indeterminate={selectedOnPage > 0 && !allSelected}
+                indeterminate={someSelected}
                 disabled={!ids.length}
                 onCheckedChange={toggleAll}
               />
@@ -253,20 +310,7 @@ export function DataTable<T>({
                   <TableCell
                     className={cn(cellPadding, 'w-10 pr-0 pl-space-md')}
                   >
-                    <Checkbox
-                      aria-label={selection.rowLabel(row)}
-                      checked={isSelected}
-                      onCheckedChange={(value) => toggle(id, value === true)}
-                      onClick={(event) => {
-                        extend.current = event.shiftKey
-                      }}
-                      onMouseDown={(event) => {
-                        if (!selection.range || !event.shiftKey) return
-                        // Shift+click would also select the text in between.
-                        event.preventDefault()
-                        event.currentTarget.focus()
-                      }}
-                    />
+                    {checkbox(row, id)}
                   </TableCell>
                 ) : null}
                 {columns.map((column, columnIndex) => (

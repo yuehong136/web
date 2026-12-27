@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { APIError } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { CollapsibleSection } from '@/components/ui/collapsible-section'
 import type { CompilationGraph } from '@/api/knowledge-compilation'
 
 /** What an entity is called, also where it came without a name. Its ID is a
@@ -82,10 +83,10 @@ export function Links({ graph }: { graph: CompilationGraph }) {
   const { t } = useTranslation()
   return (
     <div className="grid gap-space-sm text-sm break-words">
-      <details>
-        <summary className="cursor-pointer font-medium">
-          {t('knowledge.compilation.entities')} ({graph.entities.length})
-        </summary>
+      <CollapsibleSection
+        title={`${t('knowledge.compilation.entities')} (${graph.entities.length})`}
+        contentClassName="pt-space-xs"
+      >
         <ul className="max-h-64 overflow-auto">
           {graph.entities.map((entity, index) => (
             <li key={index} className="py-space-xs">
@@ -96,11 +97,11 @@ export function Links({ graph }: { graph: CompilationGraph }) {
             </li>
           ))}
         </ul>
-      </details>
-      <details>
-        <summary className="cursor-pointer font-medium">
-          {t('knowledge.compilation.relations')} ({graph.relations.length})
-        </summary>
+      </CollapsibleSection>
+      <CollapsibleSection
+        title={`${t('knowledge.compilation.relations')} (${graph.relations.length})`}
+        contentClassName="pt-space-xs"
+      >
         <ul className="max-h-64 overflow-auto">
           {graph.relations.map((link, index) => (
             <li key={index} className="py-space-xs">
@@ -108,7 +109,7 @@ export function Links({ graph }: { graph: CompilationGraph }) {
             </li>
           ))}
         </ul>
-      </details>
+      </CollapsibleSection>
     </div>
   )
 }

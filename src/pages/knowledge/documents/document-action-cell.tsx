@@ -30,6 +30,7 @@ import {
 import { toast } from '@/lib/toast'
 import type { Document } from '@/types/api'
 import { TaskStatus } from './constants'
+import { preloadDocumentSettings } from './load'
 
 export interface DocumentRowHandlers {
   onOpenDetails: (doc: Document) => void
@@ -149,6 +150,8 @@ export const DocumentActionCell: FC<DocumentActionCellProps> = ({
           aria-label={t('knowledge.documents.actions.moreFor', {
             name: document.name,
           })}
+          onPointerEnter={preloadDocumentSettings}
+          onFocus={preloadDocumentSettings}
         >
           <MoreHorizontal className="size-icon-sm" aria-hidden="true" />
         </Button>

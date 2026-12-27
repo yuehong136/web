@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils'
 export interface FilterOption {
   value: string
   label: string
+  /** How many items have it, shown after the label. */
+  count?: number
 }
 
 export interface FilterDefinition {
@@ -33,25 +35,45 @@ export interface FilterDefinition {
 export interface FilterChipProps {
   filter: FilterDefinition
   onChange: (value: string[]) => void
+  /** `count` is for a bar that lists the chosen values elsewhere. */
+  summary?: 'value' | 'count'
 }
+
+const OptionLabel = ({ option: { label, count } }: { option: FilterOption }) =>
+  count === undefined ? (
+    label
+  ) : (
+    <>
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="ml-auto pl-space-md text-xs text-fg-subtle tabular-nums">
+        {count}
+      </span>
+    </>
+  )
 
 /**
  * A dashed chip while unset, a filled "Label value" chip once set. The menu
  * keeps multi-select open between toggles and ends with a clear action.
  */
-export function FilterChip({ filter, onChange }: FilterChipProps) {
+export function FilterChip({
+  filter,
+  onChange,
+  summary: summaryKind = 'value',
+}: FilterChipProps) {
   const { t } = useTranslation()
   const selected = filter.options.filter((option) =>
     filter.value.includes(option.value),
   )
   const set = selected.length > 0
   const summary = set
-    ? selected.length === 1
-      ? selected[0].label
-      : t('common.patterns.filterBar.moreValues', {
-          value: selected[0].label,
-          count: selected.length - 1,
-        })
+    ? summaryKind === 'count'
+      ? selected.length
+      : selected.length === 1
+        ? selected[0].label
+        : t('common.patterns.filterBar.moreValues', {
+            value: selected[0].label,
+            count: selected.length - 1,
+          })
     : null
   const toggle = (value: string) =>
     onChange(
@@ -68,7 +90,7 @@ export function FilterChip({ filter, onChange }: FilterChipProps) {
       >
         {filter.options.map((option) => (
           <ActionMenuRadioItem key={option.value} value={option.value}>
-            {option.label}
+            <OptionLabel option={option} />
           </ActionMenuRadioItem>
         ))}
       </ActionMenuRadioGroup>
@@ -80,7 +102,7 @@ export function FilterChip({ filter, onChange }: FilterChipProps) {
         checked={filter.value.includes(option.value)}
         onCheckedChange={() => toggle(option.value)}
       >
-        {option.label}
+        <OptionLabel option={option} />
       </ActionMenuCheckboxItem>
     ))
   }

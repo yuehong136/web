@@ -7,20 +7,21 @@ import { useTranslation } from 'react-i18next'
 import { UserPlus } from 'lucide-react'
 import { DetailTemplate } from '@/components/page-templates'
 import { InlineStats, type InlineStat } from '@/components/patterns'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTeamStore, type TeamActiveTab } from '@/stores/team'
+import { useSettingsCrumbs } from '@/pages/settings/use-settings-crumbs'
 import { useTeamPageData, useTeamActions } from './hooks'
 import { TeamManagementTab } from './TeamManagementTab'
 import { JoinedTeamsTab } from './JoinedTeamsTab'
-import { BatchInviteDialog, TeamSelector } from './components'
+import { BatchInviteDialog, TeamChoices, TeamSelector } from './components'
 
 const TAB_CONTENT =
   'mt-0 flex min-h-0 flex-1 flex-col focus-visible:ring-0 focus-visible:ring-offset-0'
 
 export function TeamPage() {
   const { t } = useTranslation()
+  const crumbs = useSettingsCrumbs()
   const {
     tenantInfo,
     joinedTeams,
@@ -121,6 +122,18 @@ export function TeamPage() {
       void handleConfirmRoleChange()
   }
 
+  const teams = {
+    ownTenant: tenantInfo,
+    manageableTeams,
+    selectedTenantId,
+    onSelectTenant: setSelectedManagedTenantId,
+  }
+  // Which team the list belongs to, once there is more than one to manage.
+  const managedTeam = manageableTeams.length
+    ? manageableTeams.find((team) => team.tenant_id === selectedTenantId)
+        ?.nickname || tenantInfo?.name
+    : undefined
+
   return (
     <Tabs
       value={activeTab}
@@ -129,6 +142,7 @@ export function TeamPage() {
     >
       <DetailTemplate
         title={t('settings.team.title')}
+        crumbs={crumbs}
         count={membersTab ? members.length : joinedTeams.length}
         countLabel={
           membersTab
@@ -136,23 +150,26 @@ export function TeamPage() {
             : t('settings.team.teamCount', { count: joinedTeams.length })
         }
         subline={<InlineStats items={membersTab ? memberStats : teamStats} />}
+        context={membersTab ? managedTeam : undefined}
         actions={
-          membersTab ? (
-            <>
-              <TeamSelector
-                ownTenant={tenantInfo}
-                manageableTeams={manageableTeams}
-                selectedTenantId={selectedTenantId}
-                onSelectTenant={setSelectedManagedTenantId}
-              />
-              {permissions.canInvite && members.length > 0 ? (
-                <Button onClick={() => setInviteDialogOpen(true)}>
-                  <UserPlus className="size-icon-sm" aria-hidden="true" />
-                  {t('settings.team.invite')}
-                </Button>
-              ) : null}
-            </>
-          ) : null
+          membersTab
+            ? [
+                manageableTeams.length > 0 && {
+                  key: 'team',
+                  label: t('settings.team.selector.label'),
+                  control: <TeamSelector {...teams} />,
+                  menu: <TeamChoices {...teams} />,
+                },
+                permissions.canInvite &&
+                  members.length > 0 && {
+                    key: 'invite',
+                    label: t('settings.team.invite'),
+                    icon: <UserPlus aria-hidden="true" />,
+                    primary: true,
+                    onSelect: () => setInviteDialogOpen(true),
+                  },
+              ]
+            : null
         }
         tabs={
           <TabsList

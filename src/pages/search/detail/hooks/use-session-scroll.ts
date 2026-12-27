@@ -11,7 +11,7 @@ const INPUTS = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
  * until the reader does something.
  */
 export function useSessionScroll(session: SearchSession) {
-  const ref = useRef<HTMLElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const view = ref.current
     if (!view) return

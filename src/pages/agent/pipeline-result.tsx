@@ -1,441 +1,533 @@
-import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ConsolePageTemplate } from '@/components/page-templates'
 import {
-  AppScene,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { CircleStop, Download, FileQuestion, Hourglass } from 'lucide-react'
+import { DocumentImagePreviewProvider } from '@/components/knowledge/document-image'
+import { DetailTemplate } from '@/components/page-templates/detail-template'
+import { CollectionSkeleton } from '@/components/patterns/collection-skeleton'
+import { FilterSearch } from '@/components/patterns/filter-bar'
+import { InlineStats } from '@/components/patterns/inline-stats'
+import {
   PageEmptyState,
   PageErrorState,
-  PageHeader,
-  PageLoadingState,
-  SectionCard,
-} from '@/components/patterns'
+} from '@/components/patterns/page-states'
+import { ToolbarRow } from '@/components/patterns/toolbar-row'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Spinner } from '@/components/ui/spinner'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Tabs, TabsContent } from '@/components/ui/tabs'
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { useFetchMessageTrace } from '@/hooks/use-agent-request'
+import { useIsLeaving } from '@/hooks/use-is-leaving'
+import { useIsPhone } from '@/hooks/use-media-query'
+import { useSearchDraft } from '@/hooks/use-search-draft'
+import { getCurrentLanguage } from '@/locales/i18n'
 import {
   downloadJsonFile,
+  findLastFailureMessage,
   findPipelineEndOutput,
   pipelineTraceStatus,
 } from './features/pipeline-workbench/utils'
 import { PipelineRuntimeStatus } from './features/pipeline-workbench/types'
 import {
-  ChunkCard,
   ChunkDetail,
-  getTypeLabel,
-  MetadataChip,
-  ResultStatCard,
-  ResultViewSwitch,
+  ChunkList,
+  JsonTools,
+  JsonView,
+  RunDetails,
 } from './pipeline-result-components'
 import {
   buildPipelineResultSummary,
   createDisplayJson,
   filterPipelineChunks,
-  getChunkOrder,
+  findChunkList,
+  getProcessedFileName,
   normalizePipelineOutputChunks,
   type PipelineOutputChunk,
   PipelineResultChunkType,
   PipelineResultView,
 } from './pipeline-result-utils'
-import {
-  AlignLeft,
-  ArrowLeft,
-  Braces,
-  Database,
-  Download,
-  FileText,
-  Hash,
-  ImageIcon,
-  Search,
-  Table2,
-} from 'lucide-react'
+import './pipeline-result.css'
 
-const typeFilterOptions = [
-  PipelineResultChunkType.All,
-  PipelineResultChunkType.Text,
-  PipelineResultChunkType.Table,
-  PipelineResultChunkType.Image,
-  PipelineResultChunkType.Other,
-]
-
+/** What one run of a pipeline produced, to read chunk by chunk. */
 export default function PipelineResultPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState(PipelineResultChunkType.All)
-  const [activeView, setActiveView] = useState(PipelineResultView.Chunks)
-  const [selectedChunk, setSelectedChunk] =
-    useState<PipelineOutputChunk | null>(null)
-  const messageId = searchParams.get('id') || ''
-  const agentId = searchParams.get('agent_id') || ''
-  const documentId = searchParams.get('doc_id') || ''
-  const agentTitle =
-    searchParams.get('agent_title') ||
-    t('flow.pipelineResult.fallbackAgentTitle')
-  const documentExtension = searchParams.get('extension') || ''
-  const createdBy = searchParams.get('created_by') || ''
-  const formatNumber = useMemo(() => new Intl.NumberFormat(), [])
+  const phone = useIsPhone()
+  const [params] = useSearchParams()
+  const messageId = params.get('id') || ''
+  const agentId = params.get('agent_id') || ''
+  const pipelineName =
+    params.get('agent_title') || t('flow.pipelineResult.fallbackPipeline')
+  const pipelinePath = `/agent/${encodeURIComponent(agentId)}`
 
-  const traceQuery = useFetchMessageTrace(agentId, messageId)
+  const trace = useFetchMessageTrace(agentId, messageId)
+  const { data: steps, isError } = trace
   const output = useMemo(
-    () =>
-      traceQuery.isError || traceQuery.isLoading
-        ? undefined
-        : findPipelineEndOutput(traceQuery.data),
-    [traceQuery.data, traceQuery.isError, traceQuery.isLoading],
+    () => (isError ? undefined : findPipelineEndOutput(steps)),
+    [steps, isError],
   )
-  const outputAvailable =
-    output !== undefined && output !== null && output !== ''
-  const runStatus = pipelineTraceStatus(traceQuery.data)
   const chunks = useMemo(() => normalizePipelineOutputChunks(output), [output])
-  const summary = useMemo(() => buildPipelineResultSummary(chunks), [chunks])
-  const filteredChunks = useMemo(
-    () => filterPipelineChunks(chunks, query, typeFilter),
-    [chunks, query, typeFilter],
-  )
-  const activeChunk =
-    selectedChunk && filteredChunks.includes(selectedChunk)
-      ? selectedChunk
-      : filteredChunks[0]
-  const activeChunkIndex = activeChunk ? chunks.indexOf(activeChunk) : -1
-  const displayJson = useMemo(() => {
-    if (!outputAvailable) {
-      return ''
-    }
-    return JSON.stringify(createDisplayJson(output), null, 2)
-  }, [output, outputAvailable])
+  const totals = useMemo(() => buildPipelineResultSummary(chunks), [chunks])
 
-  const metadata = [
-    {
-      label: t('flow.pipelineResult.metadata.agent'),
-      value: agentTitle,
-      displayValue: agentTitle,
-    },
-    {
-      label: t('flow.pipelineResult.metadata.agentId'),
-      value: agentId,
-      displayValue: compactIdentifier(agentId),
-    },
-    {
-      label: t('flow.pipelineResult.metadata.messageId'),
-      value: messageId,
-      displayValue: compactIdentifier(messageId),
-    },
-    {
-      label: t('flow.pipelineResult.metadata.documentId'),
-      value: documentId,
-      displayValue: compactIdentifier(documentId),
-    },
-    {
-      label: t('flow.pipelineResult.metadata.extension'),
-      value: documentExtension,
-      displayValue: documentExtension,
-    },
-    {
-      label: t('flow.pipelineResult.metadata.createdBy'),
-      value: createdBy,
-      displayValue: compactIdentifier(createdBy),
-    },
-  ].filter(({ value }) => Boolean(value))
-
-  const statCards = [
-    {
-      label: t('flow.pipelineResult.stats.totalChunks'),
-      value: formatNumber.format(summary.totalChunks),
-      icon: Hash,
-    },
-    {
-      label: t('flow.pipelineResult.stats.textChunks'),
-      value: formatNumber.format(summary.textChunks),
-      icon: FileText,
-    },
-    {
-      label: t('flow.pipelineResult.stats.imageChunks'),
-      value: formatNumber.format(summary.imageChunks),
-      icon: ImageIcon,
-    },
-    {
-      label: t('flow.pipelineResult.stats.tableChunks'),
-      value: formatNumber.format(summary.tableChunks),
-      icon: Table2,
-    },
-    {
-      label: t('flow.pipelineResult.stats.textCharacters'),
-      value: formatNumber.format(summary.totalTextCharacters),
-      icon: AlignLeft,
-    },
-    {
-      label: t('flow.pipelineResult.stats.vectorizedChunks'),
-      value: formatNumber.format(summary.vectorizedChunks),
-      icon: Database,
-    },
-  ]
-
-  if (!agentId || !messageId) {
+  if (!agentId || !messageId)
     return (
       <PageErrorState
-        scene={AppScene.CONSOLE}
         title={t('flow.pipelineResult.missingTitle')}
         description={t('flow.pipelineResult.missingDescription')}
         onRetry={() => navigate('/agents')}
         retryLabel={t('flow.pipelineResult.backToAgents')}
       />
     )
-  }
+
+  const number = new Intl.NumberFormat(getCurrentLanguage())
+  const stats = [
+    { key: 'chunks', value: totals.totalChunks },
+    { key: 'characters', value: totals.totalTextCharacters },
+    { key: 'vectorized', value: totals.vectorizedChunks },
+  ].flatMap(({ key, value }) =>
+    value
+      ? [
+          {
+            key,
+            label: t(`flow.pipelineResult.stats.${key}`),
+            value: number.format(value),
+          },
+        ]
+      : [],
+  )
+  const ids = [
+    { label: 'pipelineId', value: agentId },
+    { label: 'runId', value: messageId },
+    { label: 'documentId', value: params.get('doc_id') },
+    { label: 'fileType', value: params.get('extension') },
+    { label: 'uploaderId', value: params.get('created_by') },
+  ].flatMap(({ label, value }) =>
+    value ? [{ label: t(`flow.pipelineResult.details.${label}`), value }] : [],
+  )
+
+  // It stays where it is while it reads again, and says that it does.
+  const reload = (
+    <Button
+      variant={isError ? 'outline' : 'default'}
+      aria-busy={trace.isLoading}
+      leftIcon={trace.isLoading ? <Spinner size="sm" /> : undefined}
+      onClick={() => void trace.refetch()}
+    >
+      {t(isError ? 'common.retry' : 'common.refresh')}
+    </Button>
+  )
+  const state = isError ? (
+    <PageErrorState
+      title={t('flow.pipelineResult.loadFailedTitle')}
+      description={t('flow.pipelineResult.loadFailedDescription')}
+      action={reload}
+    />
+  ) : (
+    runState({
+      status: pipelineTraceStatus(steps),
+      started: steps.length > 0,
+      // The step that failed says why; the last step repeats it.
+      reason: findLastFailureMessage(steps),
+      openPipeline: (
+        <Button asChild variant="outline">
+          <Link to={pipelinePath}>{t('flow.pipelineResult.openPipeline')}</Link>
+        </Button>
+      ),
+      reload,
+      t,
+    })
+  )
 
   return (
-    <ConsolePageTemplate
-      header={
-        <PageHeader
-          wrapActions
-          title={t('flow.pipelineResult.title')}
-          description={t('flow.pipelineResult.description')}
-          actions={
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  navigate(`/agent/${encodeURIComponent(agentId)}`)
-                }
-              >
-                <ArrowLeft className="mr-space-xs size-4" />
-                {t('flow.pipelineResult.backPipeline')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!outputAvailable}
-                onClick={() =>
-                  downloadJsonFile(
-                    output,
-                    `${agentTitle || t('flow.pipelineResult.downloadFileBaseName')}.json`,
-                  )
-                }
-              >
-                <Download className="mr-space-xs size-4" />
-                {t('flow.pipelineResult.downloadJson')}
-              </Button>
-            </>
-          }
-        />
+    <DetailTemplate
+      title={
+        getProcessedFileName(output) ?? t('layout.pageTitles.pipelineResult')
       }
-    >
-      {traceQuery.isLoading ? (
-        <PageLoadingState
-          scene={AppScene.CONSOLE}
-          compact
-          title={t('flow.pipelineResult.loadingTitle')}
-          description={t('flow.pipelineResult.loadingDescription')}
-        />
-      ) : runStatus &&
-        runStatus !== PipelineRuntimeStatus.SUCCESS &&
-        !traceQuery.isError ? (
-        <PageErrorState
-          scene={AppScene.CONSOLE}
-          compact
-          title={t(
-            runStatus === PipelineRuntimeStatus.STOPPED
-              ? 'agent.runtime.pipelineRunStopped'
-              : 'agent.runtime.runFailed',
-          )}
-          onRetry={() => navigate(`/agent/${encodeURIComponent(agentId)}`)}
-          retryLabel={t('flow.pipelineResult.backPipeline')}
-        />
-      ) : traceQuery.isError ? (
-        <PageErrorState
-          scene={AppScene.CONSOLE}
-          compact
-          title={t('flow.pipelineResult.loadFailedTitle')}
-          description={t('flow.pipelineResult.loadFailedDescription')}
-          retryLabel={t('flow.pipelineResult.retry')}
-          onRetry={() => void traceQuery.refetch()}
-        />
-      ) : (
-        <div className="flex flex-col gap-space-base p-space-lg">
-          <section className="rounded-radius-xl border border-line bg-surface p-space-lg">
-            <div className="flex flex-col gap-space-lg xl:flex-row xl:items-start xl:justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">
-                  {t('flow.pipelineResult.runSummaryTitle')}
-                </p>
-                <h2 className="mt-space-xs truncate text-xl font-semibold text-fg">
-                  {agentTitle}
-                </h2>
-                <p className="mt-space-xs max-w-3xl text-sm text-fg-muted">
-                  {t('flow.pipelineResult.runSummaryDescription')}
-                </p>
-              </div>
-              <div className="grid min-w-0 grid-cols-2 gap-space-sm sm:grid-cols-3 xl:w-[620px]">
-                {statCards.map(({ label, value, icon }) => (
-                  <ResultStatCard
-                    key={label}
-                    label={label}
-                    value={value}
-                    icon={icon}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <dl className="mt-space-base grid gap-space-sm sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-              {metadata.map(({ label, value, displayValue }) => (
-                <MetadataChip
-                  key={label}
-                  label={label}
-                  value={displayValue}
-                  fullValue={value}
-                />
-              ))}
-            </dl>
-          </section>
-
-          <SectionCard
-            title={t('flow.pipelineResult.outputTitle')}
-            actions={
-              <ResultViewSwitch
-                value={activeView}
-                onChange={setActiveView}
-                t={t}
-              />
-            }
-            padding="none"
-            className="overflow-hidden [&>div:first-child]:flex-wrap max-sm:[&>div:first-child]:px-space-sm"
-          >
-            <div className="min-h-0">
-              {!outputAvailable ? (
-                <div className="p-space-lg">
-                  <PageEmptyState
-                    scene={AppScene.CONSOLE}
-                    compact
-                    title={t('flow.pipelineResult.emptyTitle')}
-                    description={t('flow.pipelineResult.emptyDescription')}
-                  />
-                </div>
-              ) : (
-                <Tabs
-                  value={activeView}
-                  onValueChange={(value) =>
-                    setActiveView(value as PipelineResultView)
-                  }
-                  className="min-h-0"
-                >
-                  <div className="flex flex-col gap-space-base border-b border-line-subtle p-space-base lg:flex-row lg:items-center lg:justify-between">
-                    <div className="flex min-w-0 flex-1 flex-col gap-space-sm sm:flex-row">
-                      <Input
-                        inputSize="sm"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder={t('flow.pipelineResult.searchPlaceholder')}
-                        aria-label={t('flow.pipelineResult.searchLabel')}
-                        leftIcon={<Search className="size-4" />}
-                      />
-                      <Select
-                        value={typeFilter}
-                        onValueChange={(value) =>
-                          setTypeFilter(value as PipelineResultChunkType)
-                        }
-                      >
-                        <SelectTrigger
-                          className="h-10 rounded-radius-md sm:w-[180px]"
-                          aria-label={t('flow.pipelineResult.typeFilter')}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {typeFilterOptions.map((type) => (
-                            <SelectItem key={type} value={type}>
-                              {getTypeLabel(type, t)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <p className="shrink-0 text-sm font-medium text-fg-muted">
-                      {t('flow.pipelineResult.filteredCount', {
-                        shown: formatNumber.format(filteredChunks.length),
-                        total: formatNumber.format(chunks.length),
-                      })}
-                    </p>
-                  </div>
-
-                  <TabsContent
-                    value={PipelineResultView.Chunks}
-                    className="mt-0 p-space-base"
-                  >
-                    <div className="grid gap-space-base xl:grid-cols-[minmax(0,1fr)_360px]">
-                      <div className="min-w-0 space-y-space-sm">
-                        {filteredChunks.length > 0 ? (
-                          <div className="max-h-[620px] space-y-space-sm overflow-auto pr-space-xs">
-                            {filteredChunks.map((chunk, index) => (
-                              <ChunkCard
-                                key={`${getChunkOrder(chunk, index)}-${index}`}
-                                chunk={chunk}
-                                index={chunks.indexOf(chunk)}
-                                selected={chunk === activeChunk}
-                                onSelect={() => setSelectedChunk(chunk)}
-                                t={t}
-                                formatNumber={formatNumber}
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <PageEmptyState
-                            scene={AppScene.CONSOLE}
-                            compact
-                            title={t('flow.pipelineResult.noChunksTitle')}
-                            description={t(
-                              'flow.pipelineResult.noChunksDescription',
-                            )}
-                          />
-                        )}
-                      </div>
-
-                      <ChunkDetail
-                        chunk={activeChunk}
-                        index={activeChunkIndex}
-                        t={t}
-                        formatNumber={formatNumber}
-                      />
-                    </div>
-                  </TabsContent>
-
-                  <TabsContent
-                    value={PipelineResultView.Json}
-                    className="mt-0 p-space-base"
-                  >
-                    <div className="space-y-space-sm">
-                      <div className="flex items-start gap-space-sm rounded-radius-md border border-line-subtle bg-sunken p-space-base text-sm text-fg-muted">
-                        <Braces className="mt-0.5 size-4 shrink-0 text-fg-subtle" />
-                        <p>{t('flow.pipelineResult.compactJsonHint')}</p>
-                      </div>
-                      <pre className="max-h-[620px] overflow-auto rounded-radius-md bg-sunken p-space-base font-mono text-xs leading-relaxed text-fg">
-                        {displayJson}
-                      </pre>
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              )}
-            </div>
-          </SectionCard>
+      crumbs={[{ label: pipelineName, to: pipelinePath }]}
+      subline={
+        // One line: a total without room for it is left out.
+        stats.length ? (
+          <InlineStats items={stats} className="max-h-4 overflow-hidden" />
+        ) : undefined
+      }
+      actions={[
+        {
+          key: 'details',
+          label: t('flow.pipelineResult.details.title'),
+          // Beside the title on phones, too: it opens a note, not a page.
+          primary: true,
+          control: <RunDetails items={ids} />,
+        },
+        {
+          key: 'download',
+          label: t('flow.pipelineResult.downloadJson'),
+          icon: <Download aria-hidden="true" className="size-icon-sm" />,
+          size: 'sm',
+          variant: 'outline',
+          disabled: !hasOutput(output),
+          onSelect: () =>
+            downloadJsonFile(
+              output,
+              `${getProcessedFileName(output) ?? pipelineName}.json`,
+            ),
+        },
+      ]}
+      state={trace.isPlaceholderData ? 'loading' : state ? 'error' : 'content'}
+      loadingState={
+        <div className="h-full w-full">
+          <CollectionSkeleton
+            view="list"
+            label={t('flow.pipelineResult.loading')}
+          />
         </div>
-      )}
-    </ConsolePageTemplate>
+      }
+      errorState={state}
+      bodyScroll="none"
+    >
+      {phone && stats.length ? (
+        <InlineStats items={stats} className="px-space-md pt-space-sm" />
+      ) : null}
+      <DocumentImagePreviewProvider resetKey={messageId}>
+        <Reader
+          key={messageId}
+          chunks={chunks}
+          totals={totals}
+          output={output}
+          phone={phone}
+        />
+      </DocumentImagePreviewProvider>
+    </DetailTemplate>
   )
 }
 
-function compactIdentifier(value: string): string {
-  if (value.length <= 18) {
-    return value
+/** What to say instead of a result, or null when the run produced one. */
+function runState({
+  status,
+  started,
+  reason,
+  openPipeline,
+  reload,
+  t,
+}: {
+  status?: PipelineRuntimeStatus
+  started: boolean
+  reason?: string
+  openPipeline: ReactNode
+  reload: ReactNode
+  t: ReturnType<typeof useTranslation>['t']
+}) {
+  if (status === PipelineRuntimeStatus.SUCCESS) return null
+  if (status === PipelineRuntimeStatus.STOPPED)
+    return (
+      <PageEmptyState
+        icon={<CircleStop aria-hidden="true" className="size-icon-lg" />}
+        title={t('flow.pipelineResult.stoppedTitle')}
+        description={t('flow.pipelineResult.stoppedDescription')}
+        action={openPipeline}
+      />
+    )
+  if (status)
+    return (
+      <PageErrorState
+        title={t('flow.pipelineResult.failedTitle')}
+        description={
+          <span className="wrap-anywhere whitespace-pre-wrap">
+            {reason?.replace('[ERROR]', '').trim() ||
+              t('flow.pipelineResult.failedDescription')}
+          </span>
+        }
+        action={openPipeline}
+      />
+    )
+  const key = started ? 'running' : 'gone'
+  const Icon = started ? Hourglass : FileQuestion
+  return (
+    <PageEmptyState
+      icon={<Icon aria-hidden="true" className="size-icon-lg" />}
+      title={t(`flow.pipelineResult.${key}Title`)}
+      description={t(`flow.pipelineResult.${key}Description`)}
+      action={
+        <>
+          {openPipeline}
+          {reload}
+        </>
+      }
+    />
+  )
+}
+
+const { All, Text, Table, Image, Other } = PipelineResultChunkType
+
+function Reader({
+  chunks,
+  totals,
+  output,
+  phone,
+}: {
+  chunks: PipelineOutputChunk[]
+  totals: ReturnType<typeof buildPipelineResultSummary>
+  output: unknown
+  phone: boolean
+}) {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const [selected, setSelected] = useState(() =>
+    chunkInAddress(params.get('chunk'), chunks.length),
+  )
+  // On phones the chunk is a sheet over the list.
+  const [open, setOpen] = useState(selected !== undefined)
+  const [query, setQuery] = useState('')
+  const search = useSearchDraft(query, setQuery)
+  const [type, setType] = useState(All)
+  // An output that holds no chunks to read can only be shown as it is.
+  const [view, setView] = useState(
+    hasOutput(output) && !chunks.length && findChunkList(output)?.length !== 0
+      ? PipelineResultView.Json
+      : PipelineResultView.Chunks,
+  )
+  const list = useRef<HTMLOListElement>(null)
+
+  const wanted = useDeferredValue(query)
+  const order = useMemo(
+    () => new Map(chunks.map((chunk, index) => [chunk, index])),
+    [chunks],
+  )
+  const shown = useMemo(
+    () => filterPipelineChunks(chunks, wanted, type),
+    [chunks, wanted, type],
+  )
+  const at = Math.max(
+    0,
+    shown.findIndex((chunk) => order.get(chunk) === selected),
+  )
+  const chunk = shown.at(at)
+  const index = chunk && order.get(chunk)!
+  const select = useCallback((next: number) => {
+    setSelected(next)
+    setOpen(true)
+  }, [])
+  const step = (by: number) => {
+    const next = shown[at + by]
+    return next && (() => select(order.get(next)!))
   }
-  return `${value.slice(0, 8)}...${value.slice(-6)}`
+
+  // Holding an arrow key passes many chunks: the address gets the last one.
+  const address = selected === undefined || (phone && !open) ? null : selected
+  const isLeaving = useIsLeaving()
+  useEffect(() => {
+    const value = address === null ? null : String(address + 1)
+    if (isLeaving || params.get('chunk') === value) return
+    const timer = setTimeout(
+      () =>
+        setParams(
+          (current) => {
+            const next = new URLSearchParams(current)
+            if (value) next.set('chunk', value)
+            else next.delete('chunk')
+            return next
+          },
+          { replace: true, preventScrollReset: true },
+        ),
+      250,
+    )
+    return () => clearTimeout(timer)
+  }, [address, isLeaving, params, setParams])
+
+  const json = useMemo(
+    () =>
+      view === PipelineResultView.Json
+        ? (JSON.stringify(createDisplayJson(output), null, 2) ?? '')
+        : '',
+    [output, view],
+  )
+  const counts = {
+    [All]: totals.totalChunks,
+    [Text]: totals.textChunks,
+    [Table]: totals.tableChunks,
+    [Image]: totals.imageChunks,
+    [Other]: totals.otherChunks,
+  }
+  const types = [All, Text, Table, Image, Other].filter((key) => counts[key])
+  const focusList = () =>
+    list.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
+  // The button that asked for all chunks is gone when the list is back.
+  const returning = useRef(false)
+  const reset = () => {
+    returning.current = true
+    setQuery('')
+    search.reset()
+    setType(All)
+  }
+  const toList = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' || event.nativeEvent.isComposing) return
+    if (!(event.target instanceof HTMLInputElement)) return
+    event.preventDefault()
+    focusList()
+  }
+
+  const detail = chunk && index !== undefined && (
+    <ChunkDetail
+      chunk={chunk}
+      index={index}
+      query={wanted}
+      onPrevious={at > 0 ? step(-1) : undefined}
+      onNext={step(1)}
+      onClose={phone ? () => setOpen(false) : undefined}
+    />
+  )
+
+  const typeFilter =
+    view === PipelineResultView.Chunks && types.length > 2 ? (
+      <ToolbarRow>
+        <SegmentedControl
+          aria-label={t('flow.pipelineResult.typeFilter')}
+          size="sm"
+          value={type}
+          onValueChange={setType}
+          options={types.map((value) => ({
+            value,
+            label: (
+              <>
+                {t(`flow.pipelineResult.types.${value}`)}{' '}
+                <span className="text-xs text-fg-subtle tabular-nums">
+                  {counts[value]}
+                </span>
+              </>
+            ),
+          }))}
+        />
+      </ToolbarRow>
+    ) : null
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        className="flex flex-wrap items-center gap-space-sm border-b border-line-subtle px-space-md py-space-sm"
+        onKeyDown={toList}
+      >
+        {view === PipelineResultView.Chunks && chunks.length ? (
+          <>
+            <div className="min-w-0 flex-1 md:w-64 md:flex-none">
+              <FilterSearch
+                value={search.text}
+                onChange={search.setText}
+                onComposingChange={search.setComposing}
+                placeholder={t('flow.pipelineResult.search')}
+              />
+            </div>
+            {phone ? null : typeFilter}
+            <output
+              aria-live="polite"
+              className="text-xs text-fg-muted tabular-nums empty:hidden"
+            >
+              {wanted
+                ? t('flow.pipelineResult.matches', { count: shown.length })
+                : null}
+            </output>
+          </>
+        ) : null}
+        {view === PipelineResultView.Json ? <JsonTools json={json} /> : null}
+        <SegmentedControl
+          aria-label={t('flow.pipelineResult.view')}
+          size="sm"
+          className="ml-auto"
+          value={view}
+          onValueChange={setView}
+          options={[
+            {
+              value: PipelineResultView.Chunks,
+              label: t('flow.pipelineResult.chunksView'),
+            },
+            {
+              value: PipelineResultView.Json,
+              label: t('flow.pipelineResult.jsonView'),
+            },
+          ]}
+        />
+        {phone ? typeFilter : null}
+      </div>
+
+      {view === PipelineResultView.Json ? (
+        <JsonView json={json} />
+      ) : !chunks.length ? (
+        <PageEmptyState
+          title={t('flow.pipelineResult.emptyTitle')}
+          description={t('flow.pipelineResult.emptyDescription')}
+        />
+      ) : !shown.length ? (
+        <PageEmptyState
+          title={t('flow.pipelineResult.noMatchTitle')}
+          description={t('flow.pipelineResult.noMatchDescription')}
+          action={
+            <Button variant="outline" onClick={reset}>
+              {t('flow.pipelineResult.showAll')}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="pipeline-reader">
+          <ChunkList
+            ref={(element) => {
+              list.current = element
+              if (!element || !returning.current) return
+              returning.current = false
+              focusList()
+            }}
+            chunks={shown}
+            order={order}
+            query={wanted}
+            selected={phone && !open ? undefined : index}
+            onSelect={select}
+            follow={!phone}
+          />
+          {phone ? null : detail}
+        </div>
+      )}
+
+      <Sheet open={phone && open} onOpenChange={setOpen}>
+        <SheetContent
+          showCloseButton={false}
+          className="h-full w-full gap-0 p-0 sm:max-w-full"
+          finalFocus={() =>
+            list.current?.querySelector<HTMLElement>(
+              `[data-chunk="${index}"]`,
+            ) ?? true
+          }
+        >
+          <SheetTitle className="sr-only">
+            {t('flow.pipelineResult.chunk', { no: (index ?? 0) + 1 })}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            {t('flow.pipelineResult.sheetDescription')}
+          </SheetDescription>
+          {detail}
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+const hasOutput = (output: unknown) =>
+  output !== undefined && output !== null && output !== ''
+
+/** The address counts from one, as the list does. */
+function chunkInAddress(value: string | null, total: number) {
+  const index = Number(value) - 1
+  return Number.isInteger(index) && index >= 0 && index < total
+    ? index
+    : undefined
 }

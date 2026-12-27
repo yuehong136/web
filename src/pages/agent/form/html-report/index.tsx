@@ -79,14 +79,14 @@ export function HTMLReportForm({ node }: INextOperatorForm) {
 
     // Designer 的「保存」需立即落库:setValue→store 的同步是异步的,且画布的
     // 自动保存有 20s 防抖,用户保存后立刻刷新/离开会丢配置。这里直接写 store
-    // (updateNodeForm 同步返回最新节点)再即时保存,绕开防抖窗口。
+    // 再即时保存,绕开防抖窗口。
     if (!node?.id || !agentId || !agent?.title) return
-    const nextNodes = updateNodeForm(node.id, { skeleton: next })
+    updateNodeForm(node.id, { skeleton: next })
     const title =
       typeof agent.title === 'string'
         ? agent.title
         : agent.title.zh || agent.title.en || 'Untitled'
-    void saveGraph(title, nextNodes)
+    void saveGraph(title)
   }
 
   return (

@@ -10,10 +10,12 @@ import {
   GitBranch,
   PackageSearch,
 } from 'lucide-react'
+import { TypeCards } from '@/components/patterns/type-cards'
 import type { ImportPreview } from '@/api/skill-import'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useImports, type Fields } from './import-model'
+import { useImports, type Fields, type SourceField } from './import-model'
+import { SkillPackageField } from './skill-package-field'
 
 const sampleRepository = 'anthropics/skills'
 const sampleRelease = {
@@ -22,11 +24,11 @@ const sampleRelease = {
   version: '3.1.1',
 } as const
 const modes = [
-  ['github', GitBranch],
-  ['clawhub', PackageSearch],
-  ['zip', Archive],
-  ['directory', Folder],
-  ['markdown', FileText],
+  ['github', GitBranch, 'bg-avatar-7-bg text-avatar-7-fg'],
+  ['clawhub', PackageSearch, 'bg-avatar-8-bg text-avatar-8-fg'],
+  ['zip', Archive, 'bg-avatar-2-bg text-avatar-2-fg'],
+  ['directory', Folder, 'bg-avatar-5-bg text-avatar-5-fg'],
+  ['markdown', FileText, 'bg-avatar-4-bg text-avatar-4-fg'],
 ] as const
 
 export function SourceFields({
@@ -34,44 +36,48 @@ export function SourceFields({
   change,
   focus,
   versionFocus,
+  problem,
 }: {
   fields: Fields
   change: (value: Fields) => void
+  problem?: { field: SourceField; text: string }
   focus: RefObject<HTMLInputElement | null>
   versionFocus: RefObject<HTMLInputElement | null>
 }) {
   const tx = useImports()
   const { kind, locator, commit } = fields
+  const wrong = (field: SourceField) =>
+    problem?.field === field ? problem.text : undefined
   return (
     <div className="si-fields">
-      <fieldset className="si-source" aria-label={tx('source')}>
-        {modes.map(([value, Icon]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={value === kind}
-            onClick={() => {
-              if (kind !== value)
-                change({
-                  ...fields,
-                  kind: value,
-                  files: [],
-                  ...(kind === 'clawhub' || value === 'clawhub'
-                    ? { locator: '', commit: '', release: '' }
-                    : {}),
-                })
-            }}
-          >
-            <Icon aria-hidden />
-            {tx(value)}
-          </button>
-        ))}
-      </fieldset>
+      <TypeCards
+        label={tx('source')}
+        value={kind}
+        className="sm:grid-cols-3"
+        onChange={(value) =>
+          change({
+            ...fields,
+            kind: value,
+            files: [],
+            ...(kind === 'clawhub' || value === 'clawhub'
+              ? { locator: '', commit: '', release: '' }
+              : {}),
+          })
+        }
+        cards={modes.map(([value, Icon, tone]) => ({
+          value,
+          tone,
+          icon: <Icon />,
+          label: tx(value),
+          description: tx(`${value}Purpose`),
+        }))}
+      />
       {kind === 'clawhub' ? (
         <>
           <div className="si-item">
             <Input
               label={tx('clawAddress')}
+              error={wrong('locator')}
               value={locator}
               autoComplete="off"
               dir="ltr"
@@ -104,6 +110,7 @@ export function SourceFields({
             <Input
               ref={focus}
               label={tx('release')}
+              error={wrong('pin')}
               value={fields.release}
               autoComplete="off"
               dir="ltr"
@@ -119,6 +126,7 @@ export function SourceFields({
           <div className="si-item">
             <Input
               label={tx('repoLabel')}
+              error={wrong('locator')}
               value={locator}
               autoComplete="off"
               dir="ltr"
@@ -154,6 +162,7 @@ export function SourceFields({
             <Input
               ref={focus}
               label={tx('commit')}
+              error={wrong('pin')}
               value={commit}
               dir="ltr"
               maxLength={40}
@@ -165,36 +174,20 @@ export function SourceFields({
           </div>
         </>
       ) : (
-        <div className="si-item">
-          <Input
-            key={kind}
-            label={tx(kind)}
-            type="file"
-            accept={
-              kind === 'zip' ? '.zip' : kind === 'markdown' ? '.md' : undefined
-            }
-            multiple={kind === 'directory'}
-            {...(kind === 'directory'
-              ? { webkitdirectory: '', directory: '' }
-              : {})}
-            onChange={(e) =>
-              change({ ...fields, files: Array.from(e.target.files ?? []) })
-            }
-          />
-          <p>{tx('fileHelp')}</p>
-          {fields.files.length > 0 && (
-            <output dir="auto">
-              {fields.files.length === 1
-                ? fields.files[0].name
-                : tx('fileCount', { n: fields.files.length })}
-            </output>
-          )}
-        </div>
+        <SkillPackageField
+          kind={kind}
+          description={tx('fileHelp')}
+          nested
+          files={fields.files}
+          onChange={(files) => change({ ...fields, files })}
+          error={wrong('files')}
+        />
       )}
       <div className="si-item">
         <Input
           ref={versionFocus}
           label={tx('version')}
+          error={wrong('version')}
           autoComplete="off"
           value={fields.version}
           maxLength={128}

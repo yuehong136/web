@@ -70,7 +70,6 @@ export function CoreSpacePage() {
     name: skill.name,
     description: skill.description || t('skills.core.readDescription'),
     href: `/skills/${spaceId}/skills/${encodeURIComponent(skill.folder_id)}`,
-    status: { label: t('skills.localSource') },
     meta:
       [skill.version, ...(skill.tags ?? [])].filter(Boolean).join(' · ') ||
       undefined,
@@ -92,32 +91,32 @@ export function CoreSpacePage() {
         count={listing.data ? total : undefined}
         countLabel={t('skills.skillResults', { count: total })}
         description={space.data?.description || t('skills.discoverDescription')}
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              disabled={!space.data}
-              onClick={() => setDialog('edit')}
-            >
-              <Pencil className="size-icon-sm" aria-hidden="true" />
-              {t('skills.editSpace')}
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={!space.data}
-              onClick={() => setDialog('config')}
-            >
-              <Settings2 className="size-icon-sm" aria-hidden="true" />
-              {t('skills.configuration')}
-            </Button>
-            {state === 'empty' && !query ? null : (
-              <Button disabled={!active} onClick={() => setDialog('import')}>
-                <Upload className="size-icon-sm" aria-hidden="true" />
-                {t('skills.import')}
-              </Button>
-            )}
-          </>
-        }
+        actions={[
+          {
+            key: 'edit',
+            label: t('skills.editSpace'),
+            icon: <Pencil aria-hidden="true" />,
+            variant: 'ghost',
+            disabled: !space.data,
+            onSelect: () => setDialog('edit'),
+          },
+          {
+            key: 'config',
+            label: t('skills.configuration'),
+            icon: <Settings2 aria-hidden="true" />,
+            variant: 'ghost',
+            disabled: !space.data,
+            onSelect: () => setDialog('config'),
+          },
+          (state !== 'empty' || Boolean(query)) && {
+            key: 'import',
+            label: t('skills.import'),
+            icon: <Upload aria-hidden="true" />,
+            primary: true,
+            disabled: !active,
+            onSelect: () => setDialog('import'),
+          },
+        ]}
         filterBar={
           <div className="flex flex-col gap-space-sm">
             <SkillSearchForm

@@ -68,10 +68,19 @@ it('exposes distinct edit and delete buttons without requiring hover and preserv
       remove.focus()
       remove.click()
     })
-    expect(api.saveGraph).toHaveBeenCalledExactlyOnceWith('Agent', undefined, {
-      globalVariables: {
-        count: expect.objectContaining({ name: 'count', value: 0 }),
-      },
+    expect(api.saveGraph).toHaveBeenCalledExactlyOnceWith('Agent', {
+      globalVariables: expect.any(Function),
+    })
+    // Made from the variables there are when the save goes out.
+    const { globalVariables } = api.saveGraph.mock.calls[0][1]
+    expect(
+      globalVariables({
+        ...api.data.dsl.variables,
+        added: { type: 'string', value: 'meanwhile' },
+      }),
+    ).toEqual({
+      count: expect.objectContaining({ name: 'count', value: 0 }),
+      added: expect.objectContaining({ name: 'added', value: 'meanwhile' }),
     })
     expect(api.refetch).toHaveBeenCalledTimes(1)
     expect(document.getElementById('global-variable-form')).toBeNull()

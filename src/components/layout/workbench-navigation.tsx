@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Settings, Rocket } from 'lucide-react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { shallow } from 'zustand/vanilla/shallow'
 import { ROUTES } from '@/constants'
-import { useHomeStore } from '@/stores/home'
+import { useHomeConversation, useNewChat } from '@/hooks/use-home-conversation'
+import { useHomePlace } from '@/lib/chat-runs/home-activity'
 import type {
   ContextRailGroup,
   NavigationFilter,
@@ -134,22 +135,9 @@ export const ManagedSecondaryNavigation = ({
 
 const HomeConversations = () => {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const app = useHomeStore((state) => state.selectedApps[0])
-  const conversationId = useHomeStore((state) => state.selectedConversationId)
-  const selectConversation = useHomeStore((state) => state.selectConversation)
-  const startNewConversation = useHomeStore(
-    (state) => state.startNewConversation,
-  )
-  // Stable, so that the list draws only the rows that change.
-  const openConversation = React.useCallback(
-    (id: string) => {
-      selectConversation(id)
-      navigate(ROUTES.HOME)
-    },
-    [navigate, selectConversation],
-  )
-  if (!app)
+  const { appId, app, conversationId } = useHomeConversation()
+  const startNewChat = useNewChat()
+  if (!appId)
     return (
       <div className="flex flex-col items-start gap-space-sm px-space-base py-space-base">
         <p className="text-sm text-fg-muted">
@@ -162,23 +150,19 @@ const HomeConversations = () => {
     )
   return (
     <SidebarConversations
-      appId={app.id}
-      appName={app.name}
-      appIcon={app.icon}
+      appId={appId}
+      app={app}
       showCreate={false}
       currentConversationId={conversationId}
       isCollapsed={false}
-      onSelectConversation={openConversation}
-      onCreateNew={() => {
-        startNewConversation()
-        navigate(ROUTES.HOME)
-      }}
+      onCreateNew={() => startNewChat()}
     />
   )
 }
 
 export const useDefaultSecondaryNavigation = () => {
   const { t } = useTranslation()
+  const homePlace = useHomePlace()
   return React.useMemo(() => {
     const sections: Record<WorkbenchSection, SecondaryNavigation> = {
       home: {
@@ -230,9 +214,9 @@ export const useDefaultSecondaryNavigation = () => {
     sections.tools.groups[0].items.push({
       title: t('layout.nav.mcpPlayground'),
       // MCP chat lives on Home: pick services with "+" or @.
-      href: ROUTES.HOME,
+      href: homePlace,
       icon: Rocket,
     })
     return sections
-  }, [t])
+  }, [homePlace, t])
 }

@@ -1,56 +1,51 @@
-import {
-  AlertCircle,
-  CalendarClock,
-  CheckCircle2,
-  CirclePause,
-  Clock3,
-  Loader2,
-} from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Badge, badgeLook, type BadgeLook } from '@/components/ui/badge'
-import {
-  StatusDot,
-  type StatusDotTone,
-} from '@/components/studio/collection-identity'
+import { StatusDot, type StatusDotTone } from '@/components/patterns/status-dot'
 import { DataSourceStatus } from '../types'
 
-const STATUS_VARIANTS: Record<DataSourceStatus, BadgeLook> = {
-  [DataSourceStatus.PENDING]: 'secondary',
-  [DataSourceStatus.RUNNING]: 'default',
-  [DataSourceStatus.SCHEDULED]: 'blue',
-  [DataSourceStatus.PAUSED]: 'warning',
-  [DataSourceStatus.COMPLETED]: 'success',
-  [DataSourceStatus.FAILED]: 'destructive',
-}
-
 // A sync run is a background job, not an AI moment, so running reads as info.
-const STATUS_TONES: Record<DataSourceStatus, StatusDotTone> = {
+const SOURCE_TONES: Record<DataSourceStatus, StatusDotTone> = {
   [DataSourceStatus.PENDING]: 'neutral',
   [DataSourceStatus.RUNNING]: 'info',
-  [DataSourceStatus.SCHEDULED]: 'info',
+  [DataSourceStatus.SCHEDULED]: 'success',
   [DataSourceStatus.PAUSED]: 'warning',
   [DataSourceStatus.COMPLETED]: 'success',
   [DataSourceStatus.FAILED]: 'error',
 }
 
-export function isDataSourceActive(status?: DataSourceStatus): boolean {
+const RUN_TONES: Record<DataSourceStatus, StatusDotTone> = {
+  ...SOURCE_TONES,
+  [DataSourceStatus.SCHEDULED]: 'neutral',
+  [DataSourceStatus.PAUSED]: 'neutral',
+}
+
+const sourceStatusLabel = (t: TFunction, status: DataSourceStatus) =>
+  t(`datasource.sync.status.${status}`)
+
+/** How a source is doing, for connector cards. */
+export function DataSourceStatusDot({
+  status = DataSourceStatus.PENDING,
+}: {
+  status?: DataSourceStatus
+}) {
+  const { t } = useTranslation()
   return (
-    status === DataSourceStatus.RUNNING || status === DataSourceStatus.SCHEDULED
+    <StatusDot
+      tone={SOURCE_TONES[status]}
+      label={sourceStatusLabel(t, status)}
+    />
   )
 }
 
-export function getDataSourceStatusLabel(
-  t: TFunction,
-  status?: DataSourceStatus,
-): string {
+function runStatusLabel(t: TFunction, status: DataSourceStatus): string {
   switch (status) {
     case DataSourceStatus.RUNNING:
       return t('datasource.statusRunning')
     case DataSourceStatus.SCHEDULED:
       return t('datasource.statusScheduled')
+    // A stopped run never goes on; the next one starts afresh.
     case DataSourceStatus.PAUSED:
-      return t('datasource.statusPaused')
+      return t('datasource.statusCancelled')
     case DataSourceStatus.COMPLETED:
       return t('datasource.statusCompleted')
     case DataSourceStatus.FAILED:
@@ -60,51 +55,10 @@ export function getDataSourceStatusLabel(
   }
 }
 
-export function DataSourceStatusBadge({
-  status = DataSourceStatus.PENDING,
-}: {
-  status?: DataSourceStatus
-}) {
-  const { t } = useTranslation()
-
-  return (
-    <Badge {...badgeLook(STATUS_VARIANTS[status])}>
-      {getDataSourceStatusLabel(t, status)}
-    </Badge>
-  )
-}
-
-/** The status as a labelled dot, for connector cards and the detail header. */
-export function DataSourceStatusDot({
-  status = DataSourceStatus.PENDING,
-  className,
-}: {
-  status?: DataSourceStatus
-  className?: string
-}) {
+/** How one run in the history went. */
+export function RunStatusDot({ status }: { status: DataSourceStatus }) {
   const { t } = useTranslation()
   return (
-    <StatusDot
-      tone={STATUS_TONES[status]}
-      label={getDataSourceStatusLabel(t, status)}
-      className={className}
-    />
+    <StatusDot tone={RUN_TONES[status]} label={runStatusLabel(t, status)} />
   )
-}
-
-export function DataSourceStatusIcon({ status }: { status: DataSourceStatus }) {
-  switch (status) {
-    case DataSourceStatus.COMPLETED:
-      return <CheckCircle2 className="size-icon-sm text-success-fg" />
-    case DataSourceStatus.FAILED:
-      return <AlertCircle className="size-icon-sm text-danger-fg" />
-    case DataSourceStatus.RUNNING:
-      return <Loader2 className="size-icon-sm animate-spin text-info-fg" />
-    case DataSourceStatus.SCHEDULED:
-      return <CalendarClock className="size-icon-sm text-info-fg" />
-    case DataSourceStatus.PAUSED:
-      return <CirclePause className="size-icon-sm text-warning-fg" />
-    default:
-      return <Clock3 className="size-icon-sm text-fg-subtle" />
-  }
 }

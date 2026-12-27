@@ -1,0 +1,86 @@
+/* What is chosen, one line below the controls. The line opens and closes with
+   the first and the last chip, so the list moves instead of jumping. */
+.filter-values {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: var(--motion-panel) var(--ease-out);
+  transition-property: grid-template-rows, opacity;
+}
+.filter-values[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.filter-values > div {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.filter-values-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  /* Room for the focus ring, which the clipping parent would cut off. */
+  padding: var(--space-sm) var(--space-2xs) var(--space-2xs);
+}
+.filter-values-row > ul {
+  flex-wrap: wrap;
+}
+
+.filter-value {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 1.625rem;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-sm) var(--space-xs);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background-color: var(--color-sunken);
+  color: var(--color-fg);
+  font-size: 0.75rem;
+  transition: var(--motion-fast) var(--ease-out);
+  transition-property: background-color, border-color, opacity, scale;
+}
+.filter-value > svg {
+  color: var(--color-fg-subtle);
+}
+.filter-value:hover {
+  border-color: var(--color-line-strong);
+  background-color: var(--color-fill-hover);
+}
+.filter-value:hover > svg {
+  color: var(--color-fg);
+}
+@starting-style {
+  .filter-value {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+.filter-count {
+  min-width: 1.125rem;
+  padding-inline: 0.25rem;
+  border-radius: 999px;
+  background-color: var(--color-action-bg);
+  color: var(--color-action-fg);
+  font-size: 0.6875rem;
+  line-height: 1.125rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One line that scrolls sideways: rows are too dear on a phone. */
+@media (width < 48rem) {
+  .filter-values-row {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filter-values-row > ul {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .filter-value {
+    min-height: 2rem;
+  }
+}

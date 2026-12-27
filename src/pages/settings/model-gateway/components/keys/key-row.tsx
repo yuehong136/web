@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { ChevronRight, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { GatewayCatalog, GatewayKey } from '@/api/model-gateway'
+import { RecordRow } from '@/components/patterns/record-list'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import { scopeOfKey } from '../../catalog'
@@ -13,7 +14,7 @@ import {
   tightestQuota,
 } from '../../utils'
 import { UsageBar } from '../usage-bar'
-import { KeyScopeCell } from './key-scope-cell'
+import { KeyScopeCell, scopeSummary } from './key-scope-cell'
 
 /** The key's tile says its state: in use, switched off, or gone for good. */
 const TILE = {
@@ -40,20 +41,91 @@ export function expiryText(
   }
 }
 
-export function KeyRow({
-  gatewayKey: key,
-  catalog,
-  selected,
-  compact = false,
-  onSelect,
-}: {
+interface KeyRowProps {
   gatewayKey: GatewayKey
   catalog: GatewayCatalog
   selected: boolean
   /** Leaves out the last-use and chevron columns beside the detail panel. */
   compact?: boolean
   onSelect: () => void
-}) {
+}
+
+function KeyTile({ status }: { status: GatewayKey['status'] }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      className={cn(
+        'grid size-7 shrink-0 place-items-center rounded-radius-md',
+        TILE[status],
+      )}
+      title={t(`${PREFIX}.keyStatus.${status}`)}
+    >
+      <KeyRound className="size-icon-sm" aria-hidden="true" />
+      <span className="sr-only">{t(`${PREFIX}.keyStatus.${status}`)}</span>
+    </span>
+  )
+}
+
+const EXPIRY_TONE = {
+  normal: 'text-fg-muted',
+  warning: 'font-medium text-warning-fg',
+  error: 'text-danger-fg',
+} as const
+
+const lastUsed = (t: TFunction, key: GatewayKey) =>
+  key.last_used_at
+    ? formatRelativeTime(new Date(key.last_used_at).getTime())
+    : t(`${PREFIX}.keys.neverUsed`)
+
+/** The same key as a list item on a phone. */
+export function KeyRecord({
+  gatewayKey: key,
+  catalog,
+  selected,
+  onSelect,
+}: Omit<KeyRowProps, 'compact'>) {
+  const { t } = useTranslation()
+  const tightest = tightestQuota(key)
+  const expiry = expiryText(t, key)
+  const column = (name: string) => t(`${PREFIX}.keys.columns.${name}`)
+  return (
+    <RecordRow
+      title={key.name}
+      label={`${key.name}, ${t(`${PREFIX}.keyStatus.${key.status}`)}`}
+      leading={<KeyTile status={key.status} />}
+      status={
+        <span className={cn('text-xs', EXPIRY_TONE[expiry.tone])}>
+          {expiry.text}
+        </span>
+      }
+      active={selected}
+      onOpen={onSelect}
+      facts={[
+        {
+          key: 'usage',
+          label: column('usage'),
+          value: tightest
+            ? quotaText(t, tightest)
+            : t(`${PREFIX}.keys.noQuota`),
+        },
+        { key: 'used', label: column('lastUsed'), value: lastUsed(t, key) },
+        {
+          key: 'scope',
+          label: column('scope'),
+          value: scopeSummary(t, catalog, scopeOfKey(key)).text,
+        },
+      ]}
+    />
+  )
+}
+
+export function KeyRow({
+  gatewayKey: key,
+  catalog,
+  selected,
+  compact = false,
+  onSelect,
+}: KeyRowProps) {
   const { t } = useTranslation()
   // A row has room for one quota: the one nearest its end, with a note of the others.
   const tightest = tightestQuota(key)
@@ -79,18 +151,7 @@ export function KeyRow({
           }}
         >
           <span className="flex max-w-full min-w-0 items-center gap-space-sm">
-            <span
-              className={cn(
-                'grid size-7 shrink-0 place-items-center rounded-radius-md',
-                TILE[key.status],
-              )}
-              title={t(`${PREFIX}.keyStatus.${key.status}`)}
-            >
-              <KeyRound className="size-icon-sm" aria-hidden="true" />
-              <span className="sr-only">
-                {t(`${PREFIX}.keyStatus.${key.status}`)}
-              </span>
-            </span>
+            <KeyTile status={key.status} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium text-fg">
                 {key.name}
@@ -129,21 +190,14 @@ export function KeyRow({
         )}
       </TableCell>
       <TableCell
-        className={cn(
-          'text-sm whitespace-nowrap',
-          expiry.tone === 'normal' && 'text-fg-muted',
-          expiry.tone === 'warning' && 'font-medium text-warning-fg',
-          expiry.tone === 'error' && 'text-danger-fg',
-        )}
+        className={cn('text-sm whitespace-nowrap', EXPIRY_TONE[expiry.tone])}
       >
         {expiry.text}
       </TableCell>
       {compact ? null : (
         <>
           <TableCell className="text-sm whitespace-nowrap text-fg-muted">
-            {key.last_used_at
-              ? formatRelativeTime(new Date(key.last_used_at).getTime())
-              : t(`${PREFIX}.keys.neverUsed`)}
+            {lastUsed(t, key)}
           </TableCell>
           <TableCell className="w-8 text-fg-subtle">
             <ChevronRight className="size-icon-sm" aria-hidden="true" />

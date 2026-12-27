@@ -219,7 +219,7 @@ export default {
         type: 'Type',
         url: 'URL',
         tools: 'Tools',
-        createdAt: 'Created',
+        updatedAt: 'Updated',
         actions: 'Actions',
       },
       actions: {

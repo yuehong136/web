@@ -97,8 +97,8 @@ it('keeps owner, version, citation and shared search controls in Korean on their
       '/agents',
       [
         'agents.type',
-        'agents.pipelines',
-        'agents.tagOption',
+        'agents.kindPipeline',
+        'agents.sort.updated',
         'agent.delivery.version.noTime',
       ],
     ],

@@ -62,6 +62,20 @@ export const importLabels = {
   zip: 'ZIP archive',
   directory: 'Folder',
   markdown: 'SKILL.md',
+  githubPurpose: 'Read from GitHub; can be pinned to a commit',
+  clawhubPurpose: 'A public skill community, with its safety checks',
+  zipPurpose: 'A packed skill together with its attachments',
+  directoryPurpose: 'A folder that contains SKILL.md',
+  markdownPurpose: 'A skill that is one document without attachments',
+  pickFolder: 'Skill folder',
+  pickFile: 'Skill file',
+  wrongDocument: 'The file has to be named SKILL.md.',
+  noDocument:
+    'There is no SKILL.md in this folder. Choose the folder the skill is in.',
+  tooMany:
+    '{{n}} files are too many; the limit is 1,000. Choose the folder the skill is in.',
+  tooLarge:
+    'The folder is larger than 50 MB. Take out the files the skill does not need.',
   repoLabel: 'GitHub repository or skill link',
   repoHelp:
     'Paste an owner/repo, GitHub folder or skills.sh link. The server will read the public repository snapshot.',

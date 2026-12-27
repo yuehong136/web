@@ -76,7 +76,7 @@ const initialState: StudioState = {
   filter: initialFilterState,
   page: 1,
   pageSize: 12,
-  timeFormat: 'detailed',
+  timeFormat: 'relative',
   selectedIds: [],
   projectTypeModalOpen: false,
   createAppModalOpen: false,

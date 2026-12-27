@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { MessageCircleMore, Plus, Search, TriangleAlert } from 'lucide-react'
+import { MessageCircleMore, Plus, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { channelErrorMessageKey, type ChatChannel } from '@/api/channel'
@@ -14,19 +14,20 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
-  PageToolbar,
   PageEmptyState,
   PageErrorState,
   PageLoadingState,
 } from '@/components/patterns'
+import { DetailTemplate } from '@/components/page-templates/detail-template'
+import { FilterBar } from '@/components/patterns/filter-bar'
 import {
   useDeleteChannel,
   useFetchChannelProviders,
   useFetchChannels,
   useSetChannelEnabled,
 } from '@/hooks/use-channel-request'
+import { useSettingsCrumbs } from '../use-settings-crumbs'
 import { countFaulted, filterChannels } from './utils'
 import { ChannelGroups } from './components/channel-groups'
 import { ChannelFormSheet } from './components/channel-form-sheet'
@@ -34,6 +35,7 @@ import { ProviderGallery } from './components/provider-gallery'
 
 export const ChannelsPage = () => {
   const { t } = useTranslation()
+  const crumbs = useSettingsCrumbs()
   const channelsQuery = useFetchChannels()
   const providersQuery = useFetchChannelProviders()
   const toggleMutation = useSetChannelEnabled()
@@ -167,30 +169,30 @@ export const ChannelsPage = () => {
   const filtering = needle.length > 0 || onlyFaulted
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageToolbar
-        wrap
-        left={
-          <div className="w-full max-w-md">
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('channel.filter.placeholder')}
-              aria-label={t('channel.filter.placeholder')}
-              leftIcon={<Search className="size-icon-sm" aria-hidden="true" />}
-              inputSize="sm"
-              className="h-9 rounded-radius-md"
-            />
-          </div>
-        }
-        right={
-          <Button onClick={() => openCreate()} disabled={providersUnavailable}>
-            <Plus className="size-icon-sm" aria-hidden="true" />
-            {t('channel.actions.create')}
-          </Button>
-        }
-      />
-
+    <DetailTemplate
+      title={t('layout.pageTitles.channels')}
+      crumbs={crumbs}
+      actions={[
+        {
+          key: 'create',
+          label: t('channel.actions.create'),
+          icon: <Plus aria-hidden="true" />,
+          primary: true,
+          disabled: providersUnavailable,
+          onSelect: () => openCreate(),
+        },
+      ]}
+      toolbar={
+        <FilterBar
+          search={{
+            value: query,
+            onChange: setQuery,
+            placeholder: t('channel.filter.placeholder'),
+          }}
+        />
+      }
+      bodyScroll="none"
+    >
       {providersUnavailable ? (
         <output className="flex w-full shrink-0 items-center gap-space-sm border-b border-warning-soft bg-warning-soft px-space-lg py-space-sm text-sm text-warning-fg">
           <TriangleAlert className="size-icon-sm shrink-0" aria-hidden="true" />
@@ -319,6 +321,6 @@ export const ChannelsPage = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </DetailTemplate>
   )
 }

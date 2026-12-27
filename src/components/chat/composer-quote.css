@@ -11,3 +11,9 @@
   grid-template-rows: 1fr;
   opacity: 1;
 }
+@starting-style {
+  .composer-quote[data-arrives][data-open] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}

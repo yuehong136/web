@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { LANGUAGE_OPTIONS } from '@/pages/knowledge/create/constants'
 import { generationPresetOptions } from '@/constants/llm'
+import { SLIDER_PRESETS } from '@/components/ui/slider-with-input.constants'
 import enUS from '@/locales/en-US/chat'
 import zhCN from '@/locales/zh-CN/chat'
 import { CROSS_LANGUAGE_OPTIONS } from '../chat-settings.constants'
@@ -41,6 +42,21 @@ test('label keys stored in chat setting options resolve in both languages', () =
     for (const key of keys) {
       assert.equal(typeof lookup(resource, key), 'string', key)
     }
+  }
+})
+
+test('model parameters are named and explained in both languages', () => {
+  for (const [name, preset] of Object.entries(SLIDER_PRESETS)) {
+    // The presets hold numbers; what is read is copy.
+    for (const value of Object.values(preset))
+      assert.notEqual(typeof value, 'string', name)
+    for (const resource of [zhCN, enUS])
+      for (const key of [name, `${name}Tip`])
+        assert.equal(
+          typeof lookup(resource, `chat.llmParameters.${key}`),
+          'string',
+          key,
+        )
   }
 })
 

@@ -25,7 +25,7 @@ export interface Columns {
   run: number
   /** All that lies to the right of the canvas. */
   side: number
-  /** A panel stands where the rail is. */
+  /** A panel stands where the rail is, or the rail is closed. */
   covered: boolean
 }
 
@@ -59,7 +59,7 @@ export function resolveColumns(
       formMax: FORM_MIN,
       run: 0,
       side: 0,
-      covered: false,
+      covered: !open.rail,
     }
 
   const canvas = Math.max(CANVAS_MIN, total * SHARE)
@@ -88,6 +88,6 @@ export function resolveColumns(
     formMax,
     run,
     side: (beside ? form : 0) + taken || (open.rail ? RAIL : 0),
-    covered: beside || open.run,
+    covered: beside || open.run || !open.rail,
   }
 }

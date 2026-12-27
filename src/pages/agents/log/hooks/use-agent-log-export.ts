@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { agentAPI } from '@/api/agent'
 import { downloadCsvFile } from '@/lib/download'
 import { resolveLocalizedText } from '@/lib/agent'
+import { parseServerDate } from '@/lib/server-date'
 import { toast } from '@/lib/toast'
 import {
   adaptAgentSessionList,
@@ -65,20 +66,10 @@ export function escapeCsvCell(value: unknown): string {
   return `"${normalized.replace(/"/g, '""')}"`
 }
 
+/** The time the list shows, with its zone. The server's date has none. */
 function toCsvTime(session: AgentSession, key: 'create' | 'update'): string {
-  const dateValue = key === 'create' ? session.create_date : session.update_date
-  const timestamp = key === 'create' ? session.create_time : session.update_time
-  if (dateValue) {
-    return dateValue
-  }
-  if (
-    typeof timestamp === 'number' &&
-    Number.isFinite(timestamp) &&
-    timestamp > 0
-  ) {
-    return new Date(timestamp).toISOString()
-  }
-  return ''
+  const time = session[`${key}_time`] || parseServerDate(session[`${key}_date`])
+  return time > 0 ? new Date(time).toISOString() : ''
 }
 
 export function extractLatestSessionQuery(session: AgentSession): string {

@@ -8,7 +8,7 @@ import { resolveLocalizedText } from '@/lib/agent'
 import { cn } from '@/lib/utils'
 import { AgentCanvasType, type AgentTemplate } from '@/types/agent'
 import { getCategory, normalizeCategoryKey } from './template-category-config'
-import { resolveTemplateKind } from './template-create-dialog'
+import { resolveTemplateKind } from './template-kind'
 
 const SIZES = {
   md: 'size-9 rounded-radius-lg [&>svg]:size-4.5',

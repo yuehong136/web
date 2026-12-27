@@ -85,37 +85,31 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await page.goto(
           `${baseURL}/memory/owned-memory/maintenance/batches?batch=${fixture.discoveryId}&run=original-run&run_limit=1`,
         )
-        await button('Retry original submission', '重试原推进请求').waitFor()
+        await button('Retry this submission', '重试这次提交').waitFor()
         assert.equal(fixture.commands.runs.length, 0)
-        await button('Retry original submission', '重试原推进请求').click()
-        await button('Submit bounded child jobs', '提交有界子任务').waitFor()
+        await button('Retry this submission', '重试这次提交').click()
+        await button('Submit for analysis', '提交分析').waitFor()
         assert.deepEqual(fixture.commands.runs, [
           { operation_id: 'original-run', limit: 1 },
         ])
         assert.equal(fixture.plan.batches[1].state, 'unknown')
         assert.equal(
           await page
-            .getByLabel('Children per explicit submission', { exact: true })
+            .getByLabel('Batches to submit now', { exact: true })
             .isDisabled(),
           false,
         )
-        await button(
-          'Submit bounded child jobs',
-          '提交有界子任务',
-        ).scrollIntoViewIfNeeded()
+        await button('Submit for analysis', '提交分析').scrollIntoViewIfNeeded()
         await capture('subset-acknowledged')
         fixture.failNextCancellation()
-        await button(
-          'Cancel unfinished plan and candidates',
-          '取消未完成计划与候选',
-        ).click()
+        await button('Cancel plan', '取消计划').click()
         await page
-          .getByText('Completion is unconfirmed.', { exact: false })
+          .getByText('The result is not known yet.', { exact: false })
           .waitFor()
         const original = fixture.commands.cancel[0]
         assert.equal(fixture.plan.state, 'canceled')
         await page.reload()
-        const retry = button('Retry original cancellation', '重试原取消请求')
+        const retry = button('Retry canceling', '重试取消')
         await retry.waitFor()
         assert.equal(await retry.isEnabled(), true)
         assert.equal(fixture.commands.cancel.length, 1)
@@ -129,8 +123,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         await page.waitForFunction(() =>
           [...document.querySelectorAll('button')].some(
             (button) =>
-              button.textContent === 'Retry original cancellation' &&
-              button.disabled,
+              button.textContent === 'Retry canceling' && button.disabled,
           ),
         )
         assert.deepEqual(fixture.commands.cancel, [original, original])
@@ -158,13 +151,13 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           `${baseURL}/memory/owned-memory/maintenance/batches?batch=${fixture.discoveryId}`,
         )
         await page
-          .getByText(en ? 'Deferred / blocked' : '延期或受阻', { exact: true })
+          .getByText(en ? 'Deferred or blocked' : '暂缓或受阻', { exact: true })
           .filter({ visible: true })
           .first()
           .waitFor()
         await page
           .getByRole('heading', {
-            name: en ? 'Selected plan and child jobs' : '当前计划与子任务',
+            name: en ? 'Plan details' : '计划详情',
             exact: true,
           })
           .scrollIntoViewIfNeeded()
@@ -177,8 +170,8 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
           'Mobile heading must retain readable width beside actions',
         )
         const profileButton = button(
-          'Read current coverage with this plan’s settings',
-          '按此计划配置读取当前覆盖',
+          'See where things stand now',
+          '查看最新处理情况',
         )
         assert.ok(
           await profileButton.evaluate((element) => {
@@ -190,13 +183,12 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         )
         await capture('mixed')
         await page
-          .getByText(
-            en ? 'Coverage settings and provenance' : '覆盖配置与来源依据',
-            { exact: true },
-          )
+          .getByText(en ? 'Analysis settings and sources' : '分析设置与来源', {
+            exact: true,
+          })
           .click()
         await page
-          .getByText(en ? 'Coverage profile fingerprint' : '覆盖配置指纹', {
+          .getByText(en ? 'Analysis settings identifier' : '分析设置标识', {
             exact: true,
           })
           .scrollIntoViewIfNeeded()
@@ -218,41 +210,40 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await page.goto(`${baseURL}/memory/owned-memory/maintenance`)
       await page
         .getByRole('link', {
-          name: en ? 'Incremental batches' : '增量批次',
+          name: en ? 'Organize in batches' : '分批整理',
           exact: true,
         })
         .click()
-      await button('Preview sources and coverage', '预览来源与覆盖').waitFor()
-      for (const dimension of ['User subject ID', 'Agent ID']) {
-        const label =
-          dimension === 'User subject ID'
-            ? en
-              ? dimension
-              : '用户主体 ID'
-            : 'Agent ID'
+      await button('See what needs doing', '查看需要处理的对话').waitFor()
+      for (const label of en
+        ? ['User ID', 'Agent ID']
+        : ['用户 ID', '智能体 ID']) {
         await page.getByRole('combobox', { name: label, exact: true }).click()
         await page
           .getByRole('option', {
-            name: en ? 'Exact value' : '精确值',
+            name: en ? 'Only this one' : '指定',
             exact: true,
           })
           .click()
       }
       await page
-        .getByRole('textbox', { name: 'Agent ID', exact: true })
+        .getByRole('textbox', {
+          name: en ? 'Agent ID' : '智能体 ID',
+          exact: true,
+        })
         .fill(' agent ')
       await page
-        .getByLabel(en ? 'Source slots per child' : '每个子任务的来源槽位', {
+        .getByLabel(en ? 'Conversations per batch' : '每批几段对话', {
           exact: true,
         })
         .fill('1')
       await page
-        .getByLabel(en ? 'Primary version limit' : '本次主来源版本上限', {
+        .getByLabel(en ? 'Most conversations this time' : '本次最多处理几段', {
           exact: true,
         })
         .fill('3')
-      await button('Preview sources and coverage', '预览来源与覆盖').click()
-      await button('Save batch plan', '保存批次计划').waitFor()
+      await button('See what needs doing', '查看需要处理的对话').click()
+      await button('Save plan', '保存计划').waitFor()
       assert.deepEqual(fixture.commands.preview[0].scope, {
         user_id: '',
         agent_id: ' agent ',
@@ -260,15 +251,13 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       })
       await page
         .getByRole('heading', {
-          name: en
-            ? 'Source preview and current coverage'
-            : '来源预览与当前覆盖',
+          name: en ? 'What needs doing' : '需要处理的对话',
           exact: true,
         })
         .scrollIntoViewIfNeeded()
       await capture('preview')
-      await button('Save batch plan', '保存批次计划').click()
-      await button('Find original request', '查找原请求').first().waitFor()
+      await button('Save plan', '保存计划').click()
+      await button('Find this request', '查找这次请求').first().waitFor()
       assert.ok(new URL(page.url()).searchParams.get('request'))
       fixture.revealPlan()
       // Reload is a read-only recovery action; lookup polling may already have found the plan.
@@ -281,18 +270,18 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
         0,
       )
       await page.reload()
-      await button('Submit bounded child jobs', '提交有界子任务').waitFor()
+      await button('Submit for analysis', '提交分析').waitFor()
       assert.equal(fixture.commands.create.length, 1)
       assert.equal(fixture.commands.runs.length, 0)
       await page
         .getByRole('heading', {
-          name: en ? 'Selected plan and child jobs' : '当前计划与子任务',
+          name: en ? 'Plan details' : '计划详情',
           exact: true,
         })
         .scrollIntoViewIfNeeded()
       await capture('restored')
-      await button('Submit bounded child jobs', '提交有界子任务').click()
-      await button('Retry original submission', '重试原推进请求').waitFor()
+      await button('Submit for analysis', '提交分析').click()
+      await button('Retry this submission', '重试这次提交').waitFor()
       const original = fixture.commands.runs[0]
       assert.equal(
         new URL(page.url()).searchParams.get('run'),
@@ -300,32 +289,30 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       )
       assert.equal(new URL(page.url()).searchParams.get('run_limit'), '1')
       await page.reload()
-      await button('Retry original submission', '重试原推进请求').waitFor()
+      await button('Retry this submission', '重试这次提交').waitFor()
       assert.equal(fixture.commands.runs.length, 1)
       assert.equal(
         await page
-          .getByLabel(
-            en ? 'Children per explicit submission' : '每次显式提交的子任务数',
-            { exact: true },
-          )
+          .getByLabel(en ? 'Batches to submit now' : '这次提交几批', {
+            exact: true,
+          })
           .isDisabled(),
         true,
       )
       await button(
-        'Retry original submission',
-        '重试原推进请求',
+        'Retry this submission',
+        '重试这次提交',
       ).scrollIntoViewIfNeeded()
       await capture('unknown')
-      await button('Retry original submission', '重试原推进请求').click()
-      await button('Submit bounded child jobs', '提交有界子任务').waitFor()
+      await button('Retry this submission', '重试这次提交').click()
+      await button('Submit for analysis', '提交分析').waitFor()
       assert.deepEqual(fixture.commands.runs[1], original)
       await page
-        .getByLabel(
-          en ? 'Children per explicit submission' : '每次显式提交的子任务数',
-          { exact: true },
-        )
+        .getByLabel(en ? 'Batches to submit now' : '这次提交几批', {
+          exact: true,
+        })
         .fill('2')
-      await button('Submit bounded child jobs', '提交有界子任务').click()
+      await button('Submit for analysis', '提交分析').click()
       const checkReason = async (reason) => {
         const code = page.getByText(reason, { exact: true })
         const toggle = page
@@ -340,24 +327,19 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       }
       await checkReason('maintenance_input_budget_exceeded')
       fixture.setMixed()
-      await button('Read latest status', '读取最新状态').first().click()
+      await button('Refresh status', '刷新状态').first().click()
       await checkReason('fixture_analysis_failed')
       await page
         .getByRole('heading', {
-          name: en ? 'Selected plan and child jobs' : '当前计划与子任务',
+          name: en ? 'Plan details' : '计划详情',
           exact: true,
         })
         .scrollIntoViewIfNeeded()
       await capture('mixed')
-      await button(
-        'Read current coverage with this plan’s settings',
-        '按此计划配置读取当前覆盖',
-      ).click()
+      await button('See where things stand now', '查看最新处理情况').click()
       await page
         .getByRole('heading', {
-          name: en
-            ? 'Source preview and current coverage'
-            : '来源预览与当前覆盖',
+          name: en ? 'What needs doing' : '需要处理的对话',
           exact: true,
         })
         .scrollIntoViewIfNeeded()
@@ -369,7 +351,7 @@ await withOwnedMemoryBrowser(async ({ browser, baseURL, output, event }) => {
       await capture('coverage')
       await page
         .getByRole('link', {
-          name: en ? 'Review original job' : '审核原任务',
+          name: en ? 'Review candidates' : '审核候选',
           exact: true,
         })
         .first()

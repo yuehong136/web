@@ -92,3 +92,24 @@ export async function prepareSkillDirectory(
     manifest: { name, version, activate, files: manifestFiles },
   }
 }
+
+/**
+ * The name a package goes by: the one its SKILL.md states, or else that of
+ * the folder or archive, in the spelling a skill name has to have.
+ */
+export async function suggestSkillName(files: File[]) {
+  const [folder, inside] = files[0].webkitRelativePath.split('/')
+  const document = files.find(
+    (file) => file.webkitRelativePath === `${folder}/SKILL.md`,
+  )
+  const [, header = ''] =
+    (await document?.text())?.split(/^---[ \t]*\r?$/m) ?? []
+  const stated = /^name:[ \t]*["']?([^"'\r\n]+)/m.exec(header)?.[1]
+  return (stated ?? (inside ? folder : files[0].name.replace(/\.zip$/i, '')))
+    .toLowerCase()
+    .replace(/[-_. ]v?\d+(?:\.\d+)+$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, 64)
+    .replace(/-$/, '')
+}

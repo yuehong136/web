@@ -61,6 +61,12 @@ async function open(query: string) {
   )
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 }
+/** Under load a request and its retry outlast the pause in open(). */
+const settled = (check: () => void) =>
+  vi.waitFor(async () => {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+    check()
+  })
 const location = () => preview.props[preview.props.length - 1].location
 const notice = () =>
   host.querySelector<HTMLElement>('[data-passage-notice]')?.textContent
@@ -105,12 +111,11 @@ it.each([
   given()
   await open('name=a.pdf&chunk=c1&dataset=kb-1')
   // A refused request is retried before the page gives up.
-  await vi.waitFor(async () => {
-    await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+  await settled(() =>
     expect(notice()).toBe(
       '暂时无法读取这段引用，因此没有定位。下面是完整文档。',
-    )
-  })
+    ),
+  )
   expect(host.querySelector('[data-preview]')).not.toBeNull()
   expect(location()).toBeUndefined()
   expect(host.textContent).not.toContain('No access')
@@ -132,16 +137,16 @@ it('speaks of no document below when that one failed too', async () => {
 it('takes the answer that there is no such chunk, and asks again only after a failure', async () => {
   listChunks.mockRejectedValue(new APIError(200, '102', 'Chunk not found'))
   await open('name=a.pdf&chunk=c1&dataset=kb-1')
+  await settled(() => expect(notice()).toContain('没有定位'))
   expect(listChunks).toHaveBeenCalledTimes(1)
-  expect(notice()).toContain('没有定位')
 
   listChunks.mockReset()
   listChunks.mockRejectedValueOnce(new APIError(0, 'NETWORK_ERROR', 'Offline'))
   listChunks.mockResolvedValue(chunks('c1'))
   await act(async () => root.render(null))
   await open('name=a.pdf&chunk=c1&dataset=kb-1')
+  await settled(() => expect(location()?.key).toBe('c1'))
   expect(listChunks).toHaveBeenCalledTimes(2)
-  expect(location()?.key).toBe('c1')
 })
 
 it('never puts an address part that is no id into a request', async () => {

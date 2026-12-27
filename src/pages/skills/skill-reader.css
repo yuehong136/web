@@ -1,0 +1,101 @@
+@import '../../styles/layer-order.css';
+@layer components {
+  /* A skill to be read: its files beside the open one, each scrolling alone. */
+  .skill-reader {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .skill-reader-files {
+    flex: 0 0 calc(16rem * var(--text-scale, 1));
+    min-height: 0;
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--color-line-subtle);
+    background: var(--color-sunken);
+    padding: var(--space-sm);
+  }
+  .skill-reader-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .skill-reader-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    flex-shrink: 0;
+    min-height: var(--control-height-lg);
+    padding: var(--space-2xs) var(--space-sm) var(--space-2xs) var(--space-lg);
+    border-bottom: 1px solid var(--color-line-subtle);
+  }
+  .skill-reader-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-lg);
+  }
+  .skill-reader-body > * {
+    max-width: min(100%, 48rem * var(--text-scale, 1));
+    margin-inline: auto;
+  }
+  .skill-reader-body > article > :first-child > :first-child {
+    margin-top: 0;
+  }
+
+  /* One line above the text, only while something is wrong or happening. */
+  .skill-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    flex-shrink: 0;
+    min-height: var(--control-height-lg);
+    padding: var(--space-xs) var(--space-md);
+    border-bottom: 1px solid var(--color-line-subtle);
+    background: var(--color-sunken);
+    font-size: var(--text-sm);
+  }
+  .skill-notice > p {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .skill-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+  }
+  .skill-details dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-sm) var(--space-lg);
+  }
+  .skill-details dt {
+    color: var(--color-fg-muted);
+  }
+  .skill-details section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    border-top: 1px solid var(--color-line-subtle);
+    padding-top: var(--space-base);
+  }
+  .skill-details h3 {
+    font-weight: 600;
+  }
+
+  @media (width < 48rem) {
+    .skill-reader-head {
+      padding-inline: var(--space-xs);
+    }
+    .skill-reader-body {
+      padding: var(--space-md);
+    }
+  }
+}

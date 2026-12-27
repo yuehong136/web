@@ -5,7 +5,7 @@ import { useWorkbenchViewport } from '@/components/layout/use-workbench-viewport
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { DetailTemplate } from '@/components/page-templates'
 import { InlineStats, type InlineStat } from '@/components/patterns'
-import { Button } from '@/components/ui/button'
+import { ListTime } from '@/components/patterns/list-time'
 import {
   ResizableHandle,
   ResizablePanel,
@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/resizable'
 import { useFetchAgent } from '@/hooks/use-agent-request'
 import { isPipelineFlow } from '@/lib/agent'
-import { formatTimestampDetailed } from '@/lib/utils'
 import { useAgentLogExport } from './hooks/use-agent-log-export'
 import { useAgentLogList } from './hooks/use-agent-log-list'
 import { useCanvasPicker } from './hooks/use-canvas-picker'
@@ -62,7 +61,7 @@ export default function AgentLogsPage() {
               {
                 key: 'latest',
                 label: t('agents.runLogs.latest'),
-                value: formatTimestampDetailed(latest),
+                value: <ListTime value={latest} />,
               },
             ]
           : []),
@@ -104,33 +103,38 @@ export default function AgentLogsPage() {
       }
       subline={stats.length ? <InlineStats items={stats} /> : undefined}
       actions={
-        canvasId ? (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('common.refresh')}
-              onClick={() => {
-                void logList.query.refetch()
-                void agentQuery.refetch()
-              }}
-            >
-              <RefreshCw className="size-icon-sm" aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              loading={exportState.isExporting}
-              onClick={handleExport}
-            >
-              <Download className="size-icon-sm" aria-hidden="true" />
-              {t('common.export')}
-            </Button>
-            <Button variant="ghost" onClick={() => navigate(openExplorePath)}>
-              <ExternalLink className="size-icon-sm" aria-hidden="true" />
-              {t('agents.runLogs.openExplore')}
-            </Button>
-          </>
-        ) : null
+        canvasId
+          ? [
+              {
+                key: 'refresh',
+                label: t('common.refresh'),
+                icon: <RefreshCw aria-hidden="true" />,
+                iconOnly: true,
+                variant: 'ghost',
+                size: 'icon',
+                onSelect: () => {
+                  void logList.query.refetch()
+                  void agentQuery.refetch()
+                },
+              },
+              {
+                key: 'export',
+                label: t('common.export'),
+                icon: <Download aria-hidden="true" />,
+                variant: 'ghost',
+                pending: exportState.isExporting,
+                onSelect: handleExport,
+              },
+              {
+                key: 'explore',
+                label: t('agents.runLogs.openExplore'),
+                icon: <ExternalLink aria-hidden="true" />,
+                variant: 'ghost',
+                primary: true,
+                onSelect: () => navigate(openExplorePath),
+              },
+            ]
+          : null
       }
       toolbar={
         <LogToolbar

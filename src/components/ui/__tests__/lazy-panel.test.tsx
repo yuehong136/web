@@ -42,7 +42,7 @@ it('shows the placeholder while a panel nobody preloaded arrives', async () => {
   await vi.waitFor(() => expect(text()).toBe('panel a'))
 })
 
-it('leaves a failed preload to the panel, which loads again', async () => {
+it('leaves a failed preload to the panel, which loads again and gives the focus back', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const load = vi
     .fn<() => Promise<{ default: typeof Content }>>()
@@ -52,14 +52,25 @@ it('leaves a failed preload to the panel, which loads again', async () => {
   const Panel = lazyPanel(load)
   await expect(Panel.preload()).resolves.toBeUndefined()
 
-  await view.render(<Panel name="a" />)
+  await view.render(
+    <>
+      <input />
+      <Panel name="a" />
+    </>,
+  )
+  const opener = document.querySelector('input')!
   const retry = await vi.waitFor(() => {
     const button = document.querySelector('button')
     expect(button).not.toBeNull()
     return button!
   })
-  await act(async () => retry.click())
+  await act(async () => {
+    opener.focus()
+    retry.focus()
+    retry.click()
+  })
 
   await vi.waitFor(() => expect(text()).toBe('panel a'))
+  expect(document.activeElement).toBe(opener)
   expect(load).toHaveBeenCalledTimes(3)
 })

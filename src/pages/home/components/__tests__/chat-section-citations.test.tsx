@@ -9,6 +9,7 @@ import { createHomeTurn } from '../../utils/home-context'
 import { useHomeStore } from '@/stores/home'
 import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { ChatSection } from '../ChatSection'
+import { HomeFrame } from './home-frame'
 
 // W4：[ID:n] → <sup>n</sup> → 引用芯片；解析到的引用是按钮，编号与来源面板、详情侧栏
 // 指向同一片段；连写的引用合成一个芯片；解析不到的保留文本语义，渲染为不可交互的上标
@@ -25,7 +26,8 @@ vi.mock('@/components/chat/MarkdownCodeBlock', () => ({
   mergeMarkdownComponents: (components?: object) => components ?? {},
   useMarkdownComponents: (components?: object) => components ?? {},
 }))
-vi.mock('@/hooks/use-llm-request', () => ({
+vi.mock('@/hooks/use-llm-request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-llm-request')>()),
   useFetchMyLLMs: () => ({
     myLLMs: {
       OpenAI: {
@@ -90,14 +92,16 @@ const answer = (
 const render = (messages: ChatMessage[]) =>
   act(async () =>
     root.render(
-      <ChatSection
-        transcript={createTranscriptStore(messages)}
-        inputValue=""
-        onInputChange={() => undefined}
-        onSend={() => undefined}
-        onStop={() => undefined}
-        isStreaming={false}
-      />,
+      <HomeFrame>
+        <ChatSection
+          transcript={createTranscriptStore(messages)}
+          inputValue=""
+          onInputChange={() => undefined}
+          onSend={() => undefined}
+          onStop={() => undefined}
+          isStreaming={false}
+        />
+      </HomeFrame>,
     ),
   )
 

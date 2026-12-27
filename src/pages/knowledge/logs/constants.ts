@@ -29,17 +29,27 @@ export const LogTabOptions = [
 ]
 
 export enum ProcessingType {
+  PARSE = 'Parse',
+  DOWNLOAD = 'Download',
   KNOWLEDGE_GRAPH = 'GraphRAG',
   LEGACY_KNOWLEDGE_GRAPH = 'Graph',
   RAPTOR = 'RAPTOR',
+  MINDMAP = 'Mindmap',
+  WIKI = 'Artifact',
+  SKILL = 'Skill',
 }
 
 export const ProcessingTypeI18nKey: Record<ProcessingType, string> = {
+  [ProcessingType.PARSE]: 'knowledge.logs.processingType.parse',
+  [ProcessingType.DOWNLOAD]: 'knowledge.logs.processingType.download',
   [ProcessingType.LEGACY_KNOWLEDGE_GRAPH]:
     'knowledge.logs.processingType.knowledgeGraph',
   [ProcessingType.KNOWLEDGE_GRAPH]:
     'knowledge.logs.processingType.knowledgeGraph',
   [ProcessingType.RAPTOR]: 'knowledge.logs.processingType.raptor',
+  [ProcessingType.MINDMAP]: 'knowledge.logs.processingType.mindmap',
+  [ProcessingType.WIKI]: 'knowledge.logs.processingType.wiki',
+  [ProcessingType.SKILL]: 'knowledge.logs.processingType.skill',
 }
 
 export const StatusClassConfig = {

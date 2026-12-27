@@ -20,6 +20,7 @@ export function PreferenceChoiceGroup<T extends string>({
   variant = 'card',
   onChange,
   className,
+  labelClassName,
 }: {
   label: string
   description?: string
@@ -28,12 +29,16 @@ export function PreferenceChoiceGroup<T extends string>({
   variant?: 'card' | 'swatch'
   onChange: (value: T) => void
   className?: string
+  /** For a question among form fields, whose labels are lighter. */
+  labelClassName?: string
 }) {
   const name = useId()
   const compact = variant === 'swatch'
   return (
     <fieldset className="min-w-0 space-y-space-base">
-      <legend className="text-sm font-semibold text-fg">{label}</legend>
+      <legend className={cn('text-sm font-semibold text-fg', labelClassName)}>
+        {label}
+      </legend>
       {description && <p className="text-sm text-fg-muted">{description}</p>}
       <div className={cn('grid grid-cols-2 gap-space-sm', className)}>
         {choices.map((choice) => (

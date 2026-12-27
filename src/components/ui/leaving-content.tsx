@@ -2,7 +2,7 @@ import * as React from 'react'
 import { playExit } from './exit-picture'
 
 /** Keeps the last open children while `open` is false. */
-const HeldContent = React.memo(
+export const HeldContent = React.memo(
   ({ children }: { open: boolean; children: React.ReactNode }) => children,
   (_, next) => !next.open,
 )

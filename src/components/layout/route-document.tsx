@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { UNSAFE_DataRouterStateContext, useLocation } from 'react-router-dom'
+import { pageOfAddress } from '@/lib/conversation-address'
 import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { useRouteMeta } from './route-meta'
 
@@ -83,16 +84,17 @@ function focusPageHeading(): boolean {
 }
 
 /**
- * After a page change (not a query or hash change, not the first load) a
- * polite live region names the new page and focus moves to its heading, so
- * screen reader users learn where they landed (WCAG 2.4.2 / 4.1.3).
+ * After a page change (not a query or hash change, not another conversation on
+ * the same page, not the first load) a polite live region names the new page
+ * and focus moves to its heading, so screen reader users learn where they
+ * landed (WCAG 2.4.2 / 4.1.3).
  */
 function RouteAnnouncer() {
-  const { pathname } = useLocation()
+  const page = pageOfAddress(useLocation().pathname)
   const { title } = useRouteMeta()
   const { t } = useTypedTranslation('layout', REBIND_ON_LOAD)
   const [message, setMessage] = React.useState('')
-  const previous = React.useRef(pathname)
+  const previous = React.useRef(page)
   // Strings can arrive after the navigation; read the latest ones when the
   // timers fire, without restarting (and so cancelling) the announcement.
   const latest = React.useRef({ t, title })
@@ -100,8 +102,8 @@ function RouteAnnouncer() {
     latest.current = { t, title }
   })
   React.useEffect(() => {
-    if (previous.current === pathname) return
-    previous.current = pathname
+    if (previous.current === page) return
+    previous.current = page
     // Clear first so landing on a page with the same title is spoken again.
     const clear = window.setTimeout(() => setMessage(''), 0)
     const announce = window.setTimeout(() => {
@@ -127,7 +129,7 @@ function RouteAnnouncer() {
       ;[clear, announce, stop, focus].forEach(window.clearTimeout)
       observer?.disconnect()
     }
-  }, [pathname])
+  }, [page])
   return (
     <div
       role="status"

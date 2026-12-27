@@ -127,7 +127,7 @@ it('renders asset spaces as rows and bulk-deletes the selection through the conf
   expect(bar.textContent).toContain('1 selected')
   await act(async () => button('Delete', bar)!.click())
   const dialog = document.querySelector('[role="alertdialog"]')!
-  expect(dialog.textContent).toContain('Delete these assets?')
+  expect(dialog.textContent).toContain('Delete the selection?')
   await act(async () => button('Delete', dialog)!.click())
   expect(mock.mutate).toHaveBeenCalledOnce()
 })

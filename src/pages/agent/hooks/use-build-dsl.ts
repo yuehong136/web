@@ -4,13 +4,16 @@ import {
   agentQueryKeys,
   useFetchAgent as useFetchAgentQuery,
 } from '@/hooks/use-agent-query'
+import { resolveLocalizedText } from '@/lib/agent-entry'
 import type { AgentFlow, AgentGlobalVariable } from '@/types/agent'
-import type { RAGFlowNodeType } from '../types'
 import useGraphStore from '../store'
 import { serializeGraphToDsl } from '../operators'
 
+type Variables = Record<string, AgentGlobalVariable>
+
 export type BuildDslDataOptions = {
-  globalVariables?: Record<string, AgentGlobalVariable>
+  /** Makes the new variables from those of then. */
+  globalVariables?: (current: Variables) => Variables
 }
 
 export const useBuildDslData = () => {
@@ -18,7 +21,7 @@ export const useBuildDslData = () => {
   const { data: agent } = useFetchAgentQuery()
 
   const buildDslData = useCallback(
-    (currentNodes?: RAGFlowNodeType[], options?: BuildDslDataOptions) => {
+    (options?: BuildDslDataOptions) => {
       // Read when called: every caller saves or exports the graph as it is now.
       const { nodes, edges } = useGraphStore.getState()
       // The same goes for the variables: a save that waited for another one
@@ -26,17 +29,29 @@ export const useBuildDslData = () => {
       const saved =
         agent &&
         queryClient.getQueryData<AgentFlow>(agentQueryKeys.detail(agent.id))
+      const baseDsl = (saved ?? agent)?.dsl
       return serializeGraphToDsl({
-        graph: {
-          nodes: currentNodes ?? nodes,
-          edges,
-        },
-        baseDsl: (saved ?? agent)?.dsl,
-        globalVariables: options?.globalVariables,
+        graph: { nodes, edges },
+        baseDsl,
+        globalVariables: options?.globalVariables?.(baseDsl?.variables ?? {}),
       })
     },
     [agent, queryClient],
   )
 
-  return { buildDslData }
+  /** Called when a save is asked for; gives the name to send when it is its
+   * turn. One that nobody typed is the name the agent has by then. */
+  const nameInTurn = useCallback(
+    (id: string, title: string) => {
+      const now = () =>
+        resolveLocalizedText(
+          queryClient.getQueryData<AgentFlow>(agentQueryKeys.detail(id))?.title,
+        )
+      const known = now()
+      return () => (title === known ? now() : title)
+    },
+    [queryClient],
+  )
+
+  return { buildDslData, nameInTurn }
 }

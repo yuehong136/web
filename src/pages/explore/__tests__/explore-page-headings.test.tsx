@@ -1,12 +1,13 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import type { DialogApp } from '@/types/api'
 import type { ExploreSidebar } from '../components/explore-sidebar'
+import { createExploreRouter } from './explore-router'
 
 type SidebarProps = Parameters<typeof ExploreSidebar>[0]
 
@@ -60,6 +61,10 @@ vi.mock('@/hooks/use-model-selector-request', () => ({
 }))
 vi.mock('@/hooks/use-dialog-apps', () => ({
   useDialogApps: () => stable.apps,
+  useDialogAppById: (id: string | null) => ({
+    app: (stable.apps.data as DialogApp[]).find((item) => item.id === id),
+    error: null,
+  }),
 }))
 vi.mock('@/hooks/use-chat-settings', () => ({
   useChatSettings: () => stable.settings,
@@ -130,18 +135,18 @@ const { ExplorePage } = await import('../ExplorePage')
 
 let root: Root
 let host: HTMLDivElement
+let router: ReturnType<typeof createExploreRouter>
 beforeEach(async () => {
   stubChatDOM()
   await setProductLanguage('en-US')
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
+  router = createExploreRouter(<ExplorePage />)
   await act(async () =>
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <ExplorePage />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     ),
   )
@@ -166,18 +171,21 @@ it('names the app once as the page heading in a new conversation', () => {
 })
 
 it('keeps one page heading in the app market and opens added apps from it', async () => {
-  await act(async () => sidebar.onDiscoverClick())
+  await act(async () => router.navigate('/explore?view=market'))
+  expect(sidebar.mode).toBe('market')
   expect(headings('h1')).toEqual(['App Market'])
   const cards = host.querySelectorAll('[data-slot="resource-card"]')
   expect(cards).toHaveLength(2)
   // Only apps already in the workspace open a conversation.
-  const added = cards[0].querySelector<HTMLButtonElement>(
+  const added = cards[0].querySelector<HTMLAnchorElement>(
     '[data-slot="resource-name"]',
   )!
-  expect(added.tagName).toBe('BUTTON')
+  expect(added.getAttribute('href')).toMatch(/^\/explore\/[\w-]+$/)
   expect(cards[1].querySelector('[data-slot="resource-name"]')!.tagName).toBe(
     'SPAN',
   )
   await act(async () => added.click())
   expect(headings('h1')).toEqual(['Explore 知识库兜底验证'])
+  await act(async () => router.navigate(-1))
+  expect(headings('h1')).toEqual(['App Market'])
 })

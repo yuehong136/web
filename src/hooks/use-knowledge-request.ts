@@ -169,13 +169,18 @@ export const useFetchKnowledgeList = (
 }
 
 // 获取知识库详情
-export const useFetchKnowledgeDetail = (id?: string) => {
+export const useFetchKnowledgeDetail = (
+  id?: string,
+  /** For a page that saves the whole of it, over whatever is stored now. */
+  refetchOnMount?: 'always',
+) => {
   const knowledgeBaseId = useKnowledgeBaseId()
   const targetId = id || knowledgeBaseId
 
   const { data, isFetching, isError, error, refetch } = useQuery({
     ...knowledgeDetailQueryOptions(targetId),
     enabled: !!targetId,
+    refetchOnMount,
     gcTime: 10 * 60 * 1000,
   })
 

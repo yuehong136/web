@@ -156,6 +156,24 @@ it('gives each key its own row identity even when keys share a tenant_id', () =>
   expect(messages.filter((message) => message.includes('same key'))).toEqual([])
 })
 
+it('names the day a key was created on where it is read', async () => {
+  vi.stubEnv('TZ', 'Asia/Shanghai')
+  try {
+    // Half past midnight on the second of January in Shanghai.
+    mocks.getTokenList.mockResolvedValue([
+      { ...apiKey('Night key', 'n'), create_date: '2026-01-01T16:30:00' },
+    ])
+    await requestAction('删除')
+    await click(textButton('确认删除'))
+    const row = await waitFor(() =>
+      rows().find((item) => item.textContent?.includes('Night key')),
+    )
+    expect(row.textContent).toContain('2026年1月2日')
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it('confirms deletion in an alert dialog, cancels without deleting, and restores focus', async () => {
   await requestAction('删除')
   expect(alertDialog()?.textContent).toContain('Second key')

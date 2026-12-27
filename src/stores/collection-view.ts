@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { CollectionView } from '@/components/patterns/view-switch'
@@ -28,6 +28,9 @@ type ChosenViews = Partial<Record<CollectionViewKey, CollectionView>>
 interface CollectionViewState {
   /** Views the user picked; a missing key means "not chosen yet". */
   chosen: ChosenViews
+  /** The view each collection's size last led to, for the next first load. */
+  seen: ChosenViews
+  see: (key: CollectionViewKey, view: CollectionView) => void
   choose: (key: CollectionViewKey, view: CollectionView) => void
   reset: () => void
 }
@@ -50,20 +53,31 @@ export const useCollectionViewStore = create<CollectionViewState>()(
   persist(
     (set) => ({
       chosen: {},
+      seen: {},
+      see: (key, view) =>
+        set((state) =>
+          state.seen[key] === view
+            ? state
+            : { seen: { ...state.seen, [key]: view } },
+        ),
       choose: (key, view) =>
         set((state) => ({ chosen: { ...state.chosen, [key]: view } })),
-      reset: () => set({ chosen: {} }),
+      reset: () => set({ chosen: {}, seen: {} }),
     }),
     {
       name: 'collection-view',
       version: 1,
-      partialize: ({ chosen }) => ({ chosen }),
-      merge: (persisted, current) => ({
-        ...current,
-        chosen: normalizeChosenViews(
-          (persisted as { chosen?: unknown } | undefined)?.chosen,
-        ),
-      }),
+      partialize: ({ chosen, seen }) => ({ chosen, seen }),
+      merge: (persisted, current) => {
+        const stored = persisted as Partial<
+          Record<'chosen' | 'seen', unknown>
+        > | null
+        return {
+          ...current,
+          chosen: normalizeChosenViews(stored?.chosen),
+          seen: normalizeChosenViews(stored?.seen),
+        }
+      },
     },
   ),
 )
@@ -80,7 +94,9 @@ export function resolveCollectionView(
 /**
  * The collection's view and a setter that records an explicit choice.
  * `size` is the collection's total; while `filtered` is true the size seen
- * before filtering is kept, so typing a search never flips the layout.
+ * before filtering is kept, so typing a search never flips the layout. Until
+ * the size is known the view is the one from last time, so a placeholder has
+ * the shape of what arrives.
  */
 export function useCollectionView(
   key: CollectionViewKey,
@@ -88,11 +104,16 @@ export function useCollectionView(
   filtered = false,
 ): [CollectionView, (view: CollectionView) => void] {
   const chosen = useCollectionViewStore((state) => state.chosen[key])
-  const choose = useCollectionViewStore((state) => state.choose)
-  const [baseline, setBaseline] = useState(size)
+  const seen = useCollectionViewStore((state) => state.seen[key])
+  const { choose, see } = useCollectionViewStore.getState()
+  const [baseline, setBaseline] = useState(filtered ? undefined : size)
   if (!filtered && size !== undefined && size !== baseline) setBaseline(size)
-  return [
-    resolveCollectionView(chosen, baseline ?? size),
-    (view) => choose(key, view),
-  ]
+  const automatic =
+    baseline === undefined
+      ? (seen ?? resolveCollectionView(undefined, size))
+      : resolveCollectionView(undefined, baseline)
+  useEffect(() => {
+    if (baseline !== undefined) see(key, automatic)
+  }, [automatic, baseline, key, see])
+  return [chosen ?? automatic, (view) => choose(key, view)]
 }

@@ -3,18 +3,10 @@
 import { useState } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import {
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from '@/components/ui/form'
+import { StackedField } from '@/components/forms/stacked-field'
+import { FormField } from '@/components/ui/form'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import type { KnowledgeSettingsFormData } from '@/types/knowledge-form'
-import {
-  ConfigurationFormContainer,
-  MainContainer,
-} from '../configuration-form-container'
 
 const roles = ['both', 'indexing', 'metadata'] as const
 
@@ -47,99 +39,94 @@ export function TableConfiguration() {
   )
 
   return (
-    <MainContainer>
-      <ConfigurationFormContainer>
-        <FormField
-          control={form.control}
-          name="parser_config.table_column_mode"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{label('mode')}</FormLabel>
-              <FormControl>
-                <SelectWithSearch
-                  searchPlaceholder={t('common.search')}
-                  emptyText={t('common.noResults')}
-                  value={mode}
-                  onChange={(value) => {
-                    setScrollTop(0)
-                    field.onChange(value)
-                  }}
-                  ariaLabel={label('mode')}
-                  options={['auto', 'manual'].map((value) => ({
-                    value,
-                    label: label(value),
-                  }))}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-        <p className="text-sm text-fg-muted">
-          {label(mode === 'auto' ? 'autoDescription' : 'description')}
-        </p>
-        {mode === 'manual' &&
-          (columns.length ? (
-            <fieldset
-              onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-              className={virtual ? 'h-96 overflow-auto' : ''}
-              aria-label={label('roles')}
+    <div className="space-y-space-md">
+      <FormField
+        control={form.control}
+        name="parser_config.table_column_mode"
+        render={({ field }) => (
+          <StackedField
+            label={label('mode')}
+            hint={label(mode === 'auto' ? 'autoDescription' : 'description')}
+          >
+            <SelectWithSearch
+              searchPlaceholder={t('common.search')}
+              emptyText={t('common.noResults')}
+              value={mode}
+              onChange={(value) => {
+                setScrollTop(0)
+                field.onChange(value)
+              }}
+              ariaLabel={label('mode')}
+              options={['auto', 'manual'].map((value) => ({
+                value,
+                label: label(value),
+              }))}
+            />
+          </StackedField>
+        )}
+      />
+      {mode === 'manual' &&
+        (columns.length ? (
+          <fieldset
+            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            className={virtual ? 'h-96 overflow-auto' : ''}
+            aria-label={label('roles')}
+          >
+            <div
+              className="relative"
+              style={virtual ? { height: columns.length * 60 } : undefined}
             >
-              <div
-                className="relative"
-                style={virtual ? { height: columns.length * 60 } : undefined}
-              >
-                {indices.map((index) => {
-                  const column = columns[index]
-                  return (
-                    <div
-                      key={column}
-                      className="flex min-h-15 items-center gap-4"
-                      style={
-                        virtual
-                          ? {
-                              position: 'absolute',
-                              top: index * 60,
-                              width: '100%',
-                            }
-                          : undefined
+              {indices.map((index) => {
+                const column = columns[index]
+                return (
+                  <div
+                    key={column}
+                    className="flex min-h-15 items-center gap-4"
+                    style={
+                      virtual
+                        ? {
+                            position: 'absolute',
+                            top: index * 60,
+                            width: '100%',
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className="min-w-0 flex-1 text-sm break-words text-fg">
+                      {column}
+                    </span>
+                    <SelectWithSearch
+                      searchPlaceholder={t('common.search')}
+                      emptyText={t('common.noResults')}
+                      value={selectedRoles[column] ?? 'both'}
+                      ariaLabel={column}
+                      triggerClassName="w-36"
+                      options={roles.map((value) => ({
+                        value,
+                        label: label(value),
+                      }))}
+                      onChange={(role) =>
+                        form.setValue(
+                          'parser_config.table_column_roles',
+                          {
+                            ...form.getValues(
+                              'parser_config.table_column_roles',
+                            ),
+                            [column]: role as (typeof roles)[number],
+                          },
+                          { shouldDirty: true },
+                        )
                       }
-                    >
-                      <span className="min-w-0 flex-1 text-sm break-words text-fg">
-                        {column}
-                      </span>
-                      <SelectWithSearch
-                        searchPlaceholder={t('common.search')}
-                        emptyText={t('common.noResults')}
-                        value={selectedRoles[column] ?? 'both'}
-                        ariaLabel={column}
-                        triggerClassName="w-36"
-                        options={roles.map((value) => ({
-                          value,
-                          label: label(value),
-                        }))}
-                        onChange={(role) =>
-                          form.setValue(
-                            'parser_config.table_column_roles',
-                            {
-                              ...form.getValues(
-                                'parser_config.table_column_roles',
-                              ),
-                              [column]: role as (typeof roles)[number],
-                            },
-                            { shouldDirty: true },
-                          )
-                        }
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            </fieldset>
-          ) : (
-            <p className="text-sm text-fg-muted">{label('empty')}</p>
-          ))}
-        <p className="text-sm text-fg-muted">{label('reparse')}</p>
-      </ConfigurationFormContainer>
-    </MainContainer>
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <p className="text-sm text-fg-muted">{label('empty')}</p>
+        ))}
+      <p className="text-xs text-fg-subtle">{label('reparse')}</p>
+    </div>
   )
 }

@@ -54,6 +54,7 @@ export interface Article extends ArtifactItem {
   id?: string
   content_md_rendered: string
   source_doc_ids?: string[]
+  source_chunk_ids?: string[]
 }
 export interface Revision {
   id: string
@@ -192,15 +193,36 @@ export const compilationAPI = {
       datasetPath(id) + '/artifacts_topics',
       { ...config, params, signal },
     ),
-  articles: (id: string, page: number, topic?: string, signal?: AbortSignal) =>
+  articles: (
+    id: string,
+    page: number,
+    topic?: string,
+    signal?: AbortSignal,
+    pageSize = 20,
+  ) =>
     apiClient.get<{ total: number; items: ArtifactItem[] }>(
       datasetPath(id) + '/artifacts',
       {
         ...config,
-        params: { page, page_size: 20, ...(topic ? { topic } : {}) },
+        params: { page, page_size: pageSize, ...(topic ? { topic } : {}) },
         signal,
       },
     ),
+  /** The whole table of contents, which reading moves through in order. */
+  allArticles: async (id: string, signal?: AbortSignal) => {
+    const found: ArtifactItem[] = []
+    for (let page = 1; ; page++) {
+      const { items, total } = await compilationAPI.articles(
+        id,
+        page,
+        undefined,
+        signal,
+        200,
+      )
+      found.push(...items)
+      if (!items.length || found.length >= total) return found
+    }
+  },
   article: (id: string, page: ArtifactItem) =>
     apiClient.get<Article | null>(pagePath(id, page), config),
   update: (

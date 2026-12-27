@@ -35,7 +35,7 @@ const resize = (width: number) =>
     total = width
     resized()
   })
-const rail = () => document.querySelector<HTMLElement>('aside')!
+const rail = () => document.querySelector<HTMLElement>('.editor-columns-rail')!
 const layout = () =>
   document.querySelector<HTMLElement>('.editor-columns')!.dataset.layout
 
@@ -92,7 +92,7 @@ it('puts the form over the rail and brings the rail back as it was', async () =>
 
 it('takes the whole width without a rail', async () => {
   await view.render(<Editor rail={null} />)
-  expect(document.querySelector('aside')).toBeNull()
+  expect(document.querySelector('.editor-columns-rail')).toBeNull()
   expect(columns.side).toBe(0)
 })
 

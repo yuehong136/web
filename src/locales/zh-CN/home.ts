@@ -54,7 +54,6 @@ export default {
     input: {
       welcomePlaceholder: '提个问题，或描述你想完成的任务',
       chatPlaceholder: '输入消息，按 Enter 发送',
-      loadingHistory: '加载对话历史...',
       stop: '停止接收',
       selectSkills: '选择连接器或应用',
       addAttachment: '添加附件',
@@ -76,7 +75,6 @@ export default {
       serverError: '服务暂时不可用，请稍后重试',
       business: '回答未能完成',
       failed: '请求失败，请稍后重试',
-      partial: '已收到的内容保留在上方，可能不完整。',
       restored: '没有生成新的回答，已换回原来的回答。',
     },
     queue: {

@@ -5,7 +5,6 @@ import { Link, useParams } from 'react-router-dom'
 import type { OnLocate } from '@/components/knowledge/document-preview'
 import { DetailTemplate } from '@/components/page-templates'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'
-import { Button, Tooltip } from '@/components/ui'
 import { Alert } from '@/components/ui/alert'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROUTES } from '@/constants'
@@ -142,42 +141,37 @@ const DocumentChunksContent = () => {
       subline={
         list.docInfo ? <DocumentSubline docInfo={list.docInfo} /> : undefined
       }
-      actions={
-        <>
-          <Button
-            variant={sourceShowing ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => panel.togglePanel('source')}
-            aria-label={t('knowledge.chunks.workspace.source')}
-            aria-pressed={sourceShowing}
-            disabled={!list.docInfo}
-          >
-            <PanelsRightBottom className="size-icon-sm" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {t('knowledge.chunks.workspace.source')}
-            </span>
-          </Button>
-          <Tooltip content={t('knowledge.chunks.info.title')}>
-            <Button
-              variant={infoShowing ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => panel.togglePanel('info')}
-              aria-label={t('knowledge.chunks.info.title')}
-              aria-pressed={infoShowing}
-              disabled={!list.docInfo || Boolean(list.error)}
-            >
-              <Info className="size-icon-sm" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {t('knowledge.chunks.info.title')}
-              </span>
-            </Button>
-          </Tooltip>
-          <Button size="sm" onClick={addForm.open} disabled={disabled}>
-            <Plus className="size-icon-sm" aria-hidden="true" />
-            {t('knowledge.chunks.toolbar.addChunk')}
-          </Button>
-        </>
-      }
+      actions={[
+        {
+          key: 'source',
+          label: t('knowledge.chunks.workspace.source'),
+          icon: <PanelsRightBottom aria-hidden="true" />,
+          variant: sourceShowing ? 'secondary' : 'ghost',
+          size: 'sm',
+          pressed: sourceShowing,
+          disabled: !list.docInfo,
+          onSelect: () => panel.togglePanel('source'),
+        },
+        {
+          key: 'info',
+          label: t('knowledge.chunks.info.title'),
+          icon: <Info aria-hidden="true" />,
+          variant: infoShowing ? 'secondary' : 'ghost',
+          size: 'sm',
+          pressed: infoShowing,
+          disabled: !list.docInfo || Boolean(list.error),
+          onSelect: () => panel.togglePanel('info'),
+        },
+        {
+          key: 'add',
+          label: t('knowledge.chunks.toolbar.addChunk'),
+          icon: <Plus aria-hidden="true" />,
+          size: 'sm',
+          primary: true,
+          disabled,
+          onSelect: () => addForm.open(),
+        },
+      ]}
     >
       <DocumentChunksWorkspace
         previewOpen={panel.isPanelOpen && Boolean(list.docInfo)}

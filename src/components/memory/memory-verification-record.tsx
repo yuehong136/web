@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { humanVerificationCurrent } from '@/lib/memory-verification'
 import type { MemoryVerificationRecord as Record } from '@/types/memory-verification'
+import { MemoryTime } from './memory-time'
 export function MemoryVerificationRecord({
   value,
   locked = false,
@@ -39,7 +40,9 @@ export function MemoryVerificationRecord({
         <dt>{t('memory.verification.reviewedBy')}</dt>
         <dd className="min-w-0 font-mono break-all">{value.actor_id}</dd>
         <dt>{t('memory.verification.createdAt')}</dt>
-        <dd className="min-w-0 break-all">{value.recorded_at}</dd>
+        <dd className="min-w-0">
+          <MemoryTime value={value.recorded_at} full />
+        </dd>
         <dt>
           {t(
             value.checked_at_is_user_reported
@@ -47,7 +50,9 @@ export function MemoryVerificationRecord({
               : 'memory.verification.defaultCheckTime',
           )}
         </dt>
-        <dd className="min-w-0 break-all">{value.checked_at}</dd>
+        <dd className="min-w-0">
+          <MemoryTime value={value.checked_at} full />
+        </dd>
       </dl>
       <p className="text-xs text-fg-muted">
         {t(

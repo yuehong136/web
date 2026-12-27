@@ -19,7 +19,7 @@ import {
 } from '@/components/patterns'
 import { Button } from '@/components/ui/button'
 import { SkillSpaceDialog } from './skill-space-dialog'
-import { SpaceImportDialog } from './space-import-dialog'
+import { SpaceImportDialog, useWarmImport } from './space-import-dialog'
 import {
   SkillNotices,
   SkillSpaceList,
@@ -47,6 +47,9 @@ export function SkillSpacesPage() {
   const action = useSkillAction(tracker.accepted)
   const query = useSkillSpaces({ page, page_size: PAGE_SIZE, keywords })
   const capabilities = useSkillCapabilities()
+  useWarmImport(
+    capabilities.data && capabilities.data.reviewed_imports === true,
+  )
   const writable = (space: SkillSpace) =>
     Boolean(
       capabilities.data?.writable &&
@@ -68,6 +71,7 @@ export function SkillSpacesPage() {
             tone: space.state.endsWith('failed') ? 'error' : 'default',
           },
     personal: space.session_only,
+    updated: space.update_time,
     note:
       !writable(space) && capabilities.data
         ? t(

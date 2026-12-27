@@ -29,9 +29,26 @@ import {
 } from '@/pages/settings/datasource/types'
 import { TagEditor } from '@/components/ui/tag-editor'
 import { Eye, EyeOff } from 'lucide-react'
+import './dynamic-form.css'
+
+/** A titled part of a long form. Left out while none of its fields show. */
+export interface FormSection {
+  key: string
+  /** Lets the page lead to this part of the form. */
+  id?: string
+  title: React.ReactNode
+  description?: React.ReactNode
+  fields: FormFieldConfig[]
+  /** Below the fields, e.g. a button that tries them. */
+  footer?: React.ReactNode
+}
 
 interface DynamicFormRootProps<T extends FieldValues> {
-  fields: FormFieldConfig[]
+  /** For a submit button outside the form element. */
+  id?: string
+  fields?: FormFieldConfig[]
+  /** The fields in titled groups, instead of one flat list. */
+  sections?: FormSection[]
   onSubmit: (data: T) => void
   defaultValues?: Partial<T>
   children?: React.ReactNode
@@ -76,6 +93,58 @@ const getNestedValue = (obj: Record<string, any>, path: string): any => {
   return path.split('.').reduce((acc, part) => acc?.[part], obj)
 }
 
+function RevealButton({
+  shown,
+  onToggle,
+  className,
+}: {
+  shown: boolean
+  onToggle: () => void
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const Icon = shown ? EyeOff : Eye
+  return (
+    <button
+      type="button"
+      aria-label={t(
+        shown
+          ? 'settings.admin.login.hidePassword'
+          : 'settings.admin.login.showPassword',
+      )}
+      onClick={onToggle}
+      className={cn('rounded-radius-sm focus-ring', className)}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** A pasted key or token: several lines, hidden until asked for. */
+const SecretTextarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.ComponentPropsWithoutRef<typeof Textarea>
+>((props, ref) => {
+  const [shown, setShown] = React.useState(false)
+  return (
+    <div className="relative">
+      <Textarea
+        {...props}
+        ref={ref}
+        autoComplete="off"
+        spellCheck={false}
+        className={cn('pr-11', !shown && 'form-secret')}
+      />
+      <RevealButton
+        shown={shown}
+        onToggle={() => setShown(!shown)}
+        className="absolute top-space-sm right-space-base text-fg-subtle"
+      />
+    </div>
+  )
+})
+SecretTextarea.displayName = 'SecretTextarea'
+
 /**
  * 密码输入框组件（带显示/隐藏切换）
  */
@@ -83,7 +152,6 @@ const PasswordInput = React.forwardRef<
   HTMLInputElement,
   React.ComponentPropsWithoutRef<typeof Input>
 >((props, ref) => {
-  const { t } = useTranslation()
   const [showPassword, setShowPassword] = React.useState(false)
 
   return (
@@ -93,22 +161,10 @@ const PasswordInput = React.forwardRef<
         ref={ref}
         type={showPassword ? 'text' : 'password'}
         rightIcon={
-          <button
-            type="button"
-            aria-label={t(
-              showPassword
-                ? 'settings.admin.login.hidePassword'
-                : 'settings.admin.login.showPassword',
-            )}
-            onClick={() => setShowPassword(!showPassword)}
-            className="focus:outline-hidden"
-          >
-            {showPassword ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-          </button>
+          <RevealButton
+            shown={showPassword}
+            onToggle={() => setShowPassword(!showPassword)}
+          />
         }
       />
     </div>
@@ -130,6 +186,7 @@ const renderField = (
 ) => {
   if (field.hidden) return null
   if (!shouldShowField(field.showWhen, formValues)) return null
+  const TextareaField = field.secret ? SecretTextarea : Textarea
   const id = `${idPrefix}-${field.name}`
   const labelId = `${id}-label`
   const rules = {
@@ -195,7 +252,12 @@ const renderField = (
       rules={rules}
       defaultValue={field.defaultValue ?? ''}
       render={({ field: fieldProps, fieldState }) => (
-        <div className="space-y-2">
+        <div
+          className={cn(
+            'space-y-2',
+            field.type === FormFieldType.Checkbox && 'form-check-row',
+          )}
+        >
           {field.label && (
             <div className="flex items-center gap-1">
               <Label
@@ -253,7 +315,7 @@ const renderField = (
           )}
 
           {field.type === FormFieldType.Textarea && (
-            <Textarea
+            <TextareaField
               {...fieldProps}
               id={id}
               aria-invalid={!!fieldState.error}
@@ -349,7 +411,9 @@ const renderField = (
  * DynamicForm Root 组件
  */
 function DynamicFormRoot<T extends FieldValues>({
-  fields,
+  id,
+  fields = [],
+  sections = [],
   onSubmit,
   defaultValues,
   children,
@@ -363,24 +427,61 @@ function DynamicFormRoot<T extends FieldValues>({
   })
 
   const formValues = form.watch()
+  const isShown = (field: FormFieldConfig) =>
+    !field.hidden && shouldShowField(field.showWhen, formValues)
+  const renderFields = (list: FormFieldConfig[]) =>
+    list.map((field) =>
+      renderField(
+        field,
+        form.control,
+        formValues,
+        idPrefix,
+        t('common.required'),
+        t,
+        labelClassName,
+      ),
+    )
 
   return (
     <FormContext.Provider value={form}>
       <form
+        id={id}
         onSubmit={form.handleSubmit(onSubmit)}
         className={cn('space-y-4', className)}
       >
-        {fields.map((field) =>
-          renderField(
-            field,
-            form.control,
-            formValues,
-            idPrefix,
-            t('common.required'),
-            t,
-            labelClassName,
-          ),
-        )}
+        {sections.length ? (
+          <div className="form-sections">
+            {sections
+              .filter((section) => section.fields.some(isShown))
+              .map(({ key, id, title, description, fields, footer }) => (
+                <fieldset
+                  key={key}
+                  id={id}
+                  aria-labelledby={`${idPrefix}-${key}-title`}
+                  className="form-section border-line-subtle"
+                >
+                  <div className="form-section-head">
+                    <h3
+                      id={`${idPrefix}-${key}-title`}
+                      className="text-sm font-semibold text-fg"
+                    >
+                      {title}
+                    </h3>
+                    {description ? (
+                      <p className="mt-space-2xs text-xs text-fg-muted">
+                        {description}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 space-y-4">
+                    {renderFields(fields)}
+                    {footer}
+                  </div>
+                </fieldset>
+              ))}
+          </div>
+        ) : null}
+        {renderFields(fields)}
         {children}
       </form>
     </FormContext.Provider>

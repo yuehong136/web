@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
+import {
+  AgentCanvasCategory,
+  AgentCanvasType,
+  type AgentDsl,
+} from '@/types/agent'
 import { buildAgentSessionListQuery } from '@/api/agent'
 import { Operator } from '../../constant'
 import {
@@ -627,10 +631,55 @@ test('version, share, publish, and webhook adapters expose stable summaries', ()
     adaptAgentVersionSummaries([{ id: 'unlabelled' }])[0]?.title,
     undefined,
   )
+  const dsl = (labels: string[], components = {}) =>
+    ({
+      graph: {
+        nodes: labels.map((label, index) => ({
+          id: label === 'Parser' ? 'Parser:initial' : `${label}:${index}`,
+          data: { label },
+        })),
+        edges: [],
+      },
+      components,
+    }) as unknown as AgentDsl
+  assert.deepEqual(
+    adaptAgentVersionSummaries([
+      { id: 'blank', dsl: dsl(['Begin']) },
+      { id: 'nothing', dsl: dsl([]) },
+      { id: 'text', dsl: JSON.stringify(dsl(['Begin'])) },
+      { id: 'lost', dsl: dsl(['File', 'Parser']) },
+      // The first Parser of a pipeline counts once it was saved with it.
+      { id: 'parser', dsl: dsl(['File', 'Parser'], { 'Parser:initial': {} }) },
+      { id: 'reply', dsl: dsl(['Begin', 'Message']) },
+      { id: 'unknown' },
+    ]).map(({ id, empty, dsl }) => [id, empty, dsl]),
+    [
+      ['blank', true, undefined],
+      ['nothing', true, undefined],
+      ['text', true, undefined],
+      ['lost', true, undefined],
+      ['parser', undefined, undefined],
+      ['reply', undefined, undefined],
+      ['unknown', undefined, undefined],
+    ],
+  )
   assert.equal(share.inputs.query?.label, 'query')
   assert.equal(publish.isPublished, true)
   assert.equal(publish.lastPublishedAt, 99)
   assert.equal(webhook.status, 'active')
+})
+
+test('the version list keeps only the newest published graph', () => {
+  const dsl = { components: {} }
+  const versions = adaptAgentVersionSummaries([
+    { id: 'draft', release: false, dsl },
+    { id: 'published', release: true, dsl },
+    { id: 'older', release: true, dsl },
+  ])
+  assert.deepEqual(
+    versions.filter((version) => 'dsl' in version).map(({ id }) => id),
+    ['published'],
+  )
 })
 
 test('share access parser keeps canonical shared_id/auth contract', () => {

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { MCP_SERVER_TYPES, type MCPServer, type MCPTool } from '@/types/mcp'
+import { MCPServerRecord } from './mcp-server-record'
 import {
   protocolLabel,
   toEntries,
@@ -45,6 +46,16 @@ function updateEntry(
  * freely editable. Nothing here is saved; the history covers this visit.
  */
 export function MCPTestPanel({ server }: { server: MCPServer | null }) {
+  return server ? (
+    <MCPServerRecord id={server.id}>
+      {(stored) => <MCPTestForm server={stored} />}
+    </MCPServerRecord>
+  ) : (
+    <MCPTestForm server={null} />
+  )
+}
+
+function MCPTestForm({ server }: { server: MCPServer | null }) {
   const { t } = useTranslation()
   const [url, setUrl] = useState(server?.url ?? '')
   const [protocol, setProtocol] = useState<string>(

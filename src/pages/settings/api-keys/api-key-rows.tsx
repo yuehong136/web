@@ -4,6 +4,7 @@ import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { SettingRow } from '@/components/patterns/setting-row'
 import { Button } from '@/components/ui/button'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { parseServerDate } from '@/lib/server-date'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { apiKeysCapabilities } from '@/pages/settings/api-keys-capabilities'
 import type { ApiKey } from '@/pages/settings/api-keys-types'
@@ -17,9 +18,8 @@ export const maskToken = (token: string) => {
 }
 
 const formatDate = (value: string | null) => {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  const date = parseServerDate(value)
+  if (Number.isNaN(date)) return value
   return new Intl.DateTimeFormat(getCurrentLanguage(), {
     dateStyle: 'medium',
   }).format(date)

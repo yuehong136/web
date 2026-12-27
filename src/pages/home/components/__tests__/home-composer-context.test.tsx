@@ -1,4 +1,4 @@
-import { act, useState } from 'react'
+import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HomeComposer } from '@/pages/home/components/home-composer'
@@ -9,6 +9,7 @@ import { setProductLanguage } from '@/locales/i18n'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
 import type { DialogApp, UserInfo } from '@/types/api'
+import { HomeFrame } from './home-frame'
 
 const queryState = vi.hoisted(() => ({
   modelPending: false,
@@ -32,7 +33,8 @@ vi.mock('@/hooks/use-model-provider-request', () => ({
     isError: queryState.defaultError,
   }),
 }))
-vi.mock('@/hooks/use-llm-request', () => ({
+vi.mock('@/hooks/use-llm-request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-llm-request')>()),
   useFetchMyLLMs: () => ({
     myLLMs: queryState.modelError ? {} : models,
     isLoading: false,
@@ -52,6 +54,7 @@ vi.mock('@/components/chat/ChatModelSelector', () => ({
 
 let root: Root
 let container: HTMLDivElement
+const show = (node: ReactNode) => root.render(<HomeFrame>{node}</HomeFrame>)
 function Surface() {
   const [value, onChange] = useState('草稿 draft')
   return (
@@ -114,7 +117,7 @@ it.each([
     }),
   )
   await act(async () =>
-    root.render(
+    show(
       <HomeComposer
         value=""
         onChange={() => undefined}
@@ -124,14 +127,13 @@ it.each([
       />,
     ),
   )
-  expect(useHomeStore.getState().selectedConversationId).toBeNull()
   expect(document.activeElement).toBe(
     coarse ? document.body : container.querySelector('textarea'),
   )
 })
 
 it('avoids repeating the model picker as a standalone scope disclosure', async () => {
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   expect(useHomeStore.getState().selectedModelId).toBe('model-a')
   expect(container.querySelector('[data-context-stage="selected"]')).toBeNull()
 })
@@ -152,7 +154,7 @@ it('expands real selected scope and retains the live draft across language and m
     server_type: 'sse',
     url: 'https://fixture.invalid',
   })
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   const input = container.querySelector('textarea')!
   const details = await inspectContext()
   expect(details.textContent).toContain('model-a')
@@ -194,7 +196,7 @@ it('discloses app bindings and knowledge names rather than the unsent fallback m
     selectedModelId: 'unsent-fallback',
     selectedMCPIds: ['unsent-server'],
   })
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   const details = await inspectContext()
   expect(details.textContent).toContain('Actual app')
   expect(details.textContent).toContain('bound-model')
@@ -227,11 +229,16 @@ it('continues only real app conversations from the available history response', 
     refetch:
       vi.fn<ReturnType<typeof useFetchConversationsByDialog>['refetch']>(),
   })
-  await act(async () => root.render(<RecentAppConversations />))
-  const buttons = container.querySelectorAll('button')
-  expect(buttons[0]?.textContent).toContain('Newer conversation')
-  await act(async () => buttons[0]?.click())
-  expect(useHomeStore.getState().selectedConversationId).toBe('newer')
+  await act(async () => show(<RecentAppConversations />))
+  // Links, so that one can be opened in another tab.
+  const links = [...container.querySelectorAll('a')].map((link) => [
+    link.textContent,
+    link.getAttribute('href'),
+  ])
+  expect(links).toEqual([
+    ['Newer conversation', '/home/app-a/newer'],
+    ['Older conversation', '/home/app-a/older'],
+  ])
   expect(useFetchConversationsByDialog).toHaveBeenCalledWith('app-a')
   vi.mocked(useFetchConversationsByDialog).mockReturnValue({
     conversations: [],
@@ -247,7 +254,7 @@ it('continues only real app conversations from the available history response', 
     refetch:
       vi.fn<ReturnType<typeof useFetchConversationsByDialog>['refetch']>(),
   })
-  await act(async () => root.render(<RecentAppConversations />))
+  await act(async () => show(<RecentAppConversations />))
   expect(container.querySelector('section')).toBeNull()
 })
 
@@ -255,7 +262,7 @@ for (const failedQuery of ['models', 'defaults'] as const) {
   it(`retains the cached user model selection when ${failedQuery} refresh fails`, async () => {
     queryState.defaultReference = 'model-a'
     useHomeStore.getState().setSelectedModelId('model-b')
-    await act(async () => root.render(<Surface />))
+    await act(async () => show(<Surface />))
     expect(useHomeStore.getState().selectedModelId).toBe('model-b')
     const setSelected = vi.spyOn(useHomeStore.getState(), 'setSelectedModelId')
     queryState.modelError = failedQuery === 'models'
@@ -265,7 +272,7 @@ for (const failedQuery of ['models', 'defaults'] as const) {
       useHomeStore.setState({ selectedModelId: 'unavailable-user-choice' })
     }
     const selected = useHomeStore.getState().selectedModelId
-    await act(async () => root.render(<Surface />))
+    await act(async () => show(<Surface />))
     expect(useHomeStore.getState().selectedModelId).toBe(selected)
     expect(setSelected).not.toHaveBeenCalled()
     expect(container.querySelector('textarea')!.value).toBe('草稿 draft')
@@ -276,7 +283,7 @@ for (const failedQuery of ['models', 'defaults'] as const) {
 it('keeps pending or paused model inventory unresolved through owner changes and retry', async () => {
   queryState.modelPending = true
   useHomeStore.setState({ selectedModelId: '' })
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   expect(
     container
       .querySelector('[data-model-loading]')
@@ -287,7 +294,7 @@ it('keeps pending or paused model inventory unresolved through owner changes and
     useAuthStore.setState({
       user: { id: 'user-b', tenant_id: 'tenant-b' } as UserInfo,
     })
-    root.render(<Surface />)
+    show(<Surface />)
   })
   expect(
     container
@@ -296,9 +303,9 @@ it('keeps pending or paused model inventory unresolved through owner changes and
   ).toBe('true')
   queryState.modelPending = false
   queryState.modelError = true
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   expect(useHomeStore.getState().selectedModelId).toBe('')
   queryState.modelError = false
-  await act(async () => root.render(<Surface />))
+  await act(async () => show(<Surface />))
   expect(useHomeStore.getState().selectedModelId).toBe('model-a')
 })

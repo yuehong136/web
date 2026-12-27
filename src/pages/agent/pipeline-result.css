@@ -1,0 +1,61 @@
+.pipeline-reader {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: clamp(16rem, 34%, 26rem) minmax(0, 1fr);
+}
+.pipeline-chunks {
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--color-line-subtle);
+  padding: var(--space-sm);
+}
+/* Rows far from view cost nothing, so thousands of them still scroll well. */
+.pipeline-chunk {
+  contain-intrinsic-size: auto 5.75rem;
+  content-visibility: auto;
+}
+.pipeline-chunk > button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  border-radius: var(--radius-lg);
+  padding: var(--space-sm) var(--space-base);
+  text-align: start;
+  transition: background-color var(--motion-fast);
+}
+.pipeline-chunk > button:hover {
+  background: var(--color-fill-hover);
+}
+.pipeline-chunk > button[aria-current] {
+  background: var(--color-fill-muted);
+}
+.pipeline-chunk > button:focus-visible {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: -2px;
+}
+.pipeline-chunk mark {
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-fg);
+}
+.pipeline-step[aria-disabled] {
+  cursor: default;
+  opacity: 0.4;
+}
+.pipeline-step[aria-disabled]:hover {
+  background: none;
+}
+.pipeline-json > code {
+  display: block;
+  contain-intrinsic-size: auto 240rem;
+  content-visibility: auto;
+}
+@media (width < 48rem) {
+  .pipeline-reader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pipeline-chunks {
+    border-inline-end: 0;
+  }
+}

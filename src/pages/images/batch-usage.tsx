@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/modal-primitives'
 import { useImageBatchUsage } from '@/hooks/use-image-generation-request'
 import { formatImageCost, unpricedRequests } from '@/lib/image-cost'
+import { formatDate } from '@/lib/utils'
 
 const key = 'studio.images.usage'
 
@@ -198,15 +199,14 @@ function UsageReport({ id }: { id: string }) {
 }
 
 export function BatchUsage({ batch }: { batch: ImageBatch }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   return (
     <ImageUsageDialog
       title={t(key + '.title')}
       label={t(key + '.button')}
       description={
         <>
-          {batch.model_name} ·{' '}
-          {new Date(batch.created_at).toLocaleString(i18n.language)}
+          {batch.model_name} · {formatDate(batch.created_at)}
         </>
       }
     >

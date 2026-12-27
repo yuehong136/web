@@ -13,7 +13,6 @@ export {
   useSelectedAppIds,
   useSelectedMCPServers,
   useSelectedMCPIds,
-  useSelectedConversationId,
   useSelectedModelId,
 } from './home'
 

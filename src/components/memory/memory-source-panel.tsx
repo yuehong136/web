@@ -21,6 +21,7 @@ import {
   useMemorySourceState,
 } from '@/hooks/use-memory-revisions'
 import { MemoryAdoptionConfirmation } from './memory-adoption-confirmation'
+import { MemoryDisclosure } from './memory-disclosure'
 import { MemorySourceSubmission } from './memory-source-submission'
 import { sourceStateBinding } from '@/lib/memory-source-provenance'
 import { MemoryOperationPanel } from './memory-operation-panel'
@@ -95,7 +96,10 @@ export function MemorySourcePanel({
             ? 'memory.revisions.sourceManaged'
             : 'memory.revisions.sourceUnmanaged',
         )}{' '}
-        · {state.state}
+        ·{' '}
+        {t(`memory.recovery.states.${state.state}`, {
+          defaultValue: state.state,
+        })}
       </p>
       <details className="text-xs text-fg-muted">
         <summary className="cursor-pointer">
@@ -149,8 +153,10 @@ export function MemorySourcePanel({
       ) : ['forgotten', 'deleted', 'withdrawn'].includes(state.state) ? (
         <Alert variant="warning">{t('memory.revisions.withdrawn')}</Alert>
       ) : (
-        <>
-          <Alert variant="warning">{t('memory.revisions.withdrawScope')}</Alert>
+        <MemoryDisclosure title={t('memory.revisions.withdrawTitle')} plain>
+          <p className="text-sm leading-relaxed text-warning-fg">
+            {t('memory.revisions.withdrawScope')}
+          </p>
           <div className="space-y-space-xs">
             <Label htmlFor={`${controlId}-reason`}>
               {t('memory.revisions.reason')}
@@ -201,7 +207,7 @@ export function MemorySourcePanel({
           >
             {t('memory.revisions.withdraw')}
           </Button>
-        </>
+        </MemoryDisclosure>
       )}
       {(adopt.isError || withdraw.isError) && (
         <p role="alert" className="text-sm text-danger-fg">

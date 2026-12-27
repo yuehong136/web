@@ -78,6 +78,26 @@ it('persists the explicit choice per collection', async () => {
   await act(async () => container.querySelector('button')!.click())
   expect(view()).toBe('grid')
   const stored = JSON.parse(localStorage.getItem('collection-view')!).state
-  expect(stored).toEqual({ chosen: { memory: 'grid' } })
+  expect(stored).toEqual({
+    chosen: { memory: 'grid' },
+    seen: { memory: 'list' },
+  })
   expect(useCollectionViewStore.getState().chosen.studio).toBeUndefined()
+})
+
+it('loads in the shape it had last time, also when a link opens it filtered', async () => {
+  await render()
+  expect(view()).toBe('list')
+  await render(4)
+  expect(view()).toBe('grid')
+  await act(async () => root.render(null))
+  await render()
+  expect(view()).toBe('grid')
+  await act(async () => root.render(null))
+  // Two of the four match the link: too few to say how large the list is.
+  useCollectionViewStore.getState().see('memory', 'list')
+  await render(2, true)
+  expect(view()).toBe('list')
+  await render(4)
+  expect(view()).toBe('grid')
 })

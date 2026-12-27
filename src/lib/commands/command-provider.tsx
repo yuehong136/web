@@ -1,8 +1,9 @@
 import * as React from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants'
+import { useNewChat } from '@/hooks/use-home-conversation'
+import { useHomeActivity } from '@/lib/chat-runs/home-activity'
 import { PlatformKind, useApplicationComposition } from '@/platform'
-import { useHomeStore } from '@/stores/home'
 import { useUIStore } from '@/stores/ui'
 import {
   getKeyboardCommand,
@@ -40,6 +41,7 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
   children,
 }) => {
   const navigate = useNavigate()
+  const startNewChat = useNewChat()
   const location = useLocation()
   const { commandSource, platform } = useApplicationComposition()
   const useRendererShortcuts =
@@ -113,12 +115,7 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
           platform.kind === PlatformKind.DESKTOP
             ? '⌘/Ctrl N'
             : '⌘/Ctrl Shift O',
-        run: () => {
-          // Home clears the current chat (free or app mode) and focuses its
-          // composer on the request, also when it is already showing.
-          useHomeStore.getState().startNewConversation()
-          navigate(ROUTES.HOME)
-        },
+        run: () => startNewChat(),
       },
       {
         id: ProductCommandId.TOGGLE_SIDEBAR,
@@ -142,7 +139,7 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
         fallbackTitle: 'Go home',
         category: CommandCategory.NAVIGATION,
         scope: CommandScope.GLOBAL,
-        run: () => navigate(ROUTES.HOME),
+        run: () => navigate(useHomeActivity.getState().place),
       },
       {
         id: ProductCommandId.NAVIGATE_SEARCH,
@@ -181,7 +178,7 @@ export const ApplicationCommandProvider: React.FC<React.PropsWithChildren> = ({
 
     const disposers = commands.map((command) => registry.register(command))
     return () => disposers.reverse().forEach((dispose) => dispose())
-  }, [navigate, platform.kind, registry, setCommandPaletteOpen])
+  }, [navigate, platform.kind, registry, setCommandPaletteOpen, startNewChat])
 
   const execute = React.useCallback(
     async (id: ProductCommandId) => {

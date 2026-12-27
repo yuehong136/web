@@ -7,6 +7,7 @@ import type {
   GatewayKeyStatus,
 } from '@/api/model-gateway'
 import { PageEmptyState } from '@/components/patterns'
+import { RecordList } from '@/components/patterns/record-list'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -17,8 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useIsPhone } from '@/hooks/use-media-query'
 import { PREFIX } from '../../utils'
-import { KeyRow } from './key-row'
+import { KeyRecord, KeyRow } from './key-row'
 
 const STATUSES: GatewayKeyStatus[] = ['active', 'disabled', 'revoked']
 
@@ -39,6 +41,7 @@ export function KeysPanel({
   onCreate,
 }: KeysPanelProps) {
   const { t } = useTranslation()
+  const phone = useIsPhone()
   const [status, setStatus] = useState<GatewayKeyStatus>('active')
   const [search, setSearch] = useState('')
   // The detail panel shows the last use; the list makes room for it.
@@ -105,6 +108,18 @@ export function KeysPanel({
           title={t(`${PREFIX}.keys.noMatch`)}
           icon={<KeyRound className="size-icon-lg" aria-hidden="true" />}
         />
+      ) : phone ? (
+        <RecordList framed label={t(`${PREFIX}.keys.listLabel`)}>
+          {shown.map((key) => (
+            <KeyRecord
+              key={key.id}
+              gatewayKey={key}
+              catalog={catalog}
+              selected={key.id === selectedId}
+              onSelect={() => onSelect(key.id)}
+            />
+          ))}
+        </RecordList>
       ) : (
         <Table
           aria-label={t(`${PREFIX}.keys.listLabel`)}

@@ -46,6 +46,9 @@ async function click(label: string) {
   expect(b, label).toBeDefined()
   await act(async () => b?.click())
 }
+/** Where the skill comes from: the cards are radio buttons. */
+const source = (value: string) =>
+  act(async () => el(`input[type=radio][value=${value}]`)!.click())
 async function start(mode?: 'clawhub') {
   await act(async () =>
     root.render(
@@ -59,7 +62,7 @@ async function start(mode?: 'clawhub') {
       </QueryClientProvider>,
     ),
   )
-  if (mode === 'clawhub') await click('ClawHub')
+  if (mode === 'clawhub') await source('clawhub')
   await click(mode === 'clawhub' ? '填入网页动效示例' : '填入品牌指南示例')
   await click('预览来源')
 }
@@ -157,9 +160,9 @@ it('retains address on a download failure and aborts an in-flight read on cancel
   await start()
   await wait(() => !!el('[role=alert]'))
   expect(el('[role=alert]')?.textContent).toContain('暂时')
-  expect((el('form input') as HTMLInputElement).value).toContain(
-    'anthropics/skills',
-  )
+  expect(
+    (el('form input:not([type=radio])') as HTMLInputElement).value,
+  ).toContain('anthropics/skills')
   await click('预览来源')
   await wait(() => vi.mocked(skillImports.preview).mock.calls.length === 2)
   const signal = vi.mocked(skillImports.preview).mock.calls[1][2]
@@ -260,7 +263,7 @@ it('explains conflicting registry evidence without downloading or offering an in
   expect(el('.si-names')?.textContent).toContain('本地版号 1.0.0')
   expect(el('.si-warnings')).toBeNull()
   await click('更换来源')
-  await click('公开仓库')
+  await source('github')
   expect(
     Array.from(
       document.querySelectorAll<HTMLInputElement>('dialog input'),

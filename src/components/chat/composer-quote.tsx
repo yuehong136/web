@@ -7,7 +7,7 @@ import './composer-quote.css'
 
 /**
  * The passage the next question is about, above the draft. Without one it
- * takes no room.
+ * takes no room, and until there has been one it renders nothing.
  */
 export function ComposerQuote({
   quote,
@@ -20,9 +20,13 @@ export function ComposerQuote({
   // While it closes it keeps its text.
   const [shown, setShown] = useState(quote)
   if (quote && quote !== shown) setShown(quote)
+  // A quote the draft came with is simply there; a later one slides in.
+  const [arrives] = useState(!quote)
+  if (!shown) return null
   return (
     <div
       className="composer-quote"
+      data-arrives={arrives || undefined}
       data-open={quote ? true : undefined}
       inert={!quote}
     >

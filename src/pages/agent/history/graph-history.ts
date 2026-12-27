@@ -244,7 +244,16 @@ function ownsClickedTool({ nodes, edges }: IGraph, id: string, tool?: string) {
   )
 }
 
-/** Puts a remembered state on the canvas and returns the changed node ids. */
+/** The open forms that show these nodes. A tool's form edits the agent that
+ * owns it. */
+const formsOf = (ids: string[], edges: Edge[]) => [
+  ...ids,
+  ...edges.flatMap(({ source, sourceHandle, target }) =>
+    sourceHandle === NodeHandleId.Tool && ids.includes(source) ? target : [],
+  ),
+]
+
+/** Puts a remembered state on the canvas and returns the forms it changed. */
 function restore(target: IGraph) {
   const live = useGraphStore.getState()
   const current = new Map(live.nodes.map((node) => [node.id, node]))
@@ -287,11 +296,16 @@ function restore(target: IGraph) {
     hoveredEdgeId: liveEdges.has(live.hoveredEdgeId) ? live.hoveredEdgeId : '',
     ...(formStays ? {} : { clickedNodeId: '', clickedToolId: '' }),
   })
-  // A tool's form edits the agent that owns it.
-  for (const { source, sourceHandle, target: tool } of edges)
-    if (sourceHandle === NodeHandleId.Tool && changed.includes(source))
-      changed.push(tool)
-  return changed
+  return formsOf(changed, edges)
+}
+
+/** The open forms of these nodes start over. */
+function startOver(ids: string[]) {
+  const { restored } = useHistoryState.getState()
+  return {
+    ...restored,
+    ...Object.fromEntries(ids.map((id) => [id, (restored[id] ?? 0) + 1])),
+  }
 }
 
 function travel(back: boolean) {
@@ -304,13 +318,9 @@ function travel(back: boolean) {
   to.push(present)
   present = target
   latest = null
-  const { restored } = useHistoryState.getState()
   const changed = restore(target)
   settleHistory()
-  publish({
-    ...restored,
-    ...Object.fromEntries(changed.map((id) => [id, (restored[id] ?? 0) + 1])),
-  })
+  publish(startOver(changed))
   return true
 }
 
@@ -341,8 +351,7 @@ export function restoreNodeForm(
   if (!live.getNode(nodeId) || holds(live)) return
   if (holds(past.at(-1)) && undo()) return
   live.updateNodeForm(nodeId, values)
-  const { restored } = useHistoryState.getState()
-  publish({ ...restored, [nodeId]: (restored[nodeId] ?? 0) + 1 })
+  publish(startOver([nodeId]))
 }
 
 /** What the last input caused has been recorded; anything that follows
@@ -362,25 +371,37 @@ export function withoutHistory<Result>(change: () => Result): Result {
 }
 
 /** Forgets every step and starts from the graph as it is now. */
-export function resetHistory() {
+export function resetHistory(restored: HistoryState['restored'] = {}) {
   past = []
   future = []
   latest = null
   gesture = false
   present = withoutPlaceholder(useGraphStore.getState())
   settleHistory()
-  publish({})
+  publish(restored)
 }
 
 /** Loads a graph from the server. The open graph read back after a save keeps
- * its steps; a different one starts over. */
-export function hydrateHistory(load: () => void) {
-  if (!present) return load()
-  const known = new Set(present.nodes.map((node) => node.id))
+ * its steps; another one starts over, and so does the open form of a node that
+ * is different there, which would write its old values back. Any other form
+ * stays: who is typing in it would lose the field, and the next Backspace
+ * would delete the node. */
+export function hydrateHistory(load: () => void, another: boolean) {
+  const before = new Map(
+    useGraphStore.getState().nodes.map(({ id, data }) => [id, data]),
+  )
   withoutHistory(load)
-  const { nodes } = useGraphStore.getState()
-  if (nodes.length !== known.size || nodes.some((node) => !known.has(node.id)))
-    resetHistory()
+  if (!present || !another) return
+  const { nodes, edges } = useGraphStore.getState()
+  const changed = nodes.filter(({ id, data }) => !isEqual(data, before.get(id)))
+  resetHistory(
+    startOver(
+      formsOf(
+        changed.map(({ id }) => id),
+        edges,
+      ),
+    ),
+  )
 }
 
 /** Records steps until the returned function is called. */

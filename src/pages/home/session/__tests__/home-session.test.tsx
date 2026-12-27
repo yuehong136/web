@@ -1,7 +1,10 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { conversationAPI, type ConversationSession } from '@/api/conversation'
-import { useHomeActivity } from '@/lib/chat-runs/home-activity'
+import {
+  rememberHomePlace,
+  useHomeActivity,
+} from '@/lib/chat-runs/home-activity'
 import { toast } from '@/lib/toast'
 import { setProductLanguage } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -20,6 +23,7 @@ vi.mock('../../utils/mcp-agent-stream', () => ({
 
 const app = { id: 'dialog-1', name: 'App' } as DialogApp
 const activity = () => useHomeActivity.getState().activity
+const place = () => useHomeActivity.getState().place
 /** Whether the browser would ask before it closes the tab. */
 const asksBeforeClosing = () => {
   const event = new Event('beforeunload', { cancelable: true })
@@ -115,7 +119,7 @@ it('never brings a conversation back after A, B, A while Home is not on screen',
   expect(activity()).toBeNull()
 })
 
-it('forgets the selected conversation with the identity, but not with a new token', async () => {
+it('forgets the open conversation with the identity, but not with a new token', async () => {
   const detail = vi
     .spyOn(conversationAPI, 'getConversationDetail')
     .mockResolvedValue({
@@ -123,7 +127,7 @@ it('forgets the selected conversation with the identity, but not with a new toke
       messages: [{ id: 'q', role: 'user', content: 'saved question' }],
       reference: [],
     } as ConversationSession)
-  useHomeStore.getState().selectConversation('conversation-1')
+  rememberHomePlace('/home/dialog-1/conversation-1')
   const selected = {
     selectedApp: app,
     selectedConversationId: 'conversation-1',
@@ -133,14 +137,14 @@ it('forgets the selected conversation with the identity, but not with a new toke
   await home.leave()
 
   useAuthStore.setState({ token: 'token-a-renewed' })
-  expect(useHomeStore.getState().selectedConversationId).toBe('conversation-1')
+  expect(place()).toBe('/home/dialog-1/conversation-1')
   await home.open(selected)
   expect(home.contents()).toEqual(['saved question'])
   expect(detail).toHaveBeenCalledTimes(2)
   await home.leave()
 
   useAuthStore.setState({ user: person('b'), token: 'token-b' })
-  expect(useHomeStore.getState().selectedConversationId).toBeNull()
+  expect(place()).toBe('/home')
 })
 
 it('keeps unsent drafts for the same person only', async () => {

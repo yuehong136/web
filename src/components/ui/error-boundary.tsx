@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { PageErrorState } from '@/components/patterns'
+import { PageErrorState } from '@/components/patterns/page-states'
 
 interface ErrorBoundaryState {
   hasError: boolean

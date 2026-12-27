@@ -4,16 +4,14 @@ import { Button } from '@/components/ui/button'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { Tooltip } from '@/components/ui/tooltip'
 import { FileStatusBadge } from '../FileStatusBadge'
-import {
-  LogTabType,
-  ProcessingType,
-  ProcessingTypeI18nKey,
-  RunningStatus,
-} from '../constants'
-import { formatDate } from '../utils'
+import { LogTabType, ProcessingType, RunningStatus } from '../constants'
+import { getParserLabel } from '../../documents/parser-method-cell'
+import { formatSecondsToHumanReadable, taskTypeLabel } from '../utils'
 import type { LogTableItem } from '../types'
 import { LogFileIcon } from './log-file-icon'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
+import { ListTime } from '@/components/patterns/list-time'
+import { RecordRow } from '@/components/patterns/record-list'
 import { cn } from '@/lib/utils'
 
 // The built-in parser ("naive") and untitled runs read as the general pipeline.
@@ -38,6 +36,9 @@ export function LogTableRow({
 }: LogTableRowProps) {
   const { t } = useTranslation()
   const isFileLogs = activeTab === LogTabType.FILE_LOGS
+  const pipeline = item.pipeline_title
+    ? getParserLabel(t, item.pipeline_title)
+    : '—'
 
   return (
     <TableRow
@@ -48,15 +49,9 @@ export function LogTableRow({
       }}
       className={cn('cursor-pointer', active && 'bg-accent-soft')}
     >
-      <TableCell className={cn(CELL, 'pl-space-md')}>
-        <span className="font-mono text-xs whitespace-nowrap text-fg-subtle">
-          {item.id || '-'}
-        </span>
-      </TableCell>
-
       {isFileLogs && (
         <>
-          <TableCell className={cn(CELL, 'max-w-60')}>
+          <TableCell className={cn(CELL, 'max-w-80 pl-space-md')}>
             <Tooltip asChild content={<span>{item.document_name}</span>}>
               <div className="flex min-w-0 cursor-help items-center gap-space-sm">
                 <LogFileIcon suffix={item.document_suffix} />
@@ -86,23 +81,20 @@ export function LogTableRow({
           <TableCell className={CELL}>
             <div className="flex items-center gap-space-sm whitespace-nowrap">
               <EntityAvatar
-                name={pipelineAvatarName(item.pipeline_title)}
+                name={pipeline}
+                seed={pipelineAvatarName(item.pipeline_title)}
                 size="xs"
                 shape="circle"
               />
-              <span className="text-sm text-fg">
-                {item.pipeline_title === 'naive'
-                  ? 'general'
-                  : item.pipeline_title || '-'}
-              </span>
+              <span className="text-sm text-fg">{pipeline}</span>
             </div>
           </TableCell>
         </>
       )}
 
-      <TableCell className={CELL}>
+      <TableCell className={cn(CELL, !isFileLogs && 'pl-space-md')}>
         <span className="text-sm whitespace-nowrap text-fg-muted">
-          {formatDate(item.process_begin_at || null)}
+          <StartTime value={item.process_begin_at} />
         </span>
       </TableCell>
       <TableCell className={CELL}>
@@ -115,9 +107,7 @@ export function LogTableRow({
                 className="size-icon-sm shrink-0 text-fg-muted"
               />
             )}
-          {isFileLogs
-            ? item.task_type || '-'
-            : formatDatasetTaskType(item.task_type, t)}
+          {taskTypeLabel(item.task_type, t)}
         </span>
       </TableCell>
       <TableCell className={CELL}>
@@ -139,12 +129,57 @@ export function LogTableRow({
   )
 }
 
-function formatDatasetTaskType(
-  taskType: string | undefined,
-  t: (key: string) => string,
-) {
-  const processingType = taskType as ProcessingType
-  return ProcessingTypeI18nKey[processingType]
-    ? t(ProcessingTypeI18nKey[processingType])
-    : taskType || '-'
+/** The same log as a list item on a phone. */
+export function LogRecord({
+  item,
+  activeTab,
+  onViewDetail,
+  active,
+}: LogTableRowProps) {
+  const { t } = useTranslation()
+  const isFileLogs = activeTab === LogTabType.FILE_LOGS
+  const task = taskTypeLabel(item.task_type, t)
+  const title = isFileLogs ? item.document_name : task
+  return (
+    <RecordRow
+      title={title || '-'}
+      leading={
+        isFileLogs ? <LogFileIcon suffix={item.document_suffix} /> : undefined
+      }
+      status={
+        <FileStatusBadge status={item.operation_status as RunningStatus} />
+      }
+      facts={[
+        {
+          key: 'time',
+          label: t('knowledge.logs.table.startTime'),
+          value: <StartTime value={item.process_begin_at} />,
+        },
+        Boolean(item.process_duration) && {
+          key: 'duration',
+          label: t('knowledge.logs.detail.duration'),
+          value: formatSecondsToHumanReadable(item.process_duration ?? 0),
+        },
+        isFileLogs &&
+          Boolean(item.task_type) && {
+            key: 'task',
+            label: t('knowledge.logs.table.taskType'),
+            value: task,
+          },
+      ]}
+      active={active}
+      onOpen={() => onViewDetail(item)}
+    />
+  )
+}
+
+/** A log is read for when something ran: the minute, with seconds on hover. */
+function StartTime({ value }: { value?: string | null }) {
+  return (
+    <ListTime
+      value={value ? Date.parse(value) : null}
+      format="compact"
+      fallback="—"
+    />
+  )
 }

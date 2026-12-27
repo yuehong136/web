@@ -115,7 +115,9 @@ export function RoutePreloader() {
           if (!stopped) cancel = whenIdle(next)
         })
       }
-      next()
+      // The page's own warm-up settles at the same moment and goes first:
+      // on a slow line its dialogs would otherwise queue behind the sections.
+      cancel = whenIdle(next)
     })
     return () => {
       stopped = true

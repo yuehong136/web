@@ -4,15 +4,25 @@
  * 使用 TanStack Query 管理数据源相关的服务器状态
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useSearchParams, useParams } from 'react-router-dom'
 import { useMemo, useCallback, useState } from 'react'
-import { datasourceAPI, type DataSourceSetRequest } from '@/api/datasource'
+import {
+  datasourceAPI,
+  type DataSourceSetRequest,
+  type DataSourceUpdateRequest,
+} from '@/api/datasource'
+import { isNoAccess } from '@/pages/settings/datasource/access'
 import { DataSourceStatus } from '@/pages/settings/datasource/types'
 import type {
   IDataSource,
   IDataSourceBase,
-  IDataSourceLog,
   DataSourceKey,
   ICategorizedDataSource,
 } from '@/pages/settings/datasource/types'
@@ -28,8 +38,9 @@ export const datasourceKeys = {
   list: () => [...datasourceKeys.lists()] as const,
   details: () => [...datasourceKeys.all, 'detail'] as const,
   detail: (id: string) => [...datasourceKeys.details(), id] as const,
-  logs: (id: string, page?: number) =>
-    [...datasourceKeys.all, 'logs', id, page] as const,
+  allLogs: (id: string) => [...datasourceKeys.all, 'logs', id] as const,
+  logs: (id: string, page: number) =>
+    [...datasourceKeys.allLogs(id), page] as const,
   byKb: (kbId: string) => [...datasourceKeys.all, 'by-kb', kbId] as const,
 }
 
@@ -48,17 +59,39 @@ export const useTestDataSource = (
   return { handleTest: () => mutation.mutate(), isTesting: mutation.isPending }
 }
 
+const LOGS_PAGE_SIZE = 10
+
+/** One page of runs; the first one also says how the source is doing. */
+export const dataSourceLogsOptions = (id: string, page = 1) =>
+  queryOptions({
+    queryKey: datasourceKeys.logs(id, page),
+    queryFn: () =>
+      datasourceAPI.connector.logs(id, { page, page_size: LOGS_PAGE_SIZE }),
+    enabled: !!id,
+    // Long enough to open what a hover has read; runs change by the second.
+    staleTime: 5_000,
+  })
+
 /**
- * 获取数据源列表
+ * 获取数据源列表。`live` keeps the statuses current while a source is syncing.
  */
-export const useListDataSource = () => {
+export const useListDataSource = ({ live = false } = {}) => {
   const { dataSourceInfo } = useDataSourceInfo()
 
   const {
     data: list,
+    error,
+    isPending,
     isFetching,
     refetch,
   } = useQuery<IDataSource[]>({
+    refetchInterval: (query) =>
+      live &&
+      query.state.data?.some(
+        (source) => source.status === DataSourceStatus.RUNNING,
+      )
+        ? 5_000
+        : false,
     queryKey: datasourceKeys.list(),
     queryFn: async () => {
       const response = await datasourceAPI.connector.list()
@@ -100,7 +133,14 @@ export const useListDataSource = () => {
     return result
   }, [list, dataSourceInfo])
 
-  return { list: list || [], categorizedList, isFetching, refetch }
+  return {
+    list: list || [],
+    categorizedList,
+    error,
+    isPending,
+    isFetching,
+    refetch,
+  }
 }
 
 /**
@@ -176,7 +216,8 @@ export const useDeleteDataSource = () => {
   const mutation = useMutation({
     mutationFn: (id: string) => datasourceAPI.connector.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: datasourceKeys.lists() })
+      // The knowledge bases it was linked to list their sources as well.
+      queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
       toast.success(t('common.deleted'))
     },
     onError: () => {
@@ -192,80 +233,105 @@ export const useDeleteDataSource = () => {
 }
 
 /**
- * 获取数据源详情
+ * 获取数据源详情。打开页面后读到一次之前，`data` 可能是别的页面留下的副本，只够
+ * 展示，不能拿来编辑。`isCurrent`：已读到；`hasFailed`：读过，最近一次没有成功
  */
 export const useFetchDataSourceDetail = (id?: string) => {
   const [searchParams] = useSearchParams()
   const targetId = id || searchParams.get('id') || ''
 
-  const { data, isFetching, refetch } = useQuery<IDataSource>({
-    queryKey: datasourceKeys.detail(targetId),
-    refetchInterval: (query) =>
-      query.state.data?.status === DataSourceStatus.RUNNING ||
-      query.state.data?.status === DataSourceStatus.SCHEDULED
-        ? 5_000
-        : false,
-    queryFn: async () => {
-      const response = await datasourceAPI.connector.get(targetId)
-      return response
-    },
-    enabled: !!targetId,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-  })
+  const { data, error, isFetching, isFetchedAfterMount, status, refetch } =
+    useQuery<IDataSource>({
+      queryKey: datasourceKeys.detail(targetId),
+      refetchOnMount: 'always',
+      refetchInterval: (query) =>
+        query.state.data?.status === DataSourceStatus.RUNNING ||
+        query.state.data?.status === DataSourceStatus.SCHEDULED
+          ? 5_000
+          : false,
+      queryFn: async () => {
+        const response = await datasourceAPI.connector.get(targetId)
+        return response
+      },
+      retry: (failures, cause) => failures < 2 && !isNoAccess(cause),
+      enabled: !!targetId,
+      staleTime: 5 * 60 * 1000,
+      gcTime: 10 * 60 * 1000,
+    })
 
-  return { data, isFetching, refetch }
+  return {
+    data,
+    error,
+    isFetching,
+    isCurrent: isFetchedAfterMount && status === 'success',
+    hasFailed: isFetchedAfterMount && status === 'error',
+    refetch,
+  }
 }
 
 /**
  * 获取数据源日志
  */
 export const useDataSourceLogs = (id: string, autoRefresh = false) => {
-  const [pagination, setPagination] = useState({ page: 1, pageSize: 10 })
+  const [page, setPage] = useState(1)
 
-  const { data, isFetching, refetch } = useQuery<{
-    logs: IDataSourceLog[]
-    total: number
-  }>({
-    queryKey: datasourceKeys.logs(id, pagination.page),
-    queryFn: async () => {
-      const response = await datasourceAPI.connector.logs(id, {
-        page: pagination.page,
-        page_size: pagination.pageSize,
-      })
-      return response
-    },
-    enabled: !!id,
+  const { data, error, isPending, isPlaceholderData, refetch } = useQuery({
+    ...dataSourceLogsOptions(id, page),
     refetchInterval: autoRefresh ? 5_000 : false,
-    staleTime: 1 * 60 * 1000,
+    placeholderData: keepPreviousData,
   })
+  const total = data?.total ?? 0
 
   return {
-    logs: data?.logs || [],
-    total: data?.total || 0,
-    isFetching,
+    logs: data?.logs ?? [],
+    total,
+    error,
+    isPending,
+    /** The rows still belong to the page before. */
+    isPlaceholderData,
     refetch,
-    pagination: { ...pagination, total: data?.total || 0 },
-    setPagination,
+    pagination: { page, pageSize: LOGS_PAGE_SIZE, total },
+    setPage,
   }
 }
 
+/** Always the newest runs, whichever page of the history is open. */
+export const useLatestDataSourceLogs = (id: string, autoRefresh = false) =>
+  useQuery({
+    ...dataSourceLogsOptions(id),
+    refetchInterval: autoRefresh ? 5_000 : false,
+  })
+
+const SYNC_CHANGES = {
+  /** Restarts every task of the source, also one that is running. */
+  syncNow: { reschedule: true },
+  stop: { status: '2' },
+  /** Queues what has no task yet, and leaves running ones alone. */
+  resume: { status: '5' },
+} as const satisfies Record<string, DataSourceUpdateRequest>
+
+export type SyncChange = keyof typeof SYNC_CHANGES
+
 /**
- * 暂停/恢复数据源
+ * 立即同步、停止或恢复数据源
  */
-export const useUpdateDataSourceStatus = (id?: string) => {
+export const useChangeDataSourceSync = (id: string) => {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
-  const targetId = id || searchParams.get('id') || ''
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
-    mutationFn: (status: '2' | '5') =>
-      datasourceAPI.connector.update(targetId, { status }),
-    onSuccess: (detail) => {
-      queryClient.setQueryData(datasourceKeys.detail(targetId), detail)
+    mutationFn: (change: SyncChange) =>
+      datasourceAPI.connector.update(id, SYNC_CHANGES[change]),
+    onSuccess: (detail, change) => {
+      queryClient.setQueryData(datasourceKeys.detail(id), detail)
       queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
-      toast.success(t('common.operationSuccess'))
+      toast.success(
+        t(
+          change === 'stop'
+            ? 'datasource.sync.stopped'
+            : 'datasource.sync.started',
+        ),
+      )
     },
     onError: () => {
       toast.error(t('common.operationFailed'))
@@ -273,8 +339,8 @@ export const useUpdateDataSourceStatus = (id?: string) => {
   })
 
   return {
-    updateStatus: mutation.mutate,
-    isLoading: mutation.isPending,
+    changeSync: mutation.mutate,
+    pendingChange: mutation.isPending ? mutation.variables : undefined,
   }
 }
 
@@ -336,7 +402,8 @@ export const useLinkDataSource = (kbId: string) => {
       autoParse?: boolean
     }) => datasourceAPI.connector.link(connectorId, kbId, autoParse),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: datasourceKeys.byKb(kbId) })
+      // Linking starts the source, so its own page and card change as well.
+      queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
       toast.success(t('common.operationSuccess'))
     },
     onError: () => {
@@ -348,7 +415,7 @@ export const useLinkDataSource = (kbId: string) => {
     mutationFn: (connectorId: string) =>
       datasourceAPI.connector.unlink(connectorId, kbId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: datasourceKeys.byKb(kbId) })
+      queryClient.invalidateQueries({ queryKey: datasourceKeys.all })
       toast.success(t('common.operationSuccess'))
     },
     onError: () => {
@@ -364,9 +431,9 @@ export const useLinkDataSource = (kbId: string) => {
       connectorId: string
       autoParse: boolean
     }) => datasourceAPI.connector.updateAutoParse(connectorId, kbId, autoParse),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: datasourceKeys.byKb(kbId) })
-    },
+    // Pending until the list says so too: the switch shows the choice so long.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: datasourceKeys.byKb(kbId) }),
     onError: () => {
       toast.error(t('common.operationFailed'))
     },
@@ -376,6 +443,9 @@ export const useLinkDataSource = (kbId: string) => {
     link: linkMutation.mutate,
     unlink: unlinkMutation.mutate,
     updateAutoParse: updateAutoMutation.mutate,
+    savingAutoParse: updateAutoMutation.isPending
+      ? updateAutoMutation.variables
+      : undefined,
     isLinking: linkMutation.isPending,
     isUnlinking: unlinkMutation.isPending,
   }

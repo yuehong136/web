@@ -103,18 +103,31 @@ export const searchDetailQueryOptions = (id: string) =>
     staleTime: 5 * 60 * 1000,
   })
 
+/** `isCurrent`: read since the page opened. Until then `searchApp` may be a copy
+ * from an earlier visit, good for searching but not for changing its settings. */
 export const useFetchSearchDetail = (id?: string) => {
   const searchId = useSearchId()
   const targetId = id || searchId
 
-  const { data, isFetching, isError, error, refetch } = useQuery({
+  const {
+    data,
+    isFetching,
+    isFetchedAfterMount,
+    isSuccess,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     ...searchDetailQueryOptions(targetId),
     enabled: !!targetId,
+    // Its settings are saved as a whole, over whatever is stored now.
+    refetchOnMount: 'always',
     gcTime: 10 * 60 * 1000,
   })
 
   return {
     searchApp: data ?? null,
+    isCurrent: isFetchedAfterMount && isSuccess,
     isLoading: isFetching,
     isError,
     error,

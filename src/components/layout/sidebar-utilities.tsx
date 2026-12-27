@@ -30,6 +30,7 @@ import {
 import { useAuthStore, useUIStore } from '@/stores'
 import { getTheme, setTheme, subscribeTheme, Theme } from '@/themes'
 import { supportedLocales, type ProductLocale } from '@/locales/i18n'
+import { useHomePlace } from '@/lib/chat-runs/home-activity'
 import { cn } from '@/lib/utils'
 import { usePendingTeamInvitations } from '@/hooks/use-pending-team-invitations'
 import { useTeamStore } from '@/stores/team'
@@ -60,8 +61,9 @@ export const SidebarUtilities = ({
   const name = user?.nickname || user?.username || t('layout.sidebar.user')
   const pendingLabel = t('layout.invitations.pending', { count: pendingCount })
   const pendingDescriptionId = React.useId()
+  const homePlace = useHomePlace()
   const origin = location.pathname.startsWith('/settings')
-    ? '/home'
+    ? homePlace
     : location.pathname
   const handleLogout = async () => {
     // Inside the Feishu client the sign-in page would sign straight back in.

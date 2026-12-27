@@ -14,7 +14,7 @@ export const browserMessages = {
   chromiumSandboxTip:
     '普通宿主机建议启用 Chromium 沙箱；以 root 运行的容器可能需要关闭。',
   persistSession: '持久化浏览器会话',
-  persistSessionTip: '复用当前用户、Agent 和浏览器节点的会话，避免重复登录。',
+  persistSessionTip: '复用当前用户、智能体和浏览器节点的会话，避免重复登录。',
   uploadSources: '上传来源',
   uploadSourcesTip:
     '添加文件 ID、HTTP(S) 网址或引用已上传文件的变量。本次运行的附件使用 {sys.file_refs}；{sys.files} 是解析后的内容。每行一个来源。',

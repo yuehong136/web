@@ -1,7 +1,7 @@
 import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { agentAPI } from '@/api/agent'
-import { APIError } from '@/api/client-types'
+import { isOutage } from '@/lib/is-outage'
 import { agentQueryKeys } from './agent-query-keys'
 import {
   adaptAgentFlow,
@@ -41,14 +41,6 @@ export const agentDetailQueryOptions = (agentId: string) =>
       return agent
     },
   })
-
-/** The request got no answer, which says nothing about the agent. */
-const isOutage = (error: unknown) =>
-  error instanceof APIError &&
-  (error.status === 0 ||
-    error.status === 408 ||
-    error.status === 429 ||
-    error.status >= 500)
 
 export const useFetchAgent = (id?: string) => {
   const agentId = useResolvedAgentId(id)
@@ -244,6 +236,8 @@ export const useFetchMessageTrace = (canvasId?: string, messageId?: string) => {
 
   return {
     data: query.data || [],
+    /** Nothing has been read yet. */
+    isPlaceholderData: query.isPlaceholderData,
     isLoading: query.isFetching,
     isError: query.isError,
     error: query.error,

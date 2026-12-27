@@ -10,7 +10,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { prepareAutoRead } from '@/lib/auto-read'
 import { splitQuote } from '@/lib/chat/quoted-question'
-import { withoutUnanswered } from '@/lib/chat/session-turn'
+import { savedAnswer, withoutUnanswered } from '@/lib/chat/session-turn'
 import { modelIdentityPayload } from '@/lib/model-identity'
 import type { ChatMessage } from '../types'
 import {
@@ -29,12 +29,8 @@ import {
 } from '../utils/home-context'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
 import { createConversation } from './conversation'
-import {
-  isHomeOpen,
-  NEW_CONVERSATION_DRAFT,
-  reopenInDraft,
-  type HomeSession,
-} from './home-session'
+import { isHomeOpen, type HomeSession } from './home-session'
+import { returnQuestion } from './threads'
 import { claimRequest, releaseRequest, settleAnswer } from './turns'
 
 /** 流式帧的写入：立即生效，随下一帧显示 */
@@ -47,7 +43,7 @@ const readable = (history: ChatMessage[]) =>
 /** What Home was set to when the question was sent. */
 export interface HomeTurnScope extends HomeContextSelection {
   identity: string
-  /** 身份 + 应用；新会话拿到 id 时据此登记为已同步 */
+  /** 身份 + 应用；新会话拿到 id 时据此登记为已打开的会话 */
   scopeKey: string
   queryClient: QueryClient
   onConversationIdChange?: (conversationId: string) => void
@@ -73,7 +69,6 @@ const resourcesOf = (
     files,
   })
 
-/** 新会话：创建并登记为已同步，选中项随后变化时能认出这是本次发送建的会话 */
 async function openConversation(
   session: HomeSession,
   scope: HomeTurnScope,
@@ -84,27 +79,15 @@ async function openConversation(
   const created = await createConversation(
     session,
     scope.queryClient,
+    scope.scopeKey,
     appId,
     name,
   )
   // 期间被新的选择取代则放弃本次发送
   if (!created || !ownsRequest()) return null
-  session.synced = { scope: scope.scopeKey, target: created.id }
   scope.onConversationIdChange?.(created.id)
   return created
 }
-
-/** 会话没有建成，问题还没有地方显示：放回输入框，之后写下的内容接在后面 */
-const returnQuestion = (session: HomeSession, text: string) =>
-  session.state.setState(({ drafts }) => ({
-    drafts: {
-      ...drafts,
-      [NEW_CONVERSATION_DRAFT]: reopenInDraft(
-        text,
-        drafts[NEW_CONVERSATION_DRAFT],
-      ),
-    },
-  }))
 
 /** 在流式开始时先添加空的 AI 消息，之后直接更新这条消息，不会重复渲染 */
 export async function sendAppTurn(
@@ -117,7 +100,7 @@ export async function sendAppTurn(
   if (!selectedApp) return false
   const { transcript } = session
   const voice = selectedApp.prompt_config?.tts && prepareAutoRead()
-  const owner = claimRequest(session, { restore })
+  const owner = claimRequest(session, { restore, question: text })
   const ownsRequest = () => session.request === owner
   const { signal } = owner.controller
   const content = text.trim()
@@ -166,6 +149,7 @@ export async function sendAppTurn(
       content: message.content,
       // The server keys each reply's references by the original question ID.
       ...(message.role === 'user' ? { id: message.id } : {}),
+      ...savedAnswer(message.turn),
       ...modelIdentityPayload(message.modelIdentity),
     }))
 
@@ -225,7 +209,7 @@ export async function sendModelTurn(
 
   const { userMessage, assistantMessage } = createHomeTurn({
     content: text,
-    scope: { identity, threadId: session.threadId },
+    scope: { identity, threadId: session.state.getState().threadId },
     resources: resourcesOf({ ...scope, selectedApp: null }, files),
   })
   const answerId = assistantMessage.id

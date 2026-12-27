@@ -1,7 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Boxes, HardDrive, Plug, Plus } from 'lucide-react'
+import {
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  Boxes,
+  HardDrive,
+  Plug,
+  Plus,
+} from 'lucide-react'
 import { apiClient } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
@@ -56,6 +64,12 @@ const ProviderDetail = lazyPanel(async () => ({
 export function ModelProvidersPage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
+  const [dialog, setDialog] = useState<'usage' | 'catalog' | null>(null)
+  const opener = useRef<HTMLElement>(null)
+  const openDialog = (name: 'usage' | 'catalog', from: HTMLElement | null) => {
+    opener.current = from
+    setDialog(name)
+  }
   const providerParam = params.get('provider')
   // Whether the URL names what to show; a phone shows the list until it does.
   const explicit = providerParam !== null || params.get('view') === 'defaults'
@@ -233,22 +247,45 @@ export function ModelProvidersPage() {
       <SettingsTemplate
         width="wide"
         description={t('settings.models.workspace.description')}
-        actions={
-          <>
-            <ImageUsageDialog />
-            <ModelCatalogDialog />
-            <Button
-              size="sm"
-              leftIcon={<Plus aria-hidden className="size-icon-sm" />}
-              onClick={() => setCatalogOpen(true)}
-            >
-              {t('settings.models.connectProvider')}
-            </Button>
-          </>
-        }
+        actions={[
+          {
+            key: 'usage',
+            label: t('settings.models.imageUsage.title'),
+            icon: <Activity aria-hidden />,
+            variant: 'outline',
+            size: 'sm',
+            onSelect: (from) => openDialog('usage', from),
+          },
+          {
+            key: 'catalog',
+            label: t('settings.models.modelCatalog.title'),
+            icon: <BookOpen aria-hidden />,
+            variant: 'outline',
+            size: 'sm',
+            onSelect: (from) => openDialog('catalog', from),
+          },
+          {
+            key: 'connect',
+            label: t('settings.models.connectProvider'),
+            icon: <Plus aria-hidden />,
+            size: 'sm',
+            primary: true,
+            onSelect: () => setCatalogOpen(true),
+          },
+        ]}
       >
         {body}
       </SettingsTemplate>
+      <ImageUsageDialog
+        open={dialog === 'usage'}
+        onOpenChange={(next) => setDialog(next ? 'usage' : null)}
+        returnFocusRef={opener}
+      />
+      <ModelCatalogDialog
+        open={dialog === 'catalog'}
+        onOpenChange={(next) => setDialog(next ? 'catalog' : null)}
+        returnFocusRef={opener}
+      />
       <ProviderCatalogDialog
         open={catalogOpen}
         onClose={() => setCatalogOpen(false)}

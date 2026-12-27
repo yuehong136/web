@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Plus, PowerOff } from 'lucide-react'
+import { FileInput, Plus, PowerOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { isMissingRouteError } from '@/api/legacy-fallback'
@@ -12,7 +12,6 @@ import {
   type InspectorPanelProps,
 } from '@/components/patterns'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
-import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import { ImportKeysDialog } from './components/keys/import-keys-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -160,17 +159,6 @@ export const ModelGatewayPage = () => {
       ),
     }
 
-  const createButton =
-    ready && tab !== 'logs' ? (
-      <Button
-        size="sm"
-        leftIcon={<Plus className="size-icon-sm" aria-hidden="true" />}
-        onClick={() => setForm({ mode: 'create' })}
-      >
-        {t(`${PREFIX}.keys.create`)}
-      </Button>
-    ) : undefined
-
   return (
     <Tabs
       value={tab}
@@ -180,20 +168,27 @@ export const ModelGatewayPage = () => {
       <Inspector {...inspector}>
         <SettingsTemplate
           width="wide"
-          actions={
-            <>
-              {ready && tab === 'keys' && adminId ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setImportOpen(true)}
-                >
-                  {t(`${PREFIX}.keyImport.title`)}
-                </Button>
-              ) : null}
-              {createButton}
-            </>
-          }
+          actions={[
+            ready !== null &&
+              tab === 'keys' &&
+              adminId !== null && {
+                key: 'import',
+                label: t(`${PREFIX}.keyImport.title`),
+                phoneIcon: <FileInput aria-hidden="true" />,
+                size: 'sm',
+                variant: 'outline',
+                onSelect: () => setImportOpen(true),
+              },
+            ready !== null &&
+              tab !== 'logs' && {
+                key: 'create',
+                label: t(`${PREFIX}.keys.create`),
+                icon: <Plus aria-hidden="true" />,
+                size: 'sm',
+                primary: true,
+                onSelect: () => setForm({ mode: 'create' }),
+              },
+          ]}
           tabs={
             ready ? (
               <TabsList

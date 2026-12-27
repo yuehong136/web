@@ -39,6 +39,10 @@ it('stop uses SSE task_id, keeps local stop and reports cancellation failure saf
   await act(async () => harness.chat.handleStop())
   expect(api.cancelTask).toHaveBeenCalledExactlyOnceWith('current-task')
   expect(harness.chat.status).toBe(AgentRuntimeStatus.STOPPED)
+  expect(harness.chat.rows.getMessages().at(-1)).toMatchObject({
+    content: 'prefix',
+    locallyStopped: true,
+  })
   expect(harness.chat.lastError).toBe(
     'Stopped receiving output. The cancellation request failed. Try again later.',
   )

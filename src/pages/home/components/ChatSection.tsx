@@ -14,7 +14,11 @@ import {
 } from '@/components/chat/turn-rail'
 import { useAuthStore } from '@/stores/auth'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
-import { PageLoadingState } from '@/components/patterns/page-states'
+import {
+  ConversationSkeleton,
+  ConversationTitleSkeleton,
+  NothingSavedYet,
+} from '@/components/patterns/chat/conversation-states'
 import { useFetchConversationsByDialog } from '@/hooks/use-chat-request'
 import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
@@ -28,7 +32,6 @@ import type { ComposerOrigin } from '@/components/chat/composer-origin'
 import type { QueuedMessages } from '@/lib/chat/message-queue'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import type { ChatScrollMemory } from '@/hooks/chat-scroll-position'
-import { useHomeStore } from '@/stores/home'
 import { HomeComposer } from './home-composer'
 import {
   renderHomeThreadIdentity,
@@ -43,11 +46,14 @@ import { HomeTranscript } from './home-transcript'
 import type { ChatMessage } from '../types'
 import type { HomeLocalThread } from '../session/home-session'
 import { useHomeChatOptions } from '../hooks/use-home-chat-options'
+import { useHomeSelection } from '../hooks/use-home-selection'
 import { HomeThreadActions } from './local-threads'
 
 interface ChatSectionProps {
   /** The shown conversation; its rows subscribe to their own messages. */
   transcript: TranscriptStore<ChatMessage>
+  /** Changes with the shown conversation, not when a new one gets its id. */
+  threadId?: string
   currentConversationId?: string | null
   runSend?: TurnScope['run']
   updateMessages?: TranscriptStore<ChatMessage>['setMessages']
@@ -60,6 +66,8 @@ interface ChatSectionProps {
   onStop: () => void
   isStreaming: boolean
   isLoadingHistory?: boolean
+  /** Reads the saved conversation again. */
+  onReload?: () => void
   isSendPending?: boolean
   /** Where the welcome composer was when this conversation's first message left it. */
   composerOrigin?: ComposerOrigin | null
@@ -76,14 +84,13 @@ interface ChatSectionProps {
   onQueue?: (text: string) => void
   /** Puts a queued message back into the draft. */
   onEditQueued?: (id: string) => void
-  /** Where the reader was when Home was left. */
+  /** Where the reader was when this conversation was left. */
   scrollMemory?: ChatScrollMemory
 }
 
 export function ChatSection(props: ChatSectionProps) {
   const user = useAuthStore((state) => state.user)
-  const appId = useHomeStore((state) => state.selectedApps[0]?.id)
-  const conversationId = useHomeStore((state) => state.selectedConversationId)
+  const { appId, conversationId } = useHomeSelection()
   return (
     <ChatWorkspace
       scopeKey={`${user?.id ?? ''}:${user?.tenant_id ?? ''}:${appId ?? ''}:${conversationId ?? ''}`}
@@ -101,20 +108,19 @@ function SavedThreadTitle({
   appId,
   conversationId,
   question,
+  isLoading,
 }: {
   appId: string
   conversationId: string
   question?: string
+  isLoading: boolean
 }) {
   const { t } = useTranslation()
-  const { conversations } = useFetchConversationsByDialog(appId)
+  const { conversations } = useFetchConversationsByDialog(appId, conversationId)
   const saved = conversations.find(({ id }) => id === conversationId)
-  return (
-    saved?.name?.trim() ||
-    saved?.title?.trim() ||
-    question ||
-    t('desktop.conversations.untitled')
-  )
+  const name = saved?.name?.trim() || saved?.title?.trim() || question
+  if (!name && isLoading) return <ConversationTitleSkeleton />
+  return name || t('desktop.conversations.untitled')
 }
 
 // What the header, the turn rail and the scroll anchor read from the thread.
@@ -153,6 +159,7 @@ function ChatSectionContent({
   runSend,
   updateMessages,
   transcript,
+  threadId,
   inputValue,
   onInputChange,
   quote,
@@ -161,6 +168,7 @@ function ChatSectionContent({
   onStop,
   isStreaming,
   isLoadingHistory = false,
+  onReload,
   isSendPending = false,
   composerOrigin = null,
   localThreads = [],
@@ -204,9 +212,12 @@ function ChatSectionContent({
     [viewReference],
   )
   const thread = useRef<HTMLDivElement>(null)
-  const selectedApp = useHomeStore((state) => state.selectedApps[0])
-  const conversationId = useHomeStore((state) => state.selectedConversationId)
-  const selectedModelId = useHomeStore((state) => state.selectedModelId)
+  const {
+    appId,
+    app: selectedApp,
+    conversationId,
+    modelId: selectedModelId,
+  } = useHomeSelection()
   const fullWidth = useHomeChatOptions((state) => state.fullWidth)
   const column = fullWidth ? 'w-full' : 'mx-auto w-full max-w-2xl'
   const [selectors] = useState(() => ({
@@ -217,15 +228,22 @@ function ChatSectionContent({
   const latestAnswer = useTranscript(transcript, selectors.latestAnswer)
   const question = turns[0]?.question.trim()
   const title =
-    selectedApp && conversationId ? (
+    appId && conversationId ? (
       <SavedThreadTitle
-        appId={selectedApp.id}
+        appId={appId}
         conversationId={conversationId}
         question={question}
+        isLoading={isLoadingHistory}
       />
     ) : (
       question
     )
+  // Read back without a question: no answer has been completed in it yet.
+  const isUnsaved =
+    Boolean(conversationId) &&
+    conversationId === currentConversationId &&
+    !turns.length &&
+    !isSendPending
   return (
     <div className="app-chat-area home-chat-area flex min-h-0 flex-1 flex-col">
       <ChatThreadHeader
@@ -246,29 +264,28 @@ function ChatSectionContent({
         }
       />
       <div ref={thread} className="relative flex min-h-0 flex-1 flex-col">
-        <ChatScrollViewport
-          anchorKey={turns.at(-1)?.id}
-          pending={isSendPending}
-          isStreaming={isStreaming}
-          memory={scrollMemory}
-          className="px-space-md pb-space-lg sm:px-space-lg"
-          contentClassName={column}
-        >
-          {isLoadingHistory ? (
-            <PageLoadingState
-              title={t('home.input.loadingHistory')}
-              description={null}
-            />
-          ) : (
+        {isLoadingHistory ? (
+          <ConversationSkeleton fullWidth={fullWidth} />
+        ) : (
+          <ChatScrollViewport
+            // Every conversation opens where it was left, or at its latest.
+            key={threadId}
+            anchorKey={turns.at(-1)?.id}
+            pending={isSendPending}
+            isStreaming={isStreaming}
+            memory={scrollMemory}
+            className="px-space-md pb-space-lg sm:px-space-lg"
+            contentClassName={column}
+          >
             <SessionTurnContext.Provider
               value={
-                selectedApp &&
+                appId &&
                 conversationId &&
                 conversationId === currentConversationId &&
                 runSend &&
                 updateMessages
                   ? {
-                      chatId: selectedApp.id,
+                      chatId: appId,
                       sessionId: conversationId,
                       busy: isSendPending || isStreaming,
                       run: runSend,
@@ -284,13 +301,14 @@ function ChatSectionContent({
                 transcript={transcript}
                 isStreaming={isStreaming}
                 providers={myLLMs}
-                brand={!selectedApp}
+                brand={!appId}
                 onViewReference={openEvidence}
                 onRetry={onRetry && askAgain}
               />
             </SessionTurnContext.Provider>
-          )}
-        </ChatScrollViewport>
+            {isUnsaved && onReload && <NothingSavedYet onRefresh={onReload} />}
+          </ChatScrollViewport>
+        )}
         {onQuoteChange && (
           <AnswerSelection
             rootRef={thread}
@@ -329,7 +347,7 @@ function ChatSectionContent({
             onSend={onSend}
             onQueue={onQueue}
             placement="conversation"
-            sendBlocked={isLoadingHistory}
+            sendBlocked={isLoadingHistory || (!!appId && !selectedApp)}
             request={
               isStreaming
                 ? { phase: 'running', stop: onStop }

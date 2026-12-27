@@ -20,6 +20,7 @@ interface PageLoadingStateProps extends BasePageStateProps {
 
 interface PageEmptyStateProps extends BasePageStateProps {
   title: React.ReactNode
+  titleAs?: 'h1' | 'h2'
   description?: React.ReactNode
   action?: React.ReactNode
   icon?: React.ReactNode
@@ -86,6 +87,7 @@ export const PageLoadingState: React.FC<PageLoadingStateProps> = ({
 
 export const PageEmptyState: React.FC<PageEmptyStateProps> = ({
   title,
+  titleAs: Title = 'h2',
   description,
   action,
   icon,
@@ -97,7 +99,7 @@ export const PageEmptyState: React.FC<PageEmptyStateProps> = ({
         {icon ?? <Inbox className="h-6 w-6" />}
       </div>
       <div className="flex flex-col gap-space-xs">
-        <h2 className="text-lg font-semibold text-fg">{title}</h2>
+        <Title className="text-lg font-semibold text-fg">{title}</Title>
         {description ? (
           <p className="text-sm text-fg-muted">{description}</p>
         ) : null}

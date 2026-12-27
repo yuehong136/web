@@ -18,6 +18,7 @@ import { useHomeChatOptions } from '../../hooks/use-home-chat-options'
 import type { HomeLocalThread } from '../../session/home-session'
 import { HomeComposer } from '../home-composer'
 import { HomeThreadActions, LocalThreadCards } from '../local-threads'
+import { HomeFrame } from './home-frame'
 
 vi.mock('@/hooks/use-model-provider-request', () => ({
   useDefaultModelReference: () => ({
@@ -79,7 +80,8 @@ function Composer({ enabled = true }: { enabled?: boolean }) {
   )
 }
 
-const render = (node: ReactNode) => act(async () => root.render(node))
+const render = (node: ReactNode) =>
+  act(async () => root.render(<HomeFrame>{node}</HomeFrame>))
 const byLabel = (label: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
 

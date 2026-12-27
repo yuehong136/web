@@ -323,6 +323,80 @@ it('renders no round when the page hands over new handlers, and calls the latest
     expect(handler).not.toHaveBeenCalled()
 })
 
+it('says how long the unfinished part of a round is there', async () => {
+  const kept =
+    'What arrived stays only while this page is open. Copy what you need, or ask again.'
+  const transcript = createSearchTranscript([
+    round('one'),
+    round('two', { summary: 'Part', phase: SearchExecutionPhase.STOPPED }),
+  ])
+  await act(async () => root.render(list(transcript)))
+  const [finished, unfinished] = sectionsOf()
+  expect(finished.textContent).not.toContain(kept)
+  expect(unfinished.textContent).toContain(
+    `Stopped receiving the reply.${kept}`,
+  )
+  await act(async () =>
+    transcript.setMessages((turns) =>
+      turns.map((turn) =>
+        turn.id === 'two'
+          ? {
+              ...turn,
+              phase: SearchExecutionPhase.ERROR,
+              errorMessageKey: 'chat.stream.interrupted',
+            }
+          : turn,
+      ),
+    ),
+  )
+  expect(sectionsOf()[1].textContent).toContain(
+    `Generation did not finish.${kept}`,
+  )
+  // Stopped before the first word there is nothing to keep.
+  await act(async () =>
+    transcript.setMessages([
+      round('three', { summary: '', phase: SearchExecutionPhase.STOPPED }),
+    ]),
+  )
+  expect(sectionsOf()[0].textContent).not.toContain('Stopped receiving the')
+})
+
+it('tells the passages of the search from those only the answer drew on', async () => {
+  const source = (id: string) => ({
+    id: `chunk-${id}`,
+    content: 'Passage',
+    document_id: `doc-${id}`,
+  })
+  const hits = ['a', 'b'].map(passage)
+  const transcript = createSearchTranscript([
+    round('one', {
+      summary: 'So [ID:0][ID:2].',
+      summaryReferences: [source('a'), source('c'), source('d')],
+      chunks: hits,
+      total: 2,
+    }),
+  ])
+  await act(async () => root.render(list(transcript)))
+  await openPassages()
+  await act(async () => vi.dynamicImportSettled())
+  const section = sectionsOf()[0]
+  const tab = [...section.querySelectorAll('[role="tab"]')].find((item) =>
+    item.textContent?.startsWith('Passages'),
+  )
+  // Two and two are the four the tab counts.
+  expect(tab?.textContent).toBe('Passages4')
+  expect(section.textContent).toContain('Retrieved 4 chunks, cited 2')
+  expect(section.textContent).toContain('of 2 matches · 2 more from the answer')
+
+  await act(async () =>
+    transcript.setMessages([
+      round('one', { summary: '', chunks: hits, total: 2 }),
+    ]),
+  )
+  expect(sectionsOf()[0].textContent).toContain('of 2 matches')
+  expect(sectionsOf()[0].textContent).not.toContain('from the answer')
+})
+
 it('adds a round without rendering the ones before it', async () => {
   const transcript = createSearchTranscript([round('one')])
   // The page opens a new round alone; here the choice is simply kept.

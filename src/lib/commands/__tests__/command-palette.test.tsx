@@ -303,11 +303,7 @@ describe('CommandPalette', () => {
     await press('ArrowDown')
     expect(highlighted()).toBe('conversation c-3')
     await press('Enter')
-    expect(useHomeStore.getState().selectedApps[0]?.id).toBe('app-2')
-    expect(useHomeStore.getState().selectedConversationId).toBe('c-3')
-    expect(
-      container.querySelector('[data-testid="location"]')?.textContent,
-    ).toBe('/home')
+    expect(place()).toBe('/home/app-2/c-3')
     expect(document.querySelector('[data-command-palette]')).toBeNull()
   })
 

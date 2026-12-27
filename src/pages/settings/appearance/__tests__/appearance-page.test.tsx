@@ -54,10 +54,8 @@ it('changes reading independently of color and can disable table decoration', as
   expect(getAppearance().tableView).toBe('plain')
   expect(document.documentElement.dataset.tableView).toBe('plain')
   await act(async () =>
-    document
-      .querySelector<HTMLButtonElement>(
-        'button[aria-label="Restore defaults"]',
-      )!
+    Array.from(document.querySelectorAll('button'))
+      .find((el) => el.textContent === 'Restore defaults')!
       .click(),
   )
   expect(getAppearance().tableView).toBe('auto')

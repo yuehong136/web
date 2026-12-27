@@ -1,6 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/components/ui/alert'
+import { MemoryTime } from './memory-time'
 import type { MemorySourceAttribution as SourceAttribution } from '@/types/memory-sources'
+
+// The value as recorded stays beside the local time: the offset a submitter
+// declared is part of the statement and is lost in the conversion.
+function RecordedTime({ value }: { value: string }) {
+  return (
+    <>
+      <MemoryTime value={value} full className="block" />
+      <span className="block font-mono text-xs text-fg-subtle">{value}</span>
+    </>
+  )
+}
 
 /** Authentication, client declarations and human assessment remain separate. */
 export function MemorySourceAttribution({
@@ -36,8 +48,12 @@ export function MemorySourceAttribution({
           )}
         </dd>
         <dt>{t('memory.sources.receivedAt')}</dt>
-        <dd className="min-w-0 font-mono wrap-anywhere">
-          {value.received_at ?? t('memory.sources.unknown')}
+        <dd className="min-w-0 wrap-anywhere">
+          {value.received_at ? (
+            <RecordedTime value={value.received_at} />
+          ) : (
+            t('memory.sources.unknown')
+          )}
         </dd>
         <dt>{t('memory.sources.eventTime')}</dt>
         <dd className="min-w-0 space-y-space-xs wrap-anywhere">
@@ -49,12 +65,16 @@ export function MemorySourceAttribution({
             )}
           </span>
           {value.event_time.value !== null && (
-            <span className="block font-mono">{value.event_time.value}</span>
+            <RecordedTime value={value.event_time.value} />
           )}
         </dd>
         <dt>{t('memory.sources.referenceTime')}</dt>
-        <dd className="min-w-0 font-mono wrap-anywhere">
-          {value.reference_time ?? t('memory.sources.unknown')}
+        <dd className="min-w-0 wrap-anywhere">
+          {value.reference_time ? (
+            <RecordedTime value={value.reference_time} />
+          ) : (
+            t('memory.sources.unknown')
+          )}
         </dd>
       </dl>
       <p className="text-sm text-fg-muted">

@@ -8,7 +8,11 @@ import {
 
 const DATA_PREFIX = 'data_'
 
-export type AgentEmbedType = 'fullscreen' | 'widget'
+/**
+ * Where the agent stands in the host's page: in a box of it (`fullscreen`, the
+ * name saved settings have for it), over all of it, or behind a button.
+ */
+export type AgentEmbedType = 'fullscreen' | 'page' | 'widget'
 export type AgentWidgetMode = 'master' | 'window'
 
 export interface AgentShareAccess {
@@ -130,6 +134,7 @@ export function buildAgentWidgetSharePath(options: BuildAgentShareUrlOptions) {
   if (options.widgetSettings) {
     const settings = normalizeWidgetSettings(options.widgetSettings)
     params.set('muted', String(settings.muteWidget))
+    if (settings.startOpen) params.set('start_open', 'true')
     for (const [key, param] of Object.entries({
       ...widgetTextParams,
       ...widgetColorParams,
@@ -223,11 +228,15 @@ export function buildAgentEmbedCode({
   }
 
   const shareUrl = buildAgentFullscreenShareUrl(options)
+  const style =
+    embedType === 'page'
+      ? 'position:fixed;inset:0;width:100%;height:100%;border:none'
+      : 'width:100%;height:100%;min-height:600px;min-height:min(600px,100dvh)'
 
   return `<iframe
   src="${attribute(shareUrl)}"
   title="${attribute(frameTitle)}"
-  style="width:100%;height:100%;min-height:600px;min-height:min(600px,100dvh)"
+  style="${style}"
   frameborder="0"
 ></iframe>`
 }

@@ -40,6 +40,7 @@ import { ChatModelSelector } from '@/components/memory/ChatModelSelector'
 import { MemoryTypeSelect } from '@/components/memory/MemoryTypeSelect'
 import { MemoryTypeBadge } from '@/components/memory/memory-labels'
 import {
+  followSavedSettings,
   getMemorySettingsSchema,
   getMemorySettingsValues,
   type MemorySettingsValues,
@@ -59,6 +60,7 @@ import {
   MemoryModelRow,
   useMemoryCrumbs,
 } from './detail/memory-identity'
+import { MemorySettingsLeave } from './memory-settings-leave'
 
 const SECTIONS = ['identity', 'policy', 'extraction'] as const
 
@@ -93,9 +95,13 @@ function MemorySettings({
   })
   const { isDirty, dirtyFields } = form.formState
   const [activeSection, setActiveSection] = useState<string>('identity')
+  // A save sends every field, so those not touched follow the server even
+  // while others are being edited.
   useEffect(() => {
-    if (query.data && !form.formState.isDirty)
-      form.reset(getMemorySettingsValues(query.data))
+    if (!query.data) return
+    const base = form.formState.defaultValues as MemorySettingsValues
+    const keep = { keepErrors: true, keepIsSubmitted: true, keepTouched: true }
+    followSavedSettings(form, base, query.data, keep)
   }, [query.data, form])
   // Keep model/type editing locked until the existing-message check succeeds.
   const locked =
@@ -111,6 +117,7 @@ function MemorySettings({
     )
   const submit = async (values: MemorySettingsValues) => {
     if (restrictedDraft || update.isPending) return
+    const sent = structuredClone(form.getValues())
     try {
       const saved = await update.mutateAsync({
         id: memoryId,
@@ -121,13 +128,16 @@ function MemorySettings({
           llm_id: dirtyFields.llm_id ? values.llm_id : undefined,
         },
       })
-      form.reset(getMemorySettingsValues(saved))
+      // Typing goes on while the request runs.
+      followSavedSettings(form, sent, saved)
     } catch {
       /* The mutation owns error feedback; keep unsaved input. */
     }
   }
   const config = query.data
-  const ready = !query.isPending && !query.isError && !!config
+  // All of it is saved at once, so an older copy is never open for changes.
+  const reading = query.isPending || !query.isFetchedAfterMount
+  const ready = !reading && !query.isError && !!config
   return (
     <Form {...form}>
       <Tabs
@@ -156,29 +166,30 @@ function MemorySettings({
             ) : undefined
           }
           actions={
-            ready ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!isDirty || update.isPending}
-                  onClick={() => form.reset(getMemorySettingsValues(config))}
-                  aria-label={t('memory.workspace.resetChanges')}
-                  title={t('memory.workspace.resetChanges')}
-                >
-                  <RotateCcw aria-hidden="true" className="size-icon-sm" />
-                </Button>
-                <Button
-                  size="sm"
-                  type="submit"
-                  form="memory-settings"
-                  disabled={!isDirty || update.isPending || restrictedDraft}
-                >
-                  <Save aria-hidden="true" className="size-icon-sm" />
-                  {t(update.isPending ? 'common.loading' : 'common.save')}
-                </Button>
-              </>
-            ) : undefined
+            ready
+              ? [
+                  {
+                    key: 'reset',
+                    label: t('memory.workspace.resetChanges'),
+                    icon: <RotateCcw aria-hidden="true" />,
+                    iconOnly: true,
+                    size: 'sm',
+                    variant: 'outline',
+                    disabled: !isDirty || update.isPending,
+                    onSelect: () => form.reset(getMemorySettingsValues(config)),
+                  },
+                  {
+                    key: 'save',
+                    label: t('common.save'),
+                    icon: <Save aria-hidden="true" />,
+                    size: 'sm',
+                    primary: true,
+                    form: 'memory-settings',
+                    pending: update.isPending,
+                    disabled: !isDirty || restrictedDraft,
+                  },
+                ]
+              : undefined
           }
           tabs={
             ready ? (
@@ -194,7 +205,7 @@ function MemorySettings({
               </TabsList>
             ) : undefined
           }
-          state={query.isPending ? 'loading' : !ready ? 'error' : 'content'}
+          state={reading ? 'loading' : !ready ? 'error' : 'content'}
           loadingState={<PageLoadingState />}
           errorState={<PageErrorState onRetry={() => query.refetch()} />}
         >
@@ -583,6 +594,7 @@ function MemorySettings({
           )}
         </DetailTemplate>
       </Tabs>
+      <MemorySettingsLeave unsaved={isDirty} />
     </Form>
   )
 }

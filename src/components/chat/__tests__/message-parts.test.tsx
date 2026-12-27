@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MessageParts } from '../message-parts'
 import { ChatTranscript } from '../chat-transcript'
+import { AnswerIdentity } from '../answer-identity'
 import { stubChatDOM } from './chat-dom'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
@@ -282,6 +283,8 @@ it.each(['en-US', 'zh-CN'] as const)(
 )
 
 it('names the answering model with its provider logo and the answer time', async () => {
+  const written = new Date()
+  written.setHours(14, 32, 0, 0)
   await act(async () =>
     root.render(
       <MessageParts
@@ -290,7 +293,7 @@ it('names the answering model with its provider logo and the answer time', async
           reference: 'deepseek-v3@DeepSeek',
           label: 'DeepSeek-V3.2',
           provider: 'DeepSeek',
-          time: '14:32',
+          time: written.toISOString(),
         }}
         run={{ phase: 'completed' }}
         onViewReference={() => {}}
@@ -299,6 +302,37 @@ it('names the answering model with its provider logo and the answer time', async
   )
   const identity = host.querySelector('[data-answer-identity]')!
   expect(identity.textContent).toBe('DeepSeek-V3.214:32')
+  expect(identity.querySelector('time')?.dateTime).toBe(written.toISOString())
+  // An older answer says its day, in the language of the page.
+  const yesterday = new Date(written)
+  yesterday.setDate(yesterday.getDate() - 1)
+  await act(async () =>
+    root.render(<AnswerIdentity time={yesterday.toISOString()} />),
+  )
+  const time = () => host.querySelector('time')!
+  expect(time().textContent).toBe('Yesterday 14:32')
+  await act(async () => setProductLanguage('zh-CN'))
+  expect(time().textContent).toBe('昨天 14:32')
+  await act(async () => root.render(<AnswerIdentity />))
+  expect(time()).toBeNull()
+})
+
+it('names an answer without a known provider by its model alone', async () => {
+  await act(async () =>
+    root.render(
+      <MessageParts
+        content="Answer"
+        identity={{
+          reference: 'deepseek-v3@DeepSeek',
+          label: 'DeepSeek-V3.2',
+          provider: 'DeepSeek',
+        }}
+        run={{ phase: 'completed' }}
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  const identity = host.querySelector('[data-answer-identity]')!
   expect(
     identity.querySelector('[data-model-identity] [data-slot="provider-logo"]'),
   ).not.toBeNull()

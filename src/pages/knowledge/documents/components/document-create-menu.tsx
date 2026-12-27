@@ -43,11 +43,13 @@ export function DocumentCreateMenu({
             aria-label={t('documentCreate.menu')}
             onPointerEnter={preloadUploads}
             onFocus={preloadUploads}
-            className="max-sm:px-space-sm"
+            className="phone-head-action max-sm:px-space-sm"
           >
             <Plus className="size-icon-sm" aria-hidden="true" />
             <span className="hidden sm:inline">{t('documentCreate.menu')}</span>
-            <span className="sm:hidden">{t('common.add')}</span>
+            <span className="phone-head-label sm:hidden">
+              {t('common.add')}
+            </span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="right">

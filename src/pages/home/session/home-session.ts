@@ -12,6 +12,7 @@ import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { Choice } from '@/components/skill-use/model'
 import type { ChatScrollPosition } from '@/hooks/chat-scroll-position'
+import type { ConversationFailure } from '@/lib/chat/conversation-failure'
 import { createMessageQueue, type MessageQueue } from '@/lib/chat/message-queue'
 import { reopenQuestion } from '@/lib/chat/quoted-question'
 import {
@@ -19,13 +20,15 @@ import {
   type TranscriptStore,
 } from '@/lib/chat/transcript-store'
 import {
+  rememberHomeApp,
+  rememberHomePlace,
   useHomeActivity,
   type HomeActivity,
 } from '@/lib/chat-runs/home-activity'
+import { ROUTES } from '@/constants'
 import { sameRequestIdentity } from '@/lib/request-identity'
 import { createTabGuard } from '@/lib/tab-guard'
 import { useAuthStore } from '@/stores/auth'
-import { useHomeStore } from '@/stores/home'
 import type { ChatMessage } from '../types'
 import type { AnswerVerdict } from '../utils/answer-status'
 import type { ImageDraft } from '../utils/chat-images'
@@ -39,6 +42,8 @@ export interface HomeRequest {
   verdict: AnswerVerdict
   /** 重新生成没有完成时恢复的原对话 */
   readonly restore?: ChatMessage[]
+  /** The question, shown only once its new conversation has an id. */
+  readonly question?: string
   /** 图片由页面上的弹窗观察结果，页面离开时随之结束 */
   readonly endsWithPage?: boolean
 }
@@ -70,9 +75,26 @@ export const reopenInDraft = (
   draft: HomeDraft = {},
 ): HomeDraft => ({ ...draft, ...reopenQuestion(message, draft) })
 
+/** What is being written for a new conversation goes with it once it has an id. */
+export const adoptDraft = (
+  drafts: HomeSessionState['drafts'],
+  id: string,
+): HomeSessionState['drafts'] => {
+  const draft = drafts[NEW_CONVERSATION_DRAFT]
+  return draft?.text || draft?.quote
+    ? { ...drafts, [NEW_CONVERSATION_DRAFT]: {}, [id]: draft }
+    : drafts
+}
+
 export interface HomeSessionState {
+  /**
+   * Names the thread on screen: its place is remembered under it. A saved
+   * conversation keeps the name it was created with here, or takes its id.
+   */
+  threadId: string
   conversationId: string | null
   isLoadingHistory: boolean
+  historyFailure: ConversationFailure | null
   isStreaming: boolean
   /** 接纳闸门：从接纳一次发送到它结束，期间拒绝其他发送 */
   isSendPending: boolean
@@ -90,10 +112,16 @@ export interface HomeSession {
   readonly queue: MessageQueue
   /** 当前持有流式状态的请求；为 null 时没有任何请求可以写入 */
   request: HomeRequest | null
-  /** Names the model or MCP conversation, which has no server id. */
-  threadId: string
   /** 会话所属范围（身份 + 应用）与已同步的选中会话 */
   synced: { scope: string; target: string | null } | null
+  /**
+   * The history entry Home shows, and the threads earlier ones ended on. A
+   * saved conversation is not among them: it has an address of its own.
+   */
+  entry: string | null
+  readonly entries: Map<string, string | null>
+  /** Thread ids of the conversations created during this visit. */
+  readonly created: Map<string, string>
   /** 每次载入或创建对话加一；只有最新一代的响应可以落地 */
   generation: number
   /**
@@ -101,15 +129,19 @@ export interface HomeSession {
    * question of this app conversation sends the shown history along.
    */
   branched: boolean
-  /** The last "new chat" request this session has answered. */
-  newChatRequest: number
-  /** Where the reader left the thread. */
-  position: ChatScrollPosition | null
+  /**
+   * App conversations that were left with an unfinished answer, by id. The
+   * service does not keep such a turn, so it is added when they are loaded.
+   */
+  readonly unfinished: Map<string, readonly ChatMessage[]>
+  /** Where the reader left each thread. */
+  readonly positions: Map<string, ChatScrollPosition>
 }
 
-const emptyState: HomeSessionState = {
+const emptyState: Omit<HomeSessionState, 'threadId'> = {
   conversationId: null,
   isLoadingHistory: false,
+  historyFailure: null,
   isStreaming: false,
   isSendPending: false,
   imageDraft: null,
@@ -124,15 +156,21 @@ function createHomeSession(
   const session: HomeSession = {
     identity,
     transcript: createTranscriptStore<ChatMessage>(),
-    state: createStore<HomeSessionState>(() => ({ ...emptyState, drafts })),
+    state: createStore<HomeSessionState>(() => ({
+      ...emptyState,
+      threadId: uuidv4(),
+      drafts,
+    })),
     queue: createMessageQueue(),
     request: null,
-    threadId: uuidv4(),
     synced: null,
+    entry: null,
+    entries: new Map(),
+    created: new Map(),
     generation: 0,
     branched: false,
-    newChatRequest: useHomeStore.getState().newChatRequest,
-    position: null,
+    unfinished: new Map(),
+    positions: new Map(),
   }
   session.state.subscribe(guardTab)
   session.transcript.shown.subscribe(guardTab)
@@ -164,13 +202,17 @@ export function detachRequest(session: HomeSession) {
 }
 
 /** Drops pending history and the queue, and shows an empty conversation. */
-export function resetConversation(session: HomeSession) {
+export function resetConversation(
+  session: HomeSession,
+  threadId: string = uuidv4(),
+) {
   session.generation += 1
   session.branched = false
-  session.position = null
   session.state.setState({
+    threadId,
     conversationId: null,
     isLoadingHistory: false,
+    historyFailure: null,
     imageDraft: null,
   })
   session.queue.clear()
@@ -186,9 +228,15 @@ function replaceSession(
   detachRequest(old)
   resetConversation(old)
   old.state.setState({ threads: [], drafts: {} })
+  old.unfinished.clear()
   old.transcript.dispose()
   visit.setState({ session: createHomeSession(identity, drafts) })
   showHomeActivity(null)
+  // Drafts are kept for the same person, who also finds the conversation again.
+  if (!drafts) {
+    rememberHomePlace(ROUTES.HOME)
+    rememberHomeApp()
+  }
   guardTab()
 }
 

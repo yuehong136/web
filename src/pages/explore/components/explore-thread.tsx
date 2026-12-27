@@ -272,9 +272,18 @@ function ExploreAnswerRow({
     [onRegenerate, id],
   )
   const retry = latest ? regenerate : undefined
+  const partial = Boolean(content.trim() || thinking?.trim())
+  const inApp = Boolean(message.turn)
   const notice = useMemo(
-    () => <ExploreRunNotice phase={runPhase} onRetry={retry} />,
-    [runPhase, retry],
+    () => (
+      <ExploreRunNotice
+        phase={runPhase}
+        partial={partial}
+        inApp={inApp}
+        onRetry={retry}
+      />
+    ),
+    [runPhase, partial, inApp, retry],
   )
   const finished = !runPhase || runPhase === 'completed'
   const body = useMemo(

@@ -195,6 +195,11 @@ function RuntimeMessageRow({
     hasXCard ||
     Boolean(message.files?.length)
 
+  // The session keeps the question of a stopped run, not a part of its answer.
+  const unsaved = answerContent.trim() ? (
+    <span className="block">{t('chat.stream.unsaved')}</span>
+  ) : null
+
   const body = showLoading ? (
     <ChatBubbleLoading />
   ) : useTextTyping ? (
@@ -293,8 +298,9 @@ function RuntimeMessageRow({
           {message.serverCancelled ? (
             <output className="block text-xs break-words text-fg-muted">
               {t('chat.stream.serverCancelled')}
+              {unsaved}
             </output>
-          ) : message.error ? (
+          ) : message.error || message.locallyStopped ? (
             <output
               data-run-error={
                 (!message.interrupted && !message.locallyStopped) || undefined
@@ -310,6 +316,7 @@ function RuntimeMessageRow({
                 : message.locallyStopped
                   ? t('agent.runtime.runStopped')
                   : message.error}
+              {message.locallyStopped && unsaved}
             </output>
           ) : null}
         </>

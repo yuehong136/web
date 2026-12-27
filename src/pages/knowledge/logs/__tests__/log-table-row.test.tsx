@@ -38,7 +38,12 @@ async function render(
       <table>
         <tbody>
           <LogTableRow
-            item={{ id: 'log', task_type: taskType, operation_status: '3' }}
+            item={{
+              id: 'log',
+              task_type: taskType,
+              operation_status: '3',
+              pipeline_title: 'naive',
+            }}
             activeTab={tab}
             onViewDetail={() => {}}
           />
@@ -62,15 +67,18 @@ describe('dataset processing type display', () => {
       })
     }
   }
-  it('keeps RAPTOR, unknown types, and file task types unchanged', async () => {
+  it('names what a file log did, and keeps RAPTOR and unknown types as they are', async () => {
     for (const type of ['RAPTOR', 'future-task']) {
       const html = await render(type, 'en')
       expect(html).toContain(type)
       expect(html).not.toContain('lucide-network')
     }
-    const file = await render('GraphRAG', 'zh', LogTabType.FILE_LOGS)
-    expect(file).toContain('GraphRAG')
-    expect(file).not.toContain('lucide-network')
+    const file = await render('Parse', 'zh', LogTabType.FILE_LOGS)
+    expect(file).toContain('解析')
+    // The method it was read with, in the reader's language.
+    expect(file).toContain('通用')
+    // The record's number is for support, not for the list.
+    expect(file).not.toContain('>log<')
   })
 })
 
@@ -311,6 +319,40 @@ describe('log pagination request ownership', () => {
     await settle()
     expect(state.pagination).toMatchObject({ page: 1, pageSize: 10 })
     expect(knowledgeAPI.logs.listFileLogs).not.toHaveBeenCalled()
+  })
+  it('lists the logs on a phone with their status, and opens one from its row', async () => {
+    vi.stubGlobal('matchMedia', (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query === '(width < 48rem)',
+      }),
+    )
+    const [log] = (await knowledgeAPI.logs.listFileLogs({ kb_id: 'a' })).logs
+    const get = vi.spyOn(knowledgeAPI.logs, 'get').mockResolvedValue(log!)
+    try {
+      await mount(true)
+      const list = container.querySelector('ul[aria-label="File logs"]')!
+      expect(container.querySelector('table')).toBeNull()
+      const row = list.querySelector('li')!
+      expect(row.textContent).toMatch(/report.*Succeeded.*Start time/)
+      await act(async () => row.querySelector('button')!.click())
+      await settle()
+      expect(get).toHaveBeenCalledWith('a', 'log')
+      expect(row.getAttribute('aria-current')).toBe('true')
+      // Its ID comes last, to be copied for whoever looks into it.
+      const facts = [...document.querySelectorAll('dl')].at(-1)!
+      expect(facts.textContent).toBe('Log IDlog')
+      const write = vi.fn().mockResolvedValue(undefined)
+      vi.stubGlobal('isSecureContext', true)
+      vi.stubGlobal('navigator', { clipboard: { writeText: write } })
+      await act(async () =>
+        facts
+          .querySelector<HTMLElement>('button[aria-label="Copy log ID"]')!
+          .click(),
+      )
+      expect(write).toHaveBeenCalledExactlyOnceWith('log')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
   it('uses the real Next button and resets the new dataset before its first request', async () => {
     await mount(true)
