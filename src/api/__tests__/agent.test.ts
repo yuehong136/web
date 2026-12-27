@@ -607,3 +607,58 @@ test('a shared agent is asked for the version its link names', async (t) => {
     '/agentbots/agent/inputs?release=true',
   ])
 })
+
+test('copies keep the category and surface scoped conflicts without retrying another category', async (t) => {
+  const dsl = {
+    components: {},
+    variables: {},
+    globals: {},
+    history: [],
+    messages: [],
+    retrieval: [],
+    reference: [],
+  }
+  const source = {
+    id: 'source',
+    canvas_category: AgentCanvasCategory.INGESTION,
+    canvas_type: 'Imported',
+    avatar: 'pipeline',
+    description: 'demo',
+  }
+  const created = {
+    id: 'new-copy',
+    title: 'Copy',
+    permission: 'me',
+    release: false,
+    canvas_category: AgentCanvasCategory.INGESTION,
+  }
+  let reply: unknown = { code: 0, data: created }
+  const transport = t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: string, init?: RequestInit) => {
+      assert.ok(url.endsWith('/api/v1/agents'))
+      assert.equal(init?.method, 'POST')
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        title: 'Copy',
+        permission: 'me',
+        canvas_category: 'dataflow_canvas',
+        canvas_type: 'Imported',
+        avatar: 'pipeline',
+        description: 'demo',
+        dsl,
+      })
+      return Response.json(reply)
+    },
+  )
+  assert.equal(await agentAPI.createAgentCopy('Copy', dsl, source), 'new-copy')
+  for (reply of [
+    { code: 102, message: 'Copy already exists.' },
+    { retcode: 102, retmsg: 'Copy already exists.' },
+    { code: 0, data: { ...created, id: source.id } },
+    { code: 0, data: { ...created, canvas_category: 'agent_canvas' } },
+  ]) {
+    await assert.rejects(agentAPI.createAgentCopy('Copy', dsl, source))
+  }
+  assert.equal(transport.mock.calls.length, 5)
+})
