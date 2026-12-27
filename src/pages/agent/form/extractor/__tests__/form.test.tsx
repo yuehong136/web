@@ -207,3 +207,30 @@ it('round trips a tag-only operator without setting a prompt or losing an inacce
     tag_file_id: '',
   })
 })
+
+it('keeps a saved pass-through extractor free of the default summary reference', async () => {
+  const form = {
+    field_name: '',
+    auto_keywords: 0,
+    auto_tags: 0,
+    auto_questions: 0,
+    llm_id: '',
+  }
+  const saved = buildGraphNode(Operator.Extractor, {
+    id,
+    form,
+  }) as RAGFlowNodeType
+  expect(saved.data.form).toMatchObject({
+    ...form,
+    sys_prompt: '',
+    prompts: '',
+  })
+  await mount(saved, 'builtin')
+  await change(2, '3')
+  expect(save().components?.[id].obj.params).toMatchObject({
+    ...form,
+    auto_tags: 3,
+    sys_prompt: '',
+    prompts: '',
+  })
+})
