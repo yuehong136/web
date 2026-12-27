@@ -140,3 +140,38 @@ test('same-name download records without stable identity are retained separately
     ['first', 'second'],
   )
 })
+
+test('restored Agent downloads belong only to their completed answer before a pause', () => {
+  const doc = {
+    doc_id: 'generated',
+    filename: 'report.txt',
+    size: 7,
+    mime_type: 'text/plain',
+  }
+  const messages = mapSessionMessagesToRuntimeMessages({
+    id: 'session',
+    messages: [
+      {
+        id: 'first',
+        role: 'assistant',
+        content: 'Report',
+        downloads: [doc],
+        runtime_pause: { ...pause, answer_completed: true },
+      },
+    ],
+  })
+  const rows = splitRuntimeMessages(messages)
+  assert.equal(rows.length, 2)
+  assert.deepEqual(
+    rows[0]?.files?.map((f) => [f.doc_id, f.name]),
+    [['generated', 'report.txt']],
+  )
+  assert.equal(rows[1]?.files?.length ?? 0, 0)
+  assert.deepEqual(
+    mapSessionMessagesToRuntimeMessages({
+      id: 'other',
+      messages: [{ id: 'first', role: 'assistant', content: 'Other' }],
+    })[0]?.files ?? [],
+    [],
+  )
+})

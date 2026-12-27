@@ -1555,3 +1555,56 @@ test('paper and audio pipelines keep multi-column reading and explicit suffixes 
   assert.deepEqual(setups.audio?.suffix, ['wav'])
   assert.equal(setups.pdf?.enable_multi_column, true)
 })
+
+test('a delegated Agent keeps its display name, instance, description and empty prompt through editing', () => {
+  const parent = buildGraphNode(Operator.Agent, {
+    id: 'Agent:root',
+    form: { llm_id: 'a'.repeat(32), max_rounds: 1 },
+  })
+  const child = buildGraphNode(Operator.Agent, {
+    id: 'Agent:child',
+    name: '子助手 / 2',
+    form: {
+      llm_id: 'b'.repeat(32),
+      description: 'Research one request',
+      prompts: '',
+      message_history_window_size: 0,
+      max_rounds: 5,
+    },
+  })
+  const graph = {
+    nodes: [parent, child],
+    edges: [
+      {
+        id: 'edge-child',
+        source: parent.id,
+        target: child.id,
+        sourceHandle: NodeHandleId.AgentBottom,
+        targetHandle: NodeHandleId.AgentTop,
+      },
+    ],
+  }
+  const dsl = serializeGraphToDsl({ graph })
+  const reopened = deserializeDslToGraph(dsl)
+  const saved = serializeGraphToDsl({ graph: reopened.graph, baseDsl: dsl })
+  for (const payload of [dsl, saved]) {
+    const params = payload.components?.[parent.id]?.obj?.params
+    assert.equal(params?.llm_id, 'a'.repeat(32))
+    assert.equal(params?.max_rounds, 1)
+    const nested = (
+      params?.tools as Array<{
+        id: string
+        name: string
+        component_name: string
+        params: Record<string, unknown>
+      }>
+    ).find((spec) => spec.component_name === Operator.Agent)
+    assert.equal(nested?.id, child.id)
+    assert.equal(nested?.name, '子助手 / 2')
+    assert.equal(nested?.params.llm_id, 'b'.repeat(32))
+    assert.equal(nested?.params.description, 'Research one request')
+    assert.equal(nested?.params.message_history_window_size, 0)
+    assert.equal(nested?.params.max_rounds, 5)
+    assert.equal(nested?.params.prompts, '')
+  }
+})
