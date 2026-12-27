@@ -180,7 +180,7 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
     meta_data_filter: data.meta_data_filter?.method
       ? structuredClone(data.meta_data_filter)
       : undefined,
-    top_n: data.top_n || 8,
+    top_n: data.top_n ?? 8,
     top_k: data.top_k ?? 1024,
     rerank_id: data.rerank_id || null,
     do_refer: data.do_refer || '1',
