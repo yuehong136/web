@@ -532,3 +532,37 @@ it('keeps session graph links while building an acyclic session essence tree', (
     indexGraph({ entities: [], relations: [] }, 'empty', '?').data.nodes,
   ).toEqual([])
 })
+
+it('drops self loops and missing tree children but keeps each original source attached to its leaf', () => {
+  const tree = indexGraph(
+    {
+      entities: [
+        { id: 'root', name: 'Price' },
+        {
+          id: 'paid',
+          name: 'Price (2)',
+          source_chunk_ids: ['paid-1', 'paid-2'],
+        },
+        { id: 'free', name: 'Price (3)', source_chunk_ids: ['free-1'] },
+      ],
+      relations: [
+        { from: 'root', to: 'root', type: 'child' },
+        { from: 'root', to: 'paid', type: 'child' },
+        { from: 'root', to: 'free', type: 'child' },
+        { from: 'paid', to: 'missing', type: 'child' },
+        { from: 'free', to: 'paid', type: 'mentions' },
+      ],
+    },
+    'tree',
+    '?',
+  )
+  expect(tree.order.map((row) => row.depth)).toEqual([0, 1, 1])
+  expect(tree.children.size).toBe(1)
+  expect(tree.children.get('node-0')).toEqual(['node-1', 'node-2'])
+  expect(tree.data.edges).toHaveLength(2)
+  expect(tree.entries.get('node-1')?.source_chunk_ids).toEqual([
+    'paid-1',
+    'paid-2',
+  ])
+  expect(tree.entries.get('node-2')?.source_chunk_ids).toEqual(['free-1'])
+})
