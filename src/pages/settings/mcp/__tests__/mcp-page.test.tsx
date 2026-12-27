@@ -577,3 +577,47 @@ it('binds the JSON filename to the exported result, not the live selection', asy
   await click(textButton('Export'))
   expect(mocks.dismiss).toHaveBeenCalledWith('export-error')
 })
+
+it.each([false, true])(
+  'selects only current rows and forgets hidden selections (phone %s)',
+  async (small) => {
+    phone = small
+    await render('/settings/mcp?tab=batch')
+    const all = () =>
+      container.querySelector<HTMLElement>(
+        small
+          ? '[data-slot="record-list"] label [role="checkbox"]'
+          : 'thead [role="checkbox"]',
+      )!
+    expect(all().getAttribute('aria-checked')).toBe('false')
+    await click(
+      container.querySelector<HTMLElement>('[aria-label="Select old-server"]')!,
+    )
+    expect(all().getAttribute('aria-checked')).toBe('mixed')
+    await click(all())
+    expect(all().getAttribute('aria-checked')).toBe('true')
+    const saved = mocks.servers
+    mocks.servers = [saved[1]]
+    await render('/settings/mcp?tab=batch')
+    expect(all().getAttribute('aria-checked')).toBe('true')
+    expect(document.body.textContent).toContain('1 server selected')
+    await click(textButton('Export'))
+    expect(mocks.exportServers).toHaveBeenCalledExactlyOnceWith({
+      mcp_ids: ['new-server'],
+    })
+    mocks.servers = saved
+    await render('/settings/mcp?tab=batch')
+    expect(all().getAttribute('aria-checked')).toBe('mixed')
+    await click(all())
+    await click(all())
+    expect(all().getAttribute('aria-checked')).toBe('false')
+    expect(textButton('Export').disabled).toBe(true)
+    await click(all())
+    mocks.servers = []
+    await render('/settings/mcp?tab=batch')
+    expect(all()).toBeNull()
+    mocks.servers = saved
+    await render('/settings/mcp?tab=batch')
+    expect(all().getAttribute('aria-checked')).toBe('false')
+  },
+)
