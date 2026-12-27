@@ -273,7 +273,7 @@ it('holds leaving and switching sources until unsaved changes are settled', asyn
 it('tells a source that is not yours from one that did not load', async () => {
   serve()
   const get = vi.spyOn(connector, 'get')
-  get.mockRejectedValue(new APIError(200, '109', 'No authorization.'))
+  get.mockRejectedValue(new APIError(200, '109', 'no authorization'))
   await open()
   expect(container.textContent).toContain('This data source can’t be found')
   expect(button('Retry')).toBeUndefined()

@@ -97,6 +97,7 @@ test('business errors and legacy or invalid envelopes cannot acknowledge migrate
   t.mock.method(globalThis, 'fetch', async () => response(wire))
   for (const invalid of [
     wire,
+    { code: 109, message: 'no authorization' },
     { retcode: 0, data: result },
     { code: '0', data: result },
     result,

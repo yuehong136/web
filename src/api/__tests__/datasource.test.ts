@@ -277,7 +277,7 @@ test('authorization errors are not swallowed by the legacy fallback', async () =
   let legacyCalled = false
   const restore = stub('get', async (endpoint: string) => {
     if (endpoint.startsWith('/v1/connectors')) {
-      throw new APIError(200, '109', 'No authorization.')
+      throw new APIError(200, '109', 'no authorization')
     }
     legacyCalled = true
     return {}

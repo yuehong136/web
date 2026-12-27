@@ -16,7 +16,9 @@ const failureOf = async (status: number, body: object) => {
 }
 
 it.each([
-  ['a session that is not there', 102, 'Session not found!'],
+  ['a session that is not there', 102, 'session not found'],
+  ['a legacy session that is not there', 102, 'Session not found!'],
+  ['a forbidden conversation', 109, 'no authorization'],
   ['an app that is not there', 102, 'chat not found'],
   ['an app of somebody else', 109, 'No authorization.'],
 ])('takes %s for missing', async (_what, code, message) => {
