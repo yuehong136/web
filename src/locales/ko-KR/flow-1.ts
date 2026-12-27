@@ -24,6 +24,13 @@ export const translations = {
   'flow.modelSettings': '모델 설정',
   'flow.extractorKeywordCount': '청크당 키워드 수',
   'flow.extractorQuestionCount': '청크당 질문 수',
+  'flow.extractorTagCount': '청크당 태그 수',
+  'flow.extractorTagFile': '태그 파일',
+  'flow.extractorTagPick': '태그 파일 선택',
+  'flow.extractorTagHint':
+    '태그 수를 1 이상으로 설정하고 첫 열에 텍스트, 둘째 열에 쉼표로 구분한 태그가 있는 TXT, CSV 또는 XLSX 파일을 선택하세요. 일치하는 항목이 없는 청크에는 채팅 모델이 태그를 제안할 수 있습니다.',
+  'flow.extractorTagFilesEmpty': '이 페이지에 지원되는 태그 파일이 없습니다.',
+  'flow.extractorTagFilesFailed': '파일 목록을 불러오지 못했습니다.',
   'flow.extractorAutoHint':
     '0을 입력하면 해당 자동 추출을 끕니다. 기존 키워드와 질문은 유지됩니다.',
   'flow.extractorNoCustomField': '사용자 지정 프롬프트 없음',

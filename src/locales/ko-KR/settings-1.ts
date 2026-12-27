@@ -33,6 +33,9 @@ export const translations = {
   'settings.title': '설정',
   'settings.models.discovery.addCustom': '커스텀 모델 추가',
   'settings.models.discovery.previous': '이전',
+  'settings.models.discovery.description':
+    '새로 찾은 모델을 최대 100개까지 자동으로 선택합니다. 테스트하기 전에 선택한 모델을 확인하세요.',
+  'settings.models.discovery.removeSelection': '선택에서 {{name}} 제외',
   'settings.models.discovery.thinking': '추론',
   'settings.models.form.optional': '선택 사항',
   'settings.models.deletion.types.ImageBatch': '진행 중인 이미지 작업',
