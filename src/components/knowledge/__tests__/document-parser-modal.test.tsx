@@ -223,7 +223,9 @@ beforeEach(async () => {
           canvas: ['general', 'qa', 'picture', 'table', 'tag'].map((id) => ({
             id,
             title: id,
-            enabled: id !== 'tag',
+            // A stale catalog cannot restore tag. A supported but disabled
+            // method should still be visible in the Go reader.
+            enabled: runtime === 'go' ? id !== 'table' : id !== 'tag',
           })),
         },
       })
@@ -300,9 +302,9 @@ it('loads the Go canvas catalog, saves its parser ID, and reads the document bac
       'naive',
       'qa',
       'table',
-      'tag',
     ])
   })
+  expect(options().some((option) => option.dataset.value === 'tag')).toBe(false)
   expect(options().at(-1)?.getAttribute('aria-disabled')).toBe('true')
   await act(async () =>
     options()
@@ -312,7 +314,7 @@ it('loads the Go canvas catalog, saves its parser ID, and reads the document bac
   await save()
   await waitForState(() => expect(modal.open).toBe(false))
   expect(calls.map(({ method }) => method)).toEqual(['PATCH', 'GET'])
-  expect(writes()[0].body).toEqual({ parser_id: 'qa' })
+  expect(writes()[0].body).toEqual({ parse_type: 1, parser_id: 'qa' })
   expect(stored.parser_id).toBe('qa')
 })
 
@@ -330,7 +332,13 @@ it('opens actual nested children and percent units; no-op mounts no defaults int
       (input) => input.value === '\\n#',
     ),
   ).not.toBeNull()
-  await save()
+  // Submission is gated until the API runtime has been resolved.
+  await waitForCatalog()
+  const submit = document.querySelector<HTMLButtonElement>(
+    'button[type="submit"][form="document-parser-draft"]',
+  )!
+  expect(submit.disabled).toBe(false)
+  await act(async () => submit.click())
   expect(writes()).toHaveLength(0)
   expect(modal.open).toBe(false)
 })

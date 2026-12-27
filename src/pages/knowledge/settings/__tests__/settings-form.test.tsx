@@ -289,11 +289,26 @@ const nameOf = (element: Element, attribute = 'aria-labelledby') =>
 
 it('offers every chunk method by its documents, with the name of the method', async () => {
   await render(<ParserPicker parsers={offer()} />)
-  expect(
-    cards()
-      .map((card) => card.getAttribute('value'))
-      .sort(),
-  ).toEqual(Object.values(DocumentParserType).sort())
+  // Older rows can have a retired method. Even if the workspace still
+  // offers one, it must not be a choice for a new configuration.
+  const available = cards().map((card) => card.getAttribute('value'))
+  expect(available).toEqual([
+    'naive',
+    'paper',
+    'presentation',
+    'table',
+    'qa',
+    'book',
+    'manual',
+    'laws',
+    'resume',
+    'picture',
+    'audio',
+    'email',
+    'one',
+  ])
+  expect(available).not.toContain('tag')
+  expect(available).not.toContain('knowledge_graph')
   const qa = cards().find((card) => card.getAttribute('value') === 'qa')!
   expect(nameOf(qa)).toBe('Question pairs Q&A')
   expect(nameOf(qa, 'aria-describedby')).toBe(
