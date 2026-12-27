@@ -75,13 +75,13 @@ function ParserDraftModal({
     defaultValues: structuredClone(initial),
   })
   const { dirtyFields, isSubmitting } = methods.formState
-  const busy = isLoading || isSubmitting
   const parseType = useWatch({ control: methods.control, name: 'parseType' })
   const required = requiredSourceParser(document)
   const parsers = useBuiltinParsers(
     parseType === 1,
     sourceParserChoices(document),
   )
+  const busy = isLoading || isSubmitting || !parsers.runtimeReady
 
   useEffect(() => {
     // Undefined means no metadata save; [] is an intentional clear.

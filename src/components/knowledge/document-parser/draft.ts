@@ -407,11 +407,11 @@ export function sourceParserChoices(
       return ['naive', 'book', 'laws', 'one', 'manual']
     case 'xls':
     case 'xlsx':
-      return ['naive', 'qa', 'table', 'one', 'tag']
+      return ['naive', 'qa', 'table', 'one']
     case 'txt':
-      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table', 'tag']
+      return ['naive', 'resume', 'book', 'laws', 'one', 'qa', 'table']
     case 'csv':
-      return ['naive', 'resume', 'qa', 'table', 'tag']
+      return ['naive', 'resume', 'qa', 'table']
     case 'md':
     case 'mdx':
     case 'markdown':

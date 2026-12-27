@@ -25,8 +25,8 @@ it('shares runtime detection and switches workspaces without reusing their parse
   const cache = new QueryClient()
   const root = createRoot(document.createElement('div'))
   const values: string[][] = []
-  function Probe() {
-    const { options } = useBuiltinParsers()
+  function Probe({ enabled = true }: { enabled?: boolean }) {
+    const { options } = useBuiltinParsers(enabled)
     values.push(
       options.map((row) => row.label + (row.disabled ? ' (disabled)' : '')),
     )
@@ -39,6 +39,17 @@ it('shares runtime detection and switches workspaces without reusing their parse
     })
   try {
     tenant('first')
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={cache}>
+          <Probe enabled={false} />
+        </QueryClientProvider>,
+      )
+    })
+    await vi.waitFor(() =>
+      expect(cache.getQueryData(['backend-language'])).toBe('go'),
+    )
+    expect(load).not.toHaveBeenCalled()
     await act(async () => {
       root.render(
         <QueryClientProvider client={cache}>

@@ -90,13 +90,17 @@ const KnowledgeSettingsPage: React.FC = () => {
 
   // 提交表单
   const handleSubmit = async (data: KnowledgeSettingsFormData) => {
-    if (!id) return
+    if (!id || !parsers.runtimeReady) return
     const update = buildKnowledgeSettingsUpdate(id, data, saved)
     if (data.parseType === 1) {
       const unchanged =
         saved?.parseType === 1 && saved.parser_id === data.parser_id
       const available = parsers.available(data.parser_id)
-      if (!unchanged && !available) {
+      const retired = unchanged && data.parser_id === 'tag'
+      if (
+        (!unchanged && !available) ||
+        (retired && form.getFieldState('parser_config').isDirty)
+      ) {
         form.setError('parser_id', {
           message: t('knowledge.documents.chunkMethodModal.methodUnavailable', {
             method: data.parser_id,
@@ -112,6 +116,8 @@ const KnowledgeSettingsPage: React.FC = () => {
       ) {
         delete update.parser_id
         delete update.pipeline_id
+        // Keep the stored legacy graph intact when editing names or visibility.
+        if (retired) delete update.parser_config
       }
     }
 
@@ -152,7 +158,7 @@ const KnowledgeSettingsPage: React.FC = () => {
   const save = useSettingsSaveActions({
     formId: KB_SETTINGS_FORM_ID,
     dirty,
-    saving: isLoading,
+    saving: isLoading || !parsers.runtimeReady,
     onDiscard: discard,
   })
 

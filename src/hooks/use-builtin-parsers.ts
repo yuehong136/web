@@ -12,7 +12,7 @@ export function useBuiltinParsers(enabled = true, source?: readonly string[]) {
   const runtime = useQuery({
     queryKey: ['backend-language'],
     queryFn: knowledgeAPI.knowledgeBase.backendLanguage,
-    enabled,
+    // A canvas-only editor still needs the backend's write contract.
     staleTime: Infinity,
     retry: false,
   })

@@ -332,7 +332,7 @@ test('document method options match file readers and preserve automatic sources'
   assert.equal(choices('guide.txt').includes('book'), true)
   for (const ext of ['xls', 'XLSX', 'csv', 'txt']) {
     assert.equal(choices('table.' + ext).includes('table'), true)
-    assert.equal(choices('table.' + ext).includes('tag'), true)
+    assert.equal(choices('table.' + ext).includes('tag'), false)
   }
   for (const ext of ['md', 'MDX', 'markdown'])
     assert.deepEqual(choices('guide.' + ext), ['naive', 'qa'])
@@ -349,12 +349,12 @@ test('parser permissions intersect tenant order, aliases, source and engine', ()
     (parser_id) => ({
       parser_id,
       title: parser_id,
-      enabled: parser_id !== 'tag',
+      enabled: parser_id !== 'qa',
     }),
   )
   assert.deepEqual(
     selectBuiltinParsers(catalog, '  , ').map((item) => item.value),
-    ['naive', 'qa', 'book', 'tag'],
+    ['naive', 'qa', 'book'],
   )
   const choices = selectBuiltinParsers(
     catalog,
@@ -363,12 +363,12 @@ test('parser permissions intersect tenant order, aliases, source and engine', ()
   )
   assert.deepEqual(
     choices.map((item) => item.value),
-    ['book', 'tag', 'naive', 'qa'],
+    ['book', 'naive', 'qa'],
   )
   assert.equal(choices[0].name, 'Team:books')
-  assert.equal(choices[1].disabled, true)
-  assert.equal(choices[2].name, '')
-  assert.equal(choices[3].name, 'Ask')
+  assert.equal(choices[2].disabled, true)
+  assert.equal(choices[1].name, '')
+  assert.equal(choices[2].name, 'Ask')
   assert.deepEqual(
     selectBuiltinParsers(catalog, 'book,tag', ['naive', 'qa']),
     [],
@@ -383,22 +383,22 @@ test('Go uses catalog order without widening the workspace or re-enabling tag', 
     (parser_id) => ({
       parser_id,
       title: parser_id,
-      enabled: parser_id !== 'tag',
+      enabled: parser_id !== 'qa',
     }),
   )
   const prefs = 'general:Plain,qa:Support,tag:Tags'
   const go = selectBuiltinParsers(catalog, prefs, undefined, 'go')
   assert.deepEqual(
     go.map((item) => item.value),
-    ['tag', 'naive', 'qa'],
+    ['naive', 'qa'],
   )
-  assert.equal(go[0].disabled, true)
-  assert.equal(go[1].name, 'Plain')
+  assert.equal(go[1].disabled, true)
+  assert.equal(go[0].name, 'Plain')
   assert.deepEqual(
     selectBuiltinParsers(catalog, prefs, undefined, 'python').map(
       (item) => item.value,
     ),
-    ['naive', 'qa', 'tag'],
+    ['naive', 'qa'],
   )
   assert.deepEqual(
     selectBuiltinParsers(catalog, '', ['book', 'naive'], 'go').map(
