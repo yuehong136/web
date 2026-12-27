@@ -36,6 +36,8 @@ export function ComparisonComposer({
   const files = uploads.getUploadedFiles()
   const { focus, columns } = comparison
   const focused = focus === undefined ? undefined : columns[focus].model
+  const target =
+    focused ?? (columns.length === 1 ? columns[0].model : undefined)
   const dirty = !!(text || uploads.files.length)
   useEffect(() => onDraftChange(dirty), [dirty, onDraftChange])
   const add = (file: File) => {
@@ -104,13 +106,13 @@ export function ComparisonComposer({
         onChange={setText}
         onSubmit={submit}
         placeholder={
-          focused
-            ? t('explore.comparison.continuePrompt', { model: focused.label })
+          target
+            ? t('explore.comparison.continuePrompt', { model: target.label })
             : t('explore.comparison.comparePrompt')
         }
         isStreaming={comparison.running}
         stopLabel={
-          focused ? t('explore.sender.stop') : t('explore.comparison.stopAll')
+          target ? t('explore.sender.stop') : t('explore.comparison.stopAll')
         }
         onStop={comparison.stopAll}
         canSubmit={canSubmit}
