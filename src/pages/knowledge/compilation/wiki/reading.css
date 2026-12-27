@@ -400,3 +400,29 @@ button.wiki-source:hover {
     flex-wrap: wrap;
   }
 }
+
+.wiki-build {
+  display: grid;
+  gap: var(--space-sm);
+  width: min(100%, 42rem);
+  margin-inline: auto;
+  padding: var(--space-lg);
+}
+
+.wiki-build-log {
+  display: grid;
+  gap: var(--space-xs);
+  max-height: min(38dvh, 18rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-sm);
+  background: var(--color-sunken);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.wiki-build-log > li {
+  display: flex;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}

@@ -767,3 +767,76 @@ it('keeps Wiki graph queries separate from the article list and can reset an emp
   expect(compilationAPI.allArticles).toHaveBeenCalledOnce()
   expect(compilationAPI.article).not.toHaveBeenCalled()
 })
+
+it('follows the latest update without replacing the page or starting a second task', async () => {
+  trace = {
+    ...trace,
+    progress: 0.1,
+    progress_msg: 'created task artifact\n12:50:00 Compiling artifact',
+  }
+  const stop = vi.spyOn(knowledgeIndexAPI, 'delete').mockResolvedValue({})
+  await open()
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('button', 'View update log'))
+  await settle(() =>
+    expect(document.querySelector('[role=dialog] ol')?.textContent).toContain(
+      '12:50:00',
+    ),
+  )
+  expect(title()).toBe('Chunking')
+  expect(run).not.toHaveBeenCalled()
+  trace = {
+    ...trace,
+    progress: 0.55,
+    progress_msg:
+      '12:52:00 wiki REFINE: 6/10 pages written (private-page)\n[ERROR] secret',
+  }
+  await act(async () => client.invalidateQueries())
+  await settle(() =>
+    expect(document.querySelector('[role=dialog] ol')?.textContent).toContain(
+      '6 of 10',
+    ),
+  )
+  expect(document.body.textContent).not.toMatch(/private-page|secret|12:50:00/)
+  await click(byText('[role=dialog] button', 'Close'))
+  await settle(() => expect(document.querySelector('[role=dialog]')).toBeNull())
+  expect(stop).not.toHaveBeenCalled()
+  await click(byText('button', 'View update log'))
+  await settle(() =>
+    expect(byText('[role=dialog] button', 'Stop')).toBeDefined(),
+  )
+  await click(byText('[role=dialog] button', 'Stop'))
+  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'artifact', {
+    wipe: false,
+    taskId: 'task',
+  })
+  expect(run).not.toHaveBeenCalled()
+  trace = { ...trace, id: 'new-task', progress: 0, progress_msg: '' }
+  await act(async () => client.invalidateQueries())
+  await settle(() => expect(document.querySelector('[role=dialog]')).toBeNull())
+  expect(title()).toBe('Chunking')
+})
+
+it('reports first-build events and replaces errors with a clean retry', async () => {
+  vi.mocked(compilationAPI.allArticles).mockResolvedValue([])
+  trace = {
+    ...trace,
+    progress: 0,
+    progress_msg: 'created task artifact\n\n[ERROR] Traceback: secret detail',
+  }
+  await open()
+  await settle(() =>
+    expect(host.querySelector('.wiki-build-log')?.textContent).toContain(
+      'Request submitted',
+    ),
+  )
+  expect(host.textContent).not.toContain('secret detail')
+  expect(host.querySelector('progress')?.value).toBe(0)
+  expect(byText('button', 'View update log')).toBeUndefined()
+  trace = { ...trace, progress: -1 }
+  await act(async () => client.invalidateQueries())
+  await settle(() => expect(byText('button', 'Retry')).toBeDefined())
+  expect(host.querySelector('.wiki-build-log')).toBeNull()
+  await click(byText('button', 'Retry'))
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
+})

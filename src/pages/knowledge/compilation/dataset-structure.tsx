@@ -18,6 +18,7 @@ import {
   useCompilationTask,
 } from '@/hooks/use-knowledge-compilation'
 import { Feedback } from './common'
+import { BuildLogSheet, progressPercent } from './wiki/build-progress'
 import { Representation } from './representation'
 
 const jobs = {
@@ -94,8 +95,16 @@ function StructureActions({
               {all.running
                 ? t('knowledge.compilation.structureRunAll')
                 : t('knowledge.compilation.running')}{' '}
-              · {Math.floor((active.trace.data?.progress ?? 0) * 100)}%
+              · {progressPercent(active.trace.data?.progress ?? 0)}%
             </output>
+            <BuildLogSheet
+              key={active.trace.data?.id}
+              progress={active.trace.data?.progress ?? 0}
+              message={active.trace.data?.progress_msg ?? ''}
+              title={
+                all.running ? t('knowledge.compilation.structureRunAll') : label
+              }
+            />
             <Button
               size="sm"
               variant="outline"
