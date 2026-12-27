@@ -468,6 +468,7 @@ export default {
       defaultsBuiltin: '内置默认模型：{{model}} · {{instance}}（只读）',
       defaultsSaved: '默认模型已保存。',
       defaultsSaveFailed: '默认模型保存失败，已保留你的选择，请重试。',
+      defaultsGuide: 'RAGFlow 模型配置指南',
       defaultsAutosave: '选择后立即保存。',
       defaultsUndo: '撤销上次更改',
       defaultsSelect: '选择模型',

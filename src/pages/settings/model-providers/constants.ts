@@ -292,6 +292,7 @@ export const FACTORY_MODEL_TYPES: Record<
   OpenRouter: [
     { value: 'chat', label: 'Chat' },
     { value: 'image2text', label: 'Image2Text' },
+    { value: 'embedding', label: 'Embedding' },
   ],
   VolcEngine: [
     { value: 'chat', label: 'Chat' },

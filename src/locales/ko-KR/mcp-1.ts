@@ -1,4 +1,21 @@
 export const translations = {
+  'mcp.batch.importHint':
+    'JSON 파일을 선택하거나 type과 url이 있는 서버 목록을 붙여넣으세요. mcpServers로 감싼 파일도 지원합니다.',
+  'mcp.batch.chooseFiles': '파일 선택',
+  'mcp.batch.chooseFolder': '폴더 선택',
+  'mcp.batch.clearFiles': '파일 지우기',
+  'mcp.batch.reading': '파일 확인 중…',
+  'mcp.batch.noJson': 'JSON 파일을 하나 이상 선택하세요.',
+  'mcp.batch.readFailed':
+    '파일을 읽을 수 없습니다. 권한을 확인하고 다시 시도하세요.',
+  'mcp.batch.invalidConfig':
+    'JSON 설정이 올바르지 않습니다. 각 서버의 유형과 URL을 확인하세요.',
+  'mcp.batch.fileSummary': 'JSON 파일 {{files}}개 · 가져올 서버 {{servers}}개',
+  'mcp.batch.replaced':
+    '중복 항목 {{total}}개가 있습니다. 같은 이름의 마지막 설정을 사용합니다.',
+  'mcp.batch.skipped': 'JSON이 아닌 파일 {{total}}개를 건너뛰었습니다.',
+  'mcp.batch.unconfirmed':
+    '일부 결과를 확인할 수 없습니다. 다시 시도하기 전에 서버 목록을 확인하세요.',
   'mcp.errors.duplicateName':
     '이미 사용 중인 서버 이름입니다. 다른 이름을 선택하세요.',
   'mcp.form.basic': '기본 정보',

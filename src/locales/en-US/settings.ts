@@ -514,6 +514,7 @@ export default {
       defaultsSaved: 'Default models saved.',
       defaultsSaveFailed:
         'Could not save default models. Your selections are kept. Try again.',
+      defaultsGuide: 'RAGFlow model setup guide',
       defaultsAutosave: 'Choices are saved as you make them.',
       defaultsUndo: 'Undo last change',
       defaultsSelect: 'Select a model',

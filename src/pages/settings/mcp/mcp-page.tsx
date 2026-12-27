@@ -85,7 +85,7 @@ export function MCPPage() {
   const [search, setSearch] = useState('')
   const [protocols, setProtocols] = useState<string[]>([])
   const [sort, setSort] = useState<'newest' | 'oldest'>('newest')
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [checkedIds, setSelectedIds] = useState<string[]>([])
   const [dialog, setDialog] = useState<ServerDialogState>(null)
   /** How often the server beside the list was edited: its test starts over. */
   const [edits, setEdits] = useState(0)
@@ -123,6 +123,16 @@ export function MCPPage() {
         ),
     [servers, protocols, sort],
   )
+  // The shared table retains selection across pages. MCP has one result
+  // window, so a filter, refresh or lost permission must discard hidden IDs
+  // before either the table or a batch action receives the next render.
+  const visibleIds = new Set(
+    serversQuery.isError || serversQuery.isPending
+      ? []
+      : rows.map((server) => server.id),
+  )
+  const selectedIds = checkedIds.filter((id) => visibleIds.has(id))
+  if (selectedIds.length !== checkedIds.length) setSelectedIds(selectedIds)
   const activeServer = servers.find((server) => server.id === serverId) ?? null
 
   const openPanel = (next: MCPTab, server?: MCPServer | null) =>

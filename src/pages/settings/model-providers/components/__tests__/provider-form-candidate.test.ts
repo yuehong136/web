@@ -627,3 +627,40 @@ test('base_url is the only form address and never becomes credential data', () =
   assert.equal(stale.base_url, '')
   assert.equal(stale.api_key, 'synthetic')
 })
+
+test('OpenRouter embedding candidates preserve the routing order without tools or dimensions', () => {
+  const provider = 'OpenRouter'
+  const result = buildProviderFormCandidate(
+    provider,
+    {
+      ...createProviderDraft(provider),
+      apiKey: ' token ',
+      providerOrder: 'provider-a,provider-b',
+      modelName: ' vendor/encoder ',
+      modelType: 'embedding',
+      maxTokens: 8191,
+      isTools: false,
+    },
+    true,
+    true,
+  )
+  assert.ok(result.ok)
+  const candidate = buildConnectionCandidate(
+    provider,
+    result.apiKey,
+    result.baseUrl,
+    result.fields,
+    '',
+  )
+  assert.deepEqual(JSON.parse(candidate.api_key), {
+    api_key: 'token',
+    provider_order: 'provider-a,provider-b',
+  })
+  assert.deepEqual(candidate.custom_model, {
+    model_name: 'vendor/encoder',
+    model_types: ['embedding'],
+    max_tokens: 8191,
+    is_tools: false,
+  })
+  assert.deepEqual(candidate.model_ids, [])
+})

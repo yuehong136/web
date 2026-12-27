@@ -14,6 +14,12 @@ import { downloadTextFile, serializeJsonForDownload } from '@/lib/download'
 import { toast } from '@/lib/toast'
 import { getCurrentLanguage } from '@/locales/i18n'
 import type { ImportMCPServerRequest } from '@/types/mcp'
+import { MCPImportPicker } from './mcp-import-picker'
+import {
+  importFailures,
+  pastedServers,
+  type MCPFileSelection,
+} from './mcp-import-files'
 
 function mcpExportFilename(name: string) {
   const stem = Array.from(name.normalize('NFKC'))
@@ -72,12 +78,23 @@ export function MCPBatchPanel({
   const [importText, setImportText] = useState('')
   const [importInvalid, setImportInvalid] = useState(false)
   const [failures, setFailures] = useState<{ name: string; key: string }[]>([])
+  const [selection, setSelection] = useState<MCPFileSelection>()
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const [importing, setImporting] = useState(false)
   const importInFlight = useRef(false)
   const exportError = useRef<string | number | undefined>(undefined)
   const [exporting, setExporting] = useState(false)
   const [exported, setExported] = useState<{ text: string; filename: string }>()
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteIds, setDeleteIds] = useState<string[]>()
+  // A refresh can remove selected rows while the confirmation is open.
+  // Never apply an earlier confirmation to a different subset.
+  const confirmDelete =
+    !!deleteIds &&
+    deleteIds.length > 0 &&
+    deleteIds.length === selectedIds.length &&
+    deleteIds.every((id, i) => id === selectedIds[i])
+  if (deleteIds && !confirmDelete && !deleteMutation.isPending)
+    setDeleteIds(undefined)
   const [history, setHistory] = useState<Operation[]>([])
   const count = selectedIds.length
   const record = (operation: Omit<Operation, 'at'>) =>
@@ -86,54 +103,54 @@ export function MCPBatchPanel({
     )
 
   const runImport = async () => {
-    if (importInFlight.current) return
-    // The server validates each entry; the client only checks the shape.
+    if (
+      importInFlight.current ||
+      unconfirmed ||
+      (selection && selection.state !== 'ready')
+    )
+      return
     let servers: ImportMCPServerRequest['mcpServers']
     try {
-      const parsed: unknown = JSON.parse(importText)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-        throw new TypeError('not an object')
-      servers = parsed as ImportMCPServerRequest['mcpServers']
+      servers = selection?.servers ?? pastedServers(importText)
     } catch {
       setImportInvalid(true)
       return
     }
-    const names = Object.keys(servers)
-    const total = names.length
+    const total = Object.keys(servers).length
     setFailures([])
     importInFlight.current = true
     setImporting(true)
     try {
       const { results } = await mcpAPI.import({ mcpServers: servers })
-      // Results follow the submitted order. A successful entry may be renamed.
-      if (!Array.isArray(results) || results.length !== total)
-        throw new TypeError('Invalid MCP import result')
-      const failed = names.flatMap((name, index) => {
-        const result = results[index]
-        if (result?.success === true) return []
-        return [
-          {
-            name,
-            key: mcpFailureKey(result?.error_code) ?? 'mcp.batch.importFailed',
-          },
-        ]
-      })
-      const imported = total - failed.length
-      if (imported) {
+      const rejected = importFailures(servers, results)
+      if (!rejected) {
+        // The write may have succeeded. Do not offer an automatic retry of
+        // every server against an incomplete or ambiguous receipt.
+        setUnconfirmed(true)
         await queryClient.invalidateQueries({
           queryKey: mcpQueryKeys.servers(),
         })
-        setImportText(
-          failed.length
-            ? JSON.stringify(
-                Object.fromEntries(
-                  failed.map(({ name }) => [name, servers[name]]),
-                ),
-                null,
-                2,
-              )
-            : '',
+        return
+      }
+      const failed = rejected.map(({ name, code }) => ({
+        name,
+        key: mcpFailureKey(code) ?? 'mcp.batch.importFailed',
+      }))
+      const imported = total - failed.length
+      if (imported) {
+        const retry = Object.fromEntries(
+          failed.map(({ name }) => [name, servers[name]]),
         )
+        if (selection) {
+          setSelection(
+            failed.length ? { ...selection, servers: retry } : undefined,
+          )
+        } else {
+          setImportText(failed.length ? JSON.stringify(retry, null, 2) : '')
+        }
+        await queryClient.invalidateQueries({
+          queryKey: mcpQueryKeys.servers(),
+        })
         record({ kind: 'import', success: true, count: imported })
         toast.success(t('mcp.batch.imported', { count: imported }))
       }
@@ -179,10 +196,11 @@ export function MCPBatchPanel({
   }
 
   const runDelete = async () => {
+    if (!confirmDelete || deleteMutation.isPending) return
     try {
-      await deleteMutation.mutateAsync(selectedIds)
+      await deleteMutation.mutateAsync(deleteIds)
       record({ kind: 'delete', success: true, count })
-      setConfirmDelete(false)
+      setDeleteIds(undefined)
       onSelectionCleared()
     } catch {
       // The domain mutation reports the failure; keep the dialog for retry.
@@ -216,7 +234,7 @@ export function MCPBatchPanel({
             size="sm"
             disabled={count === 0}
             leftIcon={<Trash2 className="size-icon-sm" aria-hidden="true" />}
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => setDeleteIds(selectedIds)}
           >
             {t('mcp.batch.delete')}
           </Button>
@@ -273,24 +291,44 @@ export function MCPBatchPanel({
         title={t('mcp.batch.import')}
         description={t('mcp.batch.importHint')}
       >
-        <Label htmlFor={importId} className="sr-only">
-          {t('mcp.batch.importLabel')}
-        </Label>
-        <Textarea
-          id={importId}
-          value={importText}
-          readOnly={importing}
-          rows={8}
-          className="font-mono text-xs"
-          placeholder={t('mcp.batch.importPlaceholder')}
-          aria-invalid={importInvalid}
-          aria-describedby={importInvalid ? `${importId}-error` : undefined}
-          onChange={(event) => {
-            setImportText(event.target.value)
-            setImportInvalid(false)
+        <MCPImportPicker
+          selection={selection}
+          disabled={importing}
+          onChange={(next) => {
+            setSelection(next)
             setFailures([])
+            setUnconfirmed(false)
+            setImportInvalid(false)
           }}
         />
+        {!selection && (
+          <>
+            <Label htmlFor={importId} className="sr-only">
+              {t('mcp.batch.importLabel')}
+            </Label>
+            <Textarea
+              id={importId}
+              value={importText}
+              readOnly={importing}
+              rows={5}
+              className="font-mono text-xs"
+              placeholder={t('mcp.batch.importPlaceholder')}
+              aria-invalid={importInvalid}
+              aria-describedby={importInvalid ? `${importId}-error` : undefined}
+              onChange={(event) => {
+                setImportText(event.target.value)
+                setUnconfirmed(false)
+                setImportInvalid(false)
+                setFailures([])
+              }}
+            />
+          </>
+        )}
+        {unconfirmed && (
+          <p role="alert" className="text-xs text-danger-fg">
+            {t('mcp.batch.unconfirmed')}
+          </p>
+        )}
         {failures.length ? (
           <ul role="alert" className="text-xs text-danger-fg">
             {failures.map(({ name, key }) => (
@@ -312,7 +350,10 @@ export function MCPBatchPanel({
         <div>
           <Button
             size="sm"
-            disabled={!importText.trim()}
+            disabled={
+              unconfirmed ||
+              (selection ? selection.state !== 'ready' : !importText.trim())
+            }
             loading={importing}
             leftIcon={<Upload className="size-icon-sm" aria-hidden="true" />}
             onClick={() => void runImport()}
@@ -362,7 +403,7 @@ export function MCPBatchPanel({
         variant="destructive"
         open={confirmDelete}
         onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) setConfirmDelete(false)
+          if (!open && !deleteMutation.isPending) setDeleteIds(undefined)
         }}
         title={t('mcp.batch.deleteTitle', { count })}
         description={t('mcp.batch.deleteDescription', { count })}
