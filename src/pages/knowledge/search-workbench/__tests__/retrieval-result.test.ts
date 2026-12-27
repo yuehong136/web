@@ -99,3 +99,19 @@ test('only a reported positive page number is presented as a source location', (
     7,
   )
 })
+
+test('the document label and file kind follow the same available source field', () => {
+  for (const [fields, name, extension] of [
+    [{ doc_name: '  来源文档.PDF ' }, '来源文档.PDF', 'pdf'],
+    [{ doc_name: '  ', docnm_kwd: '保留.docx' }, '保留.docx', 'docx'],
+    [{ doc_name: null }, 'HarnessX.html', 'html'],
+    [{ doc_name: 'Only.md', docnm_kwd: undefined }, 'Only.md', 'md'],
+    [{ docnm_kwd: null }, 'doc', 'txt'],
+    [{ doc_name: '', docnm_kwd: '' }, 'doc', 'txt'],
+  ] as const) {
+    const { doc } = toRetrievalResultView({ ...base, ...fields })
+    assert.equal(doc.name, name)
+    assert.equal(doc.extension, extension)
+    assert.equal(doc.id, base.doc_id)
+  }
+})

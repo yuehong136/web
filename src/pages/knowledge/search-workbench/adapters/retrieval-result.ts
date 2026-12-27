@@ -23,24 +23,27 @@ const getFileExtension = (fileName: string): string => {
 
 export const toRetrievalResultView = (
   raw: RetrievalResult,
-): RetrievalResultView => ({
-  id: raw.chunk_id,
-  text: raw.text,
-  highlight: raw.highlight,
-  doc: {
-    id: raw.doc_id,
-    name: raw.docnm_kwd,
-    datasetId: raw.kb_id,
-    page: firstPage(raw.positions),
-    extension: getFileExtension(raw.docnm_kwd),
-  },
-  // 缺失、null、NaN、非数字与超出 [0, 1] 的评分都记为 null（不可用），不再夹成 0 或 1
-  scores: {
-    combined: readRetrievalScore(raw.similarity),
-    vector: readRetrievalScore(raw.vector_similarity),
-    term: readRetrievalScore(raw.term_similarity),
-  },
-})
+): RetrievalResultView => {
+  const name = raw.doc_name?.trim() || raw.docnm_kwd?.trim() || raw.doc_id
+  return {
+    id: raw.chunk_id,
+    text: raw.text,
+    highlight: raw.highlight,
+    doc: {
+      id: raw.doc_id,
+      name,
+      datasetId: raw.kb_id,
+      page: firstPage(raw.positions),
+      extension: getFileExtension(name),
+    },
+    // 缺失、null、NaN、非数字与超出 [0, 1] 的评分都记为 null（不可用），不再夹成 0 或 1
+    scores: {
+      combined: readRetrievalScore(raw.similarity),
+      vector: readRetrievalScore(raw.vector_similarity),
+      term: readRetrievalScore(raw.term_similarity),
+    },
+  }
+}
 
 /**
  * 保持后端返回的顺序：排序和分页都在检索服务端完成，前端只拿到当前页，

@@ -192,3 +192,24 @@ it('shows the reported page and opens only a matching dataset source through the
   expect(links[0].getAttribute('rel')).toBe('noopener noreferrer')
   expect(cards()[0]).toContain('p. 7')
 })
+
+it('uses the displayed document name throughout a result and its source link', async () => {
+  const name = '检索结果'.repeat(30) + '.pdf'
+  const [item] = toRetrievalResultViewList([
+    { ...chunk('match', { similarity: 0.7 }), doc_name: name },
+  ])
+  await renderPanel([
+    item,
+    { ...item, id: 'other', doc: { ...item.doc, datasetId: 'elsewhere' } },
+  ])
+  const heading = container.querySelector('article h3')
+  expect(heading?.textContent).toBe(name)
+  expect(heading?.getAttribute('title')).toBe(name)
+  const links = container.querySelectorAll('article a')
+  expect(links).toHaveLength(1)
+  expect(
+    new URL(links[0].getAttribute('href')!, 'http://test').searchParams.get(
+      'name',
+    ),
+  ).toBe(name)
+})
