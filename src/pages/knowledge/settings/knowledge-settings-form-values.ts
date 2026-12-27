@@ -35,6 +35,7 @@ export const buildKnowledgeSettingsFormValues = (
   const parentChild = config?.parent_child
   const rawValues = {
     name: currentKnowledgeBase.name || '',
+    language: currentKnowledgeBase.language || '',
     description: currentKnowledgeBase.description || '',
     permission: (currentKnowledgeBase.permission as 'me' | 'team') || 'me',
     avatar: currentKnowledgeBase.avatar || '',
@@ -146,6 +147,9 @@ export function buildKnowledgeSettingsUpdate(
   return {
     kb_id: id,
     name: data.name.trim(),
+    ...(data.language && data.language !== saved?.language
+      ? { language: data.language }
+      : {}),
     // Null is left out of the request, which would keep the old text.
     description: data.description?.trim() ?? '',
     // Team members can save settings, but only the owner can change visibility.

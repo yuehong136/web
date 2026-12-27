@@ -636,7 +636,7 @@ export interface CreateKBRequest {
   pagerank?: number
 }
 
-export interface UpdateKBRequest {
+export interface UpdateKBRequest extends Pick<KnowledgeBase, 'language'> {
   kb_id: string
   name: string
   description?: string | null
