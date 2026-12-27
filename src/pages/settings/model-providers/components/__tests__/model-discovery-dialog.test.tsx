@@ -937,3 +937,76 @@ it('merges only new names across refresh, retry and staged drafts, keeping delib
   expect(document.body.textContent).toContain('3 models selected')
   expect(mocks.create).not.toHaveBeenCalled()
 })
+
+it('preserves compatible discovery capabilities through verification and registration', async () => {
+  const provider = 'OpenAI-API-Compatible'
+  const api_key = 'synthetic-private-key'
+  const base_url = 'http://127.0.0.1:8123/edge/v1'
+  const items = [
+    ['chat', 'image2text'],
+    ['speech2text'],
+    ['tts'],
+    ['embedding'],
+    ['rerank'],
+  ].map((model_types, index) => ({
+    model_name: 'deployment-' + index,
+    model_types,
+    max_tokens: 8192,
+    is_tools: false,
+  }))
+  mocks.discover.mockResolvedValueOnce({
+    items: items.map((item) => ({
+      ...item,
+      display_name: item.model_name,
+      source: 'remote',
+      features: [],
+    })),
+    total: items.length,
+    page: 1,
+    page_size: 100,
+  })
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog provider={provider} close={close} />
+      </QueryClientProvider>,
+    ),
+  )
+  await change('discovery-instance-name', 'typed')
+  await change('discovery-url', base_url)
+  await change('discovery-key', api_key)
+  await click(button('Find models'))
+  expect(mocks.discover).toHaveBeenCalledWith(
+    provider,
+    { api_key, base_url, region: '' },
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(mocks.create).not.toHaveBeenCalled()
+  expect(mocks.verify).not.toHaveBeenCalled()
+  const results = items.map(({ model_name, model_types }) => ({
+    verified: true,
+    model_name,
+    model_type: model_types[0],
+  }))
+  mocks.verify.mockResolvedValueOnce({ ...results[0], results })
+  await click(button('Test connection'))
+  const candidate = {
+    api_key,
+    base_url,
+    region: '',
+    model_ids: [],
+    custom_models: items,
+  }
+  expect(mocks.verify).toHaveBeenCalledWith(
+    provider,
+    candidate,
+    expect.any(AbortSignal),
+  )
+  await click(button('Save'))
+  expect(mocks.create).toHaveBeenCalledWith(
+    provider,
+    { instance_name: 'typed', ...candidate },
+    expect.any(AbortSignal),
+  )
+})
