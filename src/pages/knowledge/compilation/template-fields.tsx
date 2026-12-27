@@ -137,6 +137,7 @@ function TemplateSection({
   change: (block: Block) => void
 }) {
   const { t } = useTranslation()
+  const id = useId()
   const labels = {
     type: t('knowledge.compilation.fieldType'),
     description: t('knowledge.compilation.description'),
@@ -147,6 +148,7 @@ function TemplateSection({
     definition_excerpt: t('knowledge.compilation.definition'),
   }
   const rows = block.fields ?? []
+  const types = rows.map((row) => row.type?.trim())
   const update = (next: Record<string, string>[]) =>
     change({ ...block, fields: next })
   return (
@@ -154,13 +156,16 @@ function TemplateSection({
       <summary className="cursor-pointer py-space-sm font-medium focus-ring">
         {t('knowledge.compilation.' + section)} ({rows.length})
       </summary>
-      <label className="grid gap-space-xs">
+      <Label htmlFor={id + '-sectionPrompt'} className="grid gap-space-xs">
         {t('knowledge.compilation.sectionPrompt')}
         <Textarea
+          id={id + '-sectionPrompt'}
+          rows={4}
+          className="resize-y"
           value={block.description ?? ''}
           onChange={(e) => change({ ...block, description: e.target.value })}
         />
-      </label>
+      </Label>
       {rows.map((row, index) => (
         <fieldset
           key={index}
@@ -168,10 +173,20 @@ function TemplateSection({
         >
           <legend className="text-xs text-fg-muted">{index + 1}</legend>
           {fields[section].map((key) => (
-            <label key={key} className="grid gap-space-xs">
+            <Label
+              key={key}
+              htmlFor={id + index + key}
+              className="grid gap-space-xs"
+            >
               {labels[key]}
               <Textarea
-                rows={key === 'type' ? 1 : 2}
+                id={id + index + key}
+                rows={key === 'type' ? 1 : key === 'description' ? 4 : 10}
+                className={key === 'type' ? 'min-h-0 resize-y' : 'resize-y'}
+                aria-invalid={
+                  (key !== 'rule' && !row[key]?.trim()) ||
+                  (key === 'type' && types.indexOf(types[index]) !== index)
+                }
                 maxLength={1024}
                 required={key !== 'rule'}
                 value={row[key] ?? ''}
@@ -185,7 +200,7 @@ function TemplateSection({
                   )
                 }
               />
-            </label>
+            </Label>
           ))}
           <Button
             type="button"
@@ -225,6 +240,7 @@ function TreeFields({
   update: (p: Record<string, unknown>) => void
 }) {
   const { t } = useTranslation()
+  const id = useId()
   const tree = config.raptor as
     | {
         threshold?: number
@@ -237,17 +253,20 @@ function TreeFields({
     update({ raptor: { ...tree, ...patch } })
   return (
     <>
-      <label className="grid gap-space-xs">
+      <Label htmlFor={id + '-summaryPrompt'} className="grid gap-space-xs">
         {t('knowledge.compilation.summaryPrompt')}
         <Textarea
+          id={id + '-summaryPrompt'}
           rows={5}
+          className="resize-y"
           value={tree?.prompt ?? ''}
           onChange={(e) => change({ prompt: e.target.value })}
         />
-      </label>
-      <label className="grid gap-space-xs">
+      </Label>
+      <Label htmlFor={id + '-tokens'} className="grid gap-space-xs">
         {t('knowledge.compilation.tokens')}
         <Input
+          id={id + '-tokens'}
           type="number"
           min={1}
           required
@@ -256,10 +275,11 @@ function TreeFields({
             change({ max_token: e.target.value ? Number(e.target.value) : '' })
           }
         />
-      </label>
-      <label className="grid gap-space-xs">
+      </Label>
+      <Label htmlFor={id + '-threshold'} className="grid gap-space-xs">
         {t('knowledge.compilation.threshold')}
         <Input
+          id={id + '-threshold'}
           type="number"
           min={0}
           max={1}
@@ -270,7 +290,7 @@ function TreeFields({
             change({ threshold: e.target.value ? Number(e.target.value) : '' })
           }
         />
-      </label>
+      </Label>
       <Label className="flex gap-space-sm">
         <Checkbox
           checked={tree?.rechunk ?? false}
@@ -283,9 +303,11 @@ function TreeFields({
 }
 export function TemplateFields({
   template,
+  invalidName,
   replace,
 }: {
   template: CompilationTemplate
+  invalidName: boolean
   replace: (item: CompilationTemplate) => void
 }) {
   const { t } = useTranslation()
@@ -299,9 +321,11 @@ export function TemplateFields({
   const invalid = hasInvalidFields(template) && !invalidExample(synthesis)
   return (
     <section className="grid min-w-0 gap-space-sm rounded-radius-md bg-sunken p-space-sm">
-      <label className="grid gap-space-xs">
+      <Label htmlFor={id + '-templateName'} className="grid gap-space-xs">
         {t('knowledge.compilation.templateName')}
         <Input
+          id={id + '-templateName'}
+          aria-invalid={invalidName}
           value={template.display_name ?? template.name ?? ''}
           maxLength={128}
           required
@@ -309,17 +333,20 @@ export function TemplateFields({
             replace({ ...template, display_name: e.target.value })
           }
         />
-      </label>
-      <label className="grid gap-space-xs">
+      </Label>
+      <Label htmlFor={id + '-description'} className="grid gap-space-xs">
         {t('knowledge.compilation.description')}
         <Textarea
+          id={id + '-description'}
+          rows={4}
+          className="resize-y"
           value={template.description ?? ''}
           maxLength={1024}
           onChange={(e) =>
             replace({ ...template, description: e.target.value })
           }
         />
-      </label>
+      </Label>
       <Label htmlFor={id}>{t('knowledge.compilation.extractModel')}</Label>
       <ModelSelect
         id={id}
@@ -362,16 +389,19 @@ export function TemplateFields({
         />
       )}
       {template.kind !== 'artifacts' && (
-        <label className="grid gap-space-xs">
+        <Label htmlFor={id + '-rules'} className="grid gap-space-xs">
           {t('knowledge.compilation.rules')}
           <Textarea
+            id={id + '-rules'}
+            rows={8}
+            className="resize-y"
             maxLength={4096}
             value={
               typeof config.global_rules === 'string' ? config.global_rules : ''
             }
             onChange={(e) => update({ global_rules: e.target.value })}
           />
-        </label>
+        </Label>
       )}
       <details className="min-w-0">
         <summary className="cursor-pointer text-accent-fg focus-ring">
