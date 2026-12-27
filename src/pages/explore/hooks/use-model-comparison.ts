@@ -30,8 +30,20 @@ export function useModelComparison({
     [providers, initialModel],
   )
   const [comparison] = useState(() => createComparison(available))
+  useLayoutEffect(() => {
+    comparison.initialize(available)
+  }, [available, comparison])
   const { columns, turns, focus } = useStore(comparison.store)
-  const [removing, setRemoving] = useState(false)
+  const [removing, setRemoving] = useState<number>()
+  const [selected, setSelected] = useState(0)
+  const remove = (index: number) => {
+    if (!comparison.remove(index)) return
+    // Keep the current tab if possible; otherwise show its nearest neighbour.
+    setSelected((current) =>
+      current > index ? current - 1 : Math.min(current, columns.length - 2),
+    )
+    setRemoving(undefined)
+  }
   const close = useRef(onClose)
   useLayoutEffect(() => {
     close.current = onClose
@@ -60,7 +72,7 @@ export function useModelComparison({
   )
   const canSend =
     !running &&
-    columns.length >= 2 &&
+    columns.length > 0 &&
     (focus === undefined ? usable.every(Boolean) : usable[focus])
   const extra = available.find(
     (item) => !columns.some(({ model }) => model.reference === item.reference),
@@ -88,12 +100,18 @@ export function useModelComparison({
     canSend,
     send,
     next: columns.length < 3 ? extra : undefined,
-    canRemove: columns.length === 3,
-    removing,
-    setRemoving,
-    requestRemoval: () => {
-      if (turns.some((turn) => turn.answers[2])) setRemoving(true)
-      else comparison.removeExtra()
+    selected,
+    setSelected,
+    canRemove: columns.length > 1,
+    removing: removing === undefined ? undefined : columns[removing],
+    cancelRemoval: () => setRemoving(undefined),
+    confirmRemoval: () => {
+      if (removing !== undefined) remove(removing)
+    },
+    requestRemoval: (index: number) => {
+      if (running || columns.length < 2 || !columns[index]) return
+      if (turns.some((turn) => turn.answers[index])) setRemoving(index)
+      else remove(index)
     },
   }
 }

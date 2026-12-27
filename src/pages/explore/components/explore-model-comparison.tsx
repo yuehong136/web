@@ -26,11 +26,13 @@ import {
   useModelComparison,
   type ModelComparisonOptions,
 } from '@/pages/explore/hooks/use-model-comparison'
+import type { ModelRequestState } from '@/hooks/use-model-selector-request'
 import { cn } from '@/lib/utils'
 import '@/pages/explore/components/model-comparison.css'
 
 interface ComparisonProps extends ModelComparisonOptions {
   appName: string
+  modelRequest: ModelRequestState
   canSearch: boolean
   internetAvailable: boolean
 }
@@ -60,7 +62,7 @@ export function CompareModelsButton({
   )
 }
 
-function useFollowTurns(count: number, view: number) {
+function useFollowTurns(count: number, view: string) {
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const [away, setAway] = useState(false)
@@ -70,7 +72,7 @@ function useFollowTurns(count: number, view: number) {
     question.current?.scrollIntoView({ block: 'start', inline: 'nearest' })
   }
   const follow = useRef(true)
-  const positions = useRef(new Map<number, { count: number; top: number }>())
+  const positions = useRef(new Map<string, { count: number; top: number }>())
   const jump = useCallback(() => {
     const element = scroller.current
     if (element) element.scrollTop = element.scrollHeight
@@ -129,6 +131,7 @@ function useFollowTurns(count: number, view: number) {
 
 export function ExploreModelComparison({
   appName,
+  modelRequest,
   internetAvailable,
   canSearch,
   ...options
@@ -136,18 +139,17 @@ export function ExploreModelComparison({
   const { t } = useTranslation()
   const { providers, settings, appId, onClose } = options
   const comparison = useModelComparison(options)
-  const { turns, columns, focus, available, statuses, running, setFocus } =
-    comparison
+  const { turns, columns, focus, statuses, running, setFocus } = comparison
   const [draft, setDraft] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const [selected, setSelected] = useState(0)
+  const { selected, setSelected } = comparison
   const active = focus ?? Math.min(selected, columns.length - 1)
-  const ready = columns.length >= 2
+  const ready = columns.length > 0
   const empty = !turns.length
   const input = useRef<ChatComposerRef>(null)
   const { scroller, content, jump, away, back, above } = useFollowTurns(
     turns.length,
-    focus === undefined ? active : focus + 3,
+    [focus === undefined ? 'all' : 'focus', columns[active]?.branch].join(':'),
   )
   const continueHere = useCallback(
     (index: number) => {
@@ -155,7 +157,7 @@ export function ExploreModelComparison({
       setSelected(index)
       input.current?.focus()
     },
-    [setFocus],
+    [setFocus, setSelected],
   )
   const next = comparison.next
   const visible = columns
@@ -226,14 +228,31 @@ export function ExploreModelComparison({
         />
         {!ready ? (
           <div className="m-auto flex max-w-md flex-col items-center gap-space-md p-space-lg text-center">
-            <p className="text-fg-muted">
-              {t('explore.comparison.needModels')}
-            </p>
-            <Button asChild variant="outline">
-              <Link to="/settings/model-providers">
-                {t('chat.modelSelector.configureAction')}
-              </Link>
-            </Button>
+            {modelRequest.error ? (
+              <>
+                <p role="alert" className="text-fg-muted">
+                  {modelRequest.error}
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={modelRequest.loading}
+                  onClick={() => void modelRequest.onRetry?.()}
+                >
+                  {t('common.retry')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-fg-muted">
+                  {t('explore.comparison.needModels')}
+                </p>
+                <Button asChild variant="outline">
+                  <Link to="/settings/model-providers">
+                    {t('chat.modelSelector.configureAction')}
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         ) : (
           <div
@@ -258,7 +277,7 @@ export function ExploreModelComparison({
                 !empty && 'border-b border-line-subtle',
               )}
             >
-              {focus === undefined && (
+              {focus === undefined && comparison.canRemove && (
                 <div className="comparison-tabs mx-space-base items-center gap-space-xs py-space-xs">
                   <SegmentedControl
                     aria-label={t('explore.comparison.view')}
@@ -275,7 +294,7 @@ export function ExploreModelComparison({
                           title={model.label}
                         >
                           <ProviderLogo provider={model.provider} size="xs" />
-                          <span className="comparison-tab-name truncate">
+                          <span className="comparison-tab-name line-clamp-2 wrap-anywhere whitespace-normal">
                             {model.label}
                           </span>
                           <ComparisonStatus phase={statuses[index]} compact />
@@ -284,7 +303,7 @@ export function ExploreModelComparison({
                     }))}
                   />
                   <ComparisonModelPicker
-                    key={active}
+                    key={columns[active].branch}
                     compact
                     {...{ comparison, providers }}
                     index={active}
@@ -297,9 +316,9 @@ export function ExploreModelComparison({
                 </div>
               )}
               <div className="comparison-row">
-                {visible.map(({ index }) => (
+                {visible.map(({ index, column }) => (
                   <div
-                    key={index}
+                    key={column.branch}
                     className="comparison-cell py-space-sm"
                     data-show={active === index}
                   >
@@ -314,7 +333,7 @@ export function ExploreModelComparison({
                   </div>
                 ))}
               </div>
-              {(!comparison.usable.every(Boolean) || available.length < 2) && (
+              {!comparison.usable.every(Boolean) && (
                 <p
                   role="alert"
                   className="pb-space-xs text-center text-sm text-warning-fg"
@@ -346,7 +365,7 @@ export function ExploreModelComparison({
                         <div className="comparison-row items-stretch">
                           {visible.map(({ index, column }) => (
                             <div
-                              key={index}
+                              key={column.branch}
                               className="comparison-cell"
                               data-show={active === index}
                             >
@@ -360,7 +379,9 @@ export function ExploreModelComparison({
                                 stop={comparison.stop}
                                 replay={comparison.replay}
                                 onContinue={
-                                  focus === undefined && !running
+                                  focus === undefined &&
+                                  !running &&
+                                  comparison.canRemove
                                     ? continueHere
                                     : undefined
                                 }
@@ -420,19 +441,24 @@ export function ExploreModelComparison({
           </div>
         )}
         <ConfirmDialog
-          open={comparison.removing}
-          onOpenChange={comparison.setRemoving}
+          open={!!comparison.removing}
+          onOpenChange={(open) => {
+            if (!open) comparison.cancelRemoval()
+          }}
           title={t('explore.comparison.removeTitle')}
           description={t('explore.comparison.removeText')}
           confirmLabel={t('explore.comparison.remove')}
           variant="destructive"
           confirmDisabled={running}
           onConfirm={() => {
-            comparison.removeExtra()
-            comparison.setRemoving(false)
+            comparison.confirmRemoval()
             input.current?.focus()
           }}
-        />
+        >
+          <p className="text-sm font-medium wrap-anywhere">
+            {comparison.removing?.model.label}
+          </p>
+        </ConfirmDialog>
         <ConfirmDialog
           open={leaving}
           onOpenChange={setLeaving}

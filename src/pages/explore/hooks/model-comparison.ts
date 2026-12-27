@@ -122,7 +122,7 @@ type Run = Snapshot & { controller: AbortController; id: string }
 /** One in-memory store per mounted comparison. No global drafts or query-cache writes. */
 export function createComparison(models: ComparisonModel[]) {
   const store = createStore<ComparisonState>(() => ({
-    columns: models.slice(0, 2).map(newColumn),
+    columns: models.length >= 2 ? models.slice(0, 2).map(newColumn) : [],
     turns: [],
   }))
   const runs = new Map<number, Run>()
@@ -221,7 +221,7 @@ export function createComparison(models: ComparisonModel[]) {
     common: Pick<ComparisonRequest, 'chat_id' | 'quote' | 'metadata_condition'>,
   ) => {
     const { turns, columns, focus } = store.getState()
-    if (runs.size || columns.length < 2 || !draft.text.trim()) return false
+    if (runs.size || !columns.length || !draft.text.trim()) return false
     const question: Question = { id: uuid(), role: 'user', content: draft.text }
     // Local data-URL previews can be much larger than the authorized descriptor.
     if (draft.files.length)
@@ -248,6 +248,12 @@ export function createComparison(models: ComparisonModel[]) {
 
   return {
     store,
+    // An unavailable catalogue can recover while the comparison stays open.
+    // Only seed an empty workspace. Never replace a user's chosen branches.
+    initialize(available: ComparisonModel[]) {
+      if (available.length >= 2 && !store.getState().columns.length)
+        store.setState({ columns: available.slice(0, 2).map(newColumn) })
+    },
     send,
     stop,
     stopAll,
@@ -301,28 +307,39 @@ export function createComparison(models: ComparisonModel[]) {
         focus: index === focus ? undefined : focus,
       })
     },
-    removeExtra() {
+    remove(index: number) {
       const { columns, turns, focus } = store.getState()
-      if (runs.size || columns.length !== 3) return
-      requests.delete(2)
+      if (runs.size || columns.length < 2 || !columns[index]) return false
+      const remaining = columns.filter((_, n) => n !== index)
+      const snapshots = new Map(requests)
+      requests.clear()
       const retained: Turn[] = []
       turns.forEach(({ question, answers }, turn) => {
-        if (!answers[0] && !answers[1]) return
-        // Questions asked only of the removed model disappear. Remap the
-        // surviving snapshots so a later retry still updates its own row.
-        const remaining = { ...answers }
-        delete remaining[2]
-        for (const [index, request] of requests) {
-          if (request.turn === turn)
-            requests.set(index, { ...request, turn: retained.length })
-        }
-        retained.push({ question, answers: remaining })
+        // Column positions and question positions can both move. Carry each
+        // surviving snapshot with its answer and leave its request unchanged.
+        const next: Turn['answers'] = {}
+        remaining.forEach((_, slot) => {
+          const old = slot < index ? slot : slot + 1
+          const answer = answers[old]
+          if (!answer) return
+          next[slot] = answer
+          const snapshot = snapshots.get(old)
+          if (snapshot?.turn === turn)
+            requests.set(slot, { ...snapshot, turn: retained.length })
+        })
+        if (Object.keys(next).length) retained.push({ question, answers: next })
       })
       store.setState({
-        columns: columns.slice(0, 2),
+        columns: remaining,
         turns: retained,
-        focus: focus === 2 ? undefined : focus,
+        focus:
+          remaining.length < 2 || focus === undefined || focus === index
+            ? undefined
+            : focus > index
+              ? focus - 1
+              : focus,
       })
+      return true
     },
   }
 }

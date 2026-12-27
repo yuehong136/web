@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef } from 'react'
-import { AudioLines, Mic } from 'lucide-react'
+import { AudioLines, Mic, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ChatComposer,
@@ -103,6 +103,18 @@ function SearchComposer({
             </PromptInputButton>
           </>
         ),
+        configuration: value ? (
+          <PromptInputButton
+            iconOnly
+            aria-label={t('common.clear')}
+            onClick={() => {
+              update('')
+              composer.current?.inputElement?.focus()
+            }}
+          >
+            <X aria-hidden="true" />
+          </PromptInputButton>
+        ) : undefined,
         hint: dictation.recording
           ? t('searchPage.workspace.recording')
           : isSearching

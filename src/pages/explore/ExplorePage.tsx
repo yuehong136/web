@@ -337,6 +337,7 @@ function ExploreWorkspace({
         appId={selectedApp}
         appName={currentApp?.name || t('explore.assistantFallback')}
         providers={myLLMs ?? {}}
+        modelRequest={modelRequest}
         settings={appSettings.saved}
         initialModel={appSettings.saved.llmId || selectedModel || undefined}
         canSearch={canSearch}

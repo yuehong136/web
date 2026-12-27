@@ -243,7 +243,7 @@ it('only successful replies become context and model changes start a fresh colum
   expect(c.store.getState().turns[1].answers[1]?.saved).toBeUndefined()
 })
 
-it('removes only the third branch, remapping later retries and clearing old private history', async () => {
+it('removes the third branch, remapping later retries and clearing old private history', async () => {
   const c = createComparison(options())
   const state = c.store.getState
   const ask = vi
@@ -253,7 +253,7 @@ it('removes only the third branch, remapping later retries and clearing old priv
   c.configure(0, { temperature: 0 })
   c.configure(1, { thinking: true })
   c.send(draft, context)
-  c.removeExtra()
+  c.remove(2)
   expect(state().columns).toHaveLength(3)
   await vi.waitFor(() =>
     expect(state().turns[0].answers[2]?.phase).toBe('completed'),
@@ -270,7 +270,7 @@ it('removes only the third branch, remapping later retries and clearing old priv
   )
   c.setFocus(2)
   const before = state()
-  c.removeExtra()
+  c.remove(2)
   expect(state().focus).toBeUndefined()
   expect(state().columns).toEqual(before.columns.slice(0, 2))
   expect(state().turns.map((t) => t.question.content)).toEqual([
@@ -295,3 +295,133 @@ it('removes only the third branch, remapping later retries and clearing old priv
   ])
   c.cancel()
 })
+
+it('starts on the saved registry ID even when names collide and inventory arrives late', () => {
+  const first = 'a'.repeat(32),
+    second = 'b'.repeat(32)
+  const llm = [first, second].map((id, i) => ({
+    id,
+    name: 'custom@v2',
+    instance_name: i ? 'server@west' : 'server@east',
+    type: 'chat' as const,
+    used_token: 0,
+    available: true,
+  }))
+  const providers = { Vendor: { tags: '', llm } }
+  const models = comparisonModels(providers, second)
+  const c = createComparison([])
+  c.initialize(models.slice(0, 1))
+  expect(c.store.getState().columns).toEqual([])
+  c.initialize(models)
+  const original = c.store.getState().columns
+  expect(original.map((col) => col.model.reference)).toEqual([second, first])
+  c.initialize(comparisonModels(providers, first))
+  expect(c.store.getState().columns).toBe(original)
+  llm[1].available = false
+  expect(comparisonModels(providers, second).map((m) => m.reference)).toEqual([
+    first,
+  ])
+})
+
+it.each([0, 1])(
+  'keeps branch identity when column %i disappears, then stops and replays a sole survivor',
+  async (index) => {
+    const models = options()
+    const c = createComparison(models)
+    const state = c.store.getState
+    const ask = vi
+      .spyOn(conversationAPI, 'comparison')
+      .mockImplementation(async ({ llm_id }) => done('Reply ' + llm_id))
+    const waitFor = (row: number, slot: number) =>
+      vi.waitFor(() =>
+        expect(state().turns[row].answers[slot]?.phase).toBe('completed'),
+      )
+    c.choose(2, models[2])
+    c.configure(2, { temperature: 0, thinking: false })
+    c.send(draft, context)
+    await waitFor(0, 2)
+    const survivor = state().columns[2]
+    const branch = state().columns[index].branch
+    c.setFocus(index)
+    c.send({ ...draft, text: 'removed private' }, context)
+    await waitFor(1, index)
+    c.setFocus(2)
+    c.send({ ...draft, text: 'survivor only' }, context)
+    await waitFor(2, 2)
+    const original = ask.mock.calls.at(-1)![0]
+    expect(c.remove(index)).toBe(true)
+    expect(state().focus).toBe(1)
+    expect(state().columns[1]).toBe(survivor)
+    expect(state().turns.map((t) => t.question.content)).toEqual([
+      'first',
+      'survivor only',
+    ])
+    expect(c.latest(1, 1)).toBe(true)
+    c.replay(1, 1)
+    expect(ask.mock.calls.at(-1)![0]).toEqual(original)
+    await waitFor(1, 1)
+    expect(c.remove(0)).toBe(true)
+    expect(state().columns).toEqual([survivor])
+    expect(state().focus).toBeUndefined()
+    expect(c.remove(0)).toBe(false)
+    c.initialize(models)
+    expect(state().columns).toEqual([survivor])
+    const late = delayed()
+    ask.mockReturnValueOnce(late.promise)
+    const file = {
+      id: 'attachment',
+      created_at: 1,
+      extension: 'txt',
+      name: 'brief.txt',
+      size: 34,
+      mime_type: 'text/plain',
+      preview_url: 'data:preview',
+    }
+    expect(c.send({ ...draft, text: 'only C', files: [file] }, context)).toBe(
+      true,
+    )
+    const [request, run] = ask.mock.calls.at(-1)!
+    expect(request.messages.map((row) => row.content)).toEqual([
+      'first',
+      'Reply model-c',
+      'survivor only',
+      'Reply model-c',
+      'only C',
+    ])
+    expect(request).toMatchObject({
+      llm_id: 'model-c',
+      temperature: 0,
+      thinking: false,
+      reasoning: 0,
+    })
+    expect(request.messages.at(-1)?.files).toEqual([
+      { ...file, preview_url: null },
+    ])
+    c.stop(0)
+    expect(run?.signal?.aborted).toBe(true)
+    expect(state().turns[2].answers[0]?.phase).toBe('locallyStopped')
+    c.replay(0, 2)
+    expect(ask.mock.calls.at(-1)![0]).toEqual(request)
+    late.send(done('late'))
+    await waitFor(2, 0)
+    expect(state().turns[2].answers[0]?.saved?.content).toBe('Reply model-c')
+    c.choose(1, models[index])
+    expect(state().columns[1].branch).not.toBe(branch)
+    c.send({ ...draft, text: 'together' }, context)
+    expect(
+      ask.mock.calls.at(-1)![0].messages.map((row) => row.content),
+    ).toEqual(['together'])
+    expect(
+      ask.mock.calls.at(-2)![0].messages.map((row) => row.content),
+    ).toEqual([
+      'first',
+      'Reply model-c',
+      'survivor only',
+      'Reply model-c',
+      'only C',
+      'Reply model-c',
+      'together',
+    ])
+    c.cancel()
+  },
+)
