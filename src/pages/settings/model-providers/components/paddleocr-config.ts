@@ -98,7 +98,7 @@ export function buildPaddleOCRParams({
       max_tokens: 0,
       llm_factory: 'PaddleOCR',
       api_key: config,
-      api_base: '',
+      base_url: '',
     },
   } as const
 }

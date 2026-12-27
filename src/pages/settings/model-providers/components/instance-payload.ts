@@ -88,7 +88,9 @@ export function buildConnectionCandidate(
     (typeof credential !== 'string' || credential.trim().startsWith('{'))
   )
     throw Error('raw-credential-required')
-  const endpoint = (baseUrl ?? String(fields.api_base ?? '')).trim()
+  const endpoint = (
+    baseUrl ?? (typeof fields.base_url === 'string' ? fields.base_url : '')
+  ).trim()
   const resolvedRegion =
     provider === 'Google Cloud' && typeof fields.google_region === 'string'
       ? fields.google_region
@@ -118,6 +120,7 @@ export function buildConnectionCandidate(
     'mdl_type',
     'max_tokens',
     'is_tools',
+    // Do not forward stale address metadata as a provider credential.
     'api_base',
     'base_url',
     'api_key',

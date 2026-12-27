@@ -27,7 +27,7 @@ export interface MyLLMModel {
   used_token: number
   status?: '0' | '1'
   available?: boolean
-  api_base?: string
+  base_url?: string
   max_tokens?: number
   is_tools?: boolean
   /** The parameters an image generation model takes, when its driver says. */
@@ -235,7 +235,7 @@ export interface AddLlmParams {
   llm_factory: string
   llm_name: string
   mdl_type: string
-  api_base?: string
+  base_url?: string
   api_key?: string | Record<string, any> // 支持字符串或对象（MinerU 等厂商需要传递配置对象）
   max_tokens?: number
   is_tools?: boolean

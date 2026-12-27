@@ -89,7 +89,7 @@ export const buildLocalModelParams = (
     llm_factory: values.providerName,
     llm_name: values.modelName.trim(),
     mdl_type: modelTypes.join(','),
-    api_base: values.baseUrl.trim(),
+    base_url: values.baseUrl.trim(),
     max_tokens: values.maxTokens,
     ...(values.apiKey.trim() ? { api_key: values.apiKey.trim() } : {}),
     ...((modelTypes.includes('chat') || modelTypes.includes('image2text')) &&
@@ -177,7 +177,7 @@ export const buildOpenDataLoaderParams = ({
       max_tokens: 0,
       llm_factory: 'OpenDataLoader',
       api_key: config,
-      api_base: '',
+      base_url: '',
     },
   }
 }

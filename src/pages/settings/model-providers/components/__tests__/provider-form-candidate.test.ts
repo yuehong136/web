@@ -517,7 +517,7 @@ test('OCR presets seed new drafts only and keep saved names and private addresse
       name: 'stored',
       type: 'ocr',
       used_token: 0,
-      api_base: 'https://somark.tech/api/v1',
+      base_url: 'https://somark.tech/api/v1',
     })
     assert.equal(restored.modelName, 'stored')
     assert.equal(restored.baseUrl, 'https://somark.tech/api/v1')
@@ -572,4 +572,58 @@ test('only wraps a credential when its optional provider field is populated', ()
       )
     }
   }
+})
+
+test('base_url is the only form address and never becomes credential data', () => {
+  const saved = {
+    type: 'chat' as const,
+    name: 'local-chat',
+    used_token: 0,
+    base_url: 'https://saved.example/v1',
+  }
+  assert.equal(createProviderDraft('Ollama', saved).baseUrl, saved.base_url)
+  assert.equal(
+    createProviderDraft('Ollama', { ...saved, base_url: '' }).baseUrl,
+    '',
+  )
+  const fields = {
+    base_url: ' https://form.example/v1 ',
+    api_base: 'https://stale.example',
+  }
+  for (const [explicit, expected] of [
+    [undefined, 'https://form.example/v1'],
+    ['', ''],
+    [' https://new.example/ ', 'https://new.example/'],
+  ] as const) {
+    const candidate = buildConnectionCandidate(
+      'Ollama',
+      'synthetic',
+      explicit,
+      fields,
+      '',
+    )
+    const { instance } = buildInstancePayload(
+      'Ollama',
+      'new',
+      'synthetic',
+      explicit,
+      fields,
+      '',
+    )
+    assert.deepEqual(candidate, {
+      api_key: 'synthetic',
+      base_url: expected,
+      region: '',
+    })
+    assert.deepEqual(instance, { ...candidate, instance_name: 'new' })
+  }
+  const stale = buildConnectionCandidate(
+    'Ollama',
+    'synthetic',
+    undefined,
+    { api_base: fields.api_base },
+    '',
+  )
+  assert.equal(stale.base_url, '')
+  assert.equal(stale.api_key, 'synthetic')
 })

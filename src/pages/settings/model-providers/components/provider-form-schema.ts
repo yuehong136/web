@@ -105,8 +105,8 @@ export function createProviderDraft(
     apiKey: '',
     baseUrl:
       provider === 'SoMark'
-        ? initial?.api_base || defaultUrl || SOMARK_URL
-        : (initial?.api_base ?? DEFAULT_BASE_URLS[provider] ?? ''),
+        ? initial?.base_url || defaultUrl || SOMARK_URL
+        : (initial?.base_url ?? DEFAULT_BASE_URLS[provider] ?? ''),
     somark: { ...SOMARK_DEFAULTS },
     modelType: initial?.model_types?.length
       ? initial.model_types.join(',')
@@ -150,7 +150,7 @@ export function createProviderDraft(
     mineruDeleteOutput: true,
     paddleocrApiUrl:
       provider === 'PaddleOCR'
-        ? initial?.api_base || defaultUrl || DEFAULT_PADDLEOCR_BASE_URL
+        ? initial?.base_url || defaultUrl || DEFAULT_PADDLEOCR_BASE_URL
         : '',
     paddleocrAccessToken: '',
     paddleocrAlgorithm: DEFAULT_PADDLEOCR_ALGORITHM,
