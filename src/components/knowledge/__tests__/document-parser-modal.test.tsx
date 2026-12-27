@@ -18,6 +18,7 @@ let container: HTMLDivElement
 let client: QueryClient
 let modal: ReturnType<typeof useDocumentParserModal>
 let datasetId: string
+let runtime: 'python' | 'go'
 let wire: ReturnType<typeof canonical>
 let calls: { method: string; url: URL; body: unknown }[]
 let tenantModels: TenantModel[]
@@ -180,6 +181,7 @@ beforeEach(async () => {
   apiClient.setAuthToken('actor-one')
   tenantModels = []
   datasetId = 'kb-1'
+  runtime = 'python'
   wire = canonical()
   calls = []
   respond = async (url, init) => {
@@ -210,7 +212,7 @@ beforeEach(async () => {
     const method = init?.method ?? 'GET'
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/language')) {
       expect(new Headers(init?.headers).has('Authorization')).toBe(false)
-      return response({ code: 0, data: { language: 'python' } })
+      return response({ code: 0, data: { language: runtime } })
     }
     if (method === 'GET' && parsed.pathname.endsWith('/api/v1/pipelines')) {
       expect(parsed.searchParams.get('type')).toBe('builtin')
@@ -269,6 +271,49 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   Element.prototype.scrollIntoView = originalScrollIntoView
+})
+
+it('loads the Go canvas catalog, saves its parser ID, and reads the document back', async () => {
+  runtime = 'go'
+  const { chunk_method, ...fields } = wire
+  const stored = { ...fields, parser_id: chunk_method }
+  respond = async (url, init) => {
+    if (init?.method === 'PATCH') {
+      stored.parser_id = JSON.parse(String(init.body)).parser_id
+      return response({ code: 0, message: 'success', data: stored })
+    }
+    expect(url.searchParams.get('id')).toBe(wire.id)
+    return response({ code: 0, message: 'success', data: { docs: [stored] } })
+  }
+  await open(stored)
+  await waitForCatalog()
+  const selector = document.querySelector<HTMLButtonElement>(
+    '[role="combobox"][aria-label="Chunk method"]',
+  )!
+  expect(selector.textContent).toContain('General')
+  await act(async () => selector.click())
+  const options = () => [
+    ...document.querySelectorAll<HTMLElement>('[role="option"][data-value]'),
+  ]
+  await waitForState(() => {
+    expect(options().map((option) => option.dataset.value)).toEqual([
+      'naive',
+      'qa',
+      'table',
+      'tag',
+    ])
+  })
+  expect(options().at(-1)?.getAttribute('aria-disabled')).toBe('true')
+  await act(async () =>
+    options()
+      .find((option) => option.dataset.value === 'qa')!
+      .click(),
+  )
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(calls.map(({ method }) => method)).toEqual(['PATCH', 'GET'])
+  expect(writes()[0].body).toEqual({ parser_id: 'qa' })
+  expect(stored.parser_id).toBe('qa')
 })
 
 it('opens actual nested children and percent units; no-op mounts no defaults into a PATCH', async () => {
