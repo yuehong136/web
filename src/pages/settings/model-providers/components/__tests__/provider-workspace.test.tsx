@@ -487,7 +487,9 @@ it('edits registered settings, keeps a rejected draft, and refreshes inventory a
       new APIError(409, 'CONFLICT', 'private server detail'),
     )
     .mockImplementationOnce(async () => {
-      mocks.models.mockResolvedValue([{ ...model, model_types: ['embedding'] }])
+      const saved = { ...model, model_types: ['embedding'], max_tokens: 0 }
+      mocks.models.mockResolvedValue([saved])
+      return saved
     })
   await render()
   const trigger = await vi.waitFor(async () => {
