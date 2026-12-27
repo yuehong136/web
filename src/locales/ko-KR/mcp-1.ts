@@ -21,6 +21,12 @@ export const translations = {
   'mcp.form.basic': '기본 정보',
   'mcp.form.headers': '헤더',
   'mcp.form.variables': '변수',
+  'mcp.form.token': '인증 토큰',
+  'mcp.form.savedToken': '저장된 토큰',
+  'mcp.form.keepToken':
+    '기존 토큰을 유지하려면 비워 두고, 변경하려면 새 값을 입력하세요. 이 행을 삭제하면 토큰을 사용하는 헤더도 삭제됩니다.',
+  'mcp.form.changedOrigin':
+    '서버 주소의 출처가 변경되었습니다. 새 헤더와 변수를 입력하세요. 기존 설정은 새 주소로 전송되지 않습니다.',
   'mcp.form.key': '키',
   'mcp.form.value': '값',
   'mcp.form.startTest': '연결 테스트',

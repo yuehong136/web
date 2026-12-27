@@ -150,6 +150,12 @@ export default {
       httpDescription: 'Streamable HTTP transport',
       sseDescription: 'Server-sent events',
       stdioDescription: 'Standard input and output',
+      token: 'Authorization token',
+      savedToken: 'Token saved',
+      keepToken:
+        'Leave blank to keep the token or enter a replacement. Removing this row also removes headers that use the token.',
+      changedOrigin:
+        'This address has a different origin. Enter new headers and variables here. The original settings stay with the original server.',
       key: 'Key',
       value: 'Value',
       removeRow: 'Remove row {{index}}',

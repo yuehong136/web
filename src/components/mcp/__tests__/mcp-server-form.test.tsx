@@ -289,3 +289,178 @@ it.each(['en-US', 'zh-CN'] as const)(
     expect(container.textContent).not.toContain('private-details')
   },
 )
+
+const inputValue = async (
+  input: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(input),
+      'value',
+    )!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const submit = () =>
+  act(async () => container.querySelector('form')!.requestSubmit())
+const withToken = async (token: string) => {
+  const server = {
+    ...existing,
+    headers: {
+      Authorization: 'Token ${authorization_token}',
+      'X-Region': 'West',
+    },
+    variables: {
+      authorization_token: token,
+      count: '123',
+      options: { limit: 3 },
+    },
+  }
+  await act(async () =>
+    root.render(
+      <MCPServerForm
+        server={server}
+        onSuccess={onSuccess}
+        onCancel={onCancel}
+      />,
+    ),
+  )
+  await click(tab('Variables'))
+  return server
+}
+
+it.each(['true', '123', 'null', '********'])(
+  'keeps a saved token as opaque text when editing another value (%s)',
+  async (token) => {
+    const server = await withToken(token)
+    const password = container.querySelector<HTMLInputElement>(
+      'input[type="password"]',
+    )
+    expect(password?.value).toBe('')
+    expect(password?.placeholder).not.toContain(token)
+    expect(
+      [...container.querySelectorAll('textarea')].map((v) => v.value),
+    ).toEqual(['123', '{"limit":3}'])
+    await inputValue(container.querySelectorAll('textarea')[1], '{"limit":5}')
+    await click(tab('Connection test'))
+    await click(
+      [...container.querySelectorAll('button')].find(
+        (b) => b.textContent === i18n.t('mcp.form.startTest'),
+      )!,
+    )
+    const payload = {
+      headers: server.headers,
+      variables: { ...server.variables, options: { limit: 5 } },
+    }
+    expect(api.testConnection).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining(payload),
+    )
+    await submit()
+    expect(api.updateServer).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining(payload),
+    )
+  },
+)
+
+it('replaces a token literally, restores the saved value on blank, or removes its dependent header', async () => {
+  const server = await withToken('saved-value')
+  const password = container.querySelector<HTMLInputElement>(
+    'input[type="password"]',
+  )!
+  expect(container.innerHTML).not.toContain('saved-value')
+  for (const [draft, saved] of [
+    ['123', '123'],
+    ['********', '********'],
+    ['', 'saved-value'],
+  ]) {
+    await inputValue(password, draft)
+    await submit()
+    expect(api.updateServer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        headers: server.headers,
+        variables: { ...server.variables, authorization_token: saved },
+      }),
+    )
+  }
+  await click(
+    container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove row 1"]',
+    )!,
+  )
+  await submit()
+  expect(api.updateServer).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      headers: { 'X-Region': 'West' },
+      variables: { count: '123', options: { limit: 3 } },
+    }),
+  )
+})
+
+it('keeps connection drafts local to their origin, restores the original and forgets it on server switch', async () => {
+  const server = await withToken('saved-value')
+  await click(tab('Basic'))
+  const url = () =>
+    container.querySelector<HTMLInputElement>(
+      'input[placeholder="http://localhost:3000/mcp"]',
+    )!
+  for (const address of [
+    'http://example.com/mcp',
+    'https://different.example/mcp',
+    'https://example.com:8443/mcp',
+    'invalid URL',
+  ]) {
+    await inputValue(url(), address)
+    await click(tab('Variables'))
+    expect(container.querySelectorAll('input,textarea')).toHaveLength(0)
+    await click(tab('Connection test'))
+    api.testConnection.mockClear()
+    await click(
+      [...container.querySelectorAll('button')].find(
+        (button) => button.textContent === i18n.t('mcp.form.startTest'),
+      )!,
+    )
+    if (address === 'invalid URL')
+      expect(api.testConnection).not.toHaveBeenCalled()
+    else
+      expect(api.testConnection).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ url: address, headers: {}, variables: {} }),
+      )
+    await click(tab('Basic'))
+    api.updateServer.mockClear()
+    await submit()
+    if (address === 'invalid URL') {
+      expect(api.updateServer).not.toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(i18n.t('mcp.errors.invalidUrl'))
+      continue
+    }
+    expect(api.updateServer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: address, headers: {}, variables: {} }),
+    )
+  }
+  await inputValue(url(), 'https://example.com/other-path')
+  await submit()
+  expect(api.updateServer).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      headers: server.headers,
+      variables: server.variables,
+    }),
+  )
+  await act(async () =>
+    root.render(
+      <MCPServerForm
+        server={{ ...existing, id: 'different' }}
+        onSuccess={onSuccess}
+        onCancel={onCancel}
+      />,
+    ),
+  )
+  await submit()
+  expect(api.updateServer).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      mcp_id: 'different',
+      headers: existing.headers,
+      variables: existing.variables,
+    }),
+  )
+})
