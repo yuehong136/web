@@ -100,6 +100,29 @@ it('lists memory banks as rows with the server total and opens a bank', async ()
   expect(router.state.location.pathname).toBe('/memory/m1')
 })
 
+it('keeps an edited bank in its creation order after refreshing cards', async () => {
+  const newest = { ...memories[0], id: 'new', name: 'Newer', create_time: 200 }
+  const oldest = { ...memories[0], id: 'old', name: 'Older', create_time: 100 }
+  list([newest, oldest], 2)
+  await render()
+  const labels = () =>
+    [...container.querySelectorAll('[data-slot="resource-card"]')].map(
+      (card) => card.textContent,
+    )
+  expect(labels()).toEqual([
+    expect.stringContaining('Newer'),
+    expect.stringContaining('Older'),
+  ])
+  list([newest, { ...oldest, name: 'Edited', update_time: 300 }], 2)
+  await act(async () => {
+    useMemoryStore.setState({ pageSize: 24 })
+  })
+  expect(labels()).toEqual([
+    expect.stringContaining('Newer'),
+    expect.stringContaining('Edited'),
+  ])
+})
+
 it('shows memory types as neutral badges on cards', async () => {
   vi.useFakeTimers({ now: Date.parse('2026-12-26'), toFake: ['Date'] })
   list(memories, 1)
