@@ -81,7 +81,11 @@ export type PipelineNode = {
 }
 
 /** Saved file families replace their entire counterpart in the canvas. */
-export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
+export function pipelineNodes(
+  dsl: unknown,
+  stored: NodeValues | undefined,
+  builtin = false,
+) {
   const nodes: PipelineNode[] = []
   const graph = isRecord(dsl) && isRecord(dsl.dsl) ? dsl.dsl : dsl
   const components =
@@ -90,7 +94,11 @@ export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
     ? orderedEntries(components, isRecord(graph) ? graph.graph : undefined)
     : Object.entries(stored ?? {})
   for (const [id, entry] of entries) {
-    if (!isRecord(entry)) continue
+    if (
+      !isRecord(entry) ||
+      ['File', 'Begin', '__proto__', 'prototype', 'constructor'].includes(id)
+    )
+      continue
     const obj = components && isRecord(entry.obj) ? entry.obj : undefined
     // Imported graphs do not necessarily use the editor's Operator:ID convention.
     const name = components
@@ -106,6 +114,26 @@ export function pipelineNodes(dsl: unknown, stored: NodeValues | undefined) {
         ? saved.setups
         : {}),
       ...(isRecord(saved) ? saved : {}),
+    }
+    // Go uses the flat values of historical documents when applying the builtin graph.
+    if (builtin && stored) {
+      const aliases =
+        name === 'tokenchunker'
+          ? {
+              chunk_token_num: 'chunk_token_size',
+              overlapped_percent: 'overlapped_percent',
+              table_context_size: 'table_context_size',
+              image_context_size: 'image_context_size',
+            }
+          : id === 'Extractor:AutoExtractDefault'
+            ? {
+                auto_keywords: 'auto_keywords',
+                auto_questions: 'auto_questions',
+              }
+            : {}
+      for (const [key, field] of Object.entries(aliases)) {
+        if (field && Object.hasOwn(stored, key)) node[field] = stored[key]
+      }
     }
     delete node.outputs
     if (name === 'parser') delete node.setups

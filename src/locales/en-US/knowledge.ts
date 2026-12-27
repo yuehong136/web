@@ -454,6 +454,8 @@ export default {
         pipelinePlaceholder: 'Select a data pipeline',
         pipelineEmpty: 'No data pipelines available',
         pipelineParameters: 'Pipeline parameters',
+        documentPipelineParametersHint:
+          'These settings apply only to this document the next time it is parsed. The shared pipeline stays unchanged.',
         pipelineParametersHint:
           'These settings apply to new documents in this knowledge base. They do not change the shared pipeline.',
         pipelineFilenameWeight: 'Filename embedding weight',

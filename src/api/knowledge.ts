@@ -146,10 +146,33 @@ async function builtinParsers(signal?: AbortSignal) {
   return [...methods.values()]
 }
 
+async function builtinPipeline(id: string, signal?: AbortSignal) {
+  if (!isBuiltinParser(id))
+    throw new APIError(400, 'INVALID_PARSER', 'Unknown built-in template')
+  const result = z
+    .object({
+      dsl: z.looseObject({ components: z.record(z.string(), z.unknown()) }),
+    })
+    .safeParse(
+      await apiClient.get<unknown>('/v1/pipelines/' + encodeURIComponent(id), {
+        ...sdkBase,
+        signal,
+      }),
+    )
+  if (!result.success)
+    throw new APIError(
+      502,
+      'INVALID_PARSER_RESPONSE',
+      'Invalid built-in template',
+    )
+  return result.data.dsl
+}
+
 export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
     builtinParsers,
+    builtinPipeline,
     backendLanguage: async (): Promise<'go' | 'python'> => {
       const data = await apiClient.get<{ language?: unknown } | null>(
         '/v1/language',

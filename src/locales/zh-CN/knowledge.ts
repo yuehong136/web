@@ -437,6 +437,8 @@ export default {
         pipelinePlaceholder: '请选择数据管道',
         pipelineEmpty: '暂无可用的数据管道',
         pipelineParameters: '数据管道参数',
+        documentPipelineParametersHint:
+          '仅对这份文档下次解析生效，不会修改共享数据管道。',
         pipelineParametersHint:
           '这些设置只影响当前知识库的新文档，不会更改共用的数据管道。',
         pipelineFilenameWeight: '文件名向量权重',

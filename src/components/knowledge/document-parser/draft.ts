@@ -1,6 +1,7 @@
 import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
 import { APIError } from '@/api/client'
 import type { DocumentParserPatch } from '@/api/knowledge-document-parser'
+import type { PipelineEdits } from '@/pages/knowledge/settings/pipeline-parameters'
 import type { Document } from '@/types/api'
 import { isBuiltinParser, parserFormId } from '@/types/document-parser'
 
@@ -8,6 +9,7 @@ export type ParserFormValues = {
   parseType: 1 | 2
   parser_id: string
   pipeline_id: string
+  pipeline_edits?: PipelineEdits
   parser_config: Record<string, unknown> & { raptor?: Record<string, unknown> }
 }
 
@@ -290,6 +292,26 @@ export function serializeParserDraft(
       if (isRecord(value) && !Object.keys(value).length) delete config[key]
     validateParserConfigPatch(config)
     if (Object.keys(config).length) patch.parser_config = config
+  }
+  const selected =
+    current.parseType === 2 ? current.pipeline_id : current.parser_id
+  const edits = current.pipeline_edits
+  if (edits && selected && edits.pipelineId === selected) {
+    for (const [id, values] of Object.entries(edits.patch)) {
+      if (
+        !id.trim() ||
+        ['File', 'Begin', '__proto__', 'constructor', 'prototype'].includes(
+          id,
+        ) ||
+        Object.hasOwn(patch.parser_config ?? {}, id) ||
+        !isRecord(values) ||
+        Object.hasOwn(values, 'outputs')
+      )
+        return invalidDraft()
+      if (!Object.keys(values).length) continue
+      patch.parser_config ??= {}
+      patch.parser_config[id] = structuredClone(values)
+    }
   }
   return patch
 }

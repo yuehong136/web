@@ -696,3 +696,167 @@ it('a background refresh of the same document does not replace the open snapshot
   expect(numeric('Overlap percentage').value).toBe('20')
   expect(modal.document?.parser_config?.overlapped_percent).toBe(10)
 })
+
+const flowRows = [pipelineId, 'b'.repeat(32)].map((id, i) => ({
+  id,
+  title: i ? 'Other pipeline' : 'My pipeline',
+  tenant_id: 'owner',
+  canvas_category: 'dataflow_canvas',
+}))
+function graph(size: number) {
+  return {
+    components: {
+      File: { obj: { component_name: 'File', params: {} } },
+      split: {
+        obj: {
+          component_name: 'TokenChunker',
+          params: { chunk_token_size: size, outputs: { text: 'x' } },
+        },
+      },
+    },
+  }
+}
+async function openParameters() {
+  const summary = [...document.querySelectorAll('summary')].find(
+    (s) => s.textContent === 'Pipeline parameters',
+  )
+  expect(summary).toBeDefined()
+  await act(async () => summary!.click())
+}
+const tokenSize = () =>
+  document.querySelector<HTMLInputElement>('details input[type=number]')
+async function selectOther() {
+  const field = document.querySelector<HTMLInputElement>(
+    'input[role=combobox]',
+  )!
+  await act(async () => {
+    field.focus()
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  })
+  const other = () =>
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (row) => row.textContent === 'Other pipeline',
+    )
+  await waitForState(() => expect(other()).toBeTruthy())
+  await act(async () => other()!.click())
+}
+function mockFlows(first: () => Promise<Response>) {
+  const original = respond
+  respond = async (url, init) => {
+    if (url.pathname.endsWith('/agents'))
+      return response({ code: 0, data: { canvas: flowRows, total: 2 } })
+    if (url.pathname.endsWith('/agents/' + pipelineId)) return first()
+    if (url.pathname.endsWith('/agents/' + flowRows[1].id))
+      return response({ code: 0, data: { ...flowRows[1], dsl: graph(501) } })
+    return original(url, init)
+  }
+}
+
+it('lazily resolves a document graph, retries rejected ownership and saves only changed node fields', async () => {
+  let tenant = 'foreign'
+  mockFlows(async () =>
+    response({
+      code: 0,
+      data: { ...flowRows[0], tenant_id: tenant, dsl: graph(321) },
+    }),
+  )
+  wire = canonical({
+    pipeline_id: pipelineId,
+    parser_config: {
+      split: { chunk_token_size: 213 },
+      hidden: { history: 'keep' },
+    },
+  })
+  await open(wire)
+  await waitForCatalog()
+  expect(calls.every((c) => c.url.pathname.endsWith('/agents'))).toBe(true)
+  await openParameters()
+  await waitForState(() =>
+    expect(document.querySelector('details [role=alert]')).toBeTruthy(),
+  )
+  expect(tokenSize()).toBeNull()
+  tenant = 'owner'
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('details [role=alert] button')!
+      .click(),
+  )
+  await waitForState(() => expect(tokenSize()?.value).toBe('213'))
+  await input(tokenSize()!, '109')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    { parser_config: { split: { chunk_token_size: 109 } } },
+  ])
+  expect(wire.parser_config.hidden).toEqual({ history: 'keep' })
+  expect(calls.at(-1)?.url.searchParams.get('id')).toBe(wire.id)
+})
+
+it('discards a changed node on graph switch and ignores a superseded detail response', async () => {
+  let resolve!: (r: Response) => void
+  const waiting = new Promise<Response>((done) => {
+    resolve = done
+  })
+  mockFlows(() => waiting)
+  wire = canonical({
+    pipeline_id: pipelineId,
+    parser_config: { split: { chunk_token_size: 211 } },
+  })
+  await open(wire)
+  await waitForCatalog()
+  await openParameters()
+  await waitForState(() =>
+    expect(calls.some((c) => c.url.pathname.endsWith(pipelineId))).toBe(true),
+  )
+  await selectOther()
+  await openParameters()
+  await waitForState(() => expect(tokenSize()?.value).toBe('501'))
+  await act(async () =>
+    resolve(response({ code: 0, data: { ...flowRows[0], dsl: graph(341) } })),
+  )
+  await waitForCatalog()
+  expect(tokenSize()?.value).toBe('501')
+  await input(tokenSize()!, '182')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    {
+      pipeline_id: flowRows[1].id,
+      parser_config: { split: { chunk_token_size: 182 } },
+    },
+  ])
+})
+
+it('loads executable Go builtins on demand and keeps native Python document controls', async () => {
+  await open()
+  await waitForCatalog()
+  expect(document.querySelector('details')).toBeNull()
+  await act(async () => modal.close())
+  client.clear()
+  runtime = 'go'
+  const original = respond
+  respond = async (url, init) => {
+    if (url.pathname.endsWith('/pipelines/naive'))
+      return response({ code: 0, data: { dsl: graph(301) } })
+    return original(url, init)
+  }
+  await open()
+  await waitForCatalog()
+  expect(calls.some((c) => c.url.pathname.endsWith('/pipelines/naive'))).toBe(
+    false,
+  )
+  await openParameters()
+  await waitForState(() => expect(tokenSize()?.value).toBe('512'))
+  await input(tokenSize()!, '117')
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(writes().map((w) => w.body)).toEqual([
+    { parser_config: { split: { chunk_token_size: 117 } } },
+  ])
+})

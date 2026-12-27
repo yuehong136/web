@@ -2,6 +2,8 @@ export const translations = {
   'knowledge.settings.fields.permissionHint':
     '팀원은 공유 지식베이스를 편집할 수 있습니다. 공개 범위는 소유자만 변경할 수 있습니다.',
   'knowledge.settings.fields.pipelineParameters': '파이프라인 매개변수',
+  'knowledge.settings.fields.documentPipelineParametersHint':
+    '다음에 이 문서를 분석할 때만 적용되며 공유 파이프라인은 변경되지 않습니다.',
   'knowledge.settings.fields.pipelineParametersHint':
     '이 설정은 현재 지식 베이스의 새 문서에만 적용됩니다. 공유 파이프라인은 변경되지 않습니다.',
   'knowledge.settings.fields.pipelineFilenameWeight': '파일 이름 임베딩 가중치',

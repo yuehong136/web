@@ -435,3 +435,61 @@ test('respects image suffixes on existing documents without widening unrelated n
     assert.equal(requiredSourceParser({ name, type: 'doc' }), undefined, name)
   }
 })
+
+test('a document sends changed leaves for the selected graph and discards stale graph fields', () => {
+  const a = 'a'.repeat(32),
+    b = 'b'.repeat(32)
+  const first = hydrateParserDraft(
+    document({
+      pipeline_id: a,
+      parser_config: {
+        read: { pdf: { remove_toc: true } },
+        untouched: { fields: ['keep'] },
+      },
+    }),
+  )
+  const patch = {
+    read: { pdf: { remove_toc: false } },
+    more: { auto_questions: 0, fields: [] },
+  }
+  const next = { ...first, pipeline_edits: { pipelineId: a, patch } }
+  const submitted = serializeParserDraft(first, next, {})
+  assert.deepEqual(submitted, { parser_config: patch })
+  assert.deepEqual(
+    serializeParserDraft(first, { ...next, pipeline_id: b }, {}),
+    { pipeline_id: b },
+  )
+  assert.deepEqual(serializeParserDraft(first, { ...next, parseType: 1 }, {}), {
+    chunk_method: 'naive',
+    pipeline_id: '',
+  })
+  assert.deepEqual(
+    serializeParserDraft(
+      first,
+      { ...next, pipeline_id: b, pipeline_edits: { pipelineId: b, patch } },
+      {},
+    ),
+    { pipeline_id: b, parser_config: patch },
+  )
+  patch.more.auto_questions = 4
+  assert.deepEqual(submitted.parser_config?.more, {
+    auto_questions: 0,
+    fields: [],
+  })
+  const invalid: Record<string, Record<string, unknown>>[] = [
+    { File: { foo: 1 } },
+    { read: { outputs: {} } },
+    { constructor: { property: 1 } },
+  ]
+  for (const extra of invalid) {
+    assert.throws(
+      () =>
+        serializeParserDraft(
+          first,
+          { ...first, pipeline_edits: { pipelineId: a, patch: extra } },
+          {},
+        ),
+      APIError,
+    )
+  }
+})

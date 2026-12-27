@@ -2,6 +2,8 @@ import { lazy, Suspense, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useFormContext, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import { knowledgeAPI } from '@/api/knowledge'
+import { isBuiltinParser } from '@/types/document-parser'
 import { agentAPI } from '@/api/agent'
 import { isRecord } from '@/components/knowledge/document-parser/draft'
 import { Button } from '@/components/ui/button'
@@ -33,6 +35,8 @@ type Props = {
   pipelineId: string
   tenantId: string
   actorKey: number
+  documentId?: string
+  builtin?: boolean
   stored?: NodeValues
   disabled: boolean
 }
@@ -43,6 +47,8 @@ export function PipelineParameters({
   tenantId,
   actorKey,
   stored,
+  documentId,
+  builtin = false,
   disabled,
 }: Props) {
   const { t } = useTranslation()
@@ -56,13 +62,18 @@ export function PipelineParameters({
       ...documentParserPipelineKeys.scope(actorKey, datasetId, tenantId),
       'parameters',
       pipelineId,
+      ...(documentId ? [documentId, builtin] : []),
     ],
     enabled:
       open &&
       Boolean(tenantId && datasetId) &&
-      /^[0-9a-f]{32}$/.test(pipelineId),
+      (builtin
+        ? isBuiltinParser(pipelineId)
+        : /^[0-9a-f]{32}$/.test(pipelineId)),
     retry: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      if (builtin)
+        return knowledgeAPI.knowledgeBase.builtinPipeline(pipelineId, signal)
       const canvas = await agentAPI.fetchAgent(pipelineId)
       if (
         canvas.id !== pipelineId ||
@@ -70,10 +81,14 @@ export function PipelineParameters({
         canvas.canvas_category !== 'dataflow_canvas'
       )
         throw new Error('Unexpected dataset pipeline')
-      return canvas.dsl
+      const dsl = canvas.dsl
+      const graph = isRecord(dsl) && isRecord(dsl.dsl) ? dsl.dsl : dsl
+      if (!isRecord(graph) || !isRecord(graph.components))
+        throw new Error('Invalid pipeline definition')
+      return dsl
     },
   })
-  const nodes = pipelineNodes(detail.data, stored)
+  const nodes = pipelineNodes(detail.data, stored, builtin)
   const prefix = 'knowledge.settings.fields'
   const instance = useId()
   const change = (
@@ -257,7 +272,11 @@ export function PipelineParameters({
       {open && (
         <div className="mt-space-md space-y-space-md">
           <p className="text-xs text-fg-muted">
-            {t(`${prefix}.pipelineParametersHint`)}
+            {t(
+              documentId
+                ? `${prefix}.documentPipelineParametersHint`
+                : `${prefix}.pipelineParametersHint`,
+            )}
           </p>
           {detail.isError ? (
             <div role="alert" className="space-y-space-sm text-sm">

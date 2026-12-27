@@ -11,6 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { LocaleResourceBoundary } from '@/locales/locale-boundary'
+import { productLocaleRuntime } from '@/locales/i18n'
+import { PipelineParameters } from '@/pages/knowledge/settings/PipelineParameters'
 import { ChunkMethodForm } from '@/pages/knowledge/settings/ChunkMethodForm'
 import { LLMModelItem } from '@/pages/knowledge/settings/configuration/common-item'
 import type { Document, MetadataDefinition } from '@/types/api'
@@ -122,6 +125,20 @@ function ParserDraftModal({
   const parserId = useWatch({ control: methods.control, name: 'parser_id' })
   const pipelineId = useWatch({ control: methods.control, name: 'pipeline_id' })
 
+  const builtin =
+    parseType === 1 && parsers.runtime === 'go' && parsers.available(parserId)
+  const selected = parseType === 2 ? pipelineId : builtin ? parserId : ''
+  const samePipeline =
+    parseType === initial.parseType &&
+    selected === (parseType === 2 ? initial.pipeline_id : initial.parser_id)
+  const select = (
+    ...[field, value]:
+      ['parseType', 1 | 2] | ['parser_id' | 'pipeline_id', string]
+  ) => {
+    if (methods.getValues(field) !== value)
+      methods.setValue('pipeline_edits', undefined, { shouldDirty: true })
+    methods.setValue(field, value, { shouldDirty: true })
+  }
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent size="lg">
@@ -146,9 +163,7 @@ function ParserDraftModal({
                 <ParserModeSelector
                   value={parseType}
                   disabled={busy}
-                  onChange={(value) =>
-                    methods.setValue('parseType', value, { shouldDirty: true })
-                  }
+                  onChange={(value) => select('parseType', value)}
                 />
                 <fieldset disabled={busy} className="space-y-space-base">
                   {parseType === 1 ? (
@@ -157,11 +172,7 @@ function ParserDraftModal({
                       catalog={parsers}
                       value={parserId}
                       disabled={busy}
-                      onChange={(value) =>
-                        methods.setValue('parser_id', value, {
-                          shouldDirty: true,
-                        })
-                      }
+                      onChange={(value) => select('parser_id', value)}
                     />
                   ) : (
                     <DocumentPipelineSelector
@@ -170,14 +181,30 @@ function ParserDraftModal({
                       tenantId={tenantId}
                       actorKey={actorKey}
                       disabled={busy}
-                      onChange={(value) =>
-                        methods.setValue('pipeline_id', value, {
-                          shouldDirty: true,
-                        })
-                      }
+                      onChange={(value) => select('pipeline_id', value)}
                     />
                   )}
-                  {parseType === 1 && parserId && (
+                  {selected && (
+                    <LocaleResourceBoundary
+                      runtime={productLocaleRuntime}
+                      namespaces={['flow']}
+                    >
+                      <PipelineParameters
+                        key={selected}
+                        pipelineId={selected}
+                        documentId={document.id}
+                        builtin={builtin}
+                        stored={
+                          samePipeline ? initial.parser_config : undefined
+                        }
+                        datasetId={datasetId}
+                        tenantId={tenantId}
+                        actorKey={actorKey}
+                        disabled={busy}
+                      />
+                    </LocaleResourceBoundary>
+                  )}
+                  {parseType === 1 && parserId && !builtin && (
                     <>
                       <LLMModelItem documentScope />
                       <ChunkMethodForm
@@ -229,7 +256,7 @@ export const ChunkMethodModal: FC<ChunkMethodModalProps> = (props) => {
   if (!props.open || !props.document) return null
   return (
     <ParserDraftModal
-      key={`${props.datasetId}:${props.document.id}:${props.actorKey}:${props.session}`}
+      key={`${props.tenantId}:${props.datasetId}:${props.document.id}:${props.actorKey}:${props.session}`}
       {...props}
       document={props.document}
     />
