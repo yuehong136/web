@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ListChecks } from 'lucide-react'
+import { Tooltip } from '@/components/ui/tooltip'
 import {
   Trace,
   TraceCollapsible,
@@ -46,9 +47,11 @@ export function RunTrace({
   return (
     <Trace>
       <TraceCollapsible className="run-trace" onOpenChange={onOpenChange}>
-        <TraceCollapsibleTrigger className="run-step-heading">
-          {heading}
-        </TraceCollapsibleTrigger>
+        <Tooltip asChild content={title}>
+          <TraceCollapsibleTrigger className="run-step-heading">
+            {heading}
+          </TraceCollapsibleTrigger>
+        </Tooltip>
         <TraceCollapsibleContent keepMounted className={contentClassName}>
           {children}
         </TraceCollapsibleContent>
