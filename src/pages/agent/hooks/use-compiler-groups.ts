@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { compilationAPI } from '@/api/knowledge-compilation'
-import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import { compilationKeys } from '@/hooks/compilation-query-keys'
 import { useSharedModelOwner } from '@/hooks/model-owner'
 import { pipelineGroups } from '../constant/compiler'
 
@@ -8,7 +7,11 @@ export function useCompilerGroups(enabled = true) {
   const shared = useSharedModelOwner()
   const groups = useQuery({
     queryKey: compilationKeys.groups(),
-    queryFn: compilationAPI.groups,
+    // Most canvases have no compiler. Only fetch its catalogue code for an enabled query.
+    queryFn: async () => {
+      const { compilationAPI } = await import('@/api/knowledge-compilation')
+      return compilationAPI.groups()
+    },
     enabled: enabled && !shared,
     retry: false,
   })

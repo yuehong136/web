@@ -21,18 +21,10 @@ import {
 } from '@/api/knowledge-document-parsing'
 import { documentKeys, TaskStatus } from '@/hooks/use-document-request'
 import type { Document } from '@/types/api'
+import { compilationKeys } from './compilation-query-keys'
 
-export const compilationKeys = {
-  wikiPresets: () => ['compilation', 'wiki-presets'] as const,
-  templates: () => ['compilation', 'builtins'] as const,
-  groups: () => ['compilation', 'groups'] as const,
-  dataset: (id: string) => ['compilation', 'dataset', id] as const,
-  trace: (id: string, kind: CompilationKind | DatasetStructureJob) =>
-    [...compilationKeys.dataset(id), 'trace', kind] as const,
-  results: (id: string) => [...compilationKeys.dataset(id), 'result'] as const,
-  result: (id: string, kind: string, ...parts: (string | number)[]) =>
-    [...compilationKeys.results(id), kind, ...parts] as const,
-}
+export { compilationKeys }
+
 export function useTemplateGroups(enabled = true, list = enabled) {
   const client = useQueryClient()
   const groups = useQuery({
