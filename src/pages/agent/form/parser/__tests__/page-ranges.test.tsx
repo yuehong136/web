@@ -15,6 +15,13 @@ it('round trips PDF ranges across saved legacy cards and direct executable setup
     setups: { pdf: { pages: ranges }, doc: { suffix: ['doc'] } },
   }
   const editor = normalizeParserFormForStore(source)
+  const pdf = editor.setups.find((card) => card.fileFormat === 'pdf')
+  expect(pdf?.pages).toEqual(ranges)
+  expect(pdf?.pages).not.toBe(ranges)
+  expect(pdf?.pages?.[0]).not.toBe(ranges[0])
+  expect(
+    editor.setups.find((card) => card.fileFormat === 'doc'),
+  ).not.toHaveProperty('pages')
   const graph = restoreParserForm({ setups: editor.setups }, source)
   const saved = serializeParserFormForDsl(parserSchema.parse(graph))
   expect(saved).toHaveProperty('pdf.pages', ranges)
