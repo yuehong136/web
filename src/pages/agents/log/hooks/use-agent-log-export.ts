@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { agentAPI } from '@/api/agent'
 import { downloadCsvFile } from '@/lib/download'
 import { resolveLocalizedText } from '@/lib/agent'
 import { parseServerDate } from '@/lib/server-date'
 import { toast } from '@/lib/toast'
 import {
   adaptAgentSession,
-  adaptAgentSessionList,
   buildSessionErrorSummary,
   extractLatestSessionOutput,
   extractSessionTitle,
@@ -17,9 +15,8 @@ import type { AgentFlow, AgentSession } from '@/types/agent'
 import { AGENT_LOG_CSV_COLUMNS, AGENT_LOG_STATUS_LABELS } from '../constants'
 import { AgentLogStatus, type AgentLogParams } from '../types'
 import {
-  buildAgentSessionServerParams,
+  fetchMatchingAgentLogs,
   extractAgentLogStatus,
-  filterAgentLogSessions,
 } from './use-agent-log-list'
 
 type RoleLabels = Record<'user' | 'assistant', string>
@@ -187,27 +184,7 @@ export function useAgentLogExport() {
   const handleExport = async ({ canvasId, agent, params }: ExportOptions) => {
     setIsExporting(true)
     try {
-      const response = await agentAPI.fetchSessions(
-        canvasId,
-        // exp_user_id selects the Explorer name-only view. Apply this filter
-        // to the full, access-controlled log rows instead.
-        buildAgentSessionServerParams({ ...params, user: undefined }),
-        { allPages: true },
-      )
-      const rows = (
-        Array.isArray(response) ? response : response.sessions
-      ).filter((row) => !params.user || row.exp_user_id === params.user)
-      if (
-        rows.some(
-          (row) => !Array.isArray(row.messages) && !Array.isArray(row.message),
-        )
-      ) {
-        throw new Error('Missing session messages')
-      }
-      const sessions = filterAgentLogSessions(
-        adaptAgentSessionList(rows).sessions,
-        params,
-      )
+      const sessions = await fetchMatchingAgentLogs(canvasId, params)
       if (!sessions.length) {
         toast.warning(t('agents.runLogs.emptyDescription'))
         return

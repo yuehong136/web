@@ -36,11 +36,11 @@ export const koreanTranslationStatus = {
     englishFallback: 417,
   },
   agents: {
-    translated: 58,
-    englishFallback: 116,
+    translated: 61,
+    englishFallback: 115,
   },
   flow: {
-    translated: 625,
+    translated: 623,
     englishFallback: 793,
   },
   knowledge: {
