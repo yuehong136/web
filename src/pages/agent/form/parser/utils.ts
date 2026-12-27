@@ -290,7 +290,7 @@ const defaultParserSetupMap: Record<ParserFileTypeValue, ParserSetupValue> = {
   },
   [ParserFileType.Audio]: {
     fileFormat: ParserFileType.Audio,
-    output_format: 'text',
+    output_format: 'json',
     suffix: parserFileTypeSuffixMap[ParserFileType.Audio],
     llm_id: '',
   },

@@ -196,7 +196,7 @@ test('registered PDF IDs survive closed-card saves, even with a residual MinerU 
   assert(!JSON.stringify(saved).includes('do not copy'))
 })
 
-test('audio retains explicit JSON and OCR options do not select plain Mistral', () => {
+test('audio defaults to JSON, honors stored formats and keeps OCR providers distinct', () => {
   assert.ok(isPdfOcrProvider('Mistral OCR'))
   assert.equal(isPdfOcrProvider('Mistral'), false)
   for (const format of ['text', 'json']) {
@@ -212,6 +212,28 @@ test('audio retains explicit JSON and OCR options do not select plain Mistral', 
         Record<string, unknown>
       >
     ).audio?.output_format,
-    'text',
+    'json',
   )
+})
+
+test('slides retain TCADP output preferences through save and reopen', () => {
+  const raw = {
+    slides: {
+      parse_method: 'tcadp parser',
+      suffix: ['ppt', 'pptx'],
+      output_format: 'json',
+      table_result_type: '2',
+      markdown_image_response_type: '2',
+    },
+  }
+  const reopened = normalizeParserFormForStore(
+    serializeParserFormForDsl(normalizeParserFormForStore(raw)),
+  )
+  const saved = serializeParserFormForDsl(reopened) as Record<
+    string,
+    Record<string, unknown>
+  >
+  assert.ok(saved.slides)
+  for (const [key, value] of Object.entries(raw.slides))
+    assert.deepEqual(saved.slides[key], value)
 })
