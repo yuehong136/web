@@ -47,18 +47,20 @@ export function useDocumentActions(
   )
 
   const handleDelete = useCallback(
-    async (docIds: string[]) => {
+    async (docIds: string[]): Promise<boolean> => {
       try {
         await deleteDocument(docIds)
-        toast.success(
-          t('knowledge.documents.toasts.deleteSuccess', {
-            count: new Set(docIds).size,
-          }),
-        )
-        onSuccess?.()
       } catch {
         toast.error(t('knowledge.documents.toasts.deleteError'))
+        return false
       }
+      toast.success(
+        t('knowledge.documents.toasts.deleteSuccess', {
+          count: new Set(docIds).size,
+        }),
+      )
+      onSuccess?.()
+      return true
     },
     [deleteDocument, onSuccess, t],
   )
