@@ -479,9 +479,11 @@ export default {
         maxTokenTooltip:
           'Recommended token threshold for generated chunks. Short segments are merged with following segments until the next merge would exceed this threshold.',
         delimiter: 'Text segmentation delimiter',
+        delimiterPreview: 'Delimiter preview',
+        delimiterPreviewEmpty: 'No delimiters entered.',
         delimiterHint: 'Text is split at these characters, \\n is a line break',
         delimiterTooltip:
-          'Multiple-character delimiters are supported. Wrap multi-character delimiters with two backticks ``. Make sure you understand the segmentation mechanism before changing this value.',
+          'Each character is a delimiter. Use backticks to group characters. For example, \\n`##`; splits at a line break, ## or a semicolon.',
         autoKeywords: 'Auto keyword extraction',
         autoKeywordsHint: 'Keywords to add to each chunk, 0 for none',
         autoKeywordsTooltip:
@@ -531,7 +533,7 @@ export default {
         childDelimiterHint:
           'Large chunks are split into small ones at these characters',
         childDelimiterTooltip:
-          'Delimiter used to split parent chunks into child chunks. Escape sequences such as \\n for newline and \\t for tab are supported.',
+          'Use \\n for a line break or \\t for a tab. To split at a sequence such as ##, enter `##`.',
         overlappedPercent: 'Overlap percentage',
         overlappedPercentHint:
           'Text shared by neighbouring chunks, so that no sentence is cut off',

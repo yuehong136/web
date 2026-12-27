@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
 import { LockKeyhole, SlidersHorizontal, UsersRound } from 'lucide-react'
+import { DelimiterPreview } from './delimiter-preview'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -74,22 +75,25 @@ function DelimiterField({ name, copy }: { name: string; copy: string }) {
       control={control}
       name={name}
       render={({ field }) => (
-        <StackedField
-          required
-          label={t(`knowledge.settings.fields.${copy}`)}
-          hint={t(`knowledge.settings.fields.${copy}Hint`)}
-          details={t(`knowledge.settings.fields.${copy}Tooltip`)}
-        >
-          <Input
-            value={showEscapes(field.value)}
-            onChange={(event) =>
-              field.onChange(readEscapes(event.target.value))
-            }
-            placeholder="\n" // i18n-ignore: an escape sequence, not text
-            spellCheck={false}
-            className="font-mono"
-          />
-        </StackedField>
+        <div className="min-w-0 space-y-space-xs">
+          <StackedField
+            required
+            label={t(`knowledge.settings.fields.${copy}`)}
+            hint={t(`knowledge.settings.fields.${copy}Hint`)}
+            details={t(`knowledge.settings.fields.${copy}Tooltip`)}
+          >
+            <Input
+              value={showEscapes(field.value)}
+              onChange={(event) =>
+                field.onChange(readEscapes(event.target.value))
+              }
+              placeholder="\n" // i18n-ignore: an escape sequence, not text
+              spellCheck={false}
+              className="font-mono"
+            />
+          </StackedField>
+          <DelimiterPreview value={field.value} />
+        </div>
       )}
     />
   )
@@ -178,7 +182,11 @@ export function TocExtractionFormField() {
   )
 }
 
-export function PermissionFormField({ readOnly = false }: { readOnly?: boolean }) {
+export function PermissionFormField({
+  readOnly = false,
+}: {
+  readOnly?: boolean
+}) {
   const { t } = useTranslation()
   const { control } = useFormContext()
   const label = t('knowledge.settings.fields.permission')

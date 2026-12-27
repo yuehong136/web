@@ -860,3 +860,33 @@ it('loads executable Go builtins on demand and keeps native Python document cont
     { parser_config: { split: { chunk_token_size: 117 } } },
   ])
 })
+
+it('previews both delimiter inputs and sends the original unmodified sequences', async () => {
+  await open()
+  const preview = () =>
+    [
+      ...document.querySelectorAll('output[aria-label="Delimiter preview"]'),
+    ].map((preview) =>
+      [...preview.querySelectorAll('code')].map((chip) => chip.textContent),
+    )
+  expect(preview()).toEqual([['↵'], ['↵', '#']])
+  const field = (value: string) =>
+    [...document.querySelectorAll<HTMLInputElement>('input')].find(
+      (input) => input.value === value,
+    )!
+  await input(field('\\n'), '\\n`##`;;')
+  await input(field('\\n#'), '\\t`END`🍀')
+  expect(preview()).toEqual([
+    ['↵', '##', ';'],
+    ['⇥', 'END', '🍀'],
+  ])
+  await save()
+  await waitForSaveSettled()
+  expect(writes()).toHaveLength(1)
+  expect(writes()[0].body).toEqual({
+    parser_config: {
+      delimiter: '\n`##`;;',
+      children_delimiter: '\t`END`🍀',
+    },
+  })
+})

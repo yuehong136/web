@@ -487,3 +487,36 @@ it('hydrates flat or nested child settings and sends a consistent disabled patch
     children_delimiter: '\n',
   })
 })
+
+it('previews the current delimiters without changing stored escapes, order or repeats', async () => {
+  const delimiter = '\n`##`;`##`'
+  await render(<ChunkMethodForm />, {
+    config: { delimiter, enable_children: true, children_delimiter: '\r\n\t ' },
+  })
+  await click(row())
+  const previews = () =>
+    [
+      ...document.querySelectorAll('output[aria-label="Delimiter preview"]'),
+    ].map((preview) =>
+      [...preview.querySelectorAll('code')].map((chip) => chip.textContent),
+    )
+  expect(previews()).toEqual([
+    ['↵', '##', ';'],
+    ['␍', '↵', '⇥', '␣'],
+  ])
+  const input = labelled('Text segmentation delimiter')
+    .control as HTMLInputElement
+  expect(input.value).toBe('\\n`##`;`##`')
+  await act(async () => form.setValue('parser_config.delimiter', ''))
+  expect(document.body.textContent).toContain('No delimiters entered.')
+  await act(async () => form.setValue('parser_config.delimiter', delimiter))
+  await submit()
+  expect(
+    buildKnowledgeSettingsUpdate('id', saved.mock.calls[0][0]).parser_config,
+  ).toMatchObject({
+    delimiter,
+    parent_child: { use_parent_child: true, children_delimiter: '\r\n\t ' },
+  })
+  await act(async () => form.setValue('parser_config.enable_children', false))
+  expect(previews()).toEqual([['↵', '##', ';']])
+})
