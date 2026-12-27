@@ -480,8 +480,8 @@ it('hydrates flat or nested child settings and sends a consistent disabled patch
     enable_children: false,
     children_delimiter: '',
   })
-  expect(patch?.parent_child).toEqual({})
-  const reopened = fromSaved(patch as Config)
+  expect(patch?.parent_child).toEqual({ use_parent_child: false })
+  const reopened = fromSaved({ ...patch, parent_child: {} } as Config)
   expect(reopened.parser_config).toMatchObject({
     enable_children: false,
     children_delimiter: '\n',

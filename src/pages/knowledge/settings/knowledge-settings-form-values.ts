@@ -86,7 +86,7 @@ export function buildKnowledgeSettingsParserConfig(
           use_parent_child: true,
           children_delimiter: config.children_delimiter,
         }
-      : {},
+      : { use_parent_child: false },
     image_context_size: config.image_table_context_window,
     table_context_size: config.image_table_context_window,
   }

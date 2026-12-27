@@ -66,12 +66,12 @@
 
 ## 父子分块
 
-- 详情含 `parser_config.parent_child` 时，以其中的 `use_parent_child` 和
-  `children_delimiter` 初始化已有的扁平表单控件；空对象表示关闭。
-- 只有扁平 `enable_children` / `children_delimiter` 的旧配置仍可读取。
-- 保存时生成与表单一致的嵌套 `parent_child`，避免嵌套旧值覆盖本次编辑。
-  后端负责同步执行层扁平字段；关闭后返回空 `parent_child`、
-  `enable_children=false`、`children_delimiter=""`，完整重载后仍保持关闭。
+- 详情优先读取 `parent_child` 中明确提供的开关和分隔符，缺少的字段从
+  `enable_children` 和 `children_delimiter` 回填。空对象仍允许读取旧扁平配置。
+- 保存时嵌套与扁平开关一致。关闭时发送 `parent_child.use_parent_child=false`、
+  `enable_children=false` 和 `children_delimiter=""`，避免合并时复用上一次的开关或分隔符。
+  后端保存后返回空 `parent_child`、关闭的扁平开关和空分隔符。重新打开时开关保持关闭，
+  表单用换行符作为下一次启用的初始值。
 - 配置默认值保留明确的 `false`，包括 RAPTOR、GraphRAG 和自动元数据开关。
 
 ## GraphRAG NER
