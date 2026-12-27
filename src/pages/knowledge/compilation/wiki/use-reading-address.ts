@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-const VIEWS = ['wiki', 'graph', 'skills', 'setup'] as const
+const VIEWS = ['wiki', 'graph', 'skills', 'navigation', 'setup'] as const
 export type CompilationView = (typeof VIEWS)[number]
 
 /**

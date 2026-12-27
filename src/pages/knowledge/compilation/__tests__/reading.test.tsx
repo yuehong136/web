@@ -11,7 +11,7 @@ import {
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeIndexAPI, type IndexTrace } from '@/api/knowledge-index'
 import * as download from '@/lib/download'
-import i18n from '@/locales/i18n'
+import { changeLanguage } from '@/locales/i18n'
 import { KnowledgeCompilationPage } from '..'
 
 vi.mock('@/hooks/use-knowledge-request', () => ({
@@ -94,7 +94,7 @@ beforeEach(async () => {
     },
   )
   Element.prototype.scrollIntoView = vi.fn()
-  await i18n.changeLanguage('en-US')
+  await changeLanguage('en-US')
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -672,4 +672,32 @@ it('says under the title what a page is about, unless the text does', async () =
   await click(byText('nav a', 'Rerank'))
   await settle(() => expect(title()).toBe('Rerank'))
   expect(about()).toBeUndefined()
+})
+
+it('keeps navigation separate from article and skills builds, including a read-only server', async () => {
+  const navigation = vi.spyOn(compilationAPI, 'navigation').mockResolvedValue({
+    clusters: [],
+    documents: [
+      {
+        id: 'node',
+        name: 'Harvest',
+        doc_id: 'doc',
+        md_with_weight: 'Tree crops',
+        parent_kwd: 'root',
+        depth_int: 0,
+      },
+    ],
+  })
+  await open('?view=navigation')
+  await settle(() => expect(host.textContent).toContain('Tree crops'))
+  expect(byText('button', 'Clear outline')).toBeUndefined()
+  expect(byText('button', 'Remove Harvest from outline')).toBeUndefined()
+  expect(byText('button', 'Delete results')).toBeUndefined()
+  expect(host.querySelector('a[href*="/doc/chunks"]')).not.toBeNull()
+  await click(byText('button', 'Wiki'))
+  await settle(() => expect(title()).toBe('Chunking'))
+  await click(byText('button', 'Outline'))
+  await settle(() => expect(host.textContent).toContain('Tree crops'))
+  expect(router.state.location.search).toContain('view=navigation')
+  expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
 })

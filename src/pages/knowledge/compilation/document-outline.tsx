@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   compilationAPI,
   type CompilationNavigation,
 } from '@/api/knowledge-compilation'
+import { Button } from '@/components/ui/button'
 import { CollapsibleSection } from '@/components/ui/collapsible-section'
 import {
   Collapsible,
@@ -17,18 +18,27 @@ import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { Feedback } from './common'
 
 type Branch = {
+  id?: string
+  count: number
   children: Map<string, Branch>
   documents: CompilationNavigation['documents']
   summary: string
 }
 
 function buildOutline({ clusters, documents }: CompilationNavigation) {
-  const root: Branch = { children: new Map(), documents: [], summary: '' }
+  const root: Branch = {
+    children: new Map(),
+    documents: [],
+    summary: '',
+    count: documents.length,
+  }
   const byName = new Map<string, Branch>([['root', root]])
   // Attach parents first. A stale or missing parent must not hide its sources.
   for (const item of [...clusters].sort((a, b) => a.depth_int - b.depth_int)) {
     if (!item.name || byName.has(item.name)) continue
     const branch: Branch = {
+      id: item.id,
+      count: item.doc_ids_kwd.length,
       summary: item.md_with_weight,
       children: new Map(),
       documents: [],
@@ -46,50 +56,129 @@ function buildOutline({ clusters, documents }: CompilationNavigation) {
   return root
 }
 
-function Entries({ id, branch }: { id: string; branch: Branch }) {
+type Removal = (node: string, label: string, count: number) => void
+
+function RemoveButton({
+  node,
+  label,
+  count,
+  remove,
+}: {
+  node: string
+  label: string
+  count: number
+  remove: Removal
+}) {
+  const { t } = useTranslation()
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={t('knowledge.compilation.navigationRemove', { name: label })}
+      onClick={() => remove(node, label, count)}
+    >
+      <Trash2 aria-hidden className="size-icon-sm" />
+    </Button>
+  )
+}
+
+function Entries({
+  id,
+  branch,
+  remove,
+}: {
+  id: string
+  branch: Branch
+  remove?: Removal
+}) {
   const { t } = useTranslation()
   return (
     <ul className="space-y-space-sm border-s border-line py-space-xs ps-space-base break-words">
       {Array.from(branch.children, ([key, child]) => (
         <li key={key}>
           <Collapsible>
-            <CollapsibleTrigger className="group flex w-full cursor-pointer items-start gap-space-xs rounded-radius-sm text-start font-medium focus-ring hover:text-accent-fg">
-              <ChevronRight
-                aria-hidden
-                className="size-icon-sm shrink-0 transition-transform group-data-panel-open:rotate-90"
-              />
-              <span className="min-w-0">
-                {child.summary || t('knowledge.compilation.treeNode')}
-              </span>
-            </CollapsibleTrigger>
+            <div className="flex min-w-0 items-start gap-space-xs">
+              <CollapsibleTrigger className="group flex min-w-0 flex-1 cursor-pointer items-start gap-space-xs rounded-radius-sm text-start font-medium focus-ring hover:text-accent-fg">
+                <ChevronRight
+                  aria-hidden
+                  className="size-icon-sm shrink-0 transition-transform group-data-panel-open:rotate-90"
+                />
+                <span className="min-w-0 wrap-anywhere">
+                  {child.summary || t('knowledge.compilation.treeNode')}
+                </span>
+                <span
+                  aria-hidden
+                  className="ms-auto text-xs text-fg-muted tabular-nums"
+                >
+                  {child.count}
+                </span>
+              </CollapsibleTrigger>
+              {remove && child.id && (
+                <RemoveButton
+                  node={child.id}
+                  label={child.summary || t('knowledge.compilation.treeNode')}
+                  count={child.count}
+                  remove={remove}
+                />
+              )}
+            </div>
             <CollapsibleContent>
-              <Entries id={id} branch={child} />
+              <Entries id={id} branch={child} remove={remove} />
             </CollapsibleContent>
           </Collapsible>
         </li>
       ))}
-      {branch.documents.map(({ doc_id, name, md_with_weight }) => (
+      {branch.documents.map(({ id: node, doc_id, name, md_with_weight }) => (
         <li key={doc_id}>
-          <Link
-            className="text-accent-fg focus-ring hover:underline"
-            to={
-              ROUTES.KNOWLEDGE +
-              '/' +
-              encodeURIComponent(id) +
-              '/documents/' +
-              encodeURIComponent(doc_id) +
-              '/chunks'
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {name || t('knowledge.compilation.sourceDocument')}
-          </Link>
-          <p className="whitespace-pre-wrap text-fg-muted">{md_with_weight}</p>
+          <div className="flex min-w-0 items-start gap-space-xs">
+            <Link
+              className="min-w-0 flex-1 wrap-anywhere text-accent-fg focus-ring hover:underline"
+              to={
+                ROUTES.KNOWLEDGE +
+                '/' +
+                encodeURIComponent(id) +
+                '/documents/' +
+                encodeURIComponent(doc_id) +
+                '/chunks'
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {name || t('knowledge.compilation.sourceDocument')}
+            </Link>
+            {remove && node && (
+              <RemoveButton
+                node={node}
+                label={[
+                  name || t('knowledge.compilation.sourceDocument'),
+                  md_with_weight,
+                ]
+                  .filter(Boolean)
+                  .join(' — ')}
+                count={1}
+                remove={remove}
+              />
+            )}
+          </div>
+          <p className="wrap-anywhere whitespace-pre-wrap text-fg-muted">
+            {md_with_weight}
+          </p>
         </li>
       ))}
     </ul>
   )
+}
+
+export function NavigationEntries({
+  id,
+  data,
+  remove,
+}: {
+  id: string
+  data: CompilationNavigation
+  remove?: Removal
+}) {
+  return <Entries id={id} branch={buildOutline(data)} remove={remove} />
 }
 
 function OutlineContent({ id }: { id: string }) {

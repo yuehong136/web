@@ -391,3 +391,44 @@ test('compiled skill operations require the selected dataset, path, and a confir
   data = { kb_id: 'kb', id: 'page', ...node }
   await assert.rejects(compilationAPI.skill('kb', 'other'), APIError)
 })
+
+test('navigation removes exactly a selected row or an explicitly confirmed publication', async (t) => {
+  const calls: string[] = []
+  const revision = 'e'.repeat(64)
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      assert.equal(init.method, 'DELETE')
+      assert.equal(url.searchParams.get('revision'), revision)
+      calls.push(url.pathname)
+      return Response.json({
+        code: 0,
+        data: { deleted: calls.length > 2 ? '1' : 1 },
+      })
+    },
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', revision, { node: '' }),
+    APIError,
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', revision, { node: '../all' }),
+    APIError,
+  )
+  assert.throws(
+    () => compilationAPI.deleteNavigation('kb', '', { all: true }),
+    APIError,
+  )
+  await compilationAPI.deleteNavigation('kb', revision, { node: 'item #1' })
+  await compilationAPI.deleteNavigation('kb', revision, { all: true })
+  assert.deepEqual(calls, [
+    '/api/v1/datasets/kb/navigation/item%20%231',
+    '/api/v1/datasets/kb/navigation',
+  ])
+  await assert.rejects(
+    compilationAPI.deleteNavigation('kb', revision, { node: 'leaf' }),
+    APIError,
+  )
+})

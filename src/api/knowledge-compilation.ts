@@ -82,6 +82,7 @@ export interface CompilationHit {
   page_type_kwd: string
 }
 interface NavigationRow {
+  id?: string
   name: string
   parent_kwd: string
   depth_int: number
@@ -89,6 +90,8 @@ interface NavigationRow {
 }
 
 export interface CompilationNavigation {
+  revision?: string
+  can_delete?: boolean
   clusters: Array<NavigationRow & { doc_ids_kwd: string[] }>
   documents: Array<NavigationRow & { doc_id: string }>
 }
@@ -164,6 +167,30 @@ export const compilationAPI = {
       ...config,
       signal,
     }),
+  deleteNavigation: (
+    id: string,
+    revision: string,
+    target: { node: string } | { all: true },
+  ) => {
+    if (!/^[0-9a-f]{64}$/.test(revision))
+      throw new APIError(400, 'INVALID_REVISION', 'Missing navigation revision')
+    const base = '/v1/datasets/' + segment(id) + '/navigation'
+    const path =
+      'all' in target && target.all === true
+        ? base
+        : base + '/' + segment('node' in target ? target.node : '')
+    return apiClient
+      .delete<{ deleted: number }>(path, { ...config, params: { revision } })
+      .then((result) => {
+        if (!Number.isSafeInteger(result?.deleted) || result.deleted < 0)
+          throw new APIError(
+            502,
+            'INVALID_NAVIGATION_DELETION',
+            'Unconfirmed navigation deletion',
+          )
+        return result
+      })
+  },
   search: (id: string, q: string, limit = 10, signal?: AbortSignal) =>
     apiClient.get<{ items: CompilationHit[] }>(
       datasetPath(id) + '/compilation/search',
