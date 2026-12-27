@@ -55,23 +55,47 @@ afterEach(async () => {
   container.remove()
   vi.unstubAllGlobals()
 })
-const renderAdd = async (source: DataSourceKey, loading = false) =>
+const renderAdd = async (
+  source: DataSourceKey,
+  loading = false,
+  onRender = () => {},
+) =>
   act(async () =>
     root.render(
-      <AddDataSourceModal
-        visible
-        loading={loading}
-        hideModal={() => {}}
-        onOk={submit}
-        sourceData={{
-          id: source,
-          name: source,
-          description: 'Scratch',
-          icon: null,
-        }}
-      />,
+      <React.Profiler id="add" onRender={onRender}>
+        <AddDataSourceModal
+          visible
+          loading={loading}
+          hideModal={() => {}}
+          onOk={submit}
+          sourceData={{
+            id: source,
+            name: source,
+            description: 'Scratch',
+            icon: null,
+          }}
+        />
+      </React.Profiler>,
     ),
   )
+
+it('presents the source fields and defaults in the first commit with a dialog title', async () => {
+  const commits: unknown[] = []
+  await renderAdd(DataSourceKey.REST_API, false, () => {
+    const dialog = document.querySelector('dialog')
+    if (dialog?.querySelector('h2')) {
+      commits.push([
+        input('name')?.value,
+        input('config.url')?.value,
+        dialog.textContent?.includes('GET'),
+      ])
+    }
+  })
+  expect(commits[0]).toEqual(['', '', true])
+  await change(input('name'), 'Notes')
+  await renderAdd(DataSourceKey.REST_API, true)
+  expect(input('name').value).toBe('Notes')
+})
 
 it('defaults Gmail deletion sync off and preserves credentials when enabling and saving it', async () => {
   await renderAdd(DataSourceKey.GMAIL)
