@@ -17,7 +17,12 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { createServer, type ViteDevServer } from 'vite'
-import { chromium, type Browser, type BrowserServer } from 'playwright'
+import {
+  chromium,
+  type Browser,
+  type BrowserServer,
+  type Locator,
+} from 'playwright'
 import type { AddressInfo } from 'node:net'
 import type { MemorySourceEntryConsumerConfig } from './memory-source-entry'
 import { memorySourceEntryMessages as labels } from '../../src/locales/en-US/memory-source-entry'
@@ -170,6 +175,12 @@ export async function runMemorySourceEntryBrowserConsumer(
       )
         posts.push(request.url())
     })
+    // A list that is still folding away holds the same options as the next one.
+    const choose = async (list: Locator, name: string) => {
+      await list.click()
+      await page.getByRole('option', { name, exact: true }).click()
+      await page.getByRole('listbox').waitFor({ state: 'hidden' })
+    }
     await page.goto(origin)
     await page.getByRole('button', { name: labels.title, exact: true }).click()
     await page.getByLabel(labels.agent, { exact: true }).fill(config.agentId)
@@ -177,12 +188,10 @@ export async function runMemorySourceEntryBrowserConsumer(
       .getByLabel(labels.session, { exact: true })
       .fill(config.sessionId)
     if (config.eventTime !== null) {
-      await page
-        .getByRole('combobox', { name: labels.eventTime, exact: true })
-        .click()
-      await page
-        .getByRole('option', { name: labels.declaredTime, exact: true })
-        .click()
+      await choose(
+        page.getByRole('combobox', { name: labels.eventTime, exact: true }),
+        labels.declaredTime,
+      )
       await page
         .getByLabel(labels.timestamp, { exact: true })
         .fill(config.eventTime)
@@ -193,13 +202,10 @@ export async function runMemorySourceEntryBrowserConsumer(
           .getByRole('button', { name: labels.add, exact: true })
           .click()
       const field = page.locator('fieldset').nth(index)
-      await field.getByRole('combobox').click()
-      await page
-        .getByRole('option', {
-          name: sourceLabels.roles[config.segments[index].role],
-          exact: true,
-        })
-        .click()
+      await choose(
+        field.getByRole('combobox'),
+        sourceLabels.roles[config.segments[index].role],
+      )
       await field
         .getByLabel(labels.content, { exact: true })
         .fill(config.segments[index].content)
