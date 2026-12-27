@@ -39,7 +39,8 @@ export default {
       refresh: 'Refresh',
       retry: 'Retry',
       emptyDescription: 'No description',
-      documentsCount: '{{count}} documents',
+      documentsCount_one: '{{count}} document',
+      documentsCount_other: '{{count}} documents',
       chunksCount: '{{count}} chunks',
       tokensCount: '{{count}} tokens',
       unsaved: {
@@ -885,7 +886,8 @@ export default {
       confirm: 'Confirm',
       deleteTitle: 'Confirm deletion',
       deleteDescription: 'Delete this document? This action cannot be undone.',
-      bulkDeleteConfirm: 'Delete {{count}} selected documents?',
+      bulkDeleteConfirm_one: 'Delete {{count}} selected document?',
+      bulkDeleteConfirm_other: 'Delete {{count}} selected documents?',
       time: {
         justNow: 'Just now',
         todayAt: 'Today {{time}}',
@@ -920,7 +922,8 @@ export default {
         renameSuccess: 'Document renamed.',
         renameError: 'Failed to rename. Try again.',
         downloadError: 'Download failed. Try again.',
-        deleteSuccess: 'Deleted {{count}} documents.',
+        deleteSuccess_one: 'Deleted {{count}} document.',
+        deleteSuccess_other: 'Deleted {{count}} documents.',
         deleteError: 'Delete failed. Try again.',
       },
       upload: {

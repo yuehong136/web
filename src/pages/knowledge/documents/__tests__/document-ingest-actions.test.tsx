@@ -189,6 +189,7 @@ describe('document operations in actual list/actions/page-modal ownership', () =
 
   it('keeps a failed bulk selection for retry until the server confirms deletion', async () => {
     mocks.delete.mockRejectedValueOnce(new Error('Unavailable'))
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
     await select('a', 'b')
     await act(async () => modals.handleBulkDelete())
     await act(async () => modals.confirmBulkDelete())
@@ -198,7 +199,17 @@ describe('document operations in actual list/actions/page-modal ownership', () =
     expect(mocks.onDeleted).not.toHaveBeenCalled()
     expect(genericSuccess).not.toHaveBeenCalled()
     expect(mocks.success).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
     await act(async () => modals.confirmBulkDelete())
+    for (const key of [
+      documentKeys.datasetLists('one'),
+      documentKeys.filter('one'),
+      knowledgeKeys.detail('one'),
+      knowledgeKeys.lists(),
+    ]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    }
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: documentKeys.lists() })
     expect(mocks.delete).toHaveBeenLastCalledWith(['a', 'b'], 'one')
     expect(mocks.onDeleted).toHaveBeenCalledExactlyOnceWith(['a', 'b'])
     expect(modals.bulkDeleteIds).toBeNull()

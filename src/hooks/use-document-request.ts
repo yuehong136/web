@@ -214,10 +214,17 @@ export const useDeleteDocument = (datasetId: string | undefined) => {
       const ids = Array.isArray(documentIds) ? documentIds : [documentIds]
       if (!datasetId) throw new Error('A dataset is required to delete documents')
       await knowledgeAPI.document.delete(ids, datasetId)
-      return ids
+      return datasetId
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: documentKeys.lists() })
+    onSuccess: async (id) => {
+      await Promise.all(
+        [
+          documentKeys.datasetLists(id),
+          documentKeys.filter(id),
+          knowledgeKeys.detail(id),
+          knowledgeKeys.lists(),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      )
     },
   })
 
