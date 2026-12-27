@@ -101,6 +101,7 @@ test('log user filtering keeps full sessions and paginates matching rows only', 
   assert.equal(request.mock.calls.length, 1)
   const [id, query, options] = request.mock.calls[0].arguments
   assert.equal(id, 'demo')
+  assert.ok(query)
   assert.equal(query.exp_user_id, '')
   assert.deepEqual(options, { allPages: true })
   const page = pageAgentLogs(filtered, params)
