@@ -165,7 +165,7 @@ export function mergeOperatorFormWithDefaults(
   if (
     operator === Operator.Extractor &&
     form &&
-    !('field_name' in form) &&
+    (!('field_name' in form) || form.field_name === '') &&
     ('auto_keywords' in form ||
       'auto_questions' in form ||
       'auto_tags' in form ||
