@@ -41,6 +41,7 @@ export const translations = {
   'common.search': '검색',
   'common.reset': '초기화',
   'common.clear': '초기화',
+  'common.openInNewTab': '새 탭에서 열기',
   'common.copy': '복사',
   'common.copied': '복사됨',
   'common.download': '다운로드',
