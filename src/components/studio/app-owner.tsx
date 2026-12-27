@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 
@@ -29,11 +30,17 @@ export function AppOwner({ app }: { app: Owner }) {
   )
 }
 
-export function AppByline({ app, kind }: { app: Owner; kind: string }) {
+export function AppByline({
+  app,
+  children,
+}: {
+  app: Owner
+  children: ReactNode
+}) {
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-space-sm align-middle">
-      <span className="shrink-0">{kind}</span>
+    <span className="flex w-full min-w-0 items-center justify-between gap-space-sm">
       <AppOwner app={app} />
+      <span className="flex max-w-full min-w-0 shrink-0">{children}</span>
     </span>
   )
 }
