@@ -94,40 +94,50 @@ function Entries({
   const { t } = useTranslation()
   return (
     <ul className="space-y-space-sm border-s border-line py-space-xs ps-space-base break-words">
-      {Array.from(branch.children, ([key, child]) => (
-        <li key={key}>
-          <Collapsible>
-            <div className="flex min-w-0 items-start gap-space-xs">
-              <CollapsibleTrigger className="group flex min-w-0 flex-1 cursor-pointer items-start gap-space-xs rounded-radius-sm text-start font-medium focus-ring hover:text-accent-fg">
-                <ChevronRight
-                  aria-hidden
-                  className="size-icon-sm shrink-0 transition-transform group-data-panel-open:rotate-90"
-                />
-                <span className="min-w-0 wrap-anywhere">
-                  {child.summary || t('knowledge.compilation.treeNode')}
-                </span>
-                <span
-                  aria-hidden
-                  className="ms-auto text-xs text-fg-muted tabular-nums"
-                >
-                  {child.count}
-                </span>
-              </CollapsibleTrigger>
-              {remove && child.id && (
-                <RemoveButton
-                  node={child.id}
-                  label={child.summary || t('knowledge.compilation.treeNode')}
-                  count={child.count}
-                  remove={remove}
-                />
+      {Array.from(branch.children, ([key, child]) => {
+        const label = child.summary || t('knowledge.compilation.treeNode')
+        const canExpand = child.children.size > 0 || child.documents.length > 0
+        return (
+          <li key={key}>
+            <Collapsible>
+              <div className="flex min-w-0 items-start gap-space-xs">
+                {canExpand ? (
+                  <CollapsibleTrigger className="group flex min-w-0 flex-1 cursor-pointer items-start gap-space-xs rounded-radius-sm text-start font-medium focus-ring hover:text-accent-fg">
+                    <ChevronRight
+                      aria-hidden
+                      className="size-icon-sm shrink-0 transition-transform group-data-panel-open:rotate-90"
+                    />
+                    <span className="min-w-0 wrap-anywhere">{label}</span>
+                    <span
+                      aria-hidden
+                      className="ms-auto text-xs text-fg-muted tabular-nums"
+                    >
+                      {child.count}
+                    </span>
+                  </CollapsibleTrigger>
+                ) : (
+                  <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                    {label}
+                  </span>
+                )}
+                {remove && child.id && (
+                  <RemoveButton
+                    node={child.id}
+                    label={label}
+                    count={child.count}
+                    remove={remove}
+                  />
+                )}
+              </div>
+              {canExpand && (
+                <CollapsibleContent>
+                  <Entries id={id} branch={child} remove={remove} />
+                </CollapsibleContent>
               )}
-            </div>
-            <CollapsibleContent>
-              <Entries id={id} branch={child} remove={remove} />
-            </CollapsibleContent>
-          </Collapsible>
-        </li>
-      ))}
+            </Collapsible>
+          </li>
+        )
+      })}
       {branch.documents.map(({ id: node, doc_id, name, md_with_weight }) => (
         <li key={doc_id}>
           <div className="flex min-w-0 items-start gap-space-xs">
