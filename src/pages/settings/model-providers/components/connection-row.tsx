@@ -19,6 +19,7 @@ import {
   type StatusTone,
 } from '@/pages/settings/model-gateway/components/models/model-status'
 import { ProviderBalance } from './provider-balance'
+import { ProviderRegionField } from './provider-region-field'
 import { ProviderTasks } from './provider-tasks'
 import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
@@ -94,6 +95,7 @@ export function ConnectionRow({
   }
   const kling = instance.provider_name === 'Kling'
   const google = instance.provider_name === 'Google Cloud'
+  const huawei = instance.provider_name === 'HuaweiCloud'
   const active = instance.status === 'active'
   const name =
     instance.instance_name === 'default'
@@ -410,7 +412,17 @@ export function ConnectionRow({
               />
             </div>
           )}
-          {!kling && (
+          {huawei && (
+            <div className="flex flex-col gap-space-xs">
+              <ProviderRegionField
+                id={`region-${instance.id}`}
+                provider={instance.provider_name}
+                value={region}
+                onChange={setRegion}
+              />
+            </div>
+          )}
+          {!kling && !huawei && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`region-${instance.id}`}>
                 {t(

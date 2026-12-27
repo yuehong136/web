@@ -11,11 +11,13 @@ import {
 
 export function ProviderRegionField({
   provider,
+  id = 'model-instance-region',
   value,
   onChange,
   urls,
 }: {
   provider: string
+  id?: string
   value: string
   onChange: (value: string) => void
   urls?: Record<string, string>
@@ -23,30 +25,34 @@ export function ProviderRegionField({
   const { t } = useTranslation()
   // Google Cloud has a required location beside its service account.
   if (provider === 'Google Cloud' || provider === 'Kling') return null
-  const id = 'model-instance-region'
+  const huawei = provider === 'HuaweiCloud'
+  const [domestic, international] = huawei
+    ? (['cn-southwest-2', 'ap-southeast-1'] as const)
+    : (['cn', 'intl'] as const)
+  const region = !value || value === 'default' ? domestic : value
   return (
     <>
       <Label htmlFor={id}>{t('settings.models.instances.region')}</Label>
-      {provider === 'Tongyi-Qianwen' ? (
+      {provider === 'Tongyi-Qianwen' || huawei ? (
         <>
-          <Select value={value || 'cn'} onValueChange={onChange}>
+          <Select value={region} onValueChange={onChange}>
             <SelectTrigger id={id} aria-describedby={`${id}-hint`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="cn">
+              <SelectItem value={domestic}>
                 {t('settings.models.regions.cn')}
+                {huawei && ' · ' + domestic}
               </SelectItem>
-              <SelectItem value="intl">
+              <SelectItem value={international}>
                 {t('settings.models.regions.intl')}
+                {huawei && ' · ' + international}
               </SelectItem>
             </SelectContent>
           </Select>
           <p id={`${id}-hint`} className="text-xs break-words text-fg-muted">
             {t('settings.models.regions.endpointHint')}
-            {urls?.[value || 'cn'] && (
-              <span className="block">{urls[value || 'cn']}</span>
-            )}
+            {urls?.[region] && <span className="block">{urls[region]}</span>}
           </p>
         </>
       ) : (
