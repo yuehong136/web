@@ -249,7 +249,7 @@ export function ComparisonModelPicker({
       size="icon-sm"
       aria-label={t('explore.comparison.remove')}
       disabled={comparison.running}
-      onClick={comparison.removeExtra}
+      onClick={comparison.requestRemoval}
     >
       <X aria-hidden />
     </Button>

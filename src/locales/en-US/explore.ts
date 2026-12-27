@@ -7,6 +7,9 @@ export default {
       intro:
         'Each model sees only its own conversation. Leaving clears the comparison.',
       add: 'Add model',
+      removeTitle: 'Remove the third model?',
+      removeText:
+        'This clears its replies and any questions you asked only in that column. The other two conversations will stay here.',
       remove: 'Remove model',
       exit: 'Exit',
       leaveTitle: 'Leave this comparison?',

@@ -242,3 +242,56 @@ it('only successful replies become context and model changes start a fresh colum
   await Promise.all(streams.map((stream) => stream.promise))
   expect(c.store.getState().turns[1].answers[1]?.saved).toBeUndefined()
 })
+
+it('removes only the third branch, remapping later retries and clearing old private history', async () => {
+  const c = createComparison(options())
+  const state = c.store.getState
+  const ask = vi
+    .spyOn(conversationAPI, 'comparison')
+    .mockImplementation(async ({ llm_id }) => done(llm_id))
+  c.choose(2, options()[2])
+  c.configure(0, { temperature: 0 })
+  c.configure(1, { thinking: true })
+  c.send(draft, context)
+  c.removeExtra()
+  expect(state().columns).toHaveLength(3)
+  await vi.waitFor(() =>
+    expect(state().turns[0].answers[2]?.phase).toBe('completed'),
+  )
+  c.setFocus(2)
+  c.send({ ...draft, text: 'only C' }, context)
+  await vi.waitFor(() =>
+    expect(state().turns[1].answers[2]?.saved).toBeTruthy(),
+  )
+  c.setFocus()
+  c.send({ ...draft, text: 'group' }, context)
+  await vi.waitFor(() =>
+    expect(state().turns[2].answers[2]?.saved).toBeTruthy(),
+  )
+  c.setFocus(2)
+  const before = state()
+  c.removeExtra()
+  expect(state().focus).toBeUndefined()
+  expect(state().columns).toEqual(before.columns.slice(0, 2))
+  expect(state().turns.map((t) => t.question.content)).toEqual([
+    'first',
+    'group',
+  ])
+  expect(state().turns.every((t) => !t.answers[2])).toBe(true)
+  expect(state().turns[1].answers[1]).toBe(before.turns[2].answers[1])
+  c.replay(2, 1)
+  c.replay(0, 2)
+  expect(ask).toHaveBeenCalledTimes(7)
+  c.replay(0, 1)
+  expect(ask.mock.calls[7][0]).toEqual(ask.mock.calls[4][0])
+  await vi.waitFor(() =>
+    expect(state().turns[1].answers[0]?.phase).toBe('completed'),
+  )
+  c.choose(2, options()[2])
+  expect(state().columns[2].branch).not.toBe(before.columns[2].branch)
+  c.send({ ...draft, text: 'fresh' }, context)
+  expect(ask.mock.calls.at(-1)![0].messages.map((m) => m.content)).toEqual([
+    'fresh',
+  ])
+  c.cancel()
+})

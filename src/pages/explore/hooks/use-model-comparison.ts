@@ -31,6 +31,7 @@ export function useModelComparison({
   )
   const [comparison] = useState(() => createComparison(available))
   const { columns, turns, focus } = useStore(comparison.store)
+  const [removing, setRemoving] = useState(false)
   const close = useRef(onClose)
   useLayoutEffect(() => {
     close.current = onClose
@@ -87,7 +88,13 @@ export function useModelComparison({
     canSend,
     send,
     next: columns.length < 3 ? extra : undefined,
-    canRemove: columns.length === 3 && !turns.some((turn) => turn.answers[2]),
+    canRemove: columns.length === 3,
+    removing,
+    setRemoving,
+    requestRemoval: () => {
+      if (turns.some((turn) => turn.answers[2])) setRemoving(true)
+      else comparison.removeExtra()
+    },
   }
 }
 export type ModelComparison = ReturnType<typeof useModelComparison>
