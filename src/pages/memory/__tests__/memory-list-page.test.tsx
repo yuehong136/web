@@ -209,3 +209,39 @@ it('sends the selected tenant alongside memory type and storage filters', async 
   )
   expect(mock.list.mock.lastCall?.[0].tenant_id).toBeUndefined()
 })
+
+it.each([
+  [0, 1],
+  [1, 1],
+  [24, 2],
+])(
+  'shows the last available page after deletion (%i left)',
+  async (total, expected) => {
+    useMemoryStore.getState().setFilter({ keywords: 'Mars' })
+    useMemoryStore.getState().setPage(3)
+    list([], total)
+    await render()
+    expect(useMemoryStore.getState().page).toBe(expected)
+    expect(mock.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        page: expected,
+        page_size: 12,
+        keywords: 'Mars',
+      }),
+    )
+  },
+)
+
+it.each(['isPending', 'isFetching', 'isPlaceholderData', 'isError'])(
+  'preserves the requested memory page during %s',
+  async (flag) => {
+    useMemoryStore.getState().setPage(2)
+    mock.list.mockReturnValue({
+      data: { memory_list: [], total_count: 0 },
+      [flag]: true,
+      refetch: vi.fn(),
+    })
+    await render()
+    expect(useMemoryStore.getState().page).toBe(2)
+  },
+)
