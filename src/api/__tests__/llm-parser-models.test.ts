@@ -766,6 +766,18 @@ test('reserves a name, probes a selected ID and edits the same registration with
     })
   reply = { verified: true, model_name: 'wrong row', model_type: 'chat' }
   await assert.rejects(verify())
+  reply = {
+    verified: true,
+    model_name: registration.name,
+    model_type: 'image2text',
+  }
+  assert.equal((await verify()).model_type, 'image2text')
+  reply = {
+    verified: true,
+    model_name: registration.name,
+    model_type: 'embedding',
+  }
+  await assert.rejects(verify(), APIError)
   reply = { verified: true, model_name: registration.name, model_type: 'chat' }
   await verify()
   assert.deepEqual(calls.at(-1), {
