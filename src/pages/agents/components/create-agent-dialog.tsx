@@ -13,13 +13,15 @@ import { AgentCanvasType } from '@/types/agent'
 interface CreateAgentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCreateGroup?: (title: string) => void
   onConfirm: (payload: {
     title: string
     kind: AgentCanvasType
   }) => Promise<void> | void
 }
 
-const KINDS: { value: AgentCanvasType; kind: EntityKind; tone: string }[] = [
+type CreationKind = AgentCanvasType | 'compilation'
+const KINDS: { value: CreationKind; kind: EntityKind; tone: string }[] = [
   {
     value: AgentCanvasType.AGENT,
     kind: 'agent',
@@ -29,6 +31,11 @@ const KINDS: { value: AgentCanvasType; kind: EntityKind; tone: string }[] = [
     value: AgentCanvasType.PIPELINE,
     kind: 'workflow',
     tone: 'bg-avatar-4-bg text-avatar-4-fg',
+  },
+  {
+    value: 'compilation',
+    kind: 'knowledge',
+    tone: 'bg-avatar-5-bg text-avatar-5-fg',
   },
 ]
 
@@ -65,11 +72,12 @@ export function CreateAgentDialog({ open, ...props }: CreateAgentDialogProps) {
 function CreateAgentForm({
   onOpenChange,
   onConfirm,
+  onCreateGroup,
 }: Omit<CreateAgentDialogProps, 'open'>) {
   const { t } = useTranslation()
   const { name, setProblem, field } = useAgentName()
   const nameField = useRef<HTMLInputElement>(null)
-  const [kind, setKind] = useState(AgentCanvasType.AGENT)
+  const [kind, setKind] = useState<CreationKind>(AgentCanvasType.AGENT)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -77,6 +85,10 @@ function CreateAgentForm({
     setFailed(false)
     if (!name) {
       setProblem('required')
+      return
+    }
+    if (kind === 'compilation') {
+      onCreateGroup?.(name)
       return
     }
     setPending(true)
@@ -98,29 +110,43 @@ function CreateAgentForm({
       onClose={() => onOpenChange(false)}
       title={t('agents.createAsset')}
       description={t('agents.createDialog.description')}
-      submitLabel={t('agents.createDialog.submit')}
+      submitLabel={
+        kind === 'compilation'
+          ? t('agents.configureGroup')
+          : t('agents.createDialog.submit')
+      }
       pending={pending}
       initialFocus={nameField}
       onSubmit={() => void submit()}
       error={failed ? t('agents.createFailed') : undefined}
     >
-      <TypeCards
+      <TypeCards<CreationKind>
+        className={onCreateGroup ? 'sm:grid-cols-3' : undefined}
         label={t('agents.type')}
         value={kind}
         onChange={setKind}
-        cards={KINDS.map(({ value, kind: entity, tone }) => {
+        cards={KINDS.filter(
+          ({ value }) => value !== 'compilation' || onCreateGroup,
+        ).map(({ value, kind: entity, tone }) => {
           const Icon = ENTITY_KIND_ICON[entity]
           return {
             value,
             tone,
             icon: <Icon />,
-            label: t(`agents.createDialog.${value}`),
-            description: t(`agents.createDialog.${value}Purpose`),
+            label:
+              value === 'compilation'
+                ? t('knowledge.compilation.group')
+                : t(`agents.createDialog.${value}`),
+            description:
+              value === 'compilation'
+                ? t('agents.groupPurpose')
+                : t(`agents.createDialog.${value}Purpose`),
           }
         })}
       />
       <Input
         {...field}
+        maxLength={kind === 'compilation' ? 128 : field.maxLength}
         ref={nameField}
         id="new-agent-name"
         placeholder={t('agents.createDialog.namePlaceholder')}

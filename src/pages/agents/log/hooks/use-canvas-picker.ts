@@ -1,3 +1,4 @@
+import { CANVAS_CATEGORIES } from '@/types/agent'
 import { useMemo, useState } from 'react'
 import { useFetchAgentList } from '@/hooks/use-agent-request'
 
@@ -5,6 +6,7 @@ export function useCanvasPicker() {
   const [keyword, setKeyword] = useState('')
   const query = useFetchAgentList({
     page: 1,
+    canvas_category: CANVAS_CATEGORIES,
     page_size: 50,
     keywords: keyword,
     orderby: 'update_time',

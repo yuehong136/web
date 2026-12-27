@@ -530,3 +530,24 @@ test('graph queries preserve document, projection, keyword and wiki limit as ind
   )
   assert.match(requests[0].pathname, /\/documents\/doc\/structure\/graph$/)
 })
+
+test('the editor never treats a missing or mismatched detail response as a new group', async (t) => {
+  const replies = [
+    null,
+    { id: 'other', templates: [] },
+    { id: 'mine' },
+    { id: 'mine', templates: [{ id: 'child' }] },
+  ]
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    assert.equal(
+      new URL(input).pathname,
+      '/api/v1/compilation_template_groups/mine',
+    )
+    return Response.json({ code: 0, data: replies.shift() })
+  })
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(compilationAPI.group('mine'), APIError)
+  assert.deepEqual((await compilationAPI.group('mine')).templates, [
+    { id: 'child' },
+  ])
+})

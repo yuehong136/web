@@ -129,10 +129,12 @@ export function hasInvalidFields(template: CompilationTemplate) {
 
 function TemplateSection({
   section,
+  builtin,
   block,
   change,
 }: {
   section: Section
+  builtin?: Block
   block: Block
   change: (block: Block) => void
 }) {
@@ -149,6 +151,10 @@ function TemplateSection({
   }
   const rows = block.fields ?? []
   const types = rows.map((row) => row.type?.trim())
+  const examples =
+    builtin?.fields?.filter(
+      (row) => row.type?.trim() && !types.includes(row.type.trim()),
+    ) ?? []
   const update = (next: Record<string, string>[]) =>
     change({ ...block, fields: next })
   return (
@@ -214,6 +220,29 @@ function TemplateSection({
           </Button>
         </fieldset>
       ))}
+      {examples.length > 0 && (
+        <Select
+          value=""
+          onValueChange={(value) => {
+            const example = examples.find((row) => row.type === value)
+            if (example) update([...rows, { ...example }])
+          }}
+        >
+          <SelectTrigger
+            className="mt-space-sm"
+            aria-label={t('agents.groupExample')}
+          >
+            <SelectValue placeholder={t('agents.groupExample')} />
+          </SelectTrigger>
+          <SelectContent>
+            {examples.map((example) => (
+              <SelectItem key={example.type} value={example.type}>
+                {example.type}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
       <Button
         type="button"
         className="my-space-sm"
@@ -303,10 +332,12 @@ function TreeFields({
 }
 export function TemplateFields({
   template,
+  builtin,
   invalidName,
   replace,
 }: {
   template: CompilationTemplate
+  builtin?: CompilationTemplate
   invalidName: boolean
   replace: (item: CompilationTemplate) => void
 }) {
@@ -370,6 +401,7 @@ export function TemplateFields({
               key={section}
               section={section}
               block={block}
+              builtin={builtin?.config[section] as Block | undefined}
               change={(next) => update({ [section]: next })}
             />
           ) : null

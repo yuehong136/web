@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { generatePath, useNavigate } from 'react-router-dom'
+import { generatePath, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ClipboardList, FileInput, LayoutTemplate, Plus } from 'lucide-react'
 import { CollectionTemplate } from '@/components/page-templates'
@@ -48,6 +48,20 @@ export default function AgentsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const currentUserId = useAuthStore((state) => state.user?.id)
+  const { search } = useLocation()
+  const openGroup = (groupId?: string, name?: string) => {
+    const params = new URLSearchParams(search)
+    params.delete('create')
+    navigate(
+      {
+        pathname: generatePath(ROUTES.AGENT_COMPILATION, {
+          groupId: groupId ?? null,
+        }),
+        search: params.toString(),
+      },
+      { state: name ? { name, actor: currentUserId } : null },
+    )
+  }
   const list = useAgentListState()
   const { agents, total, query, isLoading, filtered } = list
   const [createOpen, setCreateOpen] = useConsumedSearchFlag('create', '1')
@@ -217,6 +231,7 @@ export default function AgentsPage() {
       >
         <AgentCollection
           agents={agents}
+          onOpenGroup={openGroup}
           view={viewMode}
           timeFormat={list.time}
           currentUserId={currentUserId}
@@ -248,6 +263,7 @@ export default function AgentsPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onConfirm={handleCreate}
+        onCreateGroup={(name) => openGroup(undefined, name)}
       />
 
       {importOpen && (

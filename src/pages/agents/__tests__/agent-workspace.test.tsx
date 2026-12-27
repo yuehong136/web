@@ -629,3 +629,52 @@ it('keeps a cached list visible while refetching on return', async () => {
   expect(container.querySelector('[data-slot="empty-start"]')).toBeNull()
   expect(container.textContent).not.toContain('Loading agents')
 })
+
+it.each([0, 1, 2])(
+  'opens a group at mixed position %i without asking for a canvas',
+  async (position) => {
+    const catalog: unknown[] = [
+      flow,
+      { ...flow, id: 'pipeline', canvas_category: 'dataflow_canvas' },
+    ]
+    catalog.splice(position, 0, {
+      id: 'group-a',
+      title: 'Reading rules',
+      description: 'Document structure',
+      type: 'compilation_template_group',
+      template_count: 2,
+      scope: 'file',
+    })
+    mock.list.mockReturnValue({
+      catalog,
+      agents: [flow],
+      total: position ? 22 : 3,
+    })
+    const router = await render('/agents?sort=name&q=rules')
+    expect(container.textContent).toContain('Template group')
+    await click(button('Reading rules'))
+    expect(router.state.location.pathname).toBe('/agents/compilation/group-a')
+    expect(router.state.location.search).toBe('?sort=name&q=rules')
+    expect(mock.setAgent).not.toHaveBeenCalled()
+    expect(mock.deleteAgent).not.toHaveBeenCalled()
+  },
+)
+
+it('carries the draft name into the template editor without creating an agent', async () => {
+  const router = await render('/agents?sort=name')
+  await click(button('New agent'))
+  await click(
+    document.querySelector<HTMLInputElement>(
+      'input[type=radio][value=compilation]',
+    )!,
+  )
+  await type(
+    document.querySelector<HTMLInputElement>('#new-agent-name')!,
+    '  My rules  ',
+  )
+  await click(button('Configure templates'))
+  expect(router.state.location.pathname).toBe('/agents/compilation')
+  expect(router.state.location.state).toMatchObject({ name: 'My rules' })
+  expect(router.state.location.search).toBe('?sort=name')
+  expect(mock.setAgent).not.toHaveBeenCalled()
+})

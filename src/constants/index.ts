@@ -19,6 +19,7 @@ export const ROUTES = {
   TOOLS: '/tools',
   AUTO_FILL: '/tools/auto-fill',
   AGENTS: '/agents',
+  AGENT_COMPILATION: '/agents/compilation/:groupId?',
   AGENT_LOGS: '/agents/log',
   AGENT_LOG_REDIRECT: '/agent/:id/log',
   AGENT_TEMPLATES: '/agent-templates',

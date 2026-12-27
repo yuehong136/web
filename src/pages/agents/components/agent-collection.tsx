@@ -17,7 +17,12 @@ import {
   ResourceCreateCard,
 } from '@/components/patterns/resource-card'
 import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent-entry'
-import type { AgentFlow } from '@/types/agent'
+import { CompilationGroupItem } from './compilation-group-item'
+import {
+  COMPILATION_GROUP,
+  type AgentCatalogItem,
+  type AgentFlow,
+} from '@/types/agent'
 import { flowTypeName, isOwnAgent } from '../agent-identity'
 import type { AgentTimeFormat } from '../agent-list-params'
 import { splitAgentTags } from '../tag-utils'
@@ -70,7 +75,7 @@ function LastEdit({
   own,
   timeFormat,
 }: {
-  flow: AgentFlow
+  flow: AgentCatalogItem
   own?: boolean
   timeFormat: AgentTimeFormat
 }) {
@@ -108,7 +113,8 @@ interface AgentCollectionProps extends Omit<
   AgentActionProps,
   'flow' | 'onEditTags'
 > {
-  agents: AgentFlow[]
+  agents: AgentCatalogItem[]
+  onOpenGroup: (id: string) => void
   view: CollectionView
   timeFormat: AgentTimeFormat
   /** Only the owner may change an agent. */
@@ -125,6 +131,7 @@ export function AgentCollection({
   timeFormat,
   currentUserId,
   onEditTags,
+  onOpenGroup,
   onCreate,
   ...actions
 }: AgentCollectionProps) {
@@ -160,19 +167,39 @@ export function AgentCollection({
     }
   }
 
+  const groupItem = (
+    flow: Extract<AgentCatalogItem, { type: typeof COMPILATION_GROUP }>,
+  ) => {
+    const own = isOwnAgent(flow, currentUserId)
+    return (
+      <CompilationGroupItem
+        key={'group-' + flow.id}
+        group={flow}
+        own={own}
+        onOpen={() => onOpenGroup(flow.id)}
+        view={view}
+        meta={<LastEdit flow={flow} own={own} timeFormat={timeFormat} />}
+      />
+    )
+  }
+
   if (view === 'grid')
     return (
       <ResourceGrid label={t('agents.center')}>
-        {agents.map((flow) => (
-          <ResourceCard
-            key={flow.id}
-            {...item(flow)}
-            eyebrow={flowTypeName(t, flow)}
-            chips={agentChips(flow, (count) =>
-              t('agents.knowledgeLinked', { count }),
-            )}
-          />
-        ))}
+        {agents.map((flow) =>
+          flow.type === COMPILATION_GROUP ? (
+            groupItem(flow)
+          ) : (
+            <ResourceCard
+              key={flow.id}
+              {...item(flow)}
+              eyebrow={flowTypeName(t, flow)}
+              chips={agentChips(flow, (count) =>
+                t('agents.knowledgeLinked', { count }),
+              )}
+            />
+          ),
+        )}
         {onCreate ? (
           <ResourceCreateCard
             label={t('agents.createAsset')}
@@ -205,6 +232,7 @@ export function AgentCollection({
       }
     >
       {agents.map((flow) => {
+        if (flow.type === COMPILATION_GROUP) return groupItem(flow)
         const row = item(flow)
         const type = flowTypeName(t, flow)
         return (

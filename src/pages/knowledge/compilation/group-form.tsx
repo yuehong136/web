@@ -6,6 +6,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { useTemplateGroups } from '@/hooks/use-knowledge-compilation'
+import { APIError } from '@/api/client-types'
+import { groupPayload } from '@/api/knowledge-compilation'
 import type {
   CompilationGroup,
   CompilationTemplate,
@@ -41,10 +43,12 @@ function addTemplate(
 
 export function GroupForm({
   group,
+  initialName = '',
   editor,
   done,
 }: {
   group?: CompilationGroup
+  initialName?: string
   editor: ReturnType<typeof useTemplateGroups>
   done: () => void
 }) {
@@ -55,26 +59,31 @@ export function GroupForm({
   useEffect(() => {
     if (save.error) error.current?.focus()
   }, [save.error])
-  const [name, setName] = useState(group?.name ?? '')
+  const [name, setName] = useState(group?.name ?? initialName)
   const [description, setDescription] = useState(group?.description ?? '')
   const [selected, select] = useState<CompilationTemplate[]>(
     group?.templates ?? [],
   )
+  const edits = useRef(new Map<string, CompilationTemplate>())
   const [draft, changeDraft] = useState<WikiLayout>()
   const [step, go] = useState(0)
   const choices = [
     ...(group?.templates ?? []),
     ...(templates.data ?? []).filter(
       (item) =>
-        item.kind !== 'empty' &&
+        !['empty', 'session_graph', 'session_essence'].includes(item.kind) &&
         !group?.templates.some((current) => current.kind === item.kind),
     ),
   ]
   const names = selected.map((item) =>
     (item.display_name ?? item.name ?? '').trim(),
   )
+  const longName = (value: string) =>
+    new TextEncoder().encode(value.trim()).length > 128
   const invalidNames = new Set(
-    names.filter((name, index) => !name || names.indexOf(name) !== index),
+    names.filter(
+      (name, index) => !name || longName(name) || names.indexOf(name) !== index,
+    ),
   )
   const wiki = selected.find((item) => item.kind === 'artifacts')
   const steps = [
@@ -85,10 +94,22 @@ export function GroupForm({
   const last = step === steps.length - 1
   const canSubmit =
     name.trim() &&
+    !longName(name) &&
     (step === 0 ||
       (selected.length &&
         !invalidNames.size &&
         !selected.some(hasInvalidFields)))
+  const payload = {
+    id: group?.id,
+    name,
+    description,
+    // Built-in IDs identify choices, not saved children of this group.
+    templates: selected.map(({ id, ...fields }) =>
+      group?.templates.some((item) => item.id === id)
+        ? { ...fields, id }
+        : fields,
+    ),
+  }
   const replace = (next: CompilationTemplate) =>
     select(selected.map((item) => (item.id === next.id ? next : item)))
   return (
@@ -115,20 +136,7 @@ export function GroupForm({
           go(step + 1)
           return
         }
-        save.mutate(
-          {
-            id: group?.id,
-            name,
-            description,
-            // Built-in IDs identify choices, not saved children of this group.
-            templates: selected.map(({ id, ...fields }) =>
-              group?.templates.some((item) => item.id === id)
-                ? { ...fields, id }
-                : fields,
-            ),
-          },
-          { onSuccess: done },
-        )
+        save.mutate(payload, { onSuccess: done })
       }}
     >
       <ol
@@ -164,11 +172,16 @@ export function GroupForm({
               <Input
                 id={prefix + '-groupName'}
                 value={name}
-                aria-invalid={!!name && !name.trim()}
+                aria-invalid={!!name && (!name.trim() || longName(name))}
                 onChange={(event) => setName(event.target.value)}
                 required
                 maxLength={128}
               />
+              {longName(name) && (
+                <span role="alert" className="text-danger-fg">
+                  {t('agents.groupNameLength')}
+                </span>
+              )}
             </Label>
             <Label
               htmlFor={prefix + '-description'}
@@ -231,17 +244,18 @@ export function GroupForm({
                       checked={!!chosen}
                       disabled={disabled || save.isPending}
                       onCheckedChange={() => {
-                        if (item.kind === 'artifacts') changeDraft(undefined)
+                        if (chosen) edits.current.set(item.id, chosen)
                         select(
                           chosen
                             ? selected.filter((value) => value.id !== item.id)
                             : [
                                 ...selected,
-                                group?.templates.some(
-                                  (saved) => saved.id === item.id,
-                                )
-                                  ? item
-                                  : addTemplate(item, title, names),
+                                edits.current.get(item.id) ??
+                                  (group?.templates.some(
+                                    (saved) => saved.id === item.id,
+                                  )
+                                    ? item
+                                    : addTemplate(item, title, names)),
                               ],
                         )
                       }}
@@ -258,6 +272,9 @@ export function GroupForm({
                   {chosen && (
                     <TemplateFields
                       template={chosen}
+                      builtin={templates.data?.find(
+                        (t) => t.kind === chosen.kind,
+                      )}
                       invalidName={invalidNames.has(
                         (chosen.display_name ?? chosen.name ?? '').trim(),
                       )}
@@ -269,7 +286,9 @@ export function GroupForm({
             })}
             {!!invalidNames.size && (
               <p role="alert" className="text-danger-fg">
-                {t('knowledge.compilation.invalidNames')}
+                {names.some(longName)
+                  ? t('agents.groupNameLength')
+                  : t('knowledge.compilation.invalidNames')}
               </p>
             )}
           </>
@@ -283,9 +302,28 @@ export function GroupForm({
           />
         )}
       </fieldset>
+      {step > 0 && selected.length > 0 && (
+        <details className="min-w-0">
+          <summary className="cursor-pointer text-accent-fg focus-ring">
+            {t('agents.groupPreview')}
+          </summary>
+          <pre className="max-h-72 overflow-auto text-xs break-all whitespace-pre-wrap">
+            {JSON.stringify(groupPayload(payload), null, 2)}
+          </pre>
+        </details>
+      )}
       {!!save.error && (
         <div ref={error} tabIndex={-1}>
-          <Feedback error={save.error} />
+          {save.error instanceof APIError &&
+          save.error.message.includes(
+            'Duplicated compilation template group name',
+          ) ? (
+            <p role="alert" className="text-sm text-danger-fg">
+              {t('agents.groupNameTaken')}
+            </p>
+          ) : (
+            <Feedback error={save.error} />
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-space-xs">

@@ -139,6 +139,7 @@ it('retains the editor when the card dropdown unmounts', async () => {
           view="grid"
           timeFormat="detailed"
           currentUserId="owner"
+          onOpenGroup={vi.fn()}
           onOpen={vi.fn()}
           onDelete={vi.fn()}
           onEditTags={() => setOpen(true)}

@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { CollectionView } from '@/components/patterns'
 import { FilterToolbar } from '@/components/patterns/filter-toolbar'
 import { useOwnerFilter } from '@/hooks/use-owner-filter'
-import { AgentCanvasType, type AgentTagCount } from '@/types/agent'
+import {
+  AgentCanvasType,
+  COMPILATION_GROUP,
+  type AgentTagCount,
+} from '@/types/agent'
 import { storedLabel, typeName } from '../agent-identity'
 import {
   AGENT_SORTS,
@@ -64,6 +68,7 @@ export function AgentToolbar({
           options: [
             AgentCanvasType.AGENT,
             AgentCanvasType.PIPELINE,
+            COMPILATION_GROUP,
             ...labels,
           ].map((value) => ({ value, label: typeName(t, value) })),
         },

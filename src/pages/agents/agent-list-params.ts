@@ -1,5 +1,9 @@
 import { resolveCanvasCategory } from '@/lib/agent-kind'
-import { AgentCanvasType, type AgentListParams } from '@/types/agent'
+import {
+  AgentCanvasType,
+  COMPILATION_GROUP,
+  type AgentListParams,
+} from '@/types/agent'
 import { AGENTS_PAGE_SIZE } from './agents-route-data'
 
 export const AGENT_SORTS = {
@@ -53,8 +57,12 @@ const ALIASES = {
   pageSize: ['page_size'],
 }
 
-export const isAgentKind = (type: string): type is AgentCanvasType =>
-  type === AgentCanvasType.AGENT || type === AgentCanvasType.PIPELINE
+export const isAgentKind = (
+  type: string,
+): type is AgentCanvasType | typeof COMPILATION_GROUP =>
+  type === AgentCanvasType.AGENT ||
+  type === AgentCanvasType.PIPELINE ||
+  type === COMPILATION_GROUP
 
 /** `agent_canvas` and `dataflow_canvas` are how the service says it. */
 const typeOf = (value: string) =>
@@ -147,7 +155,8 @@ export function agentListRequest(value: AgentListState): AgentListParams {
     page_size: value.pageSize,
     ...AGENT_SORTS[value.sort],
     keywords: value.keywords,
-    canvas_category: kind && resolveCanvasCategory(kind),
+    canvas_category:
+      kind === COMPILATION_GROUP ? kind : kind && resolveCanvasCategory(kind),
     canvas_type: value.type.find((type) => !isAgentKind(type)),
     owner_ids: value.owners.length ? value.owners : undefined,
     tags: value.tags,

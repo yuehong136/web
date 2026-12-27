@@ -103,7 +103,15 @@ export interface AgentDsl {
   retrieval: unknown[]
 }
 
+// Only directory rows carry a discriminator. Detail responses and older canvases omit it.
+export const COMPILATION_GROUP = 'compilation_template_group'
+export const CANVAS_CATEGORIES = [
+  AgentCanvasCategory.AGENT,
+  AgentCanvasCategory.INGESTION,
+].join(',')
+
 export interface AgentFlow {
+  type?: 'agent'
   id: string
   title: LocalizedText
   description: LocalizedText
@@ -168,8 +176,30 @@ export interface AgentSessionListParams {
   exp_user_id?: string
 }
 
+export interface CompilationGroupSummary extends Pick<
+  AgentFlow,
+  | 'id'
+  | 'user_id'
+  | 'tenant_id'
+  | 'nickname'
+  | 'tenant_avatar'
+  | 'permission'
+  | 'create_time'
+  | 'update_time'
+> {
+  type: typeof COMPILATION_GROUP
+  canvas_category: typeof COMPILATION_GROUP
+  canvas_type: null
+  title: string
+  description?: string
+  scope: 'file' | 'dataset'
+  template_count: number
+}
+
+export type AgentCatalogItem = AgentFlow | CompilationGroupSummary
+
 export interface AgentListResponse {
-  canvas: AgentFlow[]
+  canvas: AgentCatalogItem[]
   total: number
 }
 

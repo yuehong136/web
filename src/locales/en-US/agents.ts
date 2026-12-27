@@ -80,6 +80,16 @@ export default {
     noMatchDescription: 'Try another search or clear the filters.',
     resetFilters: 'Clear search and filters',
     resultCount: 'Projects: {{count}}',
+    groupNameLength: 'Choose a shorter name (up to 128 UTF-8 bytes).',
+    groupPurpose: 'Define how documents become graphs, timelines or wiki pages',
+    configureGroup: 'Configure templates',
+    templateCount: 'Templates · {{count}}',
+    removeGroup: 'Delete template group “{{name}}”',
+    groupInUse:
+      'Remove this group from its knowledge bases before deleting it.',
+    groupNameTaken: 'Choose a different group name in Group details.',
+    groupPreview: 'Preview group JSON',
+    groupExample: 'Add a built-in field',
     kindAgent: 'Agent',
     kindPipeline: 'Pipeline',
     published: 'Published',
@@ -191,8 +201,7 @@ export default {
     createFailed:
       'That did not work. Try again in a moment; what you filled in is kept.',
     createDialog: {
-      description:
-        'Choose what it is for and name it, then build it on the canvas.',
+      description: 'Choose a type and enter a name to get started.',
       submit: 'Create and open',
       agent: 'Agent',
       agentPurpose:

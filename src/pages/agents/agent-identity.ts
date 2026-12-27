@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next'
 import { isPipelineFlow } from '@/lib/agent-entry'
-import { AgentCanvasType, type AgentFlow } from '@/types/agent'
+import {
+  AgentCanvasType,
+  COMPILATION_GROUP,
+  type AgentFlow,
+} from '@/types/agent'
 import { isAgentKind } from './agent-list-params'
 import {
   categoryLabelKey,
@@ -21,6 +25,7 @@ export function storedLabel({ canvas_type: type }: Kind) {
 
 /** What a type is called: a kind, a template category, or its own text. */
 export function typeName(t: TFunction, type: string): string {
+  if (type === COMPILATION_GROUP) return t('knowledge.compilation.group')
   if (isAgentKind(type))
     return t(
       type === AgentCanvasType.PIPELINE
@@ -46,7 +51,10 @@ export function flowTypeName(t: TFunction, flow: Kind): string {
  * so this also says who may, and who edited it last. Undefined while either
  * side is unknown.
  */
-export function isOwnAgent(flow: AgentFlow, userId?: string) {
+export function isOwnAgent(
+  flow: Pick<AgentFlow, 'user_id' | 'tenant_id'>,
+  userId?: string,
+) {
   const owner = flow.user_id || flow.tenant_id
   return owner && userId ? owner === userId : undefined
 }
