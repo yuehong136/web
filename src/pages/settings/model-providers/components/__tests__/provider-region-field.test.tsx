@@ -2,6 +2,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import '@/locales/i18n'
+import { buildConnectionCandidate } from '../instance-payload'
+import { buildProviderFormCandidate } from '../provider-form-candidate'
+import { createProviderDraft, getProviderFields } from '../provider-form-schema'
 import { ProviderRegionField } from '../provider-region-field'
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
@@ -66,5 +69,39 @@ it('shows the effective Huawei and Hunyuan endpoints, switches regions and keeps
   } finally {
     await act(async () => root.unmount())
     host.remove()
+  }
+})
+
+it('leaves the Hunyuan endpoint regional by default and accepts an explicit private endpoint', () => {
+  const provider = 'Tencent Hunyuan'
+  const draft = createProviderDraft(
+    provider,
+    undefined,
+    'https://tokenhub.tencentmaas.com/v1',
+  )
+  expect(draft.baseUrl).toBe('')
+  expect(getProviderFields(provider, draft)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'baseUrl', required: false }),
+    ]),
+  )
+  for (const baseUrl of ['', 'http://127.0.0.1:8123/edge/v1']) {
+    const form = buildProviderFormCandidate(
+      provider,
+      { ...draft, apiKey: 'synthetic', baseUrl },
+      false,
+      true,
+    )
+    if (!form.ok) throw new Error(form.error)
+    for (const region of ['default', 'default-backup', 'intl', 'intl-backup']) {
+      const candidate = buildConnectionCandidate(
+        provider,
+        form.apiKey,
+        form.baseUrl,
+        form.fields,
+        region,
+      )
+      expect(candidate).toMatchObject({ base_url: baseUrl, region })
+    }
   }
 })

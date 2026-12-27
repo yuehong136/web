@@ -18,6 +18,7 @@ export type BedrockAuthMode = 'access_key_secret' | 'iam_role' | 'assume_role'
 export const API_KEY_WITH_BASE_URL = [
   'OpenAI',
   'Tongyi-Qianwen',
+  'Tencent Hunyuan',
   'MiniMax',
   'Anthropic',
   'BaiduYiyan',
