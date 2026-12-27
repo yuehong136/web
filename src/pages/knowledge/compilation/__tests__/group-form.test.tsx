@@ -369,7 +369,7 @@ describe('template field editing', () => {
   })
   it('names new templates without overwriting earlier edits or the cached choices', async () => {
     const long = '城'.repeat(42)
-    const builtins = [
+    const builtins: CompilationTemplate[] = [
       { ...template, id: 'graph', display_name: ' ', name: '' },
       { id: 'tree', name: long, kind: 'tree', config: {} },
     ]
