@@ -207,3 +207,27 @@ test('Go builtins allow legacy values but reject edits the worker will discard',
     )
   }
 })
+
+test('explicit tag counts and file removal survive node overrides without rewriting prompts', () => {
+  const node: PipelineNode = {
+    id: 'Extractor:x',
+    name: 'extractor',
+    params: { auto_tags: 3, tag_file_id: 'old', prompts: 'Prompt' },
+  }
+  for (const edits of [
+    { auto_tags: 0 },
+    { auto_tags: 1, tag_file_id: 'new' },
+    { auto_tags: 10 },
+    { tag_file_id: '' },
+  ]) {
+    const draft = nodeDraft(node.params, edits)
+    assert.equal(draft.prompts, 'Prompt')
+    assert.deepEqual(
+      updateOperator(undefined, 'canvas', node, node.params, draft),
+      {
+        pipelineId: 'canvas',
+        patch: { 'Extractor:x': edits },
+      },
+    )
+  }
+})

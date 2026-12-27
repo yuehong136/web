@@ -7,6 +7,20 @@ import { Button } from '@/components/ui/button'
 import { libraryKeys } from '@/hooks/use-knowledge-files'
 import { useDocumentParserActor } from '@/hooks/use-document-parser-actor'
 
+const supported = (name: string) => /^.+\.(txt|csv|xlsx)$/i.test(name)
+
+function SavedSource({ id, actorKey }: { id: string; actorKey: number }) {
+  const source = useQuery({
+    queryKey: [...libraryKeys.all, 'tag-source-name', actorKey, id],
+    queryFn: ({ signal }) => knowledgeFiles.sourceName(id, signal),
+    retry: false,
+    gcTime: 0,
+  })
+  return !source.isError && source.data && supported(source.data)
+    ? source.data
+    : id
+}
+
 type Props = {
   value: string
   onChange: (id: string) => void
@@ -54,7 +68,11 @@ function TagSelection({
       {value && (
         <div className="flex items-center justify-between gap-space-xs">
           <span className="min-w-0 break-all" title={value}>
-            {selection?.id === value ? selection.name : value}
+            {selection?.id === value ? (
+              selection.name
+            ) : (
+              <SavedSource id={value} actorKey={actorKey} />
+            )}
           </span>
           <Button
             type="button"
@@ -97,7 +115,7 @@ function Files({
       !file.source_type &&
       (file.type === 'folder'
         ? file.name.toLowerCase() !== '.knowledgebase'
-        : /\.(txt|csv|xlsx)$/i.test(file.name)),
+        : supported(file.name)),
   )
   const turn = (next: number) =>
     setPath([...path.slice(0, -1), { parent, page: next }])

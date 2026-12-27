@@ -1,5 +1,7 @@
 import type { OutputMap } from '../components/output'
 
+export const maxAutoTags = 10
+
 export const extractorFieldName = {
   Summary: 'summary',
   Keywords: 'keywords',
