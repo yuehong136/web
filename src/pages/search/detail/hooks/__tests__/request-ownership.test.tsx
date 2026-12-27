@@ -372,3 +372,45 @@ it('keeps the original source counts while filters race, fail or return no passa
   expect(current.retrieval.sources[id]).toEqual(docs)
   expect(test).toHaveBeenCalledTimes(6)
 })
+
+it('starts a fresh question with all sources even while the previous selection is still loading', async () => {
+  const docs = [
+    { doc_id: 'doc-a', doc_name: 'Old A', count: 1 },
+    { doc_id: 'doc-b', doc_name: 'Old B', count: 1 },
+  ]
+  const other = [{ doc_id: 'doc-new', doc_name: 'New', count: 1 }]
+  const late = deferred()
+  const test = vi
+    .spyOn(knowledgeAPI.retrievalTest, 'test')
+    .mockResolvedValueOnce({ ...empty, total: 2, doc_aggs: docs })
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce({ ...empty, total: 1, doc_aggs: other })
+  await act(async () => root.render(<Surface value={app('A')} />))
+  await act(async () => current.search('Old'))
+  const id = turns()[0].id
+  let pending!: Promise<void>
+  await act(async () => {
+    pending = current.retrieval.refine(id, { docIds: ['doc-b'], size: 50 })
+  })
+  await act(async () => current.search('   '))
+  expect(test).toHaveBeenCalledTimes(2)
+  expect(test.mock.calls[1][0]).toMatchObject({
+    question: 'Old',
+    doc_ids: ['doc-b'],
+    size: 50,
+  })
+  await act(async () => current.search('New'))
+  expect(test.mock.calls[2][0]).toMatchObject({
+    question: 'New',
+    doc_ids: null,
+    size: 50,
+    top_k: 8,
+  })
+  await act(async () => {
+    late.resolve({ ...empty, total: 777 })
+    await pending
+  })
+  expect(turns()[1].total).toBe(1)
+  expect(current.retrieval.sources[id]).toEqual(docs)
+  expect(current.retrieval.sources[turns()[1].id]).toEqual(other)
+})
