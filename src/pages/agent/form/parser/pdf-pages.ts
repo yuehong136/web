@@ -1,3 +1,6 @@
+import type { ParserSetupFormValue } from './schema'
+import { cloneValue, normalizeOptionalString } from './value-utils'
+
 // Graph hydration runs on first paint. Keep these defaults independent
 // of the form schema, which is needed only while editing a parser.
 export const allPdfPages = 100000
@@ -21,4 +24,18 @@ export function uploadsWholePdf(method: string | undefined) {
     'paddleocr',
     'opendataloader',
   ].includes(provider || '')
+}
+
+export function normalizePdfSetup(
+  raw: ParserSetupFormValue,
+  defaults: ParserSetupFormValue,
+) {
+  const method = normalizeOptionalString(raw.parse_method)
+  const layout = normalizeOptionalString(raw.layout_recognizer)
+  return {
+    parse_method: pdfMethod(method, layout) || defaults.parse_method,
+    // Canonicalize the old layout once so a later manual switch wins.
+    layout_recognizer: undefined,
+    pages: cloneValue(raw.pages ?? defaults.pages),
+  }
 }

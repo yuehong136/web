@@ -1,7 +1,7 @@
 import { parserCleanupDefaults, normalizeParserCleanup } from './cleanup'
 import type { OutputMap } from '../components/output'
 import { pdfProviderFields } from './pdf-provider-fields'
-import { allPdfPages, pdfMethod } from './pdf-pages'
+import { allPdfPages, normalizePdfSetup } from './pdf-pages'
 import type { ParserSetupFormValue } from './schema'
 import {
   cloneValue,
@@ -394,12 +394,15 @@ export function normalizeParserSetup(
   const baseValue = getDefaultParserSetup(fileFormat)
   const outputFormat =
     normalizeOptionalString(rawValue.output_format) || baseValue.output_format
-  const method = normalizeOptionalString(rawValue.parse_method)
-  const layout = normalizeOptionalString(rawValue.layout_recognizer)
-  const parseMethod =
-    (fileFormat === ParserFileType.PDF
-      ? pdfMethod(method, layout)
-      : method || layout) || baseValue.parse_method
+  const parser =
+    fileFormat === ParserFileType.PDF
+      ? normalizePdfSetup(rawValue, baseValue)
+      : {
+          parse_method:
+            normalizeOptionalString(rawValue.parse_method) ||
+            normalizeOptionalString(rawValue.layout_recognizer) ||
+            baseValue.parse_method,
+        }
 
   return {
     ...baseValue,
@@ -408,14 +411,7 @@ export function normalizeParserSetup(
     fileFormat,
     suffix: normalizeStringArray(rawValue.suffix ?? baseValue.suffix),
     output_format: outputFormat,
-    parse_method: parseMethod,
-    ...(fileFormat === ParserFileType.PDF
-      ? {
-          // Canonicalize the old layout once so a later manual switch wins.
-          layout_recognizer: undefined,
-          pages: cloneValue(rawValue.pages ?? baseValue.pages),
-        }
-      : {}),
+    ...parser,
     preprocess: normalizeParserPreprocess(
       fileFormat,
       rawValue.preprocess ?? baseValue.preprocess,
