@@ -252,3 +252,47 @@ it('clears all PDF ranges explicitly and keeps non-PDF setups free of page setti
   expect(apply).toHaveBeenCalledOnce()
   expect(apply.mock.calls[0][1].pdf.pages).toEqual([])
 })
+
+it('restores saved PDF pairs in user order and discards a cancelled range edit', async () => {
+  const pages = [
+    [8, 9],
+    [1, 3],
+    [5, 5],
+  ]
+  const node = {
+    id: 'parser',
+    name: 'parser',
+    params: {
+      pdf: {
+        parse_method: 'plain_text',
+        output_format: 'json',
+        suffix: ['pdf'],
+        pages,
+      },
+    },
+  }
+  const values = () =>
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>(
+        'dialog input[data-pdf-page]',
+      ),
+      (input) => input.value,
+    )
+  await mount(node)
+  const expected = ['8', '9', '1', '3', '5', '5']
+  expect(values()).toEqual(expected)
+  await click('Add page range')
+  expect(values()).toEqual([...expected, '1', '100000'])
+  await click('Cancel')
+  expect(close).toHaveBeenCalledOnce()
+  expect(apply).not.toHaveBeenCalled()
+  await act(async () => root.render(null))
+  await mount(node)
+  expect(values()).toEqual(expected)
+  expect(pages).toEqual([
+    [8, 9],
+    [1, 3],
+    [5, 5],
+  ])
+  expect(update).not.toHaveBeenCalled()
+})
