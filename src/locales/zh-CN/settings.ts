@@ -92,6 +92,7 @@ export default {
       filterCapabilitiesHint: '可多选，仅显示同时支持所有已选能力的提供商。',
 
       regions: {
+        newKey: '切换区域或地址后，请输入目标服务的 API 密钥。',
         cn: '中国',
         intl: '国际',
         cnBackup: '中国（备用）',

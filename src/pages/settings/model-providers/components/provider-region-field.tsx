@@ -27,19 +27,29 @@ export function ProviderRegionField({
   if (provider === 'Google Cloud' || provider === 'Kling') return null
   const huawei = provider === 'HuaweiCloud'
   const hunyuan = provider === 'Tencent Hunyuan'
-  const domestic = huawei ? 'cn-southwest-2' : hunyuan ? 'default' : 'cn'
-  const international = huawei ? 'ap-southeast-1' : 'intl'
-  const region = !value || value === 'default' ? domestic : value
+  const stepFun = provider === 'StepFun'
+  const domestic = stepFun
+    ? 'china'
+    : huawei
+      ? 'cn-southwest-2'
+      : hunyuan
+        ? 'default'
+        : 'cn'
+  const international = stepFun ? 'default' : huawei ? 'ap-southeast-1' : 'intl'
+  const region = !value || (!stepFun && value === 'default') ? domestic : value
   return (
     <>
       <Label htmlFor={id}>{t('settings.models.instances.region')}</Label>
-      {provider === 'Tongyi-Qianwen' || huawei || hunyuan ? (
+      {provider === 'Tongyi-Qianwen' || huawei || hunyuan || stepFun ? (
         <>
           <Select value={region} onValueChange={onChange}>
             <SelectTrigger id={id} aria-describedby={`${id}-hint`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              {stepFun && region !== domestic && region !== international && (
+                <SelectItem value={region}>{region}</SelectItem>
+              )}
               <SelectItem value={domestic}>
                 {t('settings.models.regions.cn')}
                 {huawei && ' · ' + domestic}
@@ -76,4 +86,20 @@ export function ProviderRegionField({
       )}
     </>
   )
+}
+
+/** A stored StepFun code names a location, not a fallback rule. */
+export function ProviderRegionName({
+  provider,
+  region,
+}: {
+  provider: string
+  region: string
+}) {
+  const { t } = useTranslation()
+  if (provider === 'StepFun') {
+    if (region === 'default') return <>{t('settings.models.regions.intl')}</>
+    if (region === 'china') return <>{t('settings.models.regions.cn')}</>
+  }
+  return <>{region}</>
 }

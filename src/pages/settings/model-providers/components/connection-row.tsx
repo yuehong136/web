@@ -19,7 +19,10 @@ import {
   type StatusTone,
 } from '@/pages/settings/model-gateway/components/models/model-status'
 import { ProviderBalance } from './provider-balance'
-import { ProviderRegionField } from './provider-region-field'
+import {
+  ProviderRegionField,
+  ProviderRegionName,
+} from './provider-region-field'
 import { ProviderTasks } from './provider-tasks'
 import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
@@ -98,10 +101,14 @@ export function ConnectionRow({
   }
   const kling = instance.provider_name === 'Kling'
   const mistral = instance.provider_name === 'Mistral'
+  const stepFun = instance.provider_name === 'StepFun'
+  const changedEndpoint =
+    (mistral || stepFun) && (baseUrl ?? '').trim() !== (instance.base_url ?? '')
   const needsKey =
-    mistral && baseUrl.trim() !== instance.base_url && !key.trim()
+    !key.trim() && (changedEndpoint || (stepFun && region !== instance.region))
   const google = instance.provider_name === 'Google Cloud'
   const regional =
+    stepFun ||
     instance.provider_name === 'HuaweiCloud' ||
     instance.provider_name === 'Tencent Hunyuan'
   const active = instance.status === 'active'
@@ -197,7 +204,10 @@ export function ConnectionRow({
           {instance.region ? (
             <span className="inline-flex items-center gap-space-2xs">
               <MapPin aria-hidden className="size-icon-xs" />
-              {instance.region}
+              <ProviderRegionName
+                provider={instance.provider_name}
+                region={instance.region}
+              />
             </span>
           ) : null}
           <span className="inline-flex items-center gap-space-2xs">
@@ -384,7 +394,12 @@ export function ConnectionRow({
             <Input
               id={`key-${instance.id}`}
               type="password"
-              aria-describedby={google ? `key-hint-${instance.id}` : undefined}
+              aria-describedby={
+                google || (stepFun && needsKey)
+                  ? `key-hint-${instance.id}`
+                  : undefined
+              }
+              aria-required={(stepFun && needsKey) || undefined}
               disabled={clear}
               autoComplete="new-password"
               value={key}
@@ -394,30 +409,37 @@ export function ConnectionRow({
                 if (!next.trim() || next.trimStart().startsWith('{'))
                   setVoiceId('')
               }}
-              placeholder={t('settings.models.localModel.editKeyHint')}
+              placeholder={
+                stepFun && needsKey
+                  ? undefined
+                  : t('settings.models.localModel.editKeyHint')
+              }
             />
-            {google ? (
-              <p
+            {(google || (stepFun && needsKey)) && (
+              <output
                 id={`key-hint-${instance.id}`}
                 className="text-xs text-fg-muted"
               >
-                {t('settings.models.form.vertexKeyHint')}
-              </p>
-            ) : (
-              !kling && (
-                <label
-                  htmlFor={`clear-${instance.id}`}
-                  className="flex items-center gap-space-sm text-sm text-fg-muted"
-                >
-                  <Checkbox
-                    id={`clear-${instance.id}`}
-                    disabled={!!key.trim()}
-                    checked={clear}
-                    onCheckedChange={(checked) => setClear(checked === true)}
-                  />
-                  {t('settings.models.instances.clearKey')}
-                </label>
-              )
+                {t(
+                  google
+                    ? 'settings.models.form.vertexKeyHint'
+                    : 'settings.models.regions.newKey',
+                )}
+              </output>
+            )}
+            {!google && !kling && (
+              <label
+                htmlFor={`clear-${instance.id}`}
+                className="flex items-center gap-space-sm text-sm text-fg-muted"
+              >
+                <Checkbox
+                  id={`clear-${instance.id}`}
+                  disabled={!!key.trim()}
+                  checked={clear}
+                  onCheckedChange={(checked) => setClear(checked === true)}
+                />
+                {t('settings.models.instances.clearKey')}
+              </label>
             )}
           </div>
           {mistral && !key.trimStart().startsWith('{') && (
@@ -449,7 +471,10 @@ export function ConnectionRow({
               <Input
                 id={`url-${instance.id}`}
                 value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
+                onChange={(event) => {
+                  if (stepFun) setKey('')
+                  setBaseUrl(event.target.value)
+                }}
               />
             </div>
           )}
@@ -460,7 +485,10 @@ export function ConnectionRow({
                 id={`region-${instance.id}`}
                 provider={instance.provider_name}
                 value={region}
-                onChange={setRegion}
+                onChange={(next) => {
+                  if (stepFun) setKey('')
+                  setRegion(next)
+                }}
               />
             </div>
           )}

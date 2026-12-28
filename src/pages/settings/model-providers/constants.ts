@@ -20,6 +20,7 @@ export const API_KEY_WITH_BASE_URL = [
   'OpenAI',
   'Tongyi-Qianwen',
   'Tencent Hunyuan',
+  'StepFun',
   'MiniMax',
   'Anthropic',
   'BaiduYiyan',
