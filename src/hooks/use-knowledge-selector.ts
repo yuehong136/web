@@ -26,7 +26,7 @@ interface KnowledgeSelectorOptions {
   load?: LoadKnowledge
   /**
    * List only this parser's knowledge bases, any of which may be combined.
-   * Otherwise tag sets are left out and one embedding model is kept to.
+   * Otherwise only searchable datasets with a common model can be added.
    */
   parserId?: string
 }
@@ -100,11 +100,19 @@ export function useKnowledgeSelector({
   // Unknown selected models fail closed until their detail is resolved.
   const unresolved = selectedKbs.some((kb) => !kb?.embd_id)
   const selectedModels = new Set(selectedKbs.map((kb) => kb?.embd_id))
+  // A partial projection can omit the count. chunk_num defaults to zero
+  // for display, so only the server's explicit count can rule out a dataset.
+  const unavailable = (kb: KnowledgeBase) =>
+    !parserId &&
+    (kb.parser_id === DocumentParserType.Tag || kb.chunk_count === 0)
   const isDisabled = (kb: KnowledgeBase) =>
     !parserId &&
     !selectedIds.includes(kb.id) &&
-    selectedIds.length > 0 &&
-    (unresolved || selectedModels.size !== 1 || !selectedModels.has(kb.embd_id))
+    (unavailable(kb) ||
+      (selectedIds.length > 0 &&
+        (unresolved ||
+          selectedModels.size !== 1 ||
+          !selectedModels.has(kb.embd_id))))
 
   const { hasNextPage, isFetching, fetchNextPage } = query
   const isSearching =
@@ -113,11 +121,7 @@ export function useKnowledgeSelector({
   const displayKbs = [
     ...new Map(
       (query.data?.pages.flatMap((page) => page.kbs) ?? initial)
-        .filter((kb) =>
-          parserId
-            ? kb.parser_id === parserId
-            : kb.parser_id !== DocumentParserType.Tag,
-        )
+        .filter((kb) => !parserId || kb.parser_id === parserId)
         // Until the server answers, keep only the rows it would also return:
         // Enter must never pick one that does not match what is typed.
         .filter(
@@ -133,11 +137,11 @@ export function useKnowledgeSelector({
     if (pagesRead && !isFetching) void fetchNextPage({ cancelRefetch: false })
   }, [fetchNextPage, isFetching, pagesRead])
   const loadMoreFailed = query.isFetchNextPageError
-  // Pages can hold nothing but tag sets. They are not an empty result.
+  // Keep unavailable rows visible while finding the first usable page.
   const skipping =
     open &&
     !isSearching &&
-    displayKbs.length === 0 &&
+    displayKbs.every(unavailable) &&
     hasNextPage &&
     !loadMoreFailed
   useEffect(() => {
