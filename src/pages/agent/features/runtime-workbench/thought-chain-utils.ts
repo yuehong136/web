@@ -93,6 +93,7 @@ const TOOL_COMPONENT_TYPES = new Set<string>([
   Operator.GitHub,
   Operator.SearXNG,
   Operator.KeenableSearch,
+  Operator.QueritSearch,
   Operator.TavilySearch,
   Operator.TavilyExtract,
   Operator.ImageGeneration,

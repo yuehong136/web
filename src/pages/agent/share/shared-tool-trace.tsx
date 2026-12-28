@@ -1,3 +1,4 @@
+import { isQueritSearch } from '../features/runtime-workbench/runtime-tool-calls'
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +9,7 @@ import { agentQueryKeys } from '@/hooks/agent-query-keys'
 
 type TraceProps = { agent: string; message: string; token: string }
 
-function toolNames(payload: unknown): string[] {
+function toolNames(payload: unknown): Array<{ name: string; querit: boolean }> {
   if (!Array.isArray(payload)) {
     if (
       payload &&
@@ -29,7 +30,15 @@ function toolNames(payload: unknown): string[] {
         !step.tool_name.trim()
       )
         return []
-      return [step.tool_name]
+      return [
+        {
+          name: step.tool_name,
+          querit: isQueritSearch(
+            step.tool_name,
+            'tool_type' in step ? step.tool_type : undefined,
+          ),
+        },
+      ]
     })
   })
 }
@@ -82,7 +91,9 @@ export function SharedToolTrace({ agent, message, token }: TraceProps) {
         ) : query.data?.length ? (
           <ol className="list-inside list-decimal break-words">
             {query.data.map((tool, i) => (
-              <li key={i}>{tool}</li>
+              <li key={i}>
+                {tool.querit ? t('flow.queritSearch') : tool.name}
+              </li>
             ))}
           </ol>
         ) : (

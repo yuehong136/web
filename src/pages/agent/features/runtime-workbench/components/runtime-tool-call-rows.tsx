@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Operator } from '../../../constant'
-import type { RuntimeToolCall } from '../runtime-tool-calls'
+import { isQueritSearch, type RuntimeToolCall } from '../runtime-tool-calls'
 
 type Status = RuntimeToolCall['status']
 
@@ -44,7 +44,9 @@ export const isRefusedToolCall = (call: RuntimeToolCall) =>
 
 /** The tool as the Agent's builder named it for the model, without its index. */
 export const runtimeToolCallName = (call: RuntimeToolCall) =>
-  call.tool.replace(/_\d+$/, '') || call.toolType || call.callId
+  isQueritSearch(call.tool, call.toolType)
+    ? 'Querit'
+    : call.tool.replace(/_\d+$/, '') || call.toolType || call.callId
 
 /** One line for a call: present tense while it runs, past tense once it ended. */
 export function runtimeToolCallLabel(call: RuntimeToolCall, t: TFunction) {
@@ -54,6 +56,11 @@ export function runtimeToolCallLabel(call: RuntimeToolCall, t: TFunction) {
         ? 'agent.runtimePanel.toolCall.imageRefused'
         : IMAGE_LABEL_KEY[call.status],
     )
+  if (isQueritSearch(call.tool, call.toolType)) {
+    return call.status === 'running'
+      ? t('flow.logTimeline.queritSearch')
+      : t(LABEL_KEY[call.status], { name: t('flow.queritSearch') })
+  }
   return t(LABEL_KEY[call.status], { name: runtimeToolCallName(call) })
 }
 

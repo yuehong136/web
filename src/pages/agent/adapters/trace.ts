@@ -1,3 +1,4 @@
+import { isQueritSearch } from '../features/runtime-workbench/runtime-tool-calls'
 import type { AgentTraceItem } from '@/types/agent'
 import type {
   BuildTraceRunViewModelInput,
@@ -184,7 +185,9 @@ export function extractTraceToolCalls(
           id: `${parentId}:tool:${rowIndex}:${toStableId(toolName) || rowIndex}`,
           parentId,
           componentId: item.component_id || undefined,
-          name: toolName,
+          name: isQueritSearch(row.tool_name, row.tool_type)
+            ? 'Querit'
+            : toolName,
           kind: 'tool',
           status,
           duration: asNumber(row.elapsed_time),

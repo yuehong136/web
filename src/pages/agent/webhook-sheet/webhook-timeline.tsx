@@ -1,3 +1,5 @@
+import { isQueritSearch } from '../features/runtime-workbench/runtime-tool-calls'
+import { maskSensitivePayload } from '../adapters/trace-utils'
 import { useTranslation } from 'react-i18next'
 import { Badge, badgeLook } from '@/components/ui/badge'
 import { JsonViewer } from '../form/components/json-viewer'
@@ -6,6 +8,14 @@ import type { AgentWebhookTraceEvent } from '@/types/agent'
 
 interface WebhookTimelineProps {
   events: AgentWebhookTraceEvent[]
+}
+
+function isQueritEvent({ event, data }: AgentWebhookTraceEvent) {
+  return (
+    isQueritSearch(data?.component_name, data?.component_type) ||
+    ((event === 'tool_call' || event === 'tool_result') &&
+      isQueritSearch(data?.tool ?? data?.tool_name, data?.tool_type))
+  )
 }
 
 const getEventTitle = (event: AgentWebhookTraceEvent) => {
@@ -33,6 +43,7 @@ export function WebhookTimeline({ events }: WebhookTimelineProps) {
   return (
     <div className="space-y-space-base">
       {events.map((event, index) => {
+        const querit = isQueritEvent(event)
         const failed = event.event === 'error' || Boolean(event.data?.error)
         const timestamp =
           typeof event.timestamp === 'number'
@@ -49,7 +60,9 @@ export function WebhookTimeline({ events }: WebhookTimelineProps) {
             <div className="mb-space-sm flex flex-wrap items-center justify-between gap-space-sm">
               <div>
                 <p className="text-sm font-medium text-fg">
-                  {getEventTitle(event)}
+                  {querit
+                    ? `${event.event || 'event'} · ${t('flow.queritSearch')}`
+                    : getEventTitle(event)}
                 </p>
                 {timestamp ? (
                   <p className="mt-space-xs text-xs text-fg-subtle">
@@ -61,7 +74,13 @@ export function WebhookTimeline({ events }: WebhookTimelineProps) {
                 {failed ? 'error' : event.event || 'event'}
               </Badge>
             </div>
-            <JsonViewer data={event.data || event} />
+            <JsonViewer
+              data={
+                querit
+                  ? maskSensitivePayload(event.data || event)
+                  : event.data || event
+              }
+            />
           </div>
         )
       })}

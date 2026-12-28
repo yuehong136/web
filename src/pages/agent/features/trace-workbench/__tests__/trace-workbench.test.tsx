@@ -1,3 +1,5 @@
+import zhFlow from '@/locales/zh-CN/flow'
+import { WebhookTimeline } from '../../../webhook-sheet/webhook-timeline'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -21,7 +23,7 @@ import { formatTraceDuration, formatTracePayload } from '../utils'
 const i18n = createInstance()
 await i18n.init({
   lng: 'zh-CN',
-  resources: { 'zh-CN': { translation: zhAgent } },
+  resources: { 'zh-CN': { translation: { ...zhAgent, ...zhFlow } } },
   interpolation: { escapeValue: false },
 })
 const t = i18n.t.bind(i18n)
@@ -199,4 +201,41 @@ test('trace workbench dedupes identical input and output array entries for displ
     payload.text,
     JSON.stringify([{ query: 'openclaw' }, { query: 'ragflow' }], null, 2),
   )
+})
+
+test('webhooks identify Querit from the event, preserve failures, and ignore tool names in output', () => {
+  const html = renderWithI18n(
+    <WebhookTimeline
+      events={[
+        {
+          event: 'tool_call',
+          data: {
+            tool: 'querit_search_1',
+            arguments: { api_key: 'never-show' },
+          },
+        },
+        {
+          event: 'tool_result',
+          data: { tool_type: 'QueritSearch', error: 'lookup failed' },
+        },
+        {
+          event: 'node_finished',
+          data: {
+            component_name: 'Agent',
+            output: { tool: 'querit_search_0' },
+          },
+        },
+        {
+          event: 'tool_call',
+          data: { tool_type: 'MCP', tool: 'querit', component_name: 'Custom' },
+        },
+      ]}
+    />,
+  )
+  assert.match(html, /tool_call · Querit 搜索/)
+  assert.match(html, /tool_result · Querit 搜索/)
+  assert.match(html, /lookup failed/)
+  assert.doesNotMatch(html, /never-show/)
+  assert.match(html, /node_finished · Agent/)
+  assert.match(html, /tool_call · Custom/)
 })

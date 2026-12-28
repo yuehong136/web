@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { agentAPI } from '@/api/agent'
+import { SharedToolTrace } from '../../../share/shared-tool-trace'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -250,4 +253,64 @@ it('names any other tool it is waiting on', async () => {
     'Calling tavily_search3s',
   )
   expect(answer().querySelector('[data-tool-output]')).toBeNull()
+})
+
+it('names the running Querit search and keeps the status of its own call', async () => {
+  const query = { tool: 'querit_search_0', tool_type: 'QueritSearch' }
+  const first = call(undefined)
+  const transcript = await draw({
+    isStreaming: true,
+    logEvents: [step, { ...first, data: { ...first.data, ...query } }],
+  })
+  expect(answer().textContent).toContain('Searching with Querit')
+  await act(async () =>
+    transcript.updateMessage('a', (row) => ({
+      ...row,
+      logEvents: [
+        ...(row.logEvents ?? []),
+        result({ ...query, status: 'completed' }),
+      ],
+    })),
+  )
+  expect(answer().textContent).toContain('Called Querit search')
+  expect(answer().textContent).not.toContain('querit_search_0')
+})
+
+it('labels public Querit traces without exposing arguments or changing unrelated tools', async () => {
+  vi.useRealTimers()
+  const client = new QueryClient()
+  const trace = vi.spyOn(agentAPI, 'fetchSharedTrace').mockResolvedValue([
+    {
+      trace: [
+        {
+          tool_name: 'querit_search_2',
+          arguments: { api_key: 'never-show' },
+        },
+        { tool_name: 'custom_function_2' },
+        { tool_name: 'querit', tool_type: 'MCP' },
+      ],
+    },
+  ])
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <SharedToolTrace agent="a" message="m" token="visit" />
+        </QueryClientProvider>,
+      ),
+    )
+    expect(trace).not.toHaveBeenCalled()
+    await act(async () => {
+      host.querySelector('summary')?.click()
+      await vi.waitFor(() => expect(trace).toHaveBeenCalledTimes(1))
+    })
+    expect(trace).toHaveBeenCalledTimes(1)
+    expect(
+      Array.from(host.querySelectorAll('li'), (li) => li.textContent),
+    ).toEqual(['Querit search', 'custom_function_2', 'querit'])
+    expect(host.textContent).not.toContain('never-show')
+  } finally {
+    trace.mockRestore()
+    client.clear()
+  }
 })
