@@ -958,7 +958,7 @@ test('adaptAgentFlow retains arbitrary classification labels separately from exe
   assert.equal(flow.canvas_category, AgentCanvasCategory.INGESTION)
 })
 
-test('saved Querit tool spans accept historic aliases without changing identifiers or guessing names', () => {
+void test('saved Querit tool spans accept historic aliases without changing identifiers or guessing names', () => {
   const names = [
     'querit_search_0',
     'QueritSearch',
