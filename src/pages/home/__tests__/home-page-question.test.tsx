@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { conversationAPI } from '@/api/conversation'
 import { Textarea } from '@/components/ui/textarea'
 import { setProductLanguage } from '@/locales/i18n'
+import { depthStorageKey } from '@/lib/chat/retrieval-depth'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
@@ -282,5 +283,49 @@ it.each([
     if (sent === undefined) expect(request).not.toHaveProperty('reasoning')
     else expect(request.reasoning).toBe(sent)
     expect(useHomeStore.getState().retrievalDepth).toBeUndefined()
+  },
+)
+
+it.each([
+  ['0', 0],
+  ['1', 1],
+  ['4', 4],
+  ['inherit', undefined],
+] as const)(
+  'restores the saved app choice %s for an actual Home request',
+  async (stored, expected) => {
+    const active = {
+      ...app,
+      tenant_id: 'owner',
+      status: '1',
+      kb_ids: ['kb'],
+      prompt_config: { ...app.prompt_config, system: 'Use {knowledge}' },
+    }
+    useAuthStore.setState({ isAuthenticated: true })
+    const key = depthStorageKey(useAuthStore.getState(), active)!
+    localStorage.setItem(key, stored)
+    try {
+      vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
+        id: 'new',
+        messages: [],
+        reference: [],
+      })
+      const sendRequest = vi
+        .spyOn(conversationAPI, 'completion')
+        .mockReturnValue(new Promise(() => undefined))
+      useHomeStore.getState().selectApp(active)
+      await open()
+      await type('Try the saved depth')
+      await send()
+      await vi.waitFor(() => expect(sendRequest).toHaveBeenCalledOnce())
+      const [request] = sendRequest.mock.calls[0]
+      if (expected === undefined)
+        expect(request).not.toHaveProperty('reasoning')
+      else expect(request.reasoning).toBe(expected)
+      expect(localStorage.getItem(key)).toBe(stored)
+    } finally {
+      localStorage.removeItem(key)
+      await settled(() => useAuthStore.setState({ isAuthenticated: false }))
+    }
   },
 )

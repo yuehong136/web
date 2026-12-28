@@ -1,4 +1,8 @@
-import { Telescope } from 'lucide-react'
+import { Pin, Telescope } from 'lucide-react'
+import { useContext } from 'react'
+import { DepthPreference } from '@/lib/chat/retrieval-depth'
+import { toast } from '@/lib/toast'
+import { Tooltip } from '@/components/ui/tooltip'
 import { useTranslation } from 'react-i18next'
 import type { RetrievalDepth } from '@/api/conversation'
 import {
@@ -28,6 +32,18 @@ export function RetrievalDepthSelect({
   disabled,
 }: RetrievalDepthSelectProps) {
   const { t } = useTranslation()
+  const preference = useContext(DepthPreference)
+  // Editing an older queued question can restore a different depth. Its
+  // snapshot stays a one-turn override until the user explicitly pins it.
+  const pinned =
+    preference?.value !== undefined && preference.value === (value ?? null)
+  const pinLabel = t(
+    pinned ? 'chat.retrievalDepth.unpin' : 'chat.retrievalDepth.pin',
+  )
+  const save = (depth?: RetrievalDepth | null) => {
+    if (preference && !preference.save(depth))
+      toast.error(t('chat.retrievalDepth.storageError'))
+  }
   const choices = [
     {
       depth: undefined,
@@ -63,19 +79,23 @@ export function RetrievalDepthSelect({
   const id = (depth?: RetrievalDepth) =>
     depth === undefined ? 'inherit' : String(depth)
   const selected = choices.find((choice) => choice.depth === value)!
-  return (
+  const picker = (
     <Select
       value={id(value)}
       disabled={disabled}
       onValueChange={(next) => {
         const choice = choices.find(({ depth }) => id(depth) === next)
-        if (choice) onChange(choice.depth)
+        if (!choice) return
+        if (pinned) save(choice.depth ?? null)
+        onChange(choice.depth)
       }}
     >
       <SelectTrigger
         aria-label={t('chat.retrievalDepth.label')}
         aria-description={selected.label}
-        title={t('chat.retrievalDepth.hint')}
+        title={t(
+          pinned ? 'chat.retrievalDepth.pinned' : 'chat.retrievalDepth.hint',
+        )}
         className={cn(
           COMPOSER_PILL,
           value === undefined ? COMPOSER_PILL_IDLE : COMPOSER_PILL_ON,
@@ -88,7 +108,11 @@ export function RetrievalDepthSelect({
       <SelectContent className="max-h-[min(25rem,var(--available-height))] w-80">
         <SelectGroup>
           <SelectLabel className="pt-space-2xs">
-            {t('chat.retrievalDepth.next')}
+            {t(
+              pinned
+                ? 'chat.retrievalDepth.pinned'
+                : 'chat.retrievalDepth.next',
+            )}
           </SelectLabel>
           {choices.map(({ depth, label, description }) => (
             <SelectItem
@@ -107,5 +131,30 @@ export function RetrievalDepthSelect({
         </SelectGroup>
       </SelectContent>
     </Select>
+  )
+  if (!preference) return picker
+  return (
+    <div className="inline-flex shrink-0 items-center gap-space-2xs">
+      {picker}
+      <Tooltip content={pinLabel} asChild>
+        <button
+          type="button"
+          aria-label={pinLabel}
+          aria-pressed={pinned}
+          disabled={disabled}
+          className={cn(
+            COMPOSER_PILL,
+            pinned ? COMPOSER_PILL_ON : COMPOSER_PILL_IDLE,
+          )}
+          onClick={() => {
+            // Keep the value shown for the current question when unpinning.
+            if (pinned) onChange(value)
+            save(pinned ? undefined : (value ?? null))
+          }}
+        >
+          <Pin aria-hidden className={pinned ? 'fill-current' : undefined} />
+        </button>
+      </Tooltip>
+    </div>
   )
 }

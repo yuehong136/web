@@ -9,7 +9,12 @@
  * - 模型/MCP 对话：附件、MCP 调用选项、本次访问内的对话列表
  */
 
-import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
+import {
+  DepthPreference,
+  hasKnowledgeSearch,
+  requestedDepth,
+  useDepthPreference,
+} from '@/lib/chat/retrieval-depth'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -95,10 +100,13 @@ export const HomePage = () => {
 
   // 打开的会话由地址决定；新会话用什么来回答，由输入框里的选择决定
   const selection = useHomeSelection()
+  const canSearch = hasKnowledgeSearch(selection.app)
+  const preference = useDepthPreference(canSearch ? selection.app : null)
   const retrievalDepth = requestedDepth(
-    hasKnowledgeSearch(selection.app),
+    canSearch,
     selection.app?.prompt_config?.reasoning,
     depth,
+    preference?.value,
   )
   const { appId, mcpIds: selectedMCPIds, modelId: selectedModelId } = selection
 
@@ -304,7 +312,7 @@ export const HomePage = () => {
     else submit()
   }
 
-  return (
+  const content = (
     <OpenImageComposer.Provider
       value={isSendPending || isOpening ? null : setImageDraft}
     >
@@ -378,6 +386,7 @@ export const HomePage = () => {
       </HomeMethodsContext.Provider>
     </OpenImageComposer.Provider>
   )
+  return <DepthPreference value={preference}>{content}</DepthPreference>
 }
 
 export default HomePage

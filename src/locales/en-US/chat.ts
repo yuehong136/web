@@ -1,6 +1,10 @@
 export default {
   chat: {
     retrievalDepth: {
+      pin: 'Remember this depth for this app',
+      unpin: 'Use this depth for the next question only',
+      pinned: 'Remembered for this app',
+      storageError: 'This browser could not save the search preference.',
       next: 'Next question only',
       label: 'Search depth',
       hint: 'Choose how deeply to search the knowledge base for the next question.',
