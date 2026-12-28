@@ -19,6 +19,7 @@ import {
 } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { knowledgeAPI } from '@/api/knowledge'
+import { ROUTES } from '@/constants'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import type {
   CreateKBRequest,
@@ -50,6 +51,10 @@ export const useKnowledgeBaseId = (): string => {
   const { id } = useParams()
   return (id as string) || ''
 }
+
+/** Where the knowledge graph of a whole knowledge base is built and read. */
+export const datasetGraphPath = (id: string) =>
+  `${ROUTES.KNOWLEDGE}/${encodeURIComponent(id)}/compilation?view=structure&kind=graph`
 
 // 获取知识库列表
 export interface UseFetchKnowledgeListParams {

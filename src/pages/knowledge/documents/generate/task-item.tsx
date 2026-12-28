@@ -24,7 +24,7 @@ import {
   GenerateTaskStatus,
   type TraceInfo,
 } from '@/hooks/use-generate-task'
-import { datasetGraphPath } from '../../compilation/paths'
+import { datasetGraphPath } from '@/hooks/use-knowledge-request'
 import { TASK_TYPE_CONFIG, TASK_STATUS_CONFIG } from './constants'
 
 const IconMap = { Network, TreePine } as const

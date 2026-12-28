@@ -11,10 +11,10 @@ import {
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
+  datasetGraphPath,
   useFetchKnowledgeGraph,
   useKnowledgeBaseId,
 } from '@/hooks/use-knowledge-request'
-import { datasetGraphPath } from '../compilation/paths'
 import { KnowledgeSectionTemplate } from '../components/knowledge-section-template'
 import { GraphExplorer } from './components/graph-explorer'
 import { isPartial } from './graph-index'
