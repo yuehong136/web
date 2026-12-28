@@ -109,6 +109,8 @@ export default {
           'Leave Base URL empty to use the official endpoint for this region. A custom Base URL takes priority.',
       },
       discovery: {
+        inferenceHint:
+          'Enter the root URL of your TEI or TGI service without /v1. We read /info to find the deployed model.',
         gatewayHint:
           'Enter an API key and the New API gateway URL, including /v1 or your proxy path. Find models or add one manually.',
         edit: 'Edit {{name}}',
