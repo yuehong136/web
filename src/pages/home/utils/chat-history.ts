@@ -1,3 +1,4 @@
+import { readDocIds } from '@/lib/chat/document-scope'
 import { storedTurns } from '@/lib/chat/session-turn'
 import { historyModelIdentities } from '@/lib/model-identity'
 import type { ChatMessage } from '../types'
@@ -69,6 +70,7 @@ export async function toChatMessages(detail: unknown): Promise<ChatMessage[]> {
       content: msg.content || '',
       timestamp: storedTime(msg.created_at),
       references: references[index] ?? [],
+      docIds: readDocIds(msg.doc_ids),
     }
   })
 }

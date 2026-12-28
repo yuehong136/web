@@ -34,6 +34,7 @@ import { conversationPath } from '@/lib/conversation-address'
 import { whenSettled } from '@/lib/idle'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
+import { DocumentScopeContext } from '@/lib/chat/document-scope'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { WelcomeSection } from './components/WelcomeSection'
@@ -48,6 +49,7 @@ import {
   useHomeAttachments,
 } from './hooks/use-home-attachments'
 import { HomeDropOverlay } from './components/home-drop-overlay'
+import { useHomeDocuments } from './hooks/use-home-documents'
 import { useHomeDrafts } from './hooks/use-home-drafts'
 import { useHomeQuestion } from './hooks/use-home-question'
 import { createdConversation } from './hooks/use-home-scope'
@@ -127,6 +129,13 @@ export const HomePage = () => {
     clearQuote,
     reopenMessage,
   } = useHomeDrafts(identity, draftKey)
+
+  const documents = useHomeDocuments(
+    identity,
+    draftKey,
+    canSearch ? selection.app : undefined,
+  )
+  const docIds = documents?.docIds
 
   // Someone who starts typing is about to need the conversation view. On a
   // slow connection that can be long before the page has settled.
@@ -276,8 +285,7 @@ export const HomePage = () => {
     const accepted = sendFromWelcome(() => {
       if (methods.choices.length)
         return sendMessage(question, [], { methods: methods.choices })
-      if (appId && retrievalDepth !== undefined)
-        return sendMessage(question, [], { retrievalDepth })
+      if (appId) return sendMessage(question, [], { retrievalDepth, docIds })
       return sendMessage(
         question,
         attachments.enabled ? attachments.readyFiles() : [],
@@ -292,7 +300,7 @@ export const HomePage = () => {
   }
   // 回答生成期间写下的下一条：排队的内容离开输入框，回答完成后自动发出
   const queueDraft = (text: string) => {
-    queue.add(withQuote(quote, text.trim()), retrievalDepth)
+    queue.add(withQuote(quote, text.trim()), { retrievalDepth, docIds })
     setRetrievalDepth(undefined)
     clearDraft(draftKey, text)
     clearQuote(draftKey, quote)
@@ -301,10 +309,9 @@ export const HomePage = () => {
   const editQueued = (id: string) => {
     const message = queue.take(id)
     if (message) {
-      setRetrievalDepth(
-        queue.items.find((item) => item.id === id)?.retrievalDepth ?? null,
-      )
-      reopenMessage(message)
+      setRetrievalDepth(message.options.retrievalDepth ?? null)
+      documents?.setDocIds(message.options.docIds ?? [])
+      reopenMessage(message.text)
     }
   }
   const handleSend = () => {
@@ -386,7 +393,11 @@ export const HomePage = () => {
       </HomeMethodsContext.Provider>
     </OpenImageComposer.Provider>
   )
-  return <DepthPreference value={preference}>{content}</DepthPreference>
+  return (
+    <DepthPreference value={preference}>
+      <DocumentScopeContext value={documents}>{content}</DocumentScopeContext>
+    </DepthPreference>
+  )
 }
 
 export default HomePage

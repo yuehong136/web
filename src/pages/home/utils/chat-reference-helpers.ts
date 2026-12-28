@@ -9,6 +9,7 @@ export interface ConversationHistoryMessage {
   content?: string
   created_at?: unknown
   reference?: unknown
+  doc_ids?: unknown
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -4,6 +4,7 @@ import { SessionTurnActions } from '@/components/chat/session-turn-actions'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import { AnswerSelection } from '@/components/chat/answer-selection'
 import { useQuestionEdit } from '@/components/chat/question-editor'
+import { QuestionScope } from '@/components/chat/document-scope-chips'
 import { QuestionText } from '@/components/chat/question-text'
 import {
   TranscriptList,
@@ -205,16 +206,17 @@ function ExploreQuestionRow({
   message: ExploreMessage
 }) {
   const content = message.content || ''
-  const { files } = message
+  const { files, docIds } = message
   const { button, editor } = useQuestionEdit(content, onEdit)
   const body = useMemo(
     () => (
       <>
         <QuestionText content={content} />
         <ExploreMessageAttachments files={files} />
+        <QuestionScope docIds={docIds} />
       </>
     ),
-    [content, files],
+    [content, files, docIds],
   )
   const actions = useMemo(
     () =>
@@ -242,6 +244,7 @@ function ExploreQuestionRow({
           <>
             {editor}
             <ExploreMessageAttachments files={files} />
+            <QuestionScope docIds={docIds} />
           </>
         ) : (
           body

@@ -1,5 +1,5 @@
-import type { RetrievalDepth } from '@/api/conversation'
 import { useEffect } from 'react'
+import type { TurnOptions } from '@/lib/chat/document-scope'
 import { useMessageQueue } from '@/lib/chat/message-queue'
 import { reopenQuestion, withQuote } from '@/lib/chat/quoted-question'
 import type { ExploreConversation } from './use-explore-conversation'
@@ -26,8 +26,7 @@ export function useExploreQueue({
   const waiting = useMessageQueue(queue)
   useEffect(() => {
     queue.connect({
-      send: (text, retrievalDepth) =>
-        !blocked && send(text, { retrievalDepth }),
+      send: (text, options) => !blocked && send(text, options),
       isRunning: () => isStreaming,
       stop: abortChat,
     })
@@ -40,21 +39,25 @@ export function useExploreQueue({
 
   return {
     ...waiting,
-    addDraft: (text: string, retrievalDepth?: RetrievalDepth) => {
-      queue.add(withQuote(quote, text.trim()), retrievalDepth)
+    addDraft: (text: string, options: TurnOptions) => {
+      queue.add(withQuote(quote, text.trim()), options)
       draft.setState('', true)
       setQuote('')
     },
-    /** What is being written stays, after the message that comes back. */
+    /**
+     * What is being written stays, after the message that comes back.
+     * Returns what was chosen with it.
+     */
     editInDraft: (id: string) => {
       const message = queue.take(id)
-      if (!message) return
-      const reopened = reopenQuestion(message, {
+      if (!message) return undefined
+      const reopened = reopenQuestion(message.text, {
         quote,
         text: draft.getState(),
       })
       draft.setState(reopened.text, true)
       setQuote(reopened.quote)
+      return message.options
     },
   }
 }

@@ -194,6 +194,36 @@ export default {
       queue: 'Queue for after this reply',
       preparing: 'Preparing the conversation…',
     },
+    /** Limits a question to chosen documents before it is asked. */
+    scope: {
+      label: 'Documents',
+      labelChosen: 'Documents, {{count}} chosen',
+      title: 'Search only the chosen documents',
+      search: 'Search by document name',
+      placeholder: 'Ask a question, or type @ to choose documents',
+      followUp: 'Ask a follow-up, or type @ to choose documents',
+      hint_one:
+        'Searches only this document. You can change it for every question.',
+      hint_other:
+        'Searches only these {{count}} documents. You can change them for every question.',
+      chosen: 'Chosen documents',
+      remove: 'Stop limiting to {{name}}',
+      asked: 'Searched only: {{names}}',
+      askedCount_one: 'Searched only {{count}} document',
+      askedCount_other: 'Searched only {{count}} documents',
+      gone: 'Deleted document',
+      unnamed: 'Unnamed document',
+      off: 'Turned off',
+      empty: 'No parsed documents yet',
+      noMatch: 'No document has this name',
+      more_one: '{{count}} more. Type a name to find it',
+      more_other: '{{count}} more. Type a name to find them',
+      unread_one: 'The documents of {{count}} dataset did not load',
+      unread_other: 'The documents of {{count}} datasets did not load',
+      limit: 'You can choose up to {{count}} documents',
+      retry: 'Couldn’t load documents. Try again',
+      done: 'Done',
+    },
     /** Messages written while a reply runs, sent one by one after it. */
     queue: {
       title: 'Queued messages',

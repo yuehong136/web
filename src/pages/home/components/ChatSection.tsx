@@ -1,4 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
@@ -6,6 +12,7 @@ import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { AnswerSelection } from '@/components/chat/answer-selection'
 import { MessageQueue } from '@/components/chat/message-queue'
 import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
+import { useAskDocument } from '@/components/chat/use-ask-document'
 import { ChatThreadHeader } from '@/components/chat/chat-thread-header'
 import {
   TurnRail,
@@ -30,6 +37,7 @@ import {
 import { ComposerEntrance } from '@/components/chat/composer-entrance'
 import type { ComposerOrigin } from '@/components/chat/composer-origin'
 import type { QueuedMessages } from '@/lib/chat/message-queue'
+import { DocumentScopeContext } from '@/lib/chat/document-scope'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import type { ChatScrollMemory } from '@/hooks/chat-scroll-position'
 import { HomeComposer } from './home-composer'
@@ -91,11 +99,22 @@ interface ChatSectionProps {
 export function ChatSection(props: ChatSectionProps) {
   const user = useAuthStore((state) => state.user)
   const { appId, conversationId } = useHomeSelection()
+  const composer = useRef<ChatComposerRef>(null)
+  const focusComposer = useCallback(() => composer.current?.focus(), [])
+  const askDocument = useAskDocument(
+    useContext(DocumentScopeContext),
+    focusComposer,
+  )
   return (
     <ChatWorkspace
       scopeKey={`${user?.id ?? ''}:${user?.tenant_id ?? ''}:${appId ?? ''}:${conversationId ?? ''}`}
+      onAskDocument={askDocument}
     >
-      <ChatSectionContent {...props} />
+      <ChatSectionContent
+        {...props}
+        composer={composer}
+        focusComposer={focusComposer}
+      />
     </ChatWorkspace>
   )
 }
@@ -179,10 +198,13 @@ function ChatSectionContent({
   onQueue,
   onEditQueued = () => {},
   scrollMemory,
-}: ChatSectionProps) {
+  composer,
+  focusComposer,
+}: ChatSectionProps & {
+  composer: RefObject<ChatComposerRef | null>
+  focusComposer: () => void
+}) {
   const { t } = useTranslation()
-  const composer = useRef<ChatComposerRef>(null)
-  const focusComposer = useCallback(() => composer.current?.focus(), [])
   // The button or the field that asked again leaves with the old pair. Its
   // focus goes to the draft, where Escape stops the new answer.
   const askAgain = useCallback(

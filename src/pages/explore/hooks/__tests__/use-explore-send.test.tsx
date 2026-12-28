@@ -37,6 +37,8 @@ describe('Explore send lifecycle and ownership', () => {
   let selectedApp: string
   let tts: boolean
   let retrievalDepth: 0 | 4 | undefined
+  let canSearch: boolean
+  let docIds: readonly string[] | undefined
   const originalIdentity = useAuthStore.getState().token
   const clearFiles = vi.fn()
   const refetch = vi.fn()
@@ -50,7 +52,9 @@ describe('Explore send lifecycle and ownership', () => {
       selectedModel,
       appModelReference: 'app-model@OpenAI',
       settings: { ...defaultChatSettings, tts },
+      canSearch,
       retrievalDepth,
+      docIds,
       enableInternet: false,
       uploadedAttachments: [],
       clearUploadFiles: clearFiles,
@@ -86,6 +90,8 @@ describe('Explore send lifecycle and ownership', () => {
     setInputValue.mockClear()
     selectedApp = ''
     retrievalDepth = undefined
+    canSearch = true
+    docIds = undefined
     tts = false
     autoRead.read.mockReset()
     autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
@@ -238,6 +244,66 @@ describe('Explore send lifecycle and ownership', () => {
       await send('Next')
     })
     expect(completion.mock.calls[1][0].reasoning).toBe(4)
+  })
+
+  it('sends each question with the documents it was limited to', async () => {
+    selectedApp = 'app-A'
+    docIds = ['main', 'second']
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
+      id: 'session',
+    } as ConversationSession)
+    await render()
+    await act(async () => {
+      await send('Limited')
+    })
+    docIds = []
+    await render()
+    await act(async () => {
+      await send('Everything')
+    })
+    const completion = vi.mocked(conversationAPI.completion)
+    const sent = () =>
+      completion.mock.calls
+        .at(-1)![0]
+        .messages.filter(({ role }) => role === 'user')
+        .map((message) => message.doc_ids)
+    expect(sent()).toEqual([['main', 'second'], undefined])
+    // The service refuses an empty list: it would search nothing.
+    expect(completion.mock.calls.at(-1)![0].messages.at(-1)).not.toHaveProperty(
+      'doc_ids',
+    )
+
+    // Asked again, a question keeps its own documents.
+    docIds = ['other']
+    await render()
+    const [question] = shown()
+    await act(async () => {
+      await send(question.content, { base: [], docIds: question.docIds })
+    })
+    expect(sent()).toEqual([['main', 'second']])
+
+    // The app has no datasets any more.
+    canSearch = false
+    await render()
+    await act(async () => {
+      await send(question.content, { base: [], docIds: question.docIds })
+    })
+    expect(sent()).toEqual([undefined])
+    expect(shown()[0].docIds).toBeUndefined()
+  })
+
+  it('never answers a limited question without its documents', async () => {
+    selectedApp = 'app-A'
+    docIds = ['main']
+    vi.spyOn(conversationAPI, 'createConversation').mockRejectedValue(
+      new Error('unavailable'),
+    )
+    await render()
+    await act(async () => {
+      await send('Limited')
+    })
+    expect(shown()[1].runPhase).toBe('failed')
+    expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
   })
 
   it('identifies the actual fallback request when application conversation creation fails', async () => {

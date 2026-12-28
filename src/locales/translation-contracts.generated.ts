@@ -130,6 +130,8 @@ export interface TranslationContracts {
     'brand.neutral': undefined
     'brand.neutralDescription': undefined
     'brand.title': undefined
+    composerShortcut: undefined
+    composerShortcutDescription: undefined
     contrast: undefined
     contrastDescription: undefined
     'contrasts.high': undefined

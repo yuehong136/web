@@ -122,7 +122,7 @@ it('hands a message back for editing and forgets a removed one', async () => {
   await ask('one', 'two', 'three')
   let text: string | undefined
   await act(async () => {
-    text = home.chat.queue.take(idOf('two'))
+    text = home.chat.queue.take(idOf('two'))?.text
   })
   expect(text).toBe('two')
   expect(waiting()).toEqual(['three'])

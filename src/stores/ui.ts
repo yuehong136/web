@@ -44,6 +44,8 @@ interface PersistedUIState {
   desktopActivity: DesktopActivity
   desktopSidebarCollapsed: boolean
   desktopSidebarWidth: number
+  /** `/` goes to the message box. A single key, so it can be switched off. */
+  composerShortcut: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -88,6 +90,7 @@ const normalizePersistedUIState = (value: unknown): PersistedUIState => {
         ? record.contextSidebarCollapsed
         : false,
     ...normalizeDesktopPreferences(record),
+    composerShortcut: record.composerShortcut !== false,
   }
 }
 
@@ -105,6 +108,7 @@ interface UIState {
   desktopSidebarCollapsed: boolean
   /** Desktop context panel width as a react-resizable-panels percentage. */
   desktopSidebarWidth: number
+  composerShortcut: boolean
 
   // 动作
   setTheme: (theme: Theme) => void
@@ -116,6 +120,7 @@ interface UIState {
   toggleDesktopSidebar: () => void
   setDesktopSidebarCollapsed: (collapsed: boolean) => void
   setDesktopSidebarWidth: (width: number) => void
+  setComposerShortcut: (enabled: boolean) => void
 }
 
 export const useUIStore = create<UIState>()(
@@ -129,6 +134,7 @@ export const useUIStore = create<UIState>()(
       desktopActivity: DesktopActivity.WORK,
       desktopSidebarCollapsed: false,
       desktopSidebarWidth: DEFAULT_DESKTOP_SIDEBAR_WIDTH,
+      composerShortcut: true,
 
       // 设置主题
       setTheme: (theme) => {
@@ -170,6 +176,8 @@ export const useUIStore = create<UIState>()(
           desktopSidebarWidth:
             normalizeDesktopSidebarWidth(desktopSidebarWidth),
         }),
+
+      setComposerShortcut: (composerShortcut) => set({ composerShortcut }),
     }),
     {
       name: 'ui-storage',
@@ -185,6 +193,7 @@ export const useUIStore = create<UIState>()(
         desktopActivity: state.desktopActivity,
         desktopSidebarCollapsed: state.desktopSidebarCollapsed,
         desktopSidebarWidth: state.desktopSidebarWidth,
+        composerShortcut: state.composerShortcut,
       }),
     },
   ),

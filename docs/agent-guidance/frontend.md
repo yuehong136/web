@@ -44,6 +44,8 @@
 [HomeComposer](../../src/pages/home/components/home-composer.tsx) 连接应用、工具、模型与附件，[ChatComposer](../../src/components/chat/chat-composer.tsx) 协调提交和停止，[PromptInput](../../src/components/patterns/chat/prompt-input.tsx) 提供表单语义。产品动作与协议字段按能力接入。
 
 - 输入建议只改草稿。已输入时保留原文，追加的操作要能辨认、能撤回或直接编辑。选中模型已由选择器说明时，避免额外展示一份同样的信息。发送前可核对应用指定的知识库和模型、自己选的连接器与附件。模型能力按服务端声明展示，缺少信息时保留未知状态。提问和回答共享的[本轮上下文](../../src/components/chat/context-manifest-summary.tsx)只在回答一侧展开，保留与当时模型的对应关系。真实的引用与工具执行各自根据本轮事件呈现。
+- 应用能检索知识库时，提问可以限定文档。范围是一段对话的，留到读者去掉为止，每个问题随 `doc_ids` 发出，重试、改写和排队都沿用它自己的那份。界面和消息只存 ID，名称由 [useScopedDocuments](../../src/hooks/use-scoped-documents.ts) 查，查不到和已删除要分开写。空列表不能发，服务端会当成什么都不搜。入口只由 [DocumentScopeContext](../../src/lib/chat/document-scope.ts) 决定，模型对比、分享和浮窗没有它。这时草稿里的 `@` 选文档，应用和连接器从按钮进入。
+- `/` 跳到输入框。它是单键快捷键，输入文字或有浮层时不起作用，可在外观设置里关闭。
 - 表单内的选择、切换、附件和历史入口显式使用 `type="button"`。区分输入法确认、候选选择、换行和发送。搜索框的 Enter 留给搜索，消息框遵循项目的 Enter 发送与 Shift+Enter 换行约定。
 - 跨语言、换肤、调整阅读字号、开关预览时保留输入节点、光标和草稿。切会话时按各自归属恢复或清理。选择与提交快照参考 [home-context](../../src/pages/home/utils/home-context.ts)。[带附件重试](../../src/pages/home/hooks/use-home-retry.ts)只在身份、模型和连接器集合一致时复用原文件 ID。
 - 对回答中选中的一段追问时，引用和问题写进同一条消息：引用以 Markdown 引用块放在前面，后端没有单独的字段。写入、拆开和放回草稿都用 [quoted-question](../../src/lib/chat/quoted-question.ts)。会话标题、目录和排队列表只显示问题部分。

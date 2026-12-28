@@ -12,6 +12,7 @@ import {
 import { SessionTurnActions } from '@/components/chat/session-turn-actions'
 import { MessageActionsFooter } from '@/components/chat/MessageActionsFooter'
 import { useQuestionEdit } from '@/components/chat/question-editor'
+import { QuestionScope } from '@/components/chat/document-scope-chips'
 import { QuestionText } from '@/components/chat/question-text'
 import type { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import {
@@ -192,7 +193,12 @@ function HomeQuestionRow({
     <TranscriptRow
       id={id}
       from="user"
-      body={editor ?? mContent(message)}
+      body={
+        <>
+          {editor ?? mContent(message)}
+          <QuestionScope docIds={message.docIds} />
+        </>
+      }
       actions={editor ? undefined : actions}
     />
   )

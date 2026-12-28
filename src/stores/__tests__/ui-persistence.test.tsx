@@ -20,6 +20,7 @@ afterEach(() => {
 })
 
 const persistedKeys = [
+  'composerShortcut',
   'contextSidebarCollapsed',
   'desktopActivity',
   'desktopSidebarCollapsed',
@@ -81,6 +82,21 @@ it('rehydrates the page navigation preference and defaults legacy or invalid val
       preference === true,
     )
     expect(useUIStore.getState().sidebarCollapsed).toBe(true)
+  }
+})
+
+it('keeps the message box key on unless it was switched off', async () => {
+  for (const [saved, expected] of [
+    [undefined, true],
+    ['false', true],
+    [false, false],
+  ]) {
+    localStorage.setItem(
+      'ui-storage',
+      JSON.stringify({ state: { composerShortcut: saved }, version: 2 }),
+    )
+    await useUIStore.persist.rehydrate()
+    expect(useUIStore.getState().composerShortcut).toBe(expected)
   }
 })
 

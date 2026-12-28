@@ -66,6 +66,8 @@ export const appearanceResource = {
     action: '主按钮颜色',
     actionDescription: '主按钮与发送按钮使用墨色或强调色。',
     actions: { scheme: '跟随风格', ink: '墨色', accent: '强调色' },
+    composerShortcut: '按 / 跳到输入框',
+    composerShortcutDescription: '在首页和探索里有效，正在输入文字时不起作用。',
     brand: {
       title: '自定义配色',
       description: '只保存在这台设备上。',

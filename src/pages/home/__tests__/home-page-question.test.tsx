@@ -1,9 +1,13 @@
-import { act, type Ref } from 'react'
+import { act, useContext, type Ref } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { conversationAPI } from '@/api/conversation'
 import { Textarea } from '@/components/ui/textarea'
 import { setProductLanguage } from '@/locales/i18n'
+import {
+  DocumentScopeContext,
+  type DocumentScope,
+} from '@/lib/chat/document-scope'
 import { depthStorageKey } from '@/lib/chat/retrieval-depth'
 import { useAuthStore } from '@/stores/auth'
 import { useHomeStore } from '@/stores/home'
@@ -23,6 +27,7 @@ interface Section {
 }
 let section: Section
 let view: 'welcome' | 'conversation'
+let documents: DocumentScope | null
 const models = vi.hoisted(() => ({
   starting: undefined as string | null | undefined,
 }))
@@ -38,6 +43,7 @@ vi.mock('../components/WelcomeSection', () => ({
     ...props
   }: Section & { composerRef: Ref<HTMLDivElement> }) => {
     section = props
+    documents = useContext(DocumentScopeContext)
     view = 'welcome'
     return (
       <div ref={composerRef} data-home-composer>
@@ -49,6 +55,7 @@ vi.mock('../components/WelcomeSection', () => ({
 vi.mock('../components/ChatSection', () => ({
   ChatSection: (props: Section) => {
     section = props
+    documents = useContext(DocumentScopeContext)
     view = 'conversation'
     return null
   },
@@ -285,6 +292,50 @@ it.each([
     expect(useHomeStore.getState().retrievalDepth).toBeUndefined()
   },
 )
+
+it('keeps the chosen documents with the conversation of one app', async () => {
+  vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue({
+    id: 'new',
+    messages: [],
+    reference: [],
+  })
+  const complete = vi
+    .spyOn(conversationAPI, 'completion')
+    .mockReturnValue(new Promise(() => undefined))
+  const contracts = {
+    ...app,
+    kb_ids: ['kb'],
+    prompt_config: { ...app.prompt_config, system: 'Use {knowledge}' },
+  }
+  await open()
+  expect(documents).toBeNull()
+  await settled(() => useHomeStore.getState().selectApp(contracts))
+  await settled(() => documents!.setDocIds(['main']))
+  await settled(() =>
+    useHomeStore.getState().selectApp({ ...contracts, id: 'other' }),
+  )
+  expect(documents!.docIds).toEqual([])
+  await settled(() => useHomeStore.getState().selectApp(contracts))
+  expect(documents!.docIds).toEqual(['main'])
+
+  await type('Limited')
+  await send()
+  await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(1))
+  expect(complete.mock.calls[0][0].messages.at(-1)!.doc_ids).toEqual(['main'])
+  // It has an address by now, and goes on with the same documents.
+  expect(router.state.location.pathname).toBe('/home/app/new')
+  expect(documents!.docIds).toEqual(['main'])
+
+  await settled(() => section.onQueue('Next'))
+  await settled(() => documents!.setDocIds([]))
+  expect(currentHomeSession().queue.state.getState().items[0]).toMatchObject({
+    text: 'Next',
+    options: { docIds: ['main'] },
+  })
+  // A new conversation starts without them.
+  await settled(() => router.navigate('/home'))
+  expect(documents!.docIds).toEqual([])
+})
 
 it.each([
   ['0', 0],

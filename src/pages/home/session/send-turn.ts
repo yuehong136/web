@@ -9,6 +9,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { llmKeys } from '@/hooks/use-llm-request'
 import { prepareAutoRead } from '@/lib/auto-read'
+import { docIdsPayload, type TurnOptions } from '@/lib/chat/document-scope'
 import { hasKnowledgeSearch } from '@/lib/chat/retrieval-depth'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import { savedAnswer, withoutUnanswered } from '@/lib/chat/session-turn'
@@ -50,8 +51,7 @@ export interface HomeTurnScope extends HomeContextSelection {
   onConversationIdChange?: (conversationId: string) => void
 }
 
-export interface HomeSendOptions {
-  retrievalDepth?: ChatMessage['retrievalDepth']
+export interface HomeSendOptions extends TurnOptions {
   /** Replace the last answer: the server swaps its stored history too. */
   regenerate?: boolean
   /** Preserve the server turn identity across retries. */
@@ -104,6 +104,7 @@ export async function sendAppTurn(
     restore,
     edited,
     retrievalDepth,
+    docIds,
   }: HomeSendOptions,
 ): Promise<boolean> {
   const { selectedApp, identity } = scope
@@ -142,8 +143,10 @@ export async function sendAppTurn(
       scope: { identity, threadId: conversationId },
       resources,
     })
-    const depth = hasKnowledgeSearch(selectedApp) ? retrievalDepth : undefined
+    const canSearch = hasKnowledgeSearch(selectedApp)
+    const depth = canSearch ? retrievalDepth : undefined
     userMessage.retrievalDepth = depth
+    if (canSearch && docIds?.length) userMessage.docIds = docIds
     const answerId = assistantMessage.id
     owner.assistantMessageId = answerId
     if (edited) session.branched = true
@@ -161,7 +164,9 @@ export async function sendAppTurn(
       role: message.role,
       content: message.content,
       // The server keys each reply's references by the original question ID.
-      ...(message.role === 'user' ? { id: message.id } : {}),
+      ...(message.role === 'user'
+        ? { id: message.id, ...docIdsPayload(message.docIds) }
+        : {}),
       ...savedAnswer(message.turn),
       ...modelIdentityPayload(message.modelIdentity),
     }))
