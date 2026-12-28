@@ -957,3 +957,55 @@ test('adaptAgentFlow retains arbitrary classification labels separately from exe
   assert.equal(flow.canvas_type, 'Support')
   assert.equal(flow.canvas_category, AgentCanvasCategory.INGESTION)
 })
+
+test('saved Querit tool spans accept historic aliases without changing identifiers or guessing names', () => {
+  const names = [
+    'querit_search_0',
+    'QueritSearch',
+    'queritsearch_4',
+    'querit',
+    'not_querit',
+    'tavily_search',
+  ]
+  const items = adaptAgentTraceItems([
+    {
+      component_id: 'agent_0',
+      component_name: 'Agent',
+      status: 'success',
+      trace: [
+        ...names.map((tool_name) => ({ tool_name, result: 'ok' })),
+        { tool_name: 'querit', tool_type: 'MCP', result: 'ok' },
+        { path: 'https://example.org?api_key=never-show', result: 'querit' },
+      ],
+    },
+  ])
+  const tools = extractTraceToolCalls(items)
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    [
+      'Querit',
+      'Querit',
+      'Querit',
+      'Querit',
+      'not_querit',
+      'tavily_search',
+      'querit',
+      'tool-8',
+    ],
+  )
+  assert.equal(new Set(tools.map((tool) => tool.id)).size, 8)
+  assert.ok(tools[0]?.id.includes('querit_search_0'))
+  // The private raw trace is the author's copy. Tool titles, IDs and the
+  // shareable diagnostics must never contain signed URLs from that copy.
+  assert.match(JSON.stringify(tools.at(-1)?.raw), /never-show/)
+  assert.doesNotMatch(
+    JSON.stringify(tools.map(({ name, id }) => ({ name, id }))),
+    /never-show/,
+  )
+  const run = buildTraceRunViewModel({
+    canvasId: 'canvas',
+    messageId: 'message',
+    traceItems: items,
+  })
+  assert.doesNotMatch(JSON.stringify(buildTraceDebugBundle(run)), /never-show/)
+})

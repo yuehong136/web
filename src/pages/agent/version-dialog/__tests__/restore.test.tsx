@@ -19,6 +19,7 @@ import { useBuildDslData } from '../../hooks/use-build-dsl'
 import { useFetchDataOnMount } from '../../hooks/use-fetch-data'
 import { useWatchAgentChange } from '../../hooks/use-watch-agent-change'
 import useGraphStore from '../../store'
+import { exportDsl } from '../../utils/dsl-bridge'
 import { VersionDialog } from '..'
 
 type Offer = { description?: string; action?: { onClick: () => void } }
@@ -60,6 +61,19 @@ function stored(answer: string, region: string): AgentDsl {
       type: 'noteNode',
       position: { x: 0, y: 400 },
       data: { label: 'Note', name: 'Why', form: { text: 'Keep me' } },
+    },
+    {
+      id: 'QueritSearch:q',
+      type: 'ragNode',
+      position: { x: 340, y: 420 },
+      data: {
+        label: 'QueritSearch',
+        name: 'News',
+        form: {
+          api_key: 'querit-private-key',
+          site_include: ['docs.example.org'],
+        },
+      },
     },
   ]
   return {
@@ -307,6 +321,12 @@ it('puts a version back exactly as the server stored it', async () => {
   // Nothing else is sent: name, access and release stay with the server.
   expect(sent).toEqual([{ dsl: version }])
   expect(JSON.stringify(sent[0])).toContain(KEY)
+  expect(JSON.stringify(sent[0])).toContain('querit-private-key')
+  expect(document.body.textContent).not.toContain('querit-private-key')
+  const exported = JSON.stringify(exportDsl(sentDsl(0)))
+  expect(exported).not.toContain('querit-private-key')
+  expect(exported).toContain('docs.example.org')
+  expect(sentDsl(0)).toEqual(version)
   expect(answer()).toBe('old')
   expect(useGraphStore.getState().getNode('Note:n')?.position).toEqual({
     x: 0,

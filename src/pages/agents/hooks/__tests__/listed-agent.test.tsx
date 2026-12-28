@@ -76,3 +76,61 @@ it('reads the canvas of a listed agent before saving it to a file', async () => 
     dsl: { graph: { nodes: [{ id: 'begin' }] } },
   })
 })
+
+const file = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/download', async (original) => ({
+  ...(await original<typeof import('@/lib/download')>()),
+  downloadJsonFile: file,
+}))
+
+it('downloads the search options without exposing credentials from the fetched canvas', async () => {
+  const { downloadFlowJson } =
+    await vi.importActual<typeof import('@/lib/agent')>('@/lib/agent')
+  download.mockImplementationOnce(downloadFlowJson)
+  const form = {
+    api_key: 'list-private-key',
+    site_include: ['docs.example.org'],
+  }
+  const canvas = {
+    ...listed,
+    dsl: {
+      ...dsl,
+      graph: {
+        ...dsl.graph,
+        nodes: [
+          ...dsl.graph.nodes,
+          { id: 'QueritSearch:q', data: { label: 'QueritSearch', form } },
+        ],
+      },
+      components: {
+        research: {
+          obj: {
+            component_name: 'Agent',
+            params: {
+              tools: [
+                {
+                  component_name: 'querit_search',
+                  params: { api_key: 'tool-private-key', count: 7 },
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  }
+  vi.spyOn(agentAPI, 'fetchAgent').mockResolvedValue(
+    canvas as unknown as AgentFlow,
+  )
+  await act(async () => {
+    actions.save(listed)
+    await vi.waitFor(() => expect(file).toHaveBeenCalledOnce())
+  })
+  const [content, filename] = file.mock.calls[0]
+  expect(JSON.stringify(content)).not.toContain('private-key')
+  expect(JSON.stringify(content)).toContain('docs.example.org')
+  expect(JSON.stringify(content)).toContain('"count":7')
+  expect(filename).toMatch(/\.json$/)
+  expect(JSON.stringify(canvas)).toContain('tool-private-key')
+  expect(form.api_key).toBe('list-private-key')
+})

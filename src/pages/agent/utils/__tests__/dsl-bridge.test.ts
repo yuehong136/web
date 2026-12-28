@@ -346,3 +346,39 @@ test('copying an ingestion pipeline retains its file and parser nodes without ru
     'Parser',
   )
 })
+
+test('Querit secrets are scoped to the original canvas across graph, component and tool aliases', () => {
+  const settings = {
+    query: '{sys.query}',
+    site_include: ['docs.example.org'],
+    count: 3,
+    api_key: 'private-node-key',
+  }
+  const tools = ['QueritSearch', 'querit_search', 'querit', 'queritsearch'].map(
+    (component_name, i) => ({
+      component_name,
+      id: component_name + i,
+      name: component_name,
+      params: { ...settings, api_key: 'private-tool-key-' + i },
+    }),
+  )
+  const { dsl } = importDsl({
+    nodes: [
+      node('begin', 'Begin', 'beginNode'),
+      node('QueritSearch:q', 'QueritSearch', 'ragNode', settings),
+      node('Agent:a', 'Agent', 'agentNode', { tools }),
+    ],
+    edges: [edge('begin', 'QueritSearch:q'), edge('QueritSearch:q', 'Agent:a')],
+  })
+  const original = JSON.stringify(dsl)
+  assert.match(original, /private-node-key/)
+  assert.match(original, /private-tool-key-3/)
+  for (const clean of [exportDsl(dsl), privateCopy(readSnapshot(dsl)!)]) {
+    const text = serializeJsonForDownload(clean)
+    assert.doesNotMatch(text, /private-(node|tool)-key/)
+    assert.match(text, /docs.example.org/)
+    assert.match(text, /\{sys\.query\}/)
+    assert.match(text, /queritsearch/)
+    assert.equal(JSON.stringify(dsl), original)
+  }
+})
