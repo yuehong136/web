@@ -1,4 +1,4 @@
-import { useRouteError } from 'react-router-dom'
+import { useRouteError } from 'react-router'
 import { RouteErrorKind, RouteRecoveryPage } from '@/components/routing'
 import { getRouteErrorKind } from './route-error-kind'
 

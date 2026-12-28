@@ -4,7 +4,7 @@ import {
   type MiddlewareFunction,
   type Params,
   type RouteObject,
-} from 'react-router-dom'
+} from 'react-router'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { ensureRouteNamespaces } from '@/locales/i18n'
 import { queryClient } from '@/lib/query-client'

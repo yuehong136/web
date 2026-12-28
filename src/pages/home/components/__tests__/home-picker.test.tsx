@@ -1,6 +1,6 @@
 import { act, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { setProductLanguage } from '@/locales/i18n'

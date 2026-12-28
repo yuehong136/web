@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
-import {
-  useLocation,
-  useNavigate,
-  type NavigateOptions,
-} from 'react-router-dom'
+import { useLocation, useNavigate, type NavigateOptions } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useIsLeaving } from '@/hooks/use-is-leaving'
 import {

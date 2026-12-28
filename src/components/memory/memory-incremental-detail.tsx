@@ -1,7 +1,7 @@
 import type { MemoryTargetConfirmation } from '@/types/memory-targets'
 import { MemoryFragmentCoverage } from './memory-fragment-coverage'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 import { memoryAPI } from '@/api/memory'

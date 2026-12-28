@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Settings2, Trash2 } from 'lucide-react'
 import { ResourceCard, ResourceGrid } from '@/components/patterns/resource-card'

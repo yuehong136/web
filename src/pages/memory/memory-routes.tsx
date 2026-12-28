@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom'
+import type { RouteObject } from 'react-router'
 import { routeMeta } from '@/components/layout/route-meta'
 import { ROUTES } from '@/constants'
 import { lazyPage } from '@/lib/route-loading'

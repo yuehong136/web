@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Alert } from '@/components/ui/alert'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import type {
   MemoryCandidateReview,
   MemoryMaintenanceCandidate,

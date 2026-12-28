@@ -6,7 +6,7 @@ import {
   type Ref,
 } from 'react'
 import { MoreHorizontal } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   ActionMenu,

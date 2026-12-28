@@ -1,10 +1,6 @@
 import { act } from 'react'
-import {
-  createMemoryRouter,
-  Link,
-  RouterProvider,
-  useSearchParams,
-} from 'react-router-dom'
+import { createMemoryRouter, Link, useSearchParams } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
 import { useSearchDraft } from '../use-search-draft'

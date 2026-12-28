@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'

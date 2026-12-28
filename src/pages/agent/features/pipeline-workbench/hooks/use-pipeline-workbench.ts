@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { APIError } from '@/api/client-types'
 import { agentAPI } from '@/api/agent'
 import { useCancelDataflow, useFetchAgent } from '@/hooks/use-agent-request'

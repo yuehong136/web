@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import { MessageSquare, Search } from 'lucide-react'
 import type { TFunction } from 'i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { PageEmptyState } from '@/components/patterns/page-states'
 import { ManagedSecondaryNavigation } from '@/components/layout/workbench-navigation'
 import { ROUTES } from '@/constants'

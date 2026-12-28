@@ -314,7 +314,7 @@ it('persists through the real mutation contract while retaining graph, globals a
     return null
   }
   // useBuildDslData resolves the asset ID from the router.
-  const { MemoryRouter, Route, Routes } = await import('react-router-dom')
+  const { MemoryRouter, Route, Routes } = await import('react-router')
   await render(
     <MemoryRouter initialEntries={['/agent/test']}>
       <Routes>

@@ -5,7 +5,7 @@ import {
   redirectDocument,
   type LoaderFunction,
   type RouteObject,
-} from 'react-router-dom'
+} from 'react-router'
 import { RouteDocument } from '@/components/layout/route-document'
 import {
   NavigationProgress,

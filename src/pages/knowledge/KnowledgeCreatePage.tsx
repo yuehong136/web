@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { DetailTemplate } from '@/components/page-templates'
 import { ROUTES } from '@/constants'
 import { CreateKnowledgeForm } from './create/create-knowledge-form'

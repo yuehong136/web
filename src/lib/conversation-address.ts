@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { matchPath, useLocation } from 'react-router-dom'
+import { matchPath, useLocation } from 'react-router'
 import { ROUTES } from '@/constants'
 
 /** The pages that keep their open conversation in the address. */

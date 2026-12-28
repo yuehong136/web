@@ -10,7 +10,7 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { searchAPI } from '@/api/search'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import type { CreateSearchRequest, UpdateSearchRequest } from '@/types'

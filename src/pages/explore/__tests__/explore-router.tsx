@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { createMemoryRouter } from 'react-router-dom'
+import { createMemoryRouter } from 'react-router'
 import { ROUTES } from '@/constants'
 import { conversationRoute } from '@/lib/conversation-address'
 

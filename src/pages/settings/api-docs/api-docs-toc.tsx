@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { MethodBadge } from '@/components/ui/method-badge'

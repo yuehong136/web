@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router'
 import {
   PageErrorState,
   PageLoadingState,

@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { PanelLeftOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigationType } from 'react-router-dom'
+import { useNavigationType } from 'react-router'
 import {
   Inspector,
   type InspectorPanelProps,

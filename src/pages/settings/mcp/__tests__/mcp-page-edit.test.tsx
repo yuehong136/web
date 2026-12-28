@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, type PropsWithChildren } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mcpAPI } from '@/api/mcp'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'

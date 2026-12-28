@@ -5,10 +5,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import {
   createMemoryRouter,
   Outlet,
-  RouterProvider,
   type RouteObject,
   useLocation,
-} from 'react-router-dom'
+} from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthGuard } from '@/components/auth'
 import { RouteErrorKind, RouteRecoveryPage } from '@/components/routing'

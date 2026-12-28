@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { RouterProvider } from 'react-router-dom'
+import { RouterProvider } from 'react-router/dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AppToaster } from '@/components/ui/app-toaster'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'

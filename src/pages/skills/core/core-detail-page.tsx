@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleOff, RefreshCw, Trash2 } from 'lucide-react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { DetailTemplate } from '@/components/page-templates'
 import { PageLoadingState } from '@/components/patterns'

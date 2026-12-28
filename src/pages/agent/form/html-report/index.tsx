@@ -11,7 +11,7 @@ import { FileChartColumn } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
   Form,

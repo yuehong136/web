@@ -14,7 +14,7 @@ import { APIError } from '@/api/client-types'
 import { langfuseAPI } from '@/api/langfuse'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { ApiKeysPage } from '@/pages/settings/api-keys/api-keys-page'
 import type { SystemAPIToken } from '@/types/api'
 

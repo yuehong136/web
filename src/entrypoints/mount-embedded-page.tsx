@@ -1,9 +1,6 @@
 import type { ComponentType } from 'react'
-import {
-  createBrowserRouter,
-  redirectDocument,
-  RouterProvider,
-} from 'react-router-dom'
+import { createBrowserRouter, redirectDocument } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouteDocument } from '@/components/layout/route-document'
 import { AppToaster } from '@/components/ui/app-toaster'

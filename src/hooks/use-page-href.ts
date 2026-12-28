@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useHomePlace } from '@/lib/chat-runs/home-activity'
 import { pageOfAddress } from '@/lib/conversation-address'

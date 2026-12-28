@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Info, PanelsRightBottom, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router'
 import type { OnLocate } from '@/components/knowledge/document-preview'
 import { DetailTemplate } from '@/components/page-templates'
 import { FileKindTile } from '@/components/patterns/file-kind-tile'

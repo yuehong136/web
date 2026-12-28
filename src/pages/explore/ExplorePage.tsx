@@ -9,7 +9,7 @@ import {
   ExploreModelComparison,
 } from '@/pages/explore/components/explore-model-comparison'
 import { RotateCw } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DepthPreference, useAppDepth } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'

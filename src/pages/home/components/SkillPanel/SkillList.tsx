@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Check, Plug } from 'lucide-react'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import { useFetchMCPServers } from '@/hooks/use-mcp-request'

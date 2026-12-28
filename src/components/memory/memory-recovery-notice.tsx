@@ -1,4 +1,4 @@
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMemoryOperationInbox } from '@/hooks/use-memory-operation-inbox'
 import { Alert } from '@/components/ui/alert'

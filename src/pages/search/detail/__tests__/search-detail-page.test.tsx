@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import { knowledgeAPI } from '@/api/knowledge'
@@ -75,7 +75,7 @@ const page = vi.hoisted(() => {
   }
 })
 vi.mock('@/hooks/use-search-request', async (original) => {
-  const { useParams } = await import('react-router-dom')
+  const { useParams } = await import('react-router')
   return {
     ...(await original<typeof import('@/hooks/use-search-request')>()),
     useFetchSearchAppDetail: () => {

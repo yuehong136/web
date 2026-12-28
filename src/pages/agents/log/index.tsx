@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, RefreshCw } from 'lucide-react'
 import { useWorkbenchViewport } from '@/components/layout/use-workbench-viewport'

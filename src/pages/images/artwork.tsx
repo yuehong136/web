@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNearArtwork } from '@/pages/images/use-near-artwork'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import {
   Bookmark,
   Brush,

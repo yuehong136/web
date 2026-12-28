@@ -1,7 +1,7 @@
 import React from 'react'
 import { KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from '@/lib/toast'
 import type { LoginIdentity } from '@/api/web-login'
 import { SettingsTemplate } from '@/components/page-templates/settings-template'
@@ -55,14 +55,18 @@ export const LoginMethodsPage: React.FC = () => {
   const [linking, setLinking] = React.useState(false)
   const brand = t('layout.brandName')
   const providerName = (provider: string) =>
-    t(`settings.loginMethods.provider.${provider === 'lark' ? 'lark' : 'feishu'}`)
+    t(
+      `settings.loginMethods.provider.${provider === 'lark' ? 'lark' : 'feishu'}`,
+    )
 
   // The callback page lands here after a link; say it worked, once.
   React.useEffect(() => {
     const state = location.state as { feishuLinked?: unknown } | null
     if (!state?.feishuLinked) return
     toast.success(
-      t('settings.loginMethods.linkedNotice', { provider: providerName('feishu') }),
+      t('settings.loginMethods.linkedNotice', {
+        provider: providerName('feishu'),
+      }),
     )
     navigate(location.pathname, { replace: true, state: null })
     // Runs once per landing; the replace clears the flag.
@@ -95,9 +99,13 @@ export const LoginMethodsPage: React.FC = () => {
     setLinking(true)
     try {
       // Inside the Feishu client the client vouches for the account to link.
-      const started = await startFeishuFlow('link', ROUTES.SETTINGS_LOGIN_METHODS, {
-        inClient: canSignInInClient(loginOptions.data),
-      })
+      const started = await startFeishuFlow(
+        'link',
+        ROUTES.SETTINGS_LOGIN_METHODS,
+        {
+          inClient: canSignInInClient(loginOptions.data),
+        },
+      )
       if (started.started) return
       toast.error(
         t('settings.loginMethods.linkUnavailable', {
@@ -172,12 +180,16 @@ export const LoginMethodsPage: React.FC = () => {
                     provider: providerName(identity.provider),
                   })}
                   {identity.managed ? (
-                    <Badge tone="neutral">{t('settings.loginMethods.managed')}</Badge>
+                    <Badge tone="neutral">
+                      {t('settings.loginMethods.managed')}
+                    </Badge>
                   ) : null}
                 </span>
               }
               description={
-                hint ? `${identityDetail(identity)} · ${hint}` : identityDetail(identity)
+                hint
+                  ? `${identityDetail(identity)} · ${hint}`
+                  : identityDetail(identity)
               }
             >
               {/* The organisation's connection would bring it straight back. */}
@@ -186,7 +198,11 @@ export const LoginMethodsPage: React.FC = () => {
                   variant="outline"
                   size="sm"
                   disabled={onlyMethod}
-                  title={onlyMethod ? t('settings.loginMethods.onlyMethod') : undefined}
+                  title={
+                    onlyMethod
+                      ? t('settings.loginMethods.onlyMethod')
+                      : undefined
+                  }
                   onClick={() => {
                     setUnlinkError(null)
                     setConfirming(identity)
@@ -210,7 +226,9 @@ export const LoginMethodsPage: React.FC = () => {
               loading={linking}
               onClick={() => void startLink()}
             >
-              {t('settings.loginMethods.link', { provider: providerName('feishu') })}
+              {t('settings.loginMethods.link', {
+                provider: providerName('feishu'),
+              })}
             </Button>
           </SettingRow>
         ) : null}

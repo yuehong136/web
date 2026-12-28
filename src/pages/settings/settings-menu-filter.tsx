@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Search, X } from 'lucide-react'
 import type { NavigationFilter } from '@/components/patterns/context-rail'
 import { Button } from '@/components/ui/button'

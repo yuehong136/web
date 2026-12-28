@@ -1,10 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createMemoryRouter,
-  RouterProvider,
-  type Location,
-} from 'react-router-dom'
+import { createMemoryRouter, type Location } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { expect, it, vi } from 'vitest'
 import { newId } from '@/api/creative'

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RerankModelSelector } from '@/components/knowledge/RerankModelSelector'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installFloatingDom } from '@/components/ui/__tests__/helpers/floating-dom'
 import {

@@ -1,7 +1,7 @@
 import { ModelOwner } from '@/hooks/model-owner'
 import { useEffect, useId } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ReactFlowProvider } from '@xyflow/react'
 import { StudioPageTemplate } from '@/components/page-templates'

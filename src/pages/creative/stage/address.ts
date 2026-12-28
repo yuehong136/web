@@ -1,4 +1,4 @@
-import type { Location } from 'react-router-dom'
+import type { Location } from 'react-router'
 
 export function switchStage(search: string, open: boolean) {
   const params = new URLSearchParams(search)

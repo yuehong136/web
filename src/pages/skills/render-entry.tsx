@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Clapperboard, ShieldCheck } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useAuthStore } from '@/stores/auth'
 import { renders, type RenderTool } from '@/api/creative-renders'
 import { ensureLocaleLoaded, getCurrentLanguage } from '@/locales/i18n'

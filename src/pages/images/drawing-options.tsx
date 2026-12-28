@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import {
   ArrowUpRight,
   ChevronDown,

@@ -7,7 +7,7 @@ import {
   Routes,
   useLocation,
   type RouteObject,
-} from 'react-router-dom'
+} from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { appRoutes } from '@/lib/router'
 

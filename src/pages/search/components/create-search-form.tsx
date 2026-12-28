@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CircleAlert } from 'lucide-react'
 import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'

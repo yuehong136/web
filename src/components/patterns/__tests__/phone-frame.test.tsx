@@ -1,5 +1,5 @@
 import { act, useRef, useState, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Button } from '@/components/ui/button'
 import { changeLanguage } from '@/locales/i18n'

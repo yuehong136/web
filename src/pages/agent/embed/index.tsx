@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { ScopedTheme } from '@/themes'
 import { DocumentImageAccess } from '@/hooks/use-document-image'
 import { useRouteLocale } from '@/locales/use-route-locale'

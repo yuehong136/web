@@ -1,11 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterProvider,
-  type RouteObject,
-} from 'react-router-dom'
+import { createMemoryRouter, Outlet, type RouteObject } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { expect, it, vi } from 'vitest'
 import type { RouteMeta } from '@/components/layout/route-meta'
 import { handleCaughtApplicationError } from '@/components/ui/error-boundary'

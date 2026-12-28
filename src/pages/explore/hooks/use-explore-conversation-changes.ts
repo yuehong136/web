@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import type { NavigateOptions } from 'react-router-dom'
+import type { NavigateOptions } from 'react-router'
 import { conversationAPI } from '@/api/conversation'
 import type { DialogConversationSummary } from '@/api/conversation'
 import { changeConversationLists } from '@/hooks/use-chat-request'

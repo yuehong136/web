@@ -2,7 +2,7 @@ import { GraphSearch, useGraphSearch } from './graph-search'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { FileText, RefreshCw, Trash2 } from 'lucide-react'
 import {
   compilationAPI,

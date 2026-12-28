@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
 import { memoryAPI } from '@/api/memory'

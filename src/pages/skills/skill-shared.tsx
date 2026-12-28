@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { APIError } from '@/api/client'
 import type { AcceptedSkillOperation } from '@/api/skill-types'
 import { skillsAPI } from '@/api/skills'

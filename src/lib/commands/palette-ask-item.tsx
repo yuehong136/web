@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { BrandGlyph } from '@/components/layout/brand-glyph'
 import { ROUTES } from '@/constants'
 import { useNewChat } from '@/hooks/use-home-conversation'

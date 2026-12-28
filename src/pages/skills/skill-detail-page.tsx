@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { CircleCheck, CircleOff, Download, Info, Trash2 } from 'lucide-react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { skillsAPI } from '@/api/skills'
 import type { SkillVersion } from '@/api/skill-types'

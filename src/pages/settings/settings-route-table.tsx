@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from 'react-router-dom'
+import { Navigate, type RouteObject } from 'react-router'
 import { routeMeta, type PageTitleKey } from '@/components/layout/route-meta'
 import { lazyPage } from '@/lib/route-loading'
 import { SearchRedirect } from '@/lib/route-redirects'

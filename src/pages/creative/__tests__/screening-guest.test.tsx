@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { t } from 'i18next'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { newId } from '@/api/creative'

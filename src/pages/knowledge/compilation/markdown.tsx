@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from 'react'
 import type { XMarkdownProps } from '@ant-design/x-markdown'
-import { Link, type To } from 'react-router-dom'
+import { Link, type To } from 'react-router'
 const StreamingXMarkdown = lazy(() =>
   import('@/components/chat/streaming-x-markdown').then(
     ({ StreamingXMarkdown }) => ({ default: StreamingXMarkdown }),

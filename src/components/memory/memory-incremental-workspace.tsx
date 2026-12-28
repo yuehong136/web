@@ -4,7 +4,7 @@ import type {
 } from '@/types/memory-targets'
 import { MemoryFragmentCoverage } from './memory-fragment-coverage'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 import { incrementalErrorKey } from '@/lib/memory-incremental'

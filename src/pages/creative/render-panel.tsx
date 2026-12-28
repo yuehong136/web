@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import isEqual from 'lodash/isEqual'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Orbit, RefreshCw } from 'lucide-react'
 import {

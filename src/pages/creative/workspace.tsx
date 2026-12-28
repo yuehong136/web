@@ -7,7 +7,7 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { switchStage } from './stage/address'
 import { X, Images } from 'lucide-react'
 import { Input } from '@/components/ui/input'

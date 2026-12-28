@@ -1,5 +1,5 @@
 import { act, type ComponentProps } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { projectTenantModels } from '@/api/llm'
 import type { TenantModel } from '@/api/llm-provider-types'

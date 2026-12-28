@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import type { Action } from 'sonner'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'

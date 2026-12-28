@@ -1,5 +1,5 @@
 import React from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 import { AuthGuard } from '@/components/auth'
 import { ApplicationCommandProvider } from '@/lib/commands'
 import { PlatformKind, usePlatform } from '@/platform'

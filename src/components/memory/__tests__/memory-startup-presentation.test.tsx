@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { expect, it } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { MemoryStartupItems } from '../memory-startup-items'

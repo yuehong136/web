@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router'
 import { Clapperboard, Link2Off } from 'lucide-react'
 import { APIError } from '@/api/client'
 import { newId } from '@/api/creative'

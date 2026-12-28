@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 import { useDocumentSource } from './search-workbench/hooks/use-document-source'
 import type { RetrievalDocOption } from './search-workbench/types'

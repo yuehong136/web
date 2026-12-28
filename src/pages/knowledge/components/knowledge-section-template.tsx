@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useOutletContext, useParams } from 'react-router-dom'
+import { useOutletContext, useParams } from 'react-router'
 import {
   DetailTemplate,
   type DetailTemplateProps,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FC } from 'react'
 import { usePageEntityTitle } from '@/components/layout/route-document'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { APIError } from '@/api/client-types'
 import { Button } from '@/components/ui/button'
 import {

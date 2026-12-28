@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Form } from '@/components/ui/form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { DefaultValues, FieldValues, Resolver } from 'react-hook-form'
+import type { DefaultValues, FieldValues } from 'react-hook-form'
 import { useForm } from 'react-hook-form'
 import type { z } from 'zod'
 import { FormWrapper } from '../components'
@@ -25,7 +25,7 @@ export function ToolConfigForm({
   const values = useValues(node)
 
   const form = useForm<FieldValues>({
-    resolver: zodResolver(schema as never) as Resolver<FieldValues>,
+    resolver: zodResolver(schema as z.ZodType<FieldValues, FieldValues>),
     defaultValues: values as DefaultValues<FieldValues>,
   })
 

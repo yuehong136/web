@@ -129,6 +129,12 @@ const SafeMermaid: React.FC<{
       theme: 'base' as const,
       themeVariables: {
         darkMode: appearance.resolvedMode === 'dark',
+        // What the diagram sits on; edge labels are filled with it.
+        background: getTokenValue(
+          'surface',
+          appearance.resolvedMode,
+          appearance.preset,
+        ),
         primaryColor: getTokenValue(
           'raised',
           appearance.resolvedMode,
@@ -149,7 +155,6 @@ const SafeMermaid: React.FC<{
           appearance.resolvedMode,
           appearance.preset,
         ),
-        fontFamily: 'var(--font-reading)',
         fontSize: `${14 * appearance.textScale}px`,
       },
     }),

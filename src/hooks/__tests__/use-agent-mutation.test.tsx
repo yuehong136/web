@@ -6,7 +6,7 @@ import {
   Routes,
   useNavigate,
   type NavigateFunction,
-} from 'react-router-dom'
+} from 'react-router'
 import { useFetchDataOnMount } from '@/pages/agent/hooks/use-fetch-data'
 import useGraphStore from '@/pages/agent/store'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

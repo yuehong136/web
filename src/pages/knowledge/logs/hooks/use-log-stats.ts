@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { knowledgeAPI } from '@/api/knowledge'
 import { knowledgeLogKeys } from '../constants'
 

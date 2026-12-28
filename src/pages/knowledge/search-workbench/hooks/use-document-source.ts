@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { documentKeys } from '@/hooks/use-document-request'
 import type { Document } from '@/types/api'
 import type { RetrievalDocOption } from '../types'

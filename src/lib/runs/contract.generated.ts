@@ -5,7 +5,9 @@
  */
 
 export type RunContract =
-  | (MessageBinding | RunBinding | InteractionBinding)
+  | MessageBinding
+  | RunBinding
+  | InteractionBinding
   | CreateRun
   | SubmitInteraction
   | CancelRun
@@ -19,19 +21,17 @@ export type RunContract =
   | RunPage
   | EventPage
   | ActionPage
-  | (
-      | RunAccepted
-      | RunQueued
-      | RunStarted
-      | InteractionRequired
-      | InteractionSubmitted
-      | MessageSnapshot
-      | RunCompleted
-      | RunFailed
-      | RunInterrupted
-      | RunCancelRequested
-      | RunCancelled
-    )
+  | RunAccepted
+  | RunQueued
+  | RunStarted
+  | InteractionRequired
+  | InteractionSubmitted
+  | MessageSnapshot
+  | RunCompleted
+  | RunFailed
+  | RunInterrupted
+  | RunCancelRequested
+  | RunCancelled
 export type DesiredRunState = 'running' | 'cancelled'
 export type RunStatus =
   | 'accepted'
@@ -268,7 +268,9 @@ export interface RunQueued {
 /**
  * The kind already says everything.
  */
-export interface NoData {}
+export interface NoData {
+  [k: string]: never
+}
 export interface RunStarted {
   created_at: string
   data: Started

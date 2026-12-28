@@ -12,7 +12,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { getCurrentLanguage } from '@/locales/i18n'
 import { createInitialEditorConfig } from '../initial-config'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import {
   GenerationPresetType,
   detectMatchingPresetSnake,

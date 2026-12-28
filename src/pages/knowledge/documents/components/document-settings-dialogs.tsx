@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { NavigateFunction } from 'react-router-dom'
+import type { NavigateFunction } from 'react-router'
 import { metadataConfigToFields } from '@/api/knowledge-metadata'
 import { ChunkMethodModal, ReparseConfirmModal } from '@/components/knowledge'
 import type { KnowledgeBase } from '@/types/api'

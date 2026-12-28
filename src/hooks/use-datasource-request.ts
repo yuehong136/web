@@ -11,7 +11,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useSearchParams, useParams } from 'react-router-dom'
+import { useSearchParams, useParams } from 'react-router'
 import { useMemo, useCallback, useState } from 'react'
 import {
   datasourceAPI,

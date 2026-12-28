@@ -1,11 +1,7 @@
 import { act, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  MemoryRouter,
-  createMemoryRouter,
-  RouterProvider,
-  useLocation,
-} from 'react-router-dom'
+import { MemoryRouter, createMemoryRouter, useLocation } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { agentQueryKeys } from '@/hooks/use-agent-query'

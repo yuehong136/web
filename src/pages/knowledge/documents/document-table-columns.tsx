@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Logs } from 'lucide-react'
 import { Button, Tooltip } from '@/components/ui'
 import { TaskStatus } from './constants'

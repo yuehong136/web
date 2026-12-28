@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import lowerFirst from 'lodash/lowerFirst.js'
 import { BookOpen, BrainCircuit, CircleCheck, KeyRound } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CreateDialog } from '@/components/patterns/create-dialog'
 import { ResourceChip } from '@/components/patterns/resource-card'

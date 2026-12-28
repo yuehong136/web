@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { UNSAFE_DataRouterStateContext, useLocation } from 'react-router-dom'
+import { UNSAFE_DataRouterDataContext, useLocation } from 'react-router'
 import { pageOfAddress } from '@/lib/conversation-address'
 import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { useRouteMeta } from './route-meta'
@@ -47,9 +47,9 @@ export function RouteDocument({ children }: React.PropsWithChildren) {
 
 function RouteTitle({ entity }: { entity: string | null }) {
   const { t } = useTypedTranslation('layout', REBIND_ON_LOAD)
-  const state = React.useContext(UNSAFE_DataRouterStateContext)
+  const data = React.useContext(UNSAFE_DataRouterDataContext)
   const { title } = useRouteMeta()
-  const failed = Boolean(state?.errors)
+  const failed = Boolean(data?.errors)
   const page = failed
     ? t('pageTitles.error')
     : title

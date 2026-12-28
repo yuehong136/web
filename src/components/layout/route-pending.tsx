@@ -1,4 +1,4 @@
-import { useNavigation } from 'react-router-dom'
+import { useNavigation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useSpinDelay } from '@/hooks/use-spin-delay'
 import './route-pending.css'

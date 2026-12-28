@@ -1,6 +1,6 @@
 import { act, StrictMode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { agentAPI } from '@/api/agent'
 import { RuntimeThoughtChain } from '../../runtime-workbench/components/runtime-thought-chain'
 import { RuntimeLogPanel } from '../../runtime-workbench/components/runtime-log-panel'

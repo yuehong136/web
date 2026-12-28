@@ -1,7 +1,7 @@
 import { memo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink, ListChecks, ListTodo } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Trace } from '@/components/ui/trace'
 import { TaskGroup } from '@/components/patterns/task-group'

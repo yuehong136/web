@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { MessageSquare, Plug, Workflow } from 'lucide-react'
 import { CANVAS_CATEGORIES, COMPILATION_GROUP } from '@/types/agent'
 import { agentAPI } from '@/api/agent'

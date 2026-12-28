@@ -7,7 +7,7 @@ import {
   Route,
   useNavigate,
   useParams,
-} from 'react-router-dom'
+} from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
 import { documentKeys } from '@/hooks/use-document-request'

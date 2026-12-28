@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { createMemoryRouter, RouterProvider, useParams } from 'react-router-dom'
+import { createMemoryRouter, useParams } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'

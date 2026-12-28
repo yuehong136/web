@@ -1,6 +1,6 @@
 import { COMPILATION_GROUP } from '@/types/agent'
 import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { agentAPI } from '@/api/agent'
 import { isOutage } from '@/lib/is-outage'
 import { agentQueryKeys } from './agent-query-keys'

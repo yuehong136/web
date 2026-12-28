@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useHomeStore } from '@/stores/home'
 import type { DialogApp } from '@/types/api'

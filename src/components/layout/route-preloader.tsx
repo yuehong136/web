@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { prefersLessData, whenIdle, whenSettled } from '@/lib/idle'
 import { preloadRoute } from '@/lib/route-data'
 

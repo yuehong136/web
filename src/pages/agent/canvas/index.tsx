@@ -65,7 +65,7 @@ import {
   warmCanvasPanels,
 } from './panels'
 import { fitAll, goToNode } from './viewport'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 
 /** The arrow heads of the edges; a marker cannot take the stroke's colour. */
 const ARROWS = [

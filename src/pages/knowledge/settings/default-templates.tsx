@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { compilationAPI } from '@/api/knowledge-compilation'
 import { ROUTES } from '@/constants'
 import { Checkbox } from '@/components/ui/checkbox'

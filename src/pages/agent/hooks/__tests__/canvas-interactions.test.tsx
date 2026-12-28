@@ -11,7 +11,7 @@ const { saveGraph, flow } = vi.hoisted(() => ({
   saveGraph: vi.fn(async () => ({ update_time: 1 })),
   flow: { id: 'agent-1', title: 'Agent' },
 }))
-vi.mock('react-router-dom', () => ({ useParams: () => ({ id: 'agent-1' }) }))
+vi.mock('react-router', () => ({ useParams: () => ({ id: 'agent-1' }) }))
 vi.mock('../use-save-graph', () => ({ useSaveGraph: () => ({ saveGraph }) }))
 vi.mock('../use-fetch-data', () => ({
   useFetchAgent: () => ({ data: flow }),

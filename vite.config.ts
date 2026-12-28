@@ -127,7 +127,7 @@ function monacoStaticAssetsPlugin(): Plugin {
 // `queryOptions` comes along: one line that imports nothing, which every page
 // with data asked for as a file of its own.
 const FRAMEWORK_PACKAGES =
-  /[\\/]node_modules[\\/](?:(?:react|react-dom|react-is|react-router|react-router-dom|scheduler|use-sync-external-store)[\\/]|@tanstack[\\/]react-query[\\/]build[\\/]modern[\\/]queryOptions\.js$)/
+  /[\\/]node_modules[\\/](?:(?:react|react-dom|react-is|react-router|scheduler|use-sync-external-store)[\\/]|@tanstack[\\/]react-query[\\/]build[\\/]modern[\\/]queryOptions\.js$)/
 
 const ICON_PACKAGE = /[\\/]node_modules[\\/]lucide-react[\\/]/
 
@@ -269,7 +269,8 @@ export default defineConfig(({ mode }) => {
       include: [
         'react',
         'react-dom',
-        'react-router-dom',
+        'react-router',
+        'react-router/dom',
         'zustand',
         'immer',
         '@tanstack/react-query',
