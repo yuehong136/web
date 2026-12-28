@@ -1,4 +1,9 @@
 export const translations = {
+  'chat.retrievalDepth.pin': '이 앱의 검색 깊이 기억하기',
+  'chat.retrievalDepth.unpin': '다음 질문에만 이 깊이 사용',
+  'chat.retrievalDepth.pinned': '이 앱에 저장한 검색 깊이',
+  'chat.retrievalDepth.storageError':
+    '이 브라우저에 검색 설정을 저장할 수 없습니다.',
   'chat.retrievalDepth.next': '다음 질문에만 적용',
   'chat.retrievalDepth.label': '검색 깊이',
   'chat.retrievalDepth.hint':

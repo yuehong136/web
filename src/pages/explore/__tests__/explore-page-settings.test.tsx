@@ -6,8 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { dialogAPI } from '@/api/dialog'
+import { depthStorageKey } from '@/lib/chat/retrieval-depth'
 import { useAuthStore } from '@/stores/auth'
-import type { DialogApp } from '@/types/api'
+import type { DialogApp, UserInfo } from '@/types/api'
 import { createExploreRouter } from './explore-router'
 import { useSettingsDrafts } from '../settings-drafts'
 
@@ -425,4 +426,76 @@ it('starts unconfigured retrieval at Low, respecting an explicit choice to follo
     'App default',
   )
   expect(dialogAPI.updateChat).not.toHaveBeenCalled()
+})
+
+it('pins explicit app defaults, updates the pin and releases the next question independently', async () => {
+  const target = stored['app-2']
+  target.kb_ids = ['kb']
+  target.prompt_config.system = 'Use {knowledge}'
+  const initial = useAuthStore.getState()
+  const apps = stable.apps.data
+  stable.apps.data = [apps[0], { ...target, tenant_id: 'owner' }]
+  const choose = async (label: string) => {
+    const trigger = button('Search depth')!
+    await act(async () => {
+      trigger.focus()
+      trigger.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+    })
+    await settle()
+    const option = document.querySelector<HTMLElement>(
+      '[role="option"][aria-label="' + label + '"]',
+    )!
+    await act(async () => option.click())
+    await settle()
+  }
+  await act(async () =>
+    useAuthStore.setState({
+      user: { id: 'reader', tenant_id: 'org' } as UserInfo,
+      isAuthenticated: true,
+    }),
+  )
+  const key = depthStorageKey(useAuthStore.getState(), {
+    ...target,
+    tenant_id: 'owner',
+  })!
+  const pin = 'Remember this depth for this app'
+  const unpin = 'Use this depth for the next question only'
+  try {
+    await act(async () => void router.navigate('/explore/app-2'))
+    await vi.waitFor(async () => {
+      await settle()
+      expect(button(pin)).toBeDefined()
+    })
+    await choose('Standard')
+    expect(localStorage.getItem(key)).toBeNull()
+    await click(pin)
+    expect(localStorage.getItem(key)).toBe('0')
+    expect(button(unpin)?.getAttribute('aria-pressed')).toBe('true')
+    await choose('Very high')
+    expect(localStorage.getItem(key)).toBe('4')
+    await choose('App default')
+    expect(localStorage.getItem(key)).toBe('inherit')
+    await act(async () => void router.navigate('/explore/app-1'))
+    await settle()
+    expect(button(unpin)).toBeUndefined()
+    await act(async () => void router.navigate('/explore/app-2'))
+    await vi.waitFor(async () => {
+      await settle()
+      expect(button(unpin)).toBeDefined()
+    })
+    expect(button('Search depth')?.getAttribute('aria-description')).toBe(
+      'App default',
+    )
+    await click(unpin)
+    expect(localStorage.getItem(key)).toBeNull()
+    expect(button(pin)?.getAttribute('aria-pressed')).toBe('false')
+    await choose('High')
+    expect(localStorage.getItem(key)).toBeNull()
+  } finally {
+    stable.apps.data = apps
+    localStorage.removeItem(key)
+    await act(async () => useAuthStore.setState(initial))
+  }
 })

@@ -1,6 +1,10 @@
 export default {
   chat: {
     retrievalDepth: {
+      pin: '记住此应用的检索深度',
+      unpin: '仅对下一次提问使用此深度',
+      pinned: '已记住此应用的检索深度',
+      storageError: '当前浏览器无法保存检索偏好。',
       next: '仅下一次提问',
       label: '检索深度',
       hint: '仅对下一个问题生效。档位越高，知识库检索轮次越多。',

@@ -8,6 +8,8 @@ import { setProductLanguage } from '@/locales/i18n'
 import { APIError } from '@/api/client'
 import { conversationAPI } from '@/api/conversation'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
+import type { UserInfo } from '@/types/api'
+import { depthStorageKey } from '@/lib/chat/retrieval-depth'
 import { useAuthStore } from '@/stores/auth'
 import { createExploreRouter } from './explore-router'
 
@@ -630,5 +632,39 @@ it('sends the initial depth with each knowledge comparison but never persists it
       })
   } finally {
     fixtures.settings.settings = old
+  }
+})
+
+it('sends a saved standard depth on both columns without mutating the app preference', async () => {
+  const requests = captureChat()
+  const initial = useAuthStore.getState()
+  useAuthStore.setState({
+    user: { id: 'reader', tenant_id: 'org' } as UserInfo,
+    isAuthenticated: true,
+  })
+  const key = depthStorageKey(useAuthStore.getState(), app)!
+  localStorage.setItem(key, '0')
+  const old = fixtures.settings.settings
+  fixtures.settings.settings = {
+    ...old,
+    kbIds: ['kb'],
+    systemPrompt: 'Use {knowledge}',
+  }
+  try {
+    await render()
+    await click('Compare models')
+    await ask('first search')
+    await ask('second search')
+    expect(requests).toHaveLength(4)
+    for (const { body } of requests)
+      expect(body).toMatchObject({
+        reasoning: 0,
+        store_history_messages: false,
+      })
+    expect(localStorage.getItem(key)).toBe('0')
+  } finally {
+    fixtures.settings.settings = old
+    localStorage.removeItem(key)
+    await act(async () => useAuthStore.setState(initial))
   }
 })
