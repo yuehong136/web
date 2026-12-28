@@ -469,7 +469,6 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   const markerOrigin = await marker.elementHandle()
   await verifyCitationPreview(page, { input, marker, output, checks })
   await marker.click()
-  await page.locator('[data-reference-details]').click()
   await page.locator('[data-workspace-detail]').waitFor()
   await page
     .getByRole('button', { name: 'Close evidence panel', exact: true })
@@ -478,7 +477,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
     await markerOrigin.evaluate((node) => node === document.activeElement),
   )
   checks.push(
-    'Inline citation marker opens its Details dock and receives focus after the dock closes',
+    'Inline citation marker opens its original beside the answer with one press and receives focus after the dock closes',
   )
 
   await citation.click()

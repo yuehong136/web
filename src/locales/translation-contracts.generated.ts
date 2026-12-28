@@ -301,6 +301,7 @@ export interface TranslationContracts {
     noScore: undefined
     notCited: undefined
     observed: undefined
+    original: undefined
     otherChunks: undefined
     preparing: undefined
     preview: undefined

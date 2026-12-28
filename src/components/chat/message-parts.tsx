@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, type ReactNode } from 'react'
+import { memo, useContext, useId, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { markdownConfig, useMarkdownComponents } from './MarkdownCodeBlock'
 import { AnswerListView, AnswerQuote, AnswerTable } from './answer-elements'
@@ -14,7 +14,7 @@ import { AnswerIdentity, type AnswerIdentityProps } from './answer-identity'
 import { useBrandGlyphRunState } from '@/components/layout/brand-glyph'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { EvidenceOptions } from './chat-workspace-context'
+import { CitationMarks, type EvidenceOptions } from './chat-workspace-context'
 import { ArtifactMessageContext } from '@/components/chat/artifact-message-context'
 import { ContextActivity } from './context-activity'
 import { ContextManifestSummary } from '@/components/chat/context-manifest-summary'
@@ -70,6 +70,7 @@ export const MessageParts = memo(function MessageParts({
   onViewReference,
 }: MessagePartsProps) {
   const { t } = useTranslation()
+  const marks = useContext(CitationMarks)
   const generatedMessageId = useId()
   const isStreaming = run.phase === 'running' || run.phase === 'cancelRequested'
   const fallback = useMemo(() => extractThinkContent(content), [content])
@@ -110,7 +111,11 @@ export const MessageParts = memo(function MessageParts({
         ? {
             [citationTag]: createCitationChipComponent(references, {
               onViewDetail: (chunk) =>
-                onViewReference(chunk, references, { cited, messageId }),
+                onViewReference(chunk, references, {
+                  view: 'original',
+                  cited,
+                  messageId,
+                }),
               onCopy: (text) =>
                 void copyToClipboardWithFeedback(
                   text,
@@ -143,7 +148,11 @@ export const MessageParts = memo(function MessageParts({
     />
   )
   const openChunk = (chunk: ReferenceChunk) =>
-    onViewReference(chunk, references, { cited, messageId })
+    onViewReference(chunk, references, {
+      view: 'original',
+      cited,
+      messageId,
+    })
   const renderFigures = (chunks: ReferenceChunk[], key?: number) => (
     <AnswerFigures
       key={key}
@@ -188,86 +197,88 @@ export const MessageParts = memo(function MessageParts({
     />
   )
   return (
-    <ArtifactMessageContext value={messageId ?? generatedMessageId}>
-      <div
-        className="message-parts space-y-space-sm"
-        data-run-phase={run.phase}
-        data-density={density === 'compact' ? 'compact' : undefined}
-      >
-        {contextManifest ? (
-          <ContextManifestSummary
-            manifest={contextManifest}
-            activity={
-              <ContextActivity
-                steps={chainNodes}
-                phase={run.phase}
-                hits={showSources ? references.length : 0}
-                cited={cited.length}
-                onInspect={openChunks}
-              />
-            }
-          >
-            {attribution}
-          </ContextManifestSummary>
-        ) : (
-          attribution
-        )}
-        <RunTimeline
-          nodes={hasToolFlow ? chainNodes : []}
-          phase={run.phase}
-          retrieval={retrieval}
-        />
-        {thinkContent && (
-          <ReasoningDisclosure
-            key={`reasoning-${messageId ?? generatedMessageId}`}
-            content={thinkContent}
-            thinking={
-              isStreaming &&
-              (trailingReasoning
-                ? lastNode?.status === 'loading'
-                : Boolean(thinking) || fallback.status === 'thinking')
-            }
-          />
-        )}
-        {mainContent && (
-          <AnswerReading
-            key={`answer-${messageId ?? generatedMessageId}`}
-            references={references}
-            cited={cited}
-            content={mainContent}
-            streaming={isStreaming}
-            compact={density === 'compact'}
-          >
-            {figures.length
-              ? parts.flatMap((part, index) => [
-                  part.trim() && renderPart(part, `text-${index}`),
-                  figures[index] && renderFigures(figures[index], index),
-                ])
-              : renderPart(parts[0])}
-            {run.phase === 'running' && <StreamPause key={mainContent} />}
-          </AnswerReading>
-        )}
-        {isStreaming &&
-          !mainContent &&
-          !thinkContent &&
-          !nodes.length &&
-          fallback.retrievalStatus === 'none' && (
-            <ChatBubbleLoading showGlyph={identity?.speaker !== 'brand'} />
+    <CitationMarks value={density === 'compact' ? 'number' : marks}>
+      <ArtifactMessageContext value={messageId ?? generatedMessageId}>
+        <div
+          className="message-parts space-y-space-sm"
+          data-run-phase={run.phase}
+          data-density={density === 'compact' ? 'compact' : undefined}
+        >
+          {contextManifest ? (
+            <ContextManifestSummary
+              manifest={contextManifest}
+              activity={
+                <ContextActivity
+                  steps={chainNodes}
+                  phase={run.phase}
+                  hits={showSources ? references.length : 0}
+                  cited={cited.length}
+                  onInspect={openChunks}
+                />
+              }
+            >
+              {attribution}
+            </ContextManifestSummary>
+          ) : (
+            attribution
           )}
-        {notice}
-        {showSources && (
-          <>
-            {furtherFigures.length > 0 && renderFigures(furtherFigures)}
-            <SourceStrip
-              references={references}
-              found={found}
-              cited={cited}
-              onOpen={openChunk}
-              onShowAll={openChunks}
+          <RunTimeline
+            nodes={hasToolFlow ? chainNodes : []}
+            phase={run.phase}
+            retrieval={retrieval}
+          />
+          {thinkContent && (
+            <ReasoningDisclosure
+              key={`reasoning-${messageId ?? generatedMessageId}`}
+              content={thinkContent}
+              thinking={
+                isStreaming &&
+                (trailingReasoning
+                  ? lastNode?.status === 'loading'
+                  : Boolean(thinking) || fallback.status === 'thinking')
+              }
             />
-          </>
-        )}
-      </div>
-    </ArtifactMessageContext>
+          )}
+          {mainContent && (
+            <AnswerReading
+              key={`answer-${messageId ?? generatedMessageId}`}
+              references={references}
+              cited={cited}
+              content={mainContent}
+              streaming={isStreaming}
+              compact={density === 'compact'}
+            >
+              {figures.length
+                ? parts.flatMap((part, index) => [
+                    part.trim() && renderPart(part, `text-${index}`),
+                    figures[index] && renderFigures(figures[index], index),
+                  ])
+                : renderPart(parts[0])}
+              {run.phase === 'running' && <StreamPause key={mainContent} />}
+            </AnswerReading>
+          )}
+          {isStreaming &&
+            !mainContent &&
+            !thinkContent &&
+            !nodes.length &&
+            fallback.retrievalStatus === 'none' && (
+              <ChatBubbleLoading showGlyph={identity?.speaker !== 'brand'} />
+            )}
+          {notice}
+          {showSources && (
+            <>
+              {furtherFigures.length > 0 && renderFigures(furtherFigures)}
+              <SourceStrip
+                references={references}
+                found={found}
+                cited={cited}
+                onOpen={openChunk}
+                onShowAll={openChunks}
+              />
+            </>
+          )}
+        </div>
+      </ArtifactMessageContext>
+    </CitationMarks>
   )
 })

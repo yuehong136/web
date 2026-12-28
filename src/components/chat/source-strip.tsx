@@ -17,7 +17,8 @@ import {
   readRetrievalScore,
 } from '@/lib/knowledge/retrieval-score'
 import { cn } from '@/lib/utils'
-import { getCitationNumber, getSourceTitle } from './citation-utils'
+import { getSourceTitle } from './citation-utils'
+import { useSourceWords } from './citation-place'
 import { toPlainText, truncateText } from './reference-meta'
 import { SourceTile } from './source-tile'
 import { useActiveCitation } from './chat-workspace-context'
@@ -52,6 +53,7 @@ export function SourceStrip({
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const selected = useActiveCitation()
+  const words = useSourceWords()
   const locale = i18n.resolvedLanguage ?? i18n.language
   if (!references.length) return null
   // A retrieval hit is not evidence that the answer actually cited it.
@@ -97,16 +99,16 @@ export function SourceStrip({
               </TraceCollapsibleTrigger>
               {!open &&
                 cited.slice(0, QUICK_SOURCES).map((chunk) => {
-                  const number = getCitationNumber(chunk, references)
+                  const mark = words.mark(chunk, references)
                   const name =
                     chunk.document_name || t('sources.unknownDocument')
                   return (
                     <button
-                      key={number}
+                      key={`${chunk.dataset_id ?? ''}:${chunk.id}`}
                       type="button"
                       data-source-preview={chunk.id}
                       aria-current={selected === chunk || undefined}
-                      aria-label={`${t('chat.citation.viewInPanel')} · ${t('reference.marker.label', { index: number, name })}`}
+                      aria-label={`${t('chat.citation.viewInPanel')} · ${words.label(chunk, references)}`}
                       title={name}
                       onClick={withTriggerFocus(() => onOpen(chunk))}
                       className={cn(
@@ -119,9 +121,11 @@ export function SourceStrip({
                       <span className="max-w-36 truncate">
                         {getSourceTitle(name)}
                       </span>
-                      <span className="font-mono text-citation-fg">
-                        {number}
-                      </span>
+                      {mark && (
+                        <span className="shrink-0 text-citation-fg">
+                          {mark}
+                        </span>
+                      )}
                     </button>
                   )
                 })}
@@ -144,7 +148,7 @@ export function SourceStrip({
           <TraceCollapsibleContent className="ps-space-sm">
             <ul className="grid gap-space-2xs sm:grid-cols-2">
               {cited.map((chunk) => {
-                const number = getCitationNumber(chunk, references)
+                const mark = words.mark(chunk, references)
                 const score = readRetrievalScore(chunk.similarity)
                 const name = chunk.document_name || t('sources.unknownDocument')
                 return (
@@ -153,10 +157,7 @@ export function SourceStrip({
                       type="button"
                       data-source-chunk={chunk.id}
                       aria-current={selected === chunk || undefined}
-                      aria-label={t('reference.marker.label', {
-                        index: number,
-                        name,
-                      })}
+                      aria-label={words.label(chunk, references)}
                       onClick={withTriggerFocus(() => onOpen(chunk))}
                       className={cn(
                         'flex w-full min-w-0 items-center gap-space-sm rounded-radius-lg border border-transparent px-space-sm py-space-xs text-start transition-colors hover:border-line-subtle hover:bg-fill-hover motion-reduce:transition-none',
@@ -181,12 +182,14 @@ export function SourceStrip({
                               : truncateText(toPlainText(chunk.content), 60)}
                           </TraceDescription>
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className="font-mono text-xs text-fg-subtle"
-                        >
-                          {number}
-                        </span>
+                        {mark && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 text-xs text-fg-subtle"
+                          >
+                            {mark}
+                          </span>
+                        )}
                       </TraceLine>
                     </button>
                   </li>

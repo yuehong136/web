@@ -3,11 +3,9 @@ import { BookOpen, Check, Copy, ExternalLink } from 'lucide-react'
 import { Watermark } from '@/components/ui/watermark'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { SafeHtml } from '@/components/ui/safe-html'
 import { ReferenceDiagnostics } from '@/components/chat/reference-diagnostics'
 import { ReferenceMetadataBadges } from '@/components/chat/reference-metadata-badges'
 import {
-  CHUNK_CONTENT_PURIFY_OPTIONS,
   getOriginalSource,
   getOriginalSourceLink,
   toPlainText,
@@ -16,15 +14,14 @@ import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { cn, copyToClipboard } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import { getCitationNumber, isCitedChunk } from './citation-utils'
+import { isCitedChunk } from './citation-utils'
+import { useSourceWords } from './citation-place'
 import { CitationPager } from './citation-pager'
 import { EvidenceScoreBars } from './evidence-score'
 import { EvidenceChunkRow } from './evidence-chunk-list'
+import { PassageText } from './passage-text'
 import { SourceTile } from './source-tile'
 import { useSourceWatermark } from './use-source-watermark'
-import { HighlightText } from '@/components/knowledge/HighlightText'
-import { markedChunkHtml } from '@/components/chat/reference-highlight'
-import '@/styles/typography.css'
 
 export interface EvidenceSourceDetailProps {
   chunk: ReferenceChunk
@@ -55,8 +52,6 @@ export function EvidenceSourceDetail({
   const [copied, setCopied] = useState<string | null>(null)
   const watermarkContent = useSourceWatermark()
   const content = chunk.content ?? ''
-  // Matched words, when the search engine reported them.
-  const marked = markedChunkHtml(chunk)
   const plain = toPlainText(content)
   const copy = useCallback(async () => {
     if (!plain) return
@@ -68,7 +63,7 @@ export function EvidenceSourceDetail({
       toast.error(t('sources.copyFailed'))
     }
   }, [content, plain, t])
-  const number = getCitationNumber(chunk, references)
+  const mark = useSourceWords().mark(chunk, references)
   const isCited = isCitedChunk(chunk, cited)
   const sequence = cited?.length ? cited : references
   const position = sequence.indexOf(chunk)
@@ -78,9 +73,7 @@ export function EvidenceSourceDetail({
   const link = original && getOriginalSourceLink(original)
   const opensHere = Boolean(onOpenOriginal) && original?.kind === 'document'
   const where = [
-    isCited
-      ? tw('sourceNumber', { number })
-      : isCited === false && tw('notCited'),
+    isCited === false ? tw('notCited') : isCited && mark,
     chunk.doc_type === 'table' || chunk.doc_type === 'image'
       ? t(`reference.docType.${chunk.doc_type}`)
       : null,
@@ -116,22 +109,7 @@ export function EvidenceSourceDetail({
           </div>
         </header>
         <Watermark content={watermarkContent} fontSize={12} gap={[80, 80]}>
-          {content.includes('<') ? (
-            <SafeHtml
-              className="prose prose-sm max-w-none overflow-x-auto break-words text-fg"
-              html={content}
-              options={CHUNK_CONTENT_PURIFY_OPTIONS}
-            />
-          ) : marked ? (
-            <HighlightText
-              html={marked}
-              className="text-sm leading-relaxed break-words text-fg"
-            />
-          ) : (
-            <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-fg">
-              {content || t('sources.noContent')}
-            </p>
-          )}
+          <PassageText chunk={chunk} />
         </Watermark>
         <div className="flex flex-wrap items-center gap-space-sm">
           {opensHere && (

@@ -53,7 +53,7 @@
 - [ChatTranscript](../../src/components/chat/chat-transcript.tsx) 适合消息列表。[SearchTurnList](../../src/pages/search/detail/components/search-turn-list.tsx) 以搜索轮次组织摘要和命中。共享内容渲染、执行语义和引用行为，保留不同任务的信息结构。
 - [RunTimeline](../../src/components/chat/run-timeline.tsx) 通过 [RunTrace](../../src/components/patterns/chat/trace.tsx) 将已观察事件交给 [Trace](../../src/components/ui/trace.tsx)。在画布里验证空格键与 Enter，手动展开应保持阅读位置。折叠时仍指出失败和未确认项。不要从正文猜测模型隐式思考、工具成功或百分比。完成、断流和取消的依据见 [Streaming](runtime.md#streaming)。
 - 深度研究的日志是后端写的英文句子，[parse-research-log](../../src/lib/chat/parse-research-log.ts) 按原句识别成步骤。后端改了句子要同步这里，认不出的行会原样显示。
-- 正文保留紧凑的编号，文件身份和片段放在预览与来源区。用原编号找片段，用本轮首次引用顺序翻页。未引用命中留在「全部片段」。跨轮切换要同时传递消息、引用集合和目标视图，见 [CitationChip](../../src/components/chat/citation-chip.tsx) 和 [EvidencePanel](../../src/components/chat/evidence-panel.tsx)。
+- 对话正文的引用写文档名和页码，窄屏有页码时只写页码。搜索摘要的命中列表按编号对应，用 [CitationMarks](../../src/components/chat/chat-workspace-context.ts) 换回编号。按一次引用就在回答旁打开原文，没有坐标、打不开或格式不支持时写明原因并显示保存的片段。用原编号找片段，用本轮首次引用顺序翻页。未引用命中留在「全部片段」。跨轮切换要同时传递消息、引用集合和目标视图，见 [CitationChip](../../src/components/chat/citation-chip.tsx) 和 [EvidencePanel](../../src/components/chat/evidence-panel.tsx)。
 - 宽屏可以并排读写，窄屏侧滑层要能关闭并回到触发点。悬停预览不移动焦点，触屏与键盘也能固定查看。保留已打开成果的滚动位置，非当前面板退出焦点和布局。范围结束时释放对象 URL、订阅和临时文档。
 - 富文本经过 [StreamingXMarkdown](../../src/components/chat/streaming-x-markdown.tsx)。代码高亮交给 [Worker 客户端](../../src/components/chat/code-highlight-client.ts)，失败仍可读和复制纯文本。模型输出与工具结果按 [Security](runtime.md#security) 处理，分享入口还要遵守 [Embed](runtime.md#embed)。
 
@@ -75,7 +75,7 @@
 
 - **改变某项设置**。固定候选使用 [Select](../../src/components/ui/select.tsx)，需要检索时使用 [可搜索单选](../../src/components/ui/select-with-search.tsx) 或 [多选](../../src/components/ui/multi-select-with-search.tsx)。让触发器始终显示已选项。清空搜索词、没有匹配项与清除选择分别处理。
 - **执行动作**。对资源重命名、复制或删除用 [ActionMenu](../../src/components/ui/action-menu.tsx)。需要输入查询和分组检索的入口复用基于 Autocomplete 的 [Command](../../src/components/ui/command.tsx)。[命令面板](../../src/lib/commands/command-palette.tsx) 在搜索框里用 Tab 和 Shift+Tab 切换范围。输入期间最后一行始终是「问 Cairvo」，没有其他结果时它就是高亮项，按 Enter 会带着问题打开新会话。组合输入期间按 Enter 或点击都不能执行动作。问题只在内存里交给首页一次，不进 URL、存储和日志。
-- **在原位置核对**。[行内引用](../../src/components/patterns/chat/inline-citation.tsx) 的鼠标预览使用 HoverCard。点击、键盘和触屏共享同一个触发按钮，通过 [Popover](../../src/components/ui/popover.tsx) 固定可操作的详情。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
+- **在原位置核对**。[行内引用](../../src/components/patterns/chat/inline-citation.tsx) 的鼠标预览使用 HoverCard。点击、键盘和触屏共享同一个触发按钮，页面有原文面板时直接打开原文，没有时通过 [Popover](../../src/components/ui/popover.tsx) 固定可操作的详情。J 和 K 只在焦点位于引用或原文面板时切换引用。浮层沿用触发点的[局部主题与挂载目标](../../src/components/ui/portal-theme.ts)，在明暗混合预览和原生模态内部都要检查最终位置。
 - **进入一段独立操作**。独立编辑使用 [ModalContent](../../src/components/ui/modal-primitives.tsx)，侧边编辑使用 [Sheet](../../src/components/ui/sheet.tsx)。需要先确认后继续的操作使用 [ConfirmDialog](../../src/components/ui/confirm-dialog.tsx)。在上层菜单和下层表单之间切换时保留草稿。若触发点随删除消失，把焦点移到下一可操作行或添加入口。
 
 ### 页头、列表和筛选

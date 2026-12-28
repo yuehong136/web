@@ -70,9 +70,9 @@
   background: var(--color-accent-soft);
   color: var(--color-accent-fg);
 }
-.answer-figure-number {
+.answer-figure-mark {
+  flex-shrink: 0;
   color: var(--color-citation-fg);
-  font-family: var(--font-mono);
 }
 .answer-figure-name {
   overflow: hidden;

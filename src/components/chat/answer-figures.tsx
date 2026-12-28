@@ -13,14 +13,14 @@ import {
 } from '@/components/knowledge/document-image'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { useActiveCitation } from './chat-workspace-context'
-import { getCitationNumber } from './citation-utils'
+import { useSourceWords } from './citation-place'
 import { withTriggerFocus } from './use-return-focus'
 import './answer-figures.css'
 
 interface AnswerFiguresProps {
   /** Cited picture chunks, in the order they are cited. */
   chunks: ReferenceChunk[]
-  /** Every chunk of the answer: the citation numbers count through these. */
+  /** Every chunk of the answer: citation numbers count through these. */
   references: ReferenceChunk[]
   /** Opens the evidence behind a picture. */
   onOpen: (chunk: ReferenceChunk) => void
@@ -40,7 +40,7 @@ export function AnswerFigures({
     <Picture
       key={chunk.image_id}
       chunk={chunk}
-      number={getCitationNumber(chunk, references)}
+      references={references}
       onOpen={onOpen}
     />
   ))
@@ -59,17 +59,19 @@ export function AnswerFigures({
 
 function Picture({
   chunk,
-  number,
+  references,
   onOpen,
 }: {
   chunk: ReferenceChunk
-  number: number
+  references: ReferenceChunk[]
   onOpen: (chunk: ReferenceChunk) => void
 }) {
   const { t } = useTranslation()
   const active = useActiveCitation() === chunk
   const name = chunk.document_name || t('sources.unknownDocument')
-  const label = t('reference.marker.label', { index: number, name })
+  const words = useSourceWords()
+  const label = words.label(chunk, references)
+  const mark = words.mark(chunk, references)
   return (
     <figure className="answer-figure">
       <div className="answer-figure-frame">
@@ -89,7 +91,7 @@ function Picture({
           title={name}
           onClick={withTriggerFocus(() => onOpen(chunk))}
         >
-          <span className="answer-figure-number">{number}</span>
+          {mark && <span className="answer-figure-mark">{mark}</span>}
           <span className="answer-figure-name">{name}</span>
         </button>
       </figcaption>

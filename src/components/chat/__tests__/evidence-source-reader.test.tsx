@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { DocumentPreviewProps } from '@/components/knowledge/document-preview'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
-import { EvidencePanel } from '../evidence-panel'
+import { EvidencePanel, type OriginalView } from '../evidence-panel'
 import { stubChatDOM } from './chat-dom'
 
 // The formats and pdf.js have tests of their own; here it matters what the
@@ -12,6 +12,7 @@ import { stubChatDOM } from './chat-dom'
 const preview = vi.hoisted(() => ({
   props: [] as DocumentPreviewProps[],
   documents: [] as (string | undefined)[],
+  failure: undefined as string | undefined,
 }))
 vi.mock('@/components/knowledge/document-preview', () => ({
   DocumentPreview: (props: DocumentPreviewProps) => {
@@ -26,7 +27,9 @@ vi.mock('@/components/knowledge/document-preview', () => ({
 vi.mock('@/hooks/use-preview-resource', () => ({
   usePreviewResource: ({ docId }: { docId?: string }) => {
     preview.documents.push(docId)
-    return { kind: 'idle', fileType: 'unknown' }
+    return preview.failure
+      ? { kind: 'error', fileType: 'pdf', category: preview.failure }
+      : { kind: 'idle', fileType: 'unknown' }
   },
 }))
 
@@ -57,15 +60,26 @@ const chunks = [
 let root: Root
 let host: HTMLDivElement
 const closed = vi.fn()
+const asked = vi.fn()
 
-function Panel({ first = chunks[0] }: { first?: ReferenceChunk }) {
+function Panel({
+  first = chunks[0],
+  view,
+}: {
+  first?: ReferenceChunk
+  view?: OriginalView
+}) {
   const [selected, setSelected] = useState(first)
+  const [original, setOriginal] = useState(view)
   return (
     <div data-workspace-detail>
       <EvidencePanel
         tab="sources"
         onTabChange={() => undefined}
         reference={{ chunk: selected, references: chunks }}
+        original={original}
+        onOriginalChange={setOriginal}
+        onAskDocument={asked}
         scopeKey="thread"
         onSelectChunk={setSelected}
         onArtifactStateChange={() => undefined}
@@ -105,7 +119,9 @@ beforeEach(async () => {
   await setProductLanguage('zh-CN')
   preview.props = []
   preview.documents = []
+  preview.failure = undefined
   closed.mockClear()
+  asked.mockClear()
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -184,4 +200,49 @@ it('offers no reader for a source that is no document', async () => {
   await act_(() => root.render(<Panel first={chunks[3]} />))
   expect(find('[data-open-original]')).toBeNull()
   expect(find('a[href="https://example.com/a"]')).not.toBeNull()
+})
+
+it('goes straight to the original from the answer, and Escape goes straight back', async () => {
+  await act_(() => root.render(<Panel view="answer" />))
+  await vi.waitFor(() => expect(find('[data-preview]')).not.toBeNull())
+  expect(find('.evidence-reader-head')?.textContent).toContain('第 3 页')
+  await escape()
+  expect(closed).toHaveBeenCalledOnce()
+})
+
+it('steps with J and K, but not in a field of the document', async () => {
+  await act_(() => root.render(<Panel view="answer" />))
+  await vi.waitFor(() => expect(find('[data-preview]')).not.toBeNull())
+  const press = (target: HTMLElement, key: string) =>
+    act_(() => {
+      target.focus()
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      )
+    })
+  await press(find('[aria-label="page"]')!, 'j')
+  expect(shown()?.key).toBe('c1')
+  await press(find('[aria-label="查看原文"]')!, 'j')
+  expect(shown()?.key).toBe('c2')
+  await press(find('[aria-label="查看原文"]')!, 'k')
+  expect(shown()?.key).toBe('c1')
+})
+
+it('shows the saved passage and the reason when the document cannot be opened', async () => {
+  preview.failure = 'not-found'
+  await act_(() => root.render(<Panel view="answer" />))
+  await vi.waitFor(() => expect(find('[data-saved-passage]')).not.toBeNull())
+  expect(find('[data-saved-passage] [role="alert"]')?.textContent).toBe(
+    '文档不存在或已被删除。下面是引用时保存的片段。',
+  )
+  expect(find('[data-saved-passage]')?.textContent).toContain('Passage of c1')
+  expect(find('[data-preview]')).toBeNull()
+})
+
+it('hands the document to the next question without closing the dock', async () => {
+  await act_(() => root.render(<Panel view="answer" />))
+  await vi.waitFor(() => expect(find('[data-ask-document]')).not.toBeNull())
+  await act_(() => find('[data-ask-document]')!.click())
+  expect(asked).toHaveBeenCalledWith(chunks[0])
+  expect(closed).not.toHaveBeenCalled()
 })

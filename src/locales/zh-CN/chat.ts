@@ -94,6 +94,7 @@ export default {
       },
       evidence: '证据',
       sources: '来源',
+      original: '原文',
       chunks: '全部片段',
       artifacts: '成果',
       close: '关闭证据面板',
@@ -297,6 +298,9 @@ export default {
     citation: {
       relevance: '相关度',
       viewInPanel: '在面板中查看',
+      page: '第 {{page}} 页',
+      openDocument: '打开整份文档',
+      askDocument: '只问这份文档',
       previous: '上一个来源',
       next: '下一个来源',
       groupLabel_one: '{{label}}，另有 {{count}} 个来源',

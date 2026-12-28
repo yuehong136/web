@@ -96,6 +96,7 @@ export default {
       },
       evidence: 'Evidence',
       sources: 'Sources',
+      original: 'Original',
       chunks: 'All chunks',
       artifacts: 'Artifacts',
       close: 'Close evidence panel',
@@ -307,6 +308,9 @@ export default {
     citation: {
       relevance: 'Relevance',
       viewInPanel: 'View in panel',
+      page: 'p. {{page}}',
+      openDocument: 'Open whole document',
+      askDocument: 'Ask only this document',
       previous: 'Previous source',
       next: 'Next source',
       groupLabel_one: '{{label}}, and {{count}} more source',

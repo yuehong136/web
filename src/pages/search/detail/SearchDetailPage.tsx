@@ -11,7 +11,10 @@ import {
 } from '@/components/patterns/page-states'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
 import type { MessagePartsProps } from '@/components/chat/message-parts'
-import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
+import {
+  CitationMarks,
+  useChatWorkspace,
+} from '@/components/chat/chat-workspace-context'
 import { useAuthStore } from '@/stores/auth'
 import { useKnowledgeBasesById } from '@/hooks/use-knowledge-by-id'
 import { useFetchSearchAppDetail } from '@/hooks/use-search-request'
@@ -130,21 +133,24 @@ function PrivateSearchDetail() {
     )
 
   return (
-    <ChatWorkspace scopeKey={`${identity}:${session}`}>
-      <SearchSession
-        key={identity}
-        searchApp={searchApp}
-        unreadSettings={
-          isRead
-            ? undefined
-            : {
-                failed: isError && !isLoading,
-                onRetry: () => void refetch(),
-              }
-        }
-        onClearEvidence={resetEvidence}
-      />
-    </ChatWorkspace>
+    // The list of passages below the answer goes by the numbers in it.
+    <CitationMarks value="number">
+      <ChatWorkspace scopeKey={`${identity}:${session}`}>
+        <SearchSession
+          key={identity}
+          searchApp={searchApp}
+          unreadSettings={
+            isRead
+              ? undefined
+              : {
+                  failed: isError && !isLoading,
+                  onRetry: () => void refetch(),
+                }
+          }
+          onClearEvidence={resetEvidence}
+        />
+      </ChatWorkspace>
+    </CitationMarks>
   )
 }
 
