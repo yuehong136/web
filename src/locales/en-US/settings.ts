@@ -100,6 +100,7 @@ export default {
       filterCapabilitiesHint:
         'Select multiple capabilities to show providers that support all of them.',
       regions: {
+        newKey: 'Enter the API key for the new region or endpoint.',
         cn: 'China',
         intl: 'International',
         cnBackup: 'China (backup)',

@@ -105,3 +105,63 @@ it('leaves the Hunyuan endpoint regional by default and accepts an explicit priv
     }
   }
 })
+
+it('maps StepFun China and international choices to the same region used for verification and save', async () => {
+  const host = document.createElement('section')
+  document.body.append(host)
+  const root = createRoot(host)
+  const urls = {
+    china: 'https://api.stepfun.com/v1',
+    default: 'https://api.stepfun.ai/v1',
+  }
+  const draft = createProviderDraft('StepFun', undefined, urls.default)
+  expect(draft.baseUrl).toBe('')
+  expect(getProviderFields('StepFun', draft)).toContainEqual(
+    expect.objectContaining({ name: 'baseUrl', required: false }),
+  )
+  try {
+    for (const value of ['', 'default', 'china'] as const) {
+      const selected = value || 'china'
+      await act(async () =>
+        root.render(
+          <ProviderRegionField
+            provider="StepFun"
+            value={value}
+            urls={urls}
+            onChange={vi.fn()}
+          />,
+        ),
+      )
+      const trigger = host.querySelector('[role=combobox]')!
+      expect(trigger.textContent?.trim()).toBeTruthy()
+      expect(
+        host.querySelector('#' + trigger.getAttribute('aria-describedby'))
+          ?.textContent,
+      ).toContain(urls[selected])
+      for (const endpoint of [
+        '',
+        urls[selected],
+        'https://private.invalid/proxy/v1',
+      ]) {
+        expect(
+          buildConnectionCandidate('StepFun', 'local', endpoint, {}, value),
+        ).toMatchObject({ region: selected, base_url: endpoint })
+      }
+      expect(() =>
+        buildConnectionCandidate(
+          'StepFun',
+          'local',
+          urls[selected === 'china' ? 'default' : 'china'],
+          {},
+          value,
+        ),
+      ).toThrow('region-url-conflict')
+    }
+    expect(() =>
+      buildConnectionCandidate('StepFun', 'local', '', {}, 'invalid'),
+    ).toThrow('invalid-region')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+})

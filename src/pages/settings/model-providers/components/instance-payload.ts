@@ -47,6 +47,27 @@ export function resolveInstanceRegion(
   baseUrl: string,
   region: string,
 ): string {
+  if (provider === 'StepFun') {
+    if (region && region !== 'china' && region !== 'default')
+      throw Error('invalid-region')
+    // The production Python client uses China when no region was selected.
+    const selected = region || 'china'
+    if (baseUrl) {
+      const url = new URL(baseUrl)
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password
+      )
+        throw Error('invalid-base-url')
+      if (
+        (url.hostname === 'api.stepfun.com' && selected !== 'china') ||
+        (url.hostname === 'api.stepfun.ai' && selected !== 'default')
+      )
+        throw Error('region-url-conflict')
+    }
+    return selected
+  }
   if (provider === 'Tongyi-Qianwen') {
     if (!['', 'default', 'cn', 'intl'].includes(region))
       throw Error('invalid-region')
