@@ -100,7 +100,8 @@ export function LogTableRow({
       <TableCell className={CELL}>
         <span className="inline-flex items-center gap-space-sm text-sm whitespace-nowrap text-fg">
           {!isFileLogs &&
-            (item.task_type === ProcessingType.KNOWLEDGE_GRAPH ||
+            (item.task_type === ProcessingType.STRUCTURE_GRAPH ||
+              item.task_type === ProcessingType.KNOWLEDGE_GRAPH ||
               item.task_type === ProcessingType.LEGACY_KNOWLEDGE_GRAPH) && (
               <Network
                 aria-hidden="true"

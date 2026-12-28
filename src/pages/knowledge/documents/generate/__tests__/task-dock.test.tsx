@@ -90,7 +90,7 @@ it('puts the failure first, renders progress only for a running task and dispatc
   await act(async () => failed.querySelector('button')!.click())
   await act(async () => running.querySelector('button')!.click())
   expect(run).toHaveBeenCalledExactlyOnceWith(Kind.Raptor)
-  expect(pause).toHaveBeenCalledExactlyOnceWith('graph', Kind.GraphRAG)
+  expect(pause).toHaveBeenCalledExactlyOnceWith('graph', Kind.Graph)
   expect(remove).not.toHaveBeenCalled()
 })
 
@@ -112,6 +112,19 @@ it('does not fabricate tasks or progress, and initially folds prior results', as
   )
   expect(run).not.toHaveBeenCalled()
   expect(pause).not.toHaveBeenCalled()
+})
+
+it('links a finished graph to its result on the compilation page', async () => {
+  await render(State.Completed, State.Completed)
+  const [graph, raptor] = host.querySelectorAll('fieldset')
+  const link = graph.querySelector('a')!
+  expect(link.textContent).toBe('knowledge.documents.generate.viewResult')
+  expect(link.getAttribute('href')).toBe(
+    '/knowledge/library/compilation?view=structure&kind=graph',
+  )
+  expect(raptor.querySelector('a')).toBeNull()
+  await render(State.Failed, State.Running)
+  expect(host.querySelector('fieldset a')).toBeNull()
 })
 
 it('reveals new work after a completed queue but never overrides an explicit fold', async () => {

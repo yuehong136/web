@@ -136,35 +136,6 @@ export default {
         totalDocuments: '总文档数',
         totalChunks: '总块数',
       },
-      filters: {
-        title: '筛选条件',
-        trigger: '筛选',
-        clear: '清除筛选',
-        autoApply: '筛选条件会自动应用',
-        activeTitle: '当前筛选条件',
-        activeKeyword: '关键词: {{keyword}}',
-        activePermission: '权限: {{value}}',
-        activeLanguage: '语言: {{value}}',
-        activeParser: '解析器: {{value}}',
-        activeEmbedding: '嵌入模型: {{value}}',
-        activeTime: '时间: {{value}}',
-        language: '语言',
-        parser: '解析器',
-        embedding: '嵌入模型',
-        permission: {
-          title: '权限',
-          me: '我的',
-          team: '团队',
-        },
-        time: {
-          title: '时间范围',
-          all: '全部时间',
-          today: '今天',
-          week: '最近一周',
-          month: '最近一月',
-          quarter: '最近三月',
-        },
-      },
       health: {
         running: '处理中 {{count}}',
         failed: '失败 {{count}}',
@@ -1080,6 +1051,7 @@ export default {
         disabledTooltip: '请先解析文档以生成切片',
         tasksTitle: '生成任务',
         viewLogs: '查看日志',
+        viewResult: '查看结果',
         deleteResult: '删除生成结果',
         pause: '停止任务',
         collapse: '收起',
@@ -1096,7 +1068,11 @@ export default {
         types: {
           graph: {
             label: '知识图谱',
-            description: '基于文本块构建知识图谱，提升多跳问答能力',
+            description: '合并各文档编译出的实体和关系，生成全库知识图谱',
+            requirement:
+              '请先用知识图谱模板编译文档。只有知识库的所有者和管理员可以生成。',
+            deleteDescription:
+              '确定要删除全库知识图谱吗？旧版 GraphRAG 生成的图谱也会一并删除，文档各自的编译结果会保留。',
           },
           raptor: {
             label: 'RAPTOR',
@@ -1383,7 +1359,10 @@ export default {
       loading: '正在加载知识图谱…',
       errorTitle: '加载知识图谱失败',
       emptyTitle: '暂无知识图谱数据',
-      emptyDescription: '请先上传文档并运行 GraphRAG 生成知识图谱',
+      emptyDescription:
+        '这里只显示旧版图谱。新的知识图谱在“知识编译”中生成和查看。',
+      legacyNote: '这是旧版 GraphRAG 生成的图谱，不会再更新。',
+      openStructure: '查看新的知识图谱',
       canvasLabel:
         '知识图谱：{{nodes}} 个实体，{{edges}} 条关系。可以用搜索或实体列表逐个查看。',
       partial:

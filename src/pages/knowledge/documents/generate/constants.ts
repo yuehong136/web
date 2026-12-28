@@ -1,7 +1,7 @@
 import { GenerateTaskType, GenerateTaskStatus } from '@/hooks/use-generate-task'
 
 export const TASK_TYPE_CONFIG = {
-  [GenerateTaskType.GraphRAG]: {
+  [GenerateTaskType.Graph]: {
     labelKey: 'knowledge.documents.generate.types.graph.label',
     descriptionKey: 'knowledge.documents.generate.types.graph.description',
     icon: 'Network' as const,

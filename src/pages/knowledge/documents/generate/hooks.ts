@@ -1,7 +1,7 @@
 /**
  * 生成模块状态管理 Hook
  *
- * 集中管理 GraphRAG 与 RAPTOR 的追踪、启动、暂停、删除操作，
+ * 集中管理知识图谱与 RAPTOR 的追踪、启动、暂停、删除操作，
  * 供 GenerateButton / TaskDock / DeleteConfirm 共享。
  */
 
@@ -26,7 +26,7 @@ export function useGenerateState(kbId: string) {
 
   const graph = useTraceKnowledgeTask({
     kbId,
-    type: GenerateTaskType.GraphRAG,
+    type: GenerateTaskType.Graph,
     enabled: !!kbId,
   })
   const raptor = useTraceKnowledgeTask({
@@ -74,7 +74,7 @@ export function useGenerateState(kbId: string) {
   )
 
   useLayoutEffect(() => {
-    feedbackScope.current.generations.set(GenerateTaskType.GraphRAG, {})
+    feedbackScope.current.generations.set(GenerateTaskType.Graph, {})
   }, [graph.traceData?.id])
   useLayoutEffect(() => {
     feedbackScope.current.generations.set(GenerateTaskType.Raptor, {})
@@ -97,6 +97,13 @@ export function useGenerateState(kbId: string) {
           t('knowledge.documents.generate.runError', {
             label: t(TASK_TYPE_CONFIG[type].labelKey),
           }),
+          type === GenerateTaskType.Graph
+            ? {
+                description: t(
+                  'knowledge.documents.generate.types.graph.requirement',
+                ),
+              }
+            : undefined,
         )
       }
     },

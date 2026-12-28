@@ -14,6 +14,7 @@ import {
 import { TaskItem } from './task-item'
 
 export interface GenerateTasksProps {
+  kbId: string
   disabled?: boolean
   graphStatus: GenerateTaskStatus
   raptorStatus: GenerateTaskStatus
@@ -36,7 +37,7 @@ export function GenerateTasks({
   return (
     <div className="space-y-space-base">
       <TaskItem
-        type={GenerateTaskType.GraphRAG}
+        type={GenerateTaskType.Graph}
         status={graphStatus}
         traceData={graphTrace}
         {...controls}
