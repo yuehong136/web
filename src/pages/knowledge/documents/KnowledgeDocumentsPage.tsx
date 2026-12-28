@@ -84,6 +84,7 @@ function DocumentsPage() {
   })
   const openMetadata = () => pageModals.setMetadataModalOpen(true)
   const tasks = {
+    kbId: kbId ?? '',
     disabled: (currentKnowledgeBase?.chunk_num ?? 0) <= 0,
     graphStatus: generate.graph.status,
     raptorStatus: generate.raptor.status,
@@ -241,7 +242,7 @@ function DocumentsPage() {
         inspector={inspectorPanel}
         bodyScroll="none"
       >
-        <GenerateTaskDock kbId={kbId || ''} {...tasks} />
+        <GenerateTaskDock {...tasks} />
         <GenerateSheet
           {...tasks}
           {...generating}

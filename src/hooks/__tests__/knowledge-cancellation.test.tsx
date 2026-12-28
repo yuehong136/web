@@ -8,6 +8,7 @@ import { APIError } from '@/api/client'
 import { setProductLanguage } from '@/locales/i18n'
 import { useGenerateState } from '@/pages/knowledge/documents/generate/hooks'
 import { GenerateTaskType, generateKeys } from '../use-generate-task'
+import { compilationKeys } from '../compilation-query-keys'
 import { knowledgeKeys } from '../use-knowledge-request'
 
 const notifications = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -87,17 +88,17 @@ async function mount() {
   }
 }
 
-it.each([GenerateTaskType.GraphRAG, GenerateTaskType.Raptor])(
+it.each([GenerateTaskType.Graph, GenerateTaskType.Raptor])(
   'pause %s uses the trace Task ID, preserves products and reports request semantics',
   async (type) => {
     const cancel = vi.spyOn(agentAPI, 'cancelDataflow').mockResolvedValue(true)
     const wipe = vi.spyOn(knowledgeAPI.generate, 'delete').mockResolvedValue({})
     const hook = await mount()
     const id = (
-      type === GenerateTaskType.GraphRAG ? hook.state.graph : hook.state.raptor
+      type === GenerateTaskType.Graph ? hook.state.graph : hook.state.raptor
     ).traceData!.id
     await act(async () => hook.state.handlePause(id, type))
-    if (type === GenerateTaskType.GraphRAG) {
+    if (type === GenerateTaskType.Graph) {
       expect(wipe).toHaveBeenCalledExactlyOnceWith('kb-A', 'graph', {
         wipe: false,
         taskId: id,
@@ -121,7 +122,7 @@ it('failure uses fixed copy, invalidates the original KB and does not claim succ
   const hook = await mount()
   const invalidations = vi.spyOn(hook.client, 'invalidateQueries')
   await act(async () =>
-    hook.state.handlePause('graph-task', GenerateTaskType.GraphRAG),
+    hook.state.handlePause('graph-task', GenerateTaskType.Graph),
   )
   expect(notifications.success).not.toHaveBeenCalled()
   expect(notifications.error).toHaveBeenCalledOnce()
@@ -129,12 +130,30 @@ it('failure uses fixed copy, invalidates the original KB and does not claim succ
     'private',
   )
   for (const key of [
-    generateKeys.trace('kb-A', GenerateTaskType.GraphRAG),
+    generateKeys.trace('kb-A', GenerateTaskType.Graph),
     knowledgeKeys.graph('kb-A'),
     knowledgeKeys.detail('kb-A'),
+    compilationKeys.dataset('kb-A'),
   ])
     expect(invalidations).toHaveBeenCalledWith({ queryKey: key })
 })
+
+it.each([GenerateTaskType.Graph, GenerateTaskType.Raptor])(
+  'a refused %s run says what a graph needs first, never the raw reason',
+  async (type) => {
+    vi.spyOn(knowledgeAPI.generate, 'run').mockRejectedValue(
+      new APIError(200, '102', 'private raw denial'),
+    )
+    const hook = await mount()
+    await act(async () => hook.state.handleRun(type))
+    expect(notifications.error).toHaveBeenCalledOnce()
+    const shown = JSON.stringify(notifications.error.mock.calls)
+    expect(shown).not.toContain('private')
+    expect(shown.includes('Compile documents with a knowledge graph')).toBe(
+      type === GenerateTaskType.Graph,
+    )
+  },
+)
 
 it.each(['KB-switch', 'new-run', 'trace-change'] as const)(
   'late pause feedback is ignored after %s; missing ID and repeated clicks do not cancel twice',
@@ -149,9 +168,9 @@ it.each(['KB-switch', 'new-run', 'trace-change'] as const)(
     const hook = await mount()
     let pending!: Promise<void>
     await act(async () => {
-      await hook.state.handlePause('', GenerateTaskType.GraphRAG)
-      pending = hook.state.handlePause('graph-task', GenerateTaskType.GraphRAG)
-      await hook.state.handlePause('graph-task', GenerateTaskType.GraphRAG)
+      await hook.state.handlePause('', GenerateTaskType.Graph)
+      pending = hook.state.handlePause('graph-task', GenerateTaskType.Graph)
+      await hook.state.handlePause('graph-task', GenerateTaskType.Graph)
     })
     expect(cancel).toHaveBeenCalledExactlyOnceWith('kb-A', 'graph', {
       wipe: false,
@@ -159,11 +178,11 @@ it.each(['KB-switch', 'new-run', 'trace-change'] as const)(
     })
     if (change === 'KB-switch') await hook.select('kb-B')
     if (change === 'new-run')
-      await act(async () => hook.state.handleRun(GenerateTaskType.GraphRAG))
+      await act(async () => hook.state.handleRun(GenerateTaskType.Graph))
     if (change === 'trace-change')
       await act(async () =>
         hook.client.setQueryData(
-          generateKeys.trace('kb-A', GenerateTaskType.GraphRAG),
+          generateKeys.trace('kb-A', GenerateTaskType.Graph),
           { id: 'new-task', progress: 0 },
         ),
       )

@@ -33,8 +33,10 @@ export enum ProcessingType {
   DOWNLOAD = 'Download',
   KNOWLEDGE_GRAPH = 'GraphRAG',
   LEGACY_KNOWLEDGE_GRAPH = 'Graph',
+  STRUCTURE_GRAPH = 'StructureGraph',
   RAPTOR = 'RAPTOR',
   MINDMAP = 'Mindmap',
+  STRUCTURE_MINDMAP = 'StructureMindmap',
   WIKI = 'Artifact',
   SKILL = 'Skill',
 }
@@ -46,8 +48,11 @@ export const ProcessingTypeI18nKey: Record<ProcessingType, string> = {
     'knowledge.logs.processingType.knowledgeGraph',
   [ProcessingType.KNOWLEDGE_GRAPH]:
     'knowledge.logs.processingType.knowledgeGraph',
+  [ProcessingType.STRUCTURE_GRAPH]:
+    'knowledge.logs.processingType.knowledgeGraph',
   [ProcessingType.RAPTOR]: 'knowledge.logs.processingType.raptor',
   [ProcessingType.MINDMAP]: 'knowledge.logs.processingType.mindmap',
+  [ProcessingType.STRUCTURE_MINDMAP]: 'knowledge.logs.processingType.mindmap',
   [ProcessingType.WIKI]: 'knowledge.logs.processingType.wiki',
   [ProcessingType.SKILL]: 'knowledge.logs.processingType.skill',
 }

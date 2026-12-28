@@ -1,15 +1,21 @@
 /**
- * Generate Task Hooks (GraphRAG / RAPTOR)
+ * Generate Task Hooks (知识图谱 / RAPTOR)
  *
  * 统一管理知识库生成任务的启动、追踪、暂停和解绑。
  * 轮询策略：progress 在 [0,1) 时每 5s 刷新；完成/失败/空数据时停止。
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { knowledgeAPI } from '@/api/knowledge'
 import { agentAPI } from '@/api/agent'
 import type { DatasetIndexType, IndexTrace } from '@/api/knowledge-index'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import { compilationKeys } from './compilation-query-keys'
 import { knowledgeKeys } from './use-knowledge-request'
 
 // ============================================================================
@@ -17,7 +23,7 @@ import { knowledgeKeys } from './use-knowledge-request'
 // ============================================================================
 
 export enum GenerateTaskType {
-  GraphRAG = 'GraphRAG',
+  Graph = 'Graph',
   Raptor = 'RAPTOR',
 }
 
@@ -69,9 +75,23 @@ function isRunning(data: TraceInfo | null | undefined): boolean {
 // ============================================================================
 
 const indexType = (type: GenerateTaskType): DatasetIndexType =>
-  type === GenerateTaskType.GraphRAG ? 'graph' : 'raptor'
+  type === GenerateTaskType.Graph ? 'graph' : 'raptor'
 
 const POLLING_INTERVAL = 5000
+
+/** The graph is also built and read on the compilation page, from its own cache. */
+function refreshGenerated(
+  client: QueryClient,
+  { kbId, type }: { kbId: string; type: GenerateTaskType },
+) {
+  const keys = [
+    generateKeys.trace(kbId, type),
+    knowledgeKeys.graph(kbId),
+    knowledgeKeys.detail(kbId),
+    ...(type === GenerateTaskType.Graph ? [compilationKeys.dataset(kbId)] : []),
+  ]
+  for (const queryKey of keys) void client.invalidateQueries({ queryKey })
+}
 
 /**
  * 追踪某个生成任务的实时进度
@@ -109,7 +129,7 @@ export function useTraceKnowledgeTask(params: {
 }
 
 /**
- * 启动 GraphRAG 或 RAPTOR 生成
+ * 启动知识图谱或 RAPTOR 生成
  */
 export function useRunKnowledgeTask() {
   const queryClient = useQueryClient()
@@ -119,17 +139,8 @@ export function useRunKnowledgeTask() {
     mutationFn: async (params: { kbId: string; type: GenerateTaskType }) => {
       return knowledgeAPI.generate.run(params.kbId, indexType(params.type))
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: generateKeys.trace(variables.kbId, variables.type),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.graph(variables.kbId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.detail(variables.kbId),
-      })
-    },
+    onSettled: (_data, _error, variables) =>
+      refreshGenerated(queryClient, variables),
   })
 
   return { runTask: mutateAsync, isRunning: isPending }
@@ -148,7 +159,7 @@ export function usePauseKnowledgeTask() {
       kbId: string
       type: GenerateTaskType
     }) => {
-      if (params.type === GenerateTaskType.GraphRAG) {
+      if (params.type === GenerateTaskType.Graph) {
         await knowledgeAPI.generate.delete(params.kbId, 'graph', {
           wipe: false,
           taskId: params.taskId,
@@ -157,17 +168,8 @@ export function usePauseKnowledgeTask() {
         await agentAPI.cancelDataflow(params.taskId)
       }
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: generateKeys.trace(variables.kbId, variables.type),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.graph(variables.kbId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.detail(variables.kbId),
-      })
-    },
+    onSettled: (_data, _error, variables) =>
+      refreshGenerated(queryClient, variables),
   })
 
   return { pauseTask: mutateAsync, isPausing: isPending }
@@ -184,17 +186,8 @@ export function useUnbindKnowledgeTask() {
     mutationFn: async (params: { kbId: string; type: GenerateTaskType }) => {
       return knowledgeAPI.generate.delete(params.kbId, indexType(params.type))
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: generateKeys.trace(variables.kbId, variables.type),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.graph(variables.kbId),
-      })
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.detail(variables.kbId),
-      })
-    },
+    onSettled: (_data, _error, variables) =>
+      refreshGenerated(queryClient, variables),
   })
 
   return { unbindTask: mutateAsync, isUnbinding: isPending }

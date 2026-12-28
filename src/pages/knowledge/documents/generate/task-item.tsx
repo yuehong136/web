@@ -1,11 +1,13 @@
 import { memo, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
   CircleDot,
   CircleStop,
+  Eye,
   Network,
   Play,
   RotateCcw,
@@ -22,11 +24,13 @@ import {
   GenerateTaskStatus,
   type TraceInfo,
 } from '@/hooks/use-generate-task'
+import { datasetGraphPath } from '../../compilation/paths'
 import { TASK_TYPE_CONFIG, TASK_STATUS_CONFIG } from './constants'
 
 const IconMap = { Network, TreePine } as const
 
 interface TaskItemProps {
+  kbId: string
   type: GenerateTaskType
   status: GenerateTaskStatus
   traceData: TraceInfo | null
@@ -92,6 +96,7 @@ function TaskLog({ message, failed }: { message: string; failed: boolean }) {
 
 /** Adapts AI Elements' TodoLine to an independently managed generation task. */
 export const TaskItem = memo(function TaskItem({
+  kbId,
   type,
   status,
   traceData,
@@ -179,6 +184,14 @@ export const TaskItem = memo(function TaskItem({
                 <Play aria-hidden="true" />
               )}
               {t(state.actionTextKey)}
+            </Button>
+          )}
+          {complete && type === GenerateTaskType.Graph && (
+            <Button asChild variant="ghost" size="sm" className="text-xs">
+              <Link to={datasetGraphPath(kbId)}>
+                <Eye aria-hidden="true" />
+                {t('knowledge.documents.generate.viewResult')}
+              </Link>
             </Button>
           )}
           {complete && (

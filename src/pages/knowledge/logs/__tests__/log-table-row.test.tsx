@@ -58,7 +58,7 @@ describe('dataset processing type display', () => {
     ['en', 'Knowledge graph'],
     ['zh', '知识图谱'],
   ]) {
-    for (const type of ['GraphRAG', 'Graph']) {
+    for (const type of ['GraphRAG', 'Graph', 'StructureGraph']) {
       it(`${language} renders ${type} with a graph icon and translated label`, async () => {
         const html = await render(type!, language!)
         expect(html).toContain(label)
@@ -67,6 +67,10 @@ describe('dataset processing type display', () => {
       })
     }
   }
+  it('names a dataset mind map in the reader’s language', async () => {
+    expect(await render('StructureMindmap', 'en')).toContain('Mind map')
+    expect(await render('StructureMindmap', 'zh')).toContain('思维导图')
+  })
   it('names what a file log did, and keeps RAPTOR and unknown types as they are', async () => {
     for (const type of ['RAPTOR', 'future-task']) {
       const html = await render(type, 'en')

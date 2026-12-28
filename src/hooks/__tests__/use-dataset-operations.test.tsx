@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client'
@@ -60,15 +61,18 @@ it('closes the generation menu before opening the destructive confirmation', asy
   const onDelete = vi.fn()
   await act(async () =>
     root.render(
-      <GenerateButton
-        graphStatus={GenerateTaskStatus.Completed}
-        raptorStatus={GenerateTaskStatus.Start}
-        graphTrace={null}
-        raptorTrace={null}
-        onRun={vi.fn()}
-        onPause={vi.fn()}
-        onDelete={onDelete}
-      />,
+      <MemoryRouter>
+        <GenerateButton
+          kbId="kb"
+          graphStatus={GenerateTaskStatus.Completed}
+          raptorStatus={GenerateTaskStatus.Start}
+          graphTrace={null}
+          raptorTrace={null}
+          onRun={vi.fn()}
+          onPause={vi.fn()}
+          onDelete={onDelete}
+        />
+      </MemoryRouter>,
     ),
   )
   const trigger = [...document.querySelectorAll('button')].find((button) =>
@@ -81,7 +85,7 @@ it('closes the generation menu before opening the destructive confirmation', asy
   )
   expect(remove).not.toBeNull()
   await act(async () => remove!.click())
-  expect(onDelete).toHaveBeenCalledWith(GenerateTaskType.GraphRAG)
+  expect(onDelete).toHaveBeenCalledWith(GenerateTaskType.Graph)
   expect(
     document.querySelector(
       '[aria-label="knowledge.documents.generate.deleteResult"]',
@@ -112,7 +116,7 @@ it('pause only cancels; explicit delete clears the selected index', async () => 
     await pause.current().pauseTask({
       kbId: 'kb',
       taskId: 'task',
-      type: GenerateTaskType.GraphRAG,
+      type: GenerateTaskType.Graph,
     })
   })
   expect(cancel).not.toHaveBeenCalled()
@@ -124,7 +128,7 @@ it('pause only cancels; explicit delete clears the selected index', async () => 
   await act(async () => {
     await remove
       .current()
-      .unbindTask({ kbId: 'kb', type: GenerateTaskType.GraphRAG })
+      .unbindTask({ kbId: 'kb', type: GenerateTaskType.Graph })
   })
   expect(wipe).toHaveBeenCalledWith('kb', 'graph')
 })

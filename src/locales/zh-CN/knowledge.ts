@@ -1080,6 +1080,7 @@ export default {
         disabledTooltip: '请先解析文档以生成切片',
         tasksTitle: '生成任务',
         viewLogs: '查看日志',
+        viewResult: '查看结果',
         deleteResult: '删除生成结果',
         pause: '停止任务',
         collapse: '收起',
@@ -1096,7 +1097,11 @@ export default {
         types: {
           graph: {
             label: '知识图谱',
-            description: '基于文本块构建知识图谱，提升多跳问答能力',
+            description: '合并各文档编译出的实体和关系，生成全库知识图谱',
+            requirement:
+              '请先用知识图谱模板编译文档。只有知识库的所有者和管理员可以生成。',
+            deleteDescription:
+              '确定要删除全库知识图谱吗？旧版 GraphRAG 生成的图谱也会一并删除，文档各自的编译结果会保留。',
           },
           raptor: {
             label: 'RAPTOR',
@@ -1383,7 +1388,10 @@ export default {
       loading: '正在加载知识图谱…',
       errorTitle: '加载知识图谱失败',
       emptyTitle: '暂无知识图谱数据',
-      emptyDescription: '请先上传文档并运行 GraphRAG 生成知识图谱',
+      emptyDescription:
+        '这里只显示旧版图谱。新的知识图谱在“知识编译”中生成和查看。',
+      legacyNote: '这是旧版 GraphRAG 生成的图谱，不会再更新。',
+      openStructure: '查看新的知识图谱',
       canvasLabel:
         '知识图谱：{{nodes}} 个实体，{{edges}} 条关系。可以用搜索或实体列表逐个查看。',
       partial:

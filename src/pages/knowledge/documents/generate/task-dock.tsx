@@ -48,7 +48,7 @@ const TaskDockComponent: FC<TaskDockProps> = ({
   const navigate = useNavigate()
 
   const items = [
-    { type: GenerateTaskType.GraphRAG, status: graphStatus, trace: graphTrace },
+    { type: GenerateTaskType.Graph, status: graphStatus, trace: graphTrace },
     { type: GenerateTaskType.Raptor, status: raptorStatus, trace: raptorTrace },
   ]
     .filter((item) => item.status !== GenerateTaskStatus.Start)
@@ -109,6 +109,7 @@ const TaskDockComponent: FC<TaskDockProps> = ({
             <li key={item.type}>
               <TaskItem
                 compact
+                kbId={kbId}
                 type={item.type}
                 status={item.status}
                 traceData={item.trace}

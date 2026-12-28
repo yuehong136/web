@@ -36,9 +36,11 @@ const GenerateDeleteConfirmComponent: React.FC<GenerateDeleteConfirmProps> = ({
       onOpenChange={(next) => !next && onClose()}
       onConfirm={onConfirm}
       title={t('knowledge.documents.generate.deleteTitle', { label })}
-      description={t('knowledge.documents.generate.deleteDescription', {
-        label,
-      })}
+      description={
+        type === GenerateTaskType.Graph
+          ? t('knowledge.documents.generate.types.graph.deleteDescription')
+          : t('knowledge.documents.generate.deleteDescription', { label })
+      }
     />
   )
 }
