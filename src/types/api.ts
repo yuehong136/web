@@ -557,7 +557,10 @@ export interface MindmapResponse {
 // 知识库和文档模块
 // ============================================================================
 
-export interface KnowledgeBase extends Pick<DatasetDTO, 'embedding_model'> {
+export interface KnowledgeBase extends Pick<
+  DatasetDTO,
+  'embedding_model' | 'chunk_count'
+> {
   id: string
   avatar?: string | null
   name: string

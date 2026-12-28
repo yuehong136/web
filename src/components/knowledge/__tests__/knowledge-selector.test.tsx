@@ -336,8 +336,53 @@ it('reads on past pages that hold only tag sets', async () => {
   // One turn for each further page: it is asked for once the last is shown.
   await flush(20)
   await flush(20)
-  expect(options()).toEqual(['documents'])
+  expect(options()).toEqual(['tags-1', 'tags-2', 'documents'])
+  expect(option('tags-1')?.getAttribute('aria-disabled')).toBe('true')
+  await click(option('tags-1'))
+  expect(selected).toEqual([])
+  await click(option('documents'))
+  expect(selected).toEqual(['documents'])
   expect(knowledgeAPI.knowledgeBase.list).toHaveBeenCalledTimes(3)
+})
+
+it('disables only explicitly empty datasets and lets an owner remove saved unavailable choices', async () => {
+  const empty = { ...kb('empty'), chunk_num: 0, chunk_count: 0 }
+  const legacy = { ...kb('legacy'), parser_id: 'tag' }
+  const unknown = { ...kb('projection'), chunk_num: 0 }
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockResolvedValue({
+    kbs: [empty, legacy, unknown],
+    total: 3,
+  })
+  await open(['empty', 'legacy'])
+  for (const name of ['empty', 'legacy']) {
+    await click(option(name))
+    expect(option(name)?.getAttribute('aria-disabled')).toBe('true')
+    await click(option(name))
+    expect(selected).not.toContain(name)
+  }
+  await click(option('projection'))
+  expect(selected).toEqual(['projection'])
+})
+
+it('applies availability and the saved model when the selected dataset is outside the page', async () => {
+  vi.mocked(knowledgeAPI.knowledgeBase.get).mockResolvedValue(kb('saved'))
+  vi.mocked(knowledgeAPI.knowledgeBase.list).mockResolvedValue({
+    kbs: [
+      { ...kb('empty'), chunk_count: 0 },
+      kb('different', 'embedding@B'),
+      { ...kb('active'), chunk_count: 1 },
+    ],
+    total: 3,
+  })
+  await open(['saved'])
+  await flush(30)
+  for (const name of ['empty', 'different']) {
+    expect(option(name)?.getAttribute('aria-disabled')).toBe('true')
+    await click(option(name))
+  }
+  expect(selected).toEqual(['saved'])
+  await click(option('active'))
+  expect(selected).toEqual(['saved', 'active'])
 })
 
 it('offers tag sets by the server filter and lets their models differ', async () => {
@@ -392,11 +437,8 @@ it('fills a short menu, retries a failed page on demand, and keeps the later cho
         tried = true
         throw new Error('private service detail')
       }
-      const rows = Array.from({ length: 20 }, (_, i) => ({
-        ...kb('tag-' + page + '-' + i),
-        parser_id: 'tag',
-      }))
-      if (page === 1 || page === 2) rows[0] = kb('first')
+      // Duplicates still leave a short menu. Tag sets now occupy visible rows.
+      const rows = Array.from({ length: 20 }, () => kb('first'))
       if (page === 3)
         return {
           kbs: [kb('first'), kb('later'), kb('wrong', 'embedding@B')],
