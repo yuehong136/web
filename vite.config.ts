@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { katexFonts } from './scripts/vite/katex-fonts.mjs'
+import { propertyFallback } from './scripts/vite/property-fallback.mjs'
 import { inlineScripts, slideCharts } from './scripts/vite/chart-builds.mjs'
 import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
 import { sharedChunkGroups } from './scripts/vite/shared-chunks.mjs'
@@ -168,6 +169,7 @@ export default defineConfig(({ mode }) => {
       slideCharts(),
       react(),
       tailwindcss(),
+      propertyFallback(),
       monacoStaticAssetsPlugin(),
       embeddedDocumentsPlugin(),
       {
