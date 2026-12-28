@@ -339,6 +339,18 @@ it('limits the next question to a cited document', async () => {
   expect(chips()).toEqual(['Cited.pdf'])
 })
 
+it('opens after Chinese text, which has no spaces, but not in an address', async () => {
+  await show()
+  for (const text of ['me', 'https://example.test/', 'a.b-'])
+    for (const draftText of [text, `${text}@`]) await type(draft(), draftText)
+  expect(popup()).toBeNull()
+  await type(draft(), '能提前解除吗？')
+  await type(draft(), '能提前解除吗？@')
+  expect(popup()).not.toBeNull()
+  await press(popup()!.querySelector('input')!, 'Enter')
+  expect(seen.text).toBe('能提前解除吗？')
+})
+
 it('writes a plain @ where nothing can be searched', async () => {
   await show([])
   await type(draft(), '@')

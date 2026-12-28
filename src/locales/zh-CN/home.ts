@@ -7,7 +7,7 @@ export default {
       title: '今天想从哪里开始？',
       description: '可以拖入文件，或输入 @ 选择应用和连接器。',
       suggestions: '可以这样开始',
-      appDescription: '当前由「{{name}}」回答，输入 @ 可切换应用。',
+      appDescription: '当前由「{{name}}」回答，点 + 可切换应用。',
       refinements: '给草稿补充要求',
     },
     starters: {

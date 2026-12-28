@@ -237,6 +237,8 @@ it('shows the saved passage and the reason when the document cannot be opened', 
   )
   expect(find('[data-saved-passage]')?.textContent).toContain('Passage of c1')
   expect(find('[data-preview]')).toBeNull()
+  // A document that is gone can be neither opened nor asked.
+  expect(find('[data-ask-document]')).toBeNull()
 })
 
 it('hands the document to the next question without closing the dock', async () => {

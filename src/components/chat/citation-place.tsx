@@ -5,6 +5,7 @@ import {
   createSourceLocation,
   getSourcePage,
 } from '@/lib/knowledge/source-location'
+import { cn } from '@/lib/utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { CitationMarks } from './chat-workspace-context'
 import { getCitationNumber, getSourceTitle } from './citation-utils'
@@ -19,12 +20,18 @@ export function CitationPlace({ chunk }: { chunk: ReferenceChunk }) {
   const { t } = useTranslation()
   const page = getCitationPage(chunk)
   return (
-    <span className="citation-place">
-      <span className="citation-place-name">
+    <span className="inline-flex min-w-0 items-baseline gap-space-xs">
+      {/* A phone line has room for the page; the name is one press away. */}
+      <span
+        className={cn(
+          'max-w-32 truncate',
+          page !== undefined && 'max-md:hidden',
+        )}
+      >
         {getSourceTitle(chunk.document_name || t('sources.unknownDocument'))}
       </span>
       {page !== undefined && (
-        <span className="citation-place-page">
+        <span className="shrink-0 font-medium">
           {t('chat.citation.page', { page })}
         </span>
       )}

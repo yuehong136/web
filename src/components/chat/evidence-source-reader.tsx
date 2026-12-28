@@ -99,32 +99,34 @@ export function EvidenceSourceReader({
             source={original}
             chunk={chunk}
             fallback={<PassageText chunk={chunk} />}
+            actions={
+              <footer className="evidence-reader-foot">
+                <Button asChild variant="outline" size="sm">
+                  <a
+                    href={link!.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t(link!.hintKey)}
+                  >
+                    <ExternalLink aria-hidden className="size-icon-xs" />
+                    {t('chat.citation.openDocument')}
+                  </a>
+                </Button>
+                {onAskDocument && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-ask-document
+                    onClick={() => onAskDocument(chunk)}
+                  >
+                    <FileSearch aria-hidden className="size-icon-xs" />
+                    {t('chat.citation.askDocument')}
+                  </Button>
+                )}
+              </footer>
+            }
           />
-          <footer className="evidence-reader-foot">
-            <Button asChild variant="outline" size="sm">
-              <a
-                href={link!.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={t(link!.hintKey)}
-              >
-                <ExternalLink aria-hidden className="size-icon-xs" />
-                {t('chat.citation.openDocument')}
-              </a>
-            </Button>
-            {onAskDocument && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-ask-document
-                onClick={() => onAskDocument(chunk)}
-              >
-                <FileSearch aria-hidden className="size-icon-xs" />
-                {t('chat.citation.askDocument')}
-              </Button>
-            )}
-          </footer>
         </>
       ) : (
         // Paging can reach a source that is no document. The reader stays,
@@ -176,6 +178,8 @@ export interface OriginalDocumentProps {
   chunk?: Pick<ReferenceChunk, 'id' | 'content' | 'positions'>
   /** Shown under the reason when the document cannot be opened. */
   fallback?: ReactNode
+  /** What can be done with the document, left out once it is gone. */
+  actions?: ReactNode
 }
 
 /** The original alone, for panels that have a header of their own. */
@@ -183,6 +187,7 @@ export function OriginalDocument({
   source,
   chunk,
   fallback,
+  actions,
 }: OriginalDocumentProps) {
   const { t } = useTranslation()
   const watermark = useSourceWatermark()
@@ -198,36 +203,42 @@ export function OriginalDocument({
         : createSourceLocation({ id, content, positions }),
     [id, content, positions],
   )
+  const isGone = resource.kind === 'error' && resource.category === 'not-found'
   return (
-    <Watermark
-      content={watermark}
-      fontSize={12}
-      gap={[80, 80]}
-      className="min-h-0 flex-1"
-    >
-      {fallback &&
-      (resource.kind === 'error' || resource.kind === 'unsupported') ? (
-        <div className="evidence-reader-saved" data-saved-passage>
-          <div role="alert">
-            <p className="font-medium text-fg">
-              {t(
-                previewErrorMessageKey(
-                  resource.kind === 'error' ? resource.category : 'unsupported',
-                ),
-              )}
-            </p>
-            <p>{t('knowledge.preview.passage.saved')}</p>
+    <>
+      <Watermark
+        content={watermark}
+        fontSize={12}
+        gap={[80, 80]}
+        className="min-h-0 flex-1"
+      >
+        {fallback &&
+        (resource.kind === 'error' || resource.kind === 'unsupported') ? (
+          <div className="evidence-reader-saved" data-saved-passage>
+            <div role="alert">
+              <p className="font-medium text-fg">
+                {t(
+                  previewErrorMessageKey(
+                    resource.kind === 'error'
+                      ? resource.category
+                      : 'unsupported',
+                  ),
+                )}
+              </p>
+              <p>{t('knowledge.preview.passage.saved')}</p>
+            </div>
+            {fallback}
           </div>
-          {fallback}
-        </div>
-      ) : (
-        <DocumentPreview
-          resource={resource}
-          docName={source.documentName}
-          location={location}
-          hideHeader
-        />
-      )}
-    </Watermark>
+        ) : (
+          <DocumentPreview
+            resource={resource}
+            docName={source.documentName}
+            location={location}
+            hideHeader
+          />
+        )}
+      </Watermark>
+      {!isGone && actions}
+    </>
   )
 }

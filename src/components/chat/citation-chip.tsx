@@ -59,8 +59,17 @@ function PassageCrop({ imageId }: { imageId: string }) {
   const image = useDocumentImage({ kind: 'dataset', imageId })
   if (!image.objectUrl && !image.isLoading) return null
   return (
-    <div className="citation-crop" data-citation-crop>
-      {image.objectUrl && <img src={image.objectUrl} alt="" />}
+    <div
+      className="h-24 shrink-0 overflow-hidden rounded-radius-md border border-line-subtle bg-sunken"
+      data-citation-crop
+    >
+      {image.objectUrl && (
+        <img
+          src={image.objectUrl}
+          alt=""
+          className="size-full object-contain"
+        />
+      )}
     </div>
   )
 }

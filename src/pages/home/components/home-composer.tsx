@@ -69,7 +69,7 @@ const DocumentScopePicker = lazyPanel(
     default: (await import('@/components/chat/document-scope-picker'))
       .DocumentScopePicker,
   }),
-  <Skeleton className="h-[var(--control-height-sm)] w-[var(--control-height-sm)] rounded-radius-full sm:w-24" />,
+  <Skeleton className="h-[var(--control-height-sm)] w-[var(--control-height-sm)] rounded-radius-full sm:w-28" />,
 )
 const DocumentScopeChips = lazyPanel(async () => ({
   default: (await import('@/components/chat/document-scope-chips'))

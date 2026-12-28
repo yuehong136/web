@@ -51,14 +51,23 @@
 .document-scope-chip > button:disabled {
   opacity: 0.5;
 }
-/* A finger gets the full height of the row to drop a document. */
+/* A finger gets the full height of the row to drop a document. One row that
+   slides sideways leaves a phone its room for the draft. */
 @media (pointer: coarse) {
   .document-scope {
-    max-height: 9rem;
+    max-height: none;
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
   .document-scope-chip {
+    max-width: 14rem;
     height: 2.75rem;
+    flex: none;
     padding-inline-end: 0;
+  }
+  .document-scope-done {
+    min-height: 2.75rem;
   }
   .document-scope-chip > button {
     width: 2.75rem;

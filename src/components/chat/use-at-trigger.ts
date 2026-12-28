@@ -1,6 +1,10 @@
 import { useRef, useState, type RefObject } from 'react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 
+/** What stands before the @ of an address or a link. Chinese has no spaces
+ * between words, so any other character may come before one that is meant. */
+const ADDRESS = /[\w.%+/@-]/
+
 /**
  * A picker that a typed @ opens, or its button. The @ is pending only until
  * the picker closes or commits a choice.
@@ -32,7 +36,7 @@ export function useAtTrigger(
       next[position] !== '@' ||
       // Backspacing the letter after a literal @ must not open a picker.
       (next.length <= previous.length && previous[position] === '@') ||
-      (position > 0 && !/\s/.test(next[position - 1])) ||
+      (position > 0 && ADDRESS.test(next[position - 1])) ||
       // Accept inserting @ or replacing a selection, not pasting a sentence.
       !previous.startsWith(next.slice(0, position)) ||
       !previous.endsWith(next.slice(cursor)) ||

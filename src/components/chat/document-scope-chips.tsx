@@ -89,7 +89,7 @@ function LimitedTo({ docIds }: { docIds: readonly string[] }) {
     >
       <FileSearch
         aria-hidden="true"
-        className="mt-[0.15em] size-icon-xs shrink-0"
+        className="mt-space-2xs size-icon-xs shrink-0"
       />
       <span className="line-clamp-3 min-w-0 wrap-anywhere">{text}</span>
     </p>

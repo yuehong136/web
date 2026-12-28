@@ -16,6 +16,7 @@ import {
   MAX_SCOPED_DOCUMENTS,
   type DocumentScope,
 } from '@/lib/chat/document-scope'
+import './document-scope.css'
 
 const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase()
 
@@ -123,7 +124,7 @@ export function DocumentScopeList({
             type="button"
             variant="secondary"
             size="sm"
-            className="shrink-0 pointer-coarse:min-h-11"
+            className="document-scope-done shrink-0"
             onClick={onClose}
           >
             {t('chat.scope.done')}

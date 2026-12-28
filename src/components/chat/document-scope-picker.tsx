@@ -96,7 +96,7 @@ export function DocumentScopePicker({
           )
         }}
         finalFocus={() => (dismissedOutside.current ? false : finalFocus())}
-        className="flex h-[clamp(13rem,40dvh,24rem)] w-[25rem] flex-col overflow-hidden overscroll-contain p-0"
+        className="flex h-[clamp(13rem,36dvh,22rem)] w-[23rem] flex-col overflow-hidden overscroll-contain p-0"
       >
         <DocumentScopeList
           scope={scope}
