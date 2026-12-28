@@ -290,6 +290,44 @@ describe('template field editing', () => {
     vi.unstubAllGlobals()
   })
 
+  it('uses native form submission to validate, advance and save once while pending', async () => {
+    let finish!: () => void
+    vi.mocked(compilationAPI.saveGroup).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve(group)
+      }),
+    )
+    await mount(group)
+    const form = document.querySelector('form')!
+    const request = () => act(async () => form.requestSubmit())
+    const name = form.querySelector('input')!
+    await fill(name, '   ')
+    await request()
+    expect(document.activeElement).toBe(name)
+    await fill(name, 'Updated group')
+    await request()
+    const child = form.querySelector<HTMLInputElement>('section input')!
+    await fill(child, '  ')
+    await request()
+    expect(document.activeElement).toBe(child)
+    expect(compilationAPI.saveGroup).not.toHaveBeenCalled()
+    await fill(child, 'Ports')
+    await request()
+    const save = form.querySelector<HTMLButtonElement>('button[type=submit]')!
+    await until(() => expect(save.disabled).toBe(true))
+    await request()
+    await click(save)
+    expect(compilationAPI.saveGroup).toHaveBeenCalledOnce()
+    expect(vi.mocked(compilationAPI.saveGroup).mock.calls[0][0]).toMatchObject({
+      id: group.id,
+      name: 'Updated group',
+      templates: [{ id: template.id, display_name: 'Ports' }],
+    })
+    expect(done).not.toHaveBeenCalled()
+    await act(async () => finish())
+    await until(() => expect(done).toHaveBeenCalledOnce())
+  })
+
   it('reopens stored children, focuses invalid custom fields and retries the unchanged edits', async () => {
     vi.mocked(compilationAPI.saveGroup).mockRejectedValueOnce(
       new Error('retry'),

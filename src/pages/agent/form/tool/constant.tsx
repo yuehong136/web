@@ -13,6 +13,7 @@ import GoogleToolForm from './google-form'
 import GoogleScholarToolForm from './google-scholar-form'
 import ImageGenerationToolForm from './image-generation-form'
 import { KeenableToolForm } from '../keenable'
+import { QueritToolForm } from '../querit'
 import PubMedToolForm from './pubmed-form'
 import { BGPTToolForm } from '../bgpt'
 import { DeepLToolForm } from '../deepl'
@@ -49,6 +50,7 @@ export const ToolFormConfigMap: Partial<
   [Operator.Retrieval]: RetrievalToolForm,
   [Operator.SearXNG]: SearXNGToolForm,
   [Operator.KeenableSearch]: KeenableToolForm,
+  [Operator.QueritSearch]: QueritToolForm,
   [Operator.TavilySearch]: TavilyToolForm,
   [Operator.TavilyExtract]: TavilyExtractToolForm,
   [Operator.QWeather]: QWeatherToolForm,

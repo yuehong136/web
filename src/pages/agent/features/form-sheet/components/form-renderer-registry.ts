@@ -43,6 +43,7 @@ import { StringTransformForm } from '../../../form/string-transform'
 import { SwitchForm } from '../../../form/switch'
 import { TavilyExtractForm } from '../../../form/tavily-extract'
 import { KeenableForm } from '../../../form/keenable'
+import { QueritForm } from '../../../form/querit'
 import { TavilyForm } from '../../../form/tavily'
 import { ToolForm } from '../../../form/tool'
 import { TokenizerForm } from '../../../form/tokenizer'
@@ -112,6 +113,7 @@ export const migratedFormRenderers: Record<
   [Operator.GitHub]: GithubForm,
   [Operator.SearXNG]: SearXNGForm,
   [Operator.KeenableSearch]: KeenableForm,
+  [Operator.QueritSearch]: QueritForm,
   [Operator.TavilySearch]: TavilyForm,
   [Operator.TavilyExtract]: TavilyExtractForm,
   [Operator.QWeather]: QWeatherForm,

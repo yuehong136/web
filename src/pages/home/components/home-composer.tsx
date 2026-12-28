@@ -7,7 +7,11 @@ import {
   COMPOSER_PILL_IDLE,
 } from '@/components/patterns/chat/composer-pill'
 import { Skeleton } from '@/components/ui/skeleton'
-import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
+import {
+  DepthPreference,
+  hasKnowledgeSearch,
+  requestedDepth,
+} from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants'
@@ -95,6 +99,7 @@ export function HomeComposer({
 }: HomeComposerProps) {
   const { t } = useTranslation()
   const user = useAuthStore((state) => state.user)
+  const preference = useContext(DepthPreference)
   const openImage = useContext(OpenImageComposer)
   const methods = useContext(HomeMethodsContext)
   const ownInput = useRef<ChatComposerRef>(null)
@@ -258,6 +263,7 @@ export function HomeComposer({
                 true,
                 app?.prompt_config?.reasoning,
                 retrievalDepth,
+                preference?.value,
               )}
               onChange={(value) => setRetrievalDepth(value ?? null)}
               disabled={sendBlocked && !queues}

@@ -406,6 +406,7 @@ it('enables only providers with an implemented discovery contract', () => {
     'NVIDIA',
     'MinerU',
     'OpenRouter',
+    'HuggingFace',
     'OpenAI-API-Compatible',
     'New API',
     'FunASR',
@@ -420,7 +421,6 @@ it('enables only providers with an implemented discovery contract', () => {
     expect(supportsModelDiscovery(provider)).toBe(true)
   for (const provider of [
     'Tencent Cloud',
-    'HuggingFace',
     'Google Cloud',
     'GPUStack',
     'PaddleOCR',
@@ -1051,4 +1051,69 @@ it('keeps NVIDIA hosted and private NIM inventories and credentials separate', a
   )
   expect(mocks.verify).not.toHaveBeenCalled()
   expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('discovers one deployed HuggingFace model at the service root without inferring or leaking credentials', async () => {
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog
+          provider="HuggingFace"
+          initialKey=""
+          close={close}
+        />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(button('Find models').disabled).toBe(true)
+  expect(document.getElementById('discovery-region')).toBeNull()
+  expect(
+    document.getElementById('discovery-url')?.getAttribute('aria-describedby'),
+  ).toBe('inference-url-hint')
+  expect(document.getElementById('inference-url-hint')?.textContent).toContain(
+    '/info',
+  )
+  const url = 'https://engine.invalid/tei'
+  const item = {
+    model_name: 'org/rank',
+    model_types: ['rerank'],
+    max_tokens: 512,
+    is_tools: false,
+  }
+  const inventory = {
+    items: [
+      { ...item, display_name: 'org/rank', features: [], source: 'remote' },
+    ],
+    total: 1,
+    page: 1,
+    page_size: 100,
+  }
+  mocks.discover.mockResolvedValue(inventory)
+  await change('discovery-url', url)
+  await change('discovery-instance-name', 'Ranker')
+  await click(button('Find models'))
+  expect(mocks.discover).toHaveBeenCalledWith(
+    'HuggingFace',
+    { api_key: '', base_url: url, region: '' },
+    1,
+    expect.any(AbortSignal),
+  )
+  expect(document.body.textContent).toContain('org/rank')
+  expect(button('Test connection').disabled).toBe(true)
+  expect(mocks.verify).not.toHaveBeenCalled()
+  await change('discovery-key', 'fixture-api')
+  await click(button('Find models'))
+  mocks.verify.mockResolvedValueOnce({
+    verified: true,
+    model_name: item.model_name,
+    model_type: 'rerank',
+  })
+  await click(button('Test connection'))
+  expect(mocks.verify.mock.calls.at(-1)?.[1].custom_models).toEqual([item])
+  await click(button('Save'))
+  expect(mocks.create.mock.calls.at(-1)?.[1]).toMatchObject({
+    base_url: url,
+    api_key: 'fixture-api',
+    custom_models: [item],
+  })
 })

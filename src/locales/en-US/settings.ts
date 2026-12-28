@@ -100,6 +100,7 @@ export default {
       filterCapabilitiesHint:
         'Select multiple capabilities to show providers that support all of them.',
       regions: {
+        newKey: 'Enter the API key for the new region or endpoint.',
         cn: 'China',
         intl: 'International',
         cnBackup: 'China (backup)',
@@ -108,6 +109,8 @@ export default {
           'Leave Base URL empty to use the official endpoint for this region. A custom Base URL takes priority.',
       },
       discovery: {
+        inferenceHint:
+          'Enter the root URL of your TEI or TGI service without /v1. We read /info to find the deployed model.',
         gatewayHint:
           'Enter an API key and the New API gateway URL, including /v1 or your proxy path. Find models or add one manually.',
         edit: 'Edit {{name}}',

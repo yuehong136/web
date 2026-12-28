@@ -1,5 +1,15 @@
 import type { INodeData, INodeEvent } from '../../hooks/use-node-loading'
 
+// Historic traces have only the function name. An explicit type (including
+// MCP) takes precedence over a coincidentally matching function name.
+export function isQueritSearch(name: unknown, type?: unknown): boolean {
+  const value = typeof type === 'string' && type.trim() ? type : name
+  return (
+    typeof value === 'string' &&
+    /^querit(?:_?search)?(?:_\d+)?$/i.test(value.trim())
+  )
+}
+
 /**
  * A tool an Agent step calls, read from the run's `tool_call` and
  * `tool_result` events. The first arrives when the tool starts and the second

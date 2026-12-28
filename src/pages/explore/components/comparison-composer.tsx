@@ -1,4 +1,5 @@
-import { useEffect, useState, type Ref } from 'react'
+import { DepthPreference } from '@/lib/chat/retrieval-depth'
+import { useContext, useEffect, useState, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Columns2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,9 @@ export function ComparisonComposer({
   const { t } = useTranslation()
   const [text, setText] = useState('')
   const [choice, setDepth] = useState<RetrievalDepth | null>()
-  const depth = choice === undefined ? defaultDepth : (choice ?? undefined)
+  const preference = useContext(DepthPreference)
+  const selected = choice === undefined ? preference?.value : choice
+  const depth = selected === undefined ? defaultDepth : (selected ?? undefined)
   const [internet, setInternet] = useState(false)
   const [tray, setTray] = useState(false)
   const uploads = useChatUpload()

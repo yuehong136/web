@@ -11,8 +11,7 @@ import {
 import { RotateCw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import type { RetrievalDepth } from '@/api/conversation'
-import { hasKnowledgeSearch, requestedDepth } from '@/lib/chat/retrieval-depth'
+import { DepthPreference, useAppDepth } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
@@ -144,13 +143,12 @@ function ExploreWorkspace({
 
   // 附件面板；拖入文件时自动打开，松手即上传
   const [headerOpen, setHeaderOpen] = useState(false)
-  const [depth, chooseDepth] = useState<RetrievalDepth | null>()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
   const appSettings = useExploreSettings(currentApp ? selectedApp : '')
-  const canSearch = hasKnowledgeSearch(currentApp, appSettings.saved)
-  const retrievalDepth = requestedDepth(canSearch, appSettings.reasoning, depth)
+  const { canSearch, defaultDepth, chooseDepth, retrievalDepth, preference } =
+    useAppDepth(currentApp, appSettings)
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
   const {
@@ -186,7 +184,7 @@ function ExploreWorkspace({
     clearUploadFiles()
     setQuote('')
     chooseDepth(undefined)
-  }, [clearUploadFiles, setQuote])
+  }, [clearUploadFiles, setQuote, chooseDepth])
   const openConversation = useExploreAddress({
     conversation,
     selectedApp,
@@ -334,7 +332,7 @@ function ExploreWorkspace({
     // Comparison columns are seeded once, from the new app's own inventory.
     if ((isPending && scope.owner !== null) || appSettings.loading)
       return <PageLoadingState />
-    return (
+    const comparison = (
       <ExploreModelComparison
         appId={selectedApp}
         appName={currentApp?.name || t('explore.assistantFallback')}
@@ -343,7 +341,7 @@ function ExploreWorkspace({
         settings={appSettings.saved}
         initialModel={appSettings.saved.llmId || selectedModel || undefined}
         canSearch={canSearch}
-        defaultDepth={requestedDepth(canSearch, appSettings.reasoning)}
+        defaultDepth={defaultDepth}
         internetAvailable={internetAvailable}
         onClose={() => {
           setComparing(false)
@@ -351,6 +349,7 @@ function ExploreWorkspace({
         }}
       />
     )
+    return <DepthPreference value={preference}>{comparison}</DepthPreference>
   }
   // No answer has been completed in it, or none that the service has yet.
   const isUnsaved =
@@ -405,7 +404,7 @@ function ExploreWorkspace({
     />
   )
 
-  return (
+  const content = (
     <ChatWorkspace
       scopeKey={`${selectedApp}:${activeConversationKey ?? 'draft'}`}
     >
@@ -593,4 +592,5 @@ function ExploreWorkspace({
       />
     </ChatWorkspace>
   )
+  return <DepthPreference value={preference}>{content}</DepthPreference>
 }

@@ -22,6 +22,7 @@ export function DiscoveryEndpointFields({
   onRegionChange,
 }: Props) {
   const { t } = useTranslation()
+  const inference = provider === 'HuggingFace'
   const gateway = provider === 'New API'
   const aimlapi = provider === 'aimlapi.com'
   return (
@@ -39,11 +40,13 @@ export function DiscoveryEndpointFields({
         className="bg-sunken"
         required={requiresUrl}
         aria-describedby={
-          gateway
-            ? 'gateway-url-hint'
-            : aimlapi && !officialAimlapi
-              ? 'aimlapi-url-hint'
-              : undefined
+          inference
+            ? 'inference-url-hint'
+            : gateway
+              ? 'gateway-url-hint'
+              : aimlapi && !officialAimlapi
+                ? 'aimlapi-url-hint'
+                : undefined
         }
         value={url}
         onChange={(event) => onUrlChange(event.target.value)}
@@ -54,6 +57,10 @@ export function DiscoveryEndpointFields({
             {t('settings.models.aimlapi.custom')}
           </p>
         )
+      ) : inference ? (
+        <p id="inference-url-hint" className="text-xs text-fg-muted">
+          {t('settings.models.discovery.inferenceHint')}
+        </p>
       ) : gateway ? (
         <p id="gateway-url-hint" className="text-xs text-fg-muted">
           {t('settings.models.discovery.gatewayHint')}

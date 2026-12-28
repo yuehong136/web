@@ -144,6 +144,7 @@ export const useInitializeOperatorParams = () => {
       [Operator.KeenableSearch]: getOperatorDefaultForm(
         Operator.KeenableSearch,
       ),
+      [Operator.QueritSearch]: getOperatorDefaultForm(Operator.QueritSearch),
       [Operator.TavilySearch]: initialTavilyValues,
       [Operator.TavilyExtract]: initialTavilyExtractValues,
       [Operator.ImageGeneration]: initialImageGenerationValues,

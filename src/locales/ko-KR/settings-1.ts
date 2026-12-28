@@ -1,4 +1,6 @@
 export const translations = {
+  'settings.models.discovery.inferenceHint':
+    'TEI 또는 TGI 서비스의 기본 주소를 /v1 없이 입력하세요. /info에서 배포된 모델을 확인합니다.',
   'settings.models.form.mistralVoiceId': '음성 ID (음성 합성 시 필수)',
   'settings.models.form.mistralVoiceHint':
     '음성이나 서비스 주소를 변경하려면 API 키를 다시 입력하세요. 주소가 같으면 음성을 비워 두어 기존 설정을 유지할 수 있습니다.',
@@ -42,6 +44,8 @@ export const translations = {
   'settings.models.regions.intl': '국제',
   'settings.models.regions.cnBackup': '중국 (예비)',
   'settings.models.regions.intlBackup': '국제 (예비)',
+  'settings.models.regions.newKey':
+    '새 지역 또는 엔드포인트의 API 키를 입력하세요.',
   'settings.models.regions.endpointHint':
     '기본 URL을 비워 두면 선택한 리전의 공식 엔드포인트를 사용합니다. 직접 입력한 기본 URL이 우선합니다.',
   'settings.models.defaultsGuide': 'RAGFlow 모델 설정 가이드',

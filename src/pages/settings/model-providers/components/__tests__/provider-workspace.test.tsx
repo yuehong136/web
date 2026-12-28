@@ -993,3 +993,51 @@ it.each([
     ).toBe(true)
   },
 )
+
+it('requires a fresh StepFun key after moving a saved connection', async () => {
+  mocks.providers.mockResolvedValue([{ name: 'StepFun' }])
+  mocks.instances.mockResolvedValue([
+    { ...instance('primary', 'StepFun'), region: 'default' },
+  ])
+  mocks.updateInstance.mockResolvedValue({})
+  await render('instance-a')
+  await vi.waitFor(() =>
+    expect(container.querySelector('#url-instance-a')).toBeTruthy(),
+  )
+  const set = async (prefix: string, value: string) =>
+    act(async () => {
+      const input = container.querySelector<HTMLInputElement>(
+        `#${prefix}-instance-a`,
+      )!
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const save = () =>
+    [...container.querySelectorAll('form button')].find(
+      (button) => button.textContent === 'Save',
+    ) as HTMLButtonElement
+  expect(
+    container.querySelector('#region-instance-a')?.getAttribute('role'),
+  ).toBe('combobox')
+  expect(container.textContent).toContain('International')
+  await set('key', 'before')
+  await set('url', 'https://private.invalid/step')
+  expect(
+    container.querySelector<HTMLInputElement>('#key-instance-a')?.value,
+  ).toBe('')
+  expect(
+    container.querySelector('#key-hint-instance-a')?.textContent,
+  ).toContain('new region')
+  expect(save().disabled).toBe(true)
+  expect(mocks.updateInstance).not.toHaveBeenCalled()
+  await set('key', 'after')
+  await act(async () => save().click())
+  await flush()
+  expect(mocks.updateInstance).toHaveBeenCalledWith('StepFun', 'instance-a', {
+    base_url: 'https://private.invalid/step',
+    api_key: 'after',
+  })
+})

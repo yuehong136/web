@@ -92,6 +92,7 @@ export default {
       filterCapabilitiesHint: '可多选，仅显示同时支持所有已选能力的提供商。',
 
       regions: {
+        newKey: '切换区域或地址后，请输入目标服务的 API 密钥。',
         cn: '中国',
         intl: '国际',
         cnBackup: '中国（备用）',
@@ -100,6 +101,8 @@ export default {
           '服务地址留空时使用所选区域的官方端点；自定义服务地址优先。',
       },
       discovery: {
+        inferenceHint:
+          '填写 TEI 或 TGI 的服务根地址，无需添加 /v1。系统会通过 /info 读取已部署的模型。',
         gatewayHint:
           '填写密钥和 New API 网关地址，地址需包含 /v1 或代理路径。可查找模型，也可手动添加。',
         edit: '编辑 {{name}}',

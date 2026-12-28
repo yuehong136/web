@@ -47,6 +47,7 @@ const AGENT_GROUPS: OperatorGroup[] = [
     headingKey: 'flow.tools',
     operators: [
       Operator.KeenableSearch,
+      Operator.QueritSearch,
       Operator.TavilySearch,
       Operator.TavilyExtract,
       Operator.ExeSQL,
