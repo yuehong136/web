@@ -133,6 +133,10 @@ const definitions: Record<Operator, Config> = {
     descriptionKey: 'flow.keenableSearchDescription',
     consumesBeginInputs: true,
   }),
+  [Operator.QueritSearch]: agentTool('Querit Search', {
+    descriptionKey: 'flow.queritSearchDescription',
+    consumesBeginInputs: true,
+  }),
   [Operator.TavilySearch]: agentTool('Tavily Search', {
     descriptionKey: 'flow.tavilySearchDescription',
     consumesBeginInputs: true,

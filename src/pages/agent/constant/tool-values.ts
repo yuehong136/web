@@ -1,5 +1,20 @@
 import { AgentGlobals } from './agent-globals'
 
+export const TavilySearchDepth = {
+  Basic: 'basic',
+  Advanced: 'advanced',
+} as const
+
+export const TavilyExtractDepth = {
+  Basic: 'basic',
+  Advanced: 'advanced',
+} as const
+
+export const TavilyExtractFormat = {
+  Text: 'text',
+  Markdown: 'markdown',
+} as const
+
 export const TavilyTopic = {
   News: 'news',
   General: 'general',

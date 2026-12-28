@@ -14,6 +14,7 @@ const toolMenus = [
     labelKey: 'flow.search',
     list: [
       Operator.KeenableSearch,
+      Operator.QueritSearch,
       Operator.TavilySearch,
       Operator.TavilyExtract,
       Operator.Crawler,

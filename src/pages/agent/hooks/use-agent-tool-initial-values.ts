@@ -2,6 +2,7 @@ import omit from 'lodash/omit.js'
 import pick from 'lodash/pick.js'
 import { useCallback } from 'react'
 import { Operator } from '../constant'
+import { queritToolSettings } from '../constant/querit'
 import { useInitializeOperatorParams } from './use-add-node'
 
 export function useAgentToolInitialValues() {
@@ -17,6 +18,8 @@ export function useAgentToolInitialValues() {
             ...omit(initialValues, 'query', 'outputs'),
             description: '',
           }
+        case Operator.QueritSearch:
+          return queritToolSettings()
         case Operator.TavilySearch:
         case Operator.TavilyExtract:
           return {

@@ -27,6 +27,7 @@ export const operatorDescriptions: Partial<Record<Operator, string>> = {
   GoogleScholar: '调用 Google Scholar 检索。',
   GitHub: '调用 GitHub 搜索。',
   SearXNG: '调用 SearXNG 聚合搜索。',
+  QueritSearch: '使用 Querit 搜索网页并返回来源和原始结果。',
   TavilySearch: '调用 Tavily Search。',
   TavilyExtract: '调用 Tavily Extract。',
   ImageGeneration: '按描述生成图片，或修改已有图片。',
