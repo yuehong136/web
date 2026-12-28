@@ -116,6 +116,7 @@ function ModelDiscoveryForm({
   ].includes(provider)
   const requiresUrl =
     optionalKeyEndpoint ||
+    provider === 'HuggingFace' ||
     gateway ||
     provider === 'RAGcon' ||
     provider === 'OpenAI-API-Compatible'

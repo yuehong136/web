@@ -101,6 +101,8 @@ export default {
           '服务地址留空时使用所选区域的官方端点；自定义服务地址优先。',
       },
       discovery: {
+        inferenceHint:
+          '填写 TEI 或 TGI 的服务根地址，无需添加 /v1。系统会通过 /info 读取已部署的模型。',
         gatewayHint:
           '填写密钥和 New API 网关地址，地址需包含 /v1 或代理路径。可查找模型，也可手动添加。',
         edit: '编辑 {{name}}',

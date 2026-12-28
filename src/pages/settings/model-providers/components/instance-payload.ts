@@ -17,6 +17,7 @@ export const supportsModelDiscovery = (provider: string) =>
     'GreenPT',
     'NVIDIA',
     'OpenRouter',
+    'HuggingFace',
     'OpenAI-API-Compatible',
     'New API',
     'FunASR',
