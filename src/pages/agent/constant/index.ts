@@ -1,7 +1,12 @@
 import { initialParserFormValues } from '../form/parser/utils'
 import { FixedChunker, fixedChunkers, forFixedChunkers } from './fixed-chunkers'
 import { AgentGlobals } from './agent-globals'
-import { TavilyTopic } from './tool-values'
+import {
+  TavilyTopic,
+  TavilySearchDepth,
+  TavilyExtractDepth,
+  TavilyExtractFormat,
+} from './tool-values'
 
 export { AgentGlobals } from './agent-globals'
 
@@ -46,6 +51,7 @@ export const Operator = {
   GitHub: 'GitHub',
   SearXNG: 'SearXNG',
   KeenableSearch: 'KeenableSearch',
+  QueritSearch: 'QueritSearch',
   TavilySearch: 'TavilySearch',
   TavilyExtract: 'TavilyExtract',
   ImageGeneration: 'ImageGeneration',
@@ -137,6 +143,7 @@ export const NodeMap: Record<string, string> = {
   [Operator.GitHub]: 'ragNode',
   [Operator.SearXNG]: 'ragNode',
   [Operator.KeenableSearch]: 'ragNode',
+  [Operator.QueritSearch]: 'ragNode',
   [Operator.TavilySearch]: 'ragNode',
   [Operator.TavilyExtract]: 'ragNode',
   [Operator.QWeather]: 'ragNode',
@@ -700,12 +707,12 @@ export const initialSearXNGValues = {
 }
 
 // TavilySearch节点初始值
-export const TavilySearchDepth = {
-  Basic: 'basic',
-  Advanced: 'advanced',
-} as const
-
-export { TavilyTopic }
+export {
+  TavilyTopic,
+  TavilySearchDepth,
+  TavilyExtractDepth,
+  TavilyExtractFormat,
+}
 
 export const initialTavilyValues = {
   api_key: '',
@@ -731,16 +738,6 @@ export const initialTavilyValues = {
     },
   },
 }
-
-export const TavilyExtractDepth = {
-  Basic: 'basic',
-  Advanced: 'advanced',
-} as const
-
-export const TavilyExtractFormat = {
-  Text: 'text',
-  Markdown: 'markdown',
-} as const
 
 export const initialTavilyExtractValues = {
   api_key: '',
@@ -1026,6 +1023,7 @@ export const RestrictedUpstreamMap: Record<string, Operator[]> = {
   [Operator.GitHub]: [Operator.Begin, Operator.Retrieval],
   [Operator.SearXNG]: [Operator.Begin, Operator.Retrieval],
   [Operator.KeenableSearch]: [Operator.Begin],
+  [Operator.QueritSearch]: [Operator.Begin],
   [Operator.TavilySearch]: [Operator.Begin],
   [Operator.TavilyExtract]: [Operator.Begin],
   [Operator.QWeather]: [Operator.Begin],

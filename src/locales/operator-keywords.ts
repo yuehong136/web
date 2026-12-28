@@ -61,6 +61,7 @@ export const OPERATOR_KEYWORDS: Partial<Record<Operator, readonly string[]>> = {
   VariableAggregator: ['变量聚合', '合并分支', 'merge', 'combine'],
 
   KeenableSearch: ['Keenable 搜索', '联网搜索', 'web search'],
+  QueritSearch: ['Querit 搜索', '联网搜索', 'web search', 'Querit 검색'],
   TavilySearch: ['Tavily 搜索', '联网搜索', 'web search'],
   TavilyExtract: [
     'Tavily 提取',

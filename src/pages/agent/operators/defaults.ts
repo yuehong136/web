@@ -1,6 +1,7 @@
 import { forFixedChunkers, fixedChunkerForm } from '../constant/fixed-chunkers'
 import { initialCompilerValues } from '../constant/compiler'
 import { initialKeenableValues } from '../constant/keenable'
+import { initialQueritValues } from '../constant/querit'
 import { initialDeepLValues } from '../constant/deepl'
 import {
   initialBGPTValues,
@@ -105,6 +106,7 @@ const operatorDefaultValues: Record<OperatorType, Record<string, unknown>> = {
   [Operator.GitHub]: initialGithubValues,
   [Operator.SearXNG]: initialSearXNGValues,
   [Operator.KeenableSearch]: initialKeenableValues,
+  [Operator.QueritSearch]: initialQueritValues,
   [Operator.TavilySearch]: initialTavilyValues,
   [Operator.TavilyExtract]: initialTavilyExtractValues,
   [Operator.ImageGeneration]: initialImageGenerationValues,
