@@ -177,7 +177,7 @@ function QueritEditor({
       <FormWrapper>
         {!asTool && <QueryVariable />}
         {invalid('query') && (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-danger-fg text-sm">
             {t('flow.queritInvalidQuery')}
           </p>
         )}
@@ -215,7 +215,7 @@ function QueritEditor({
                     />
                   </FormControl>
                   {invalid(name) && (
-                    <p role="alert" className="text-destructive text-sm">
+                    <p role="alert" className="text-danger-fg text-sm">
                       {name === 'count'
                         ? t('flow.queritInvalidCount')
                         : t('flow.queritInvalidChunks')}
@@ -241,7 +241,7 @@ function QueritEditor({
               </FormControl>
               <FormDescription
                 className={
-                  invalid('time_range') ? 'text-destructive' : undefined
+                  invalid('time_range') ? 'text-danger-fg' : undefined
                 }
               >
                 {t('flow.queritTimeHint')}
@@ -278,7 +278,7 @@ function QueritEditor({
           </div>
         </div>
         {!parsed.success && (
-          <output className="text-destructive block text-sm">
+          <output className="text-danger-fg block text-sm">
             {t('flow.queritInvalid')}
           </output>
         )}
