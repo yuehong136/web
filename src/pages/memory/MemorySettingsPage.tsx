@@ -1,7 +1,7 @@
 import { SettingField } from './detail/setting-field'
 import { ModelOwner } from '@/hooks/model-owner'
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'

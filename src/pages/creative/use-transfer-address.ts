@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useNavigate, type Location } from 'react-router-dom'
+import { useLocation, useNavigate, type Location } from 'react-router'
 import { studioId } from '@/api/creative-document'
 import { useDesk, useSession } from './session'
 

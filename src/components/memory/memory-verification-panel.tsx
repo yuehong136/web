@@ -1,5 +1,5 @@
 import { useState, useLayoutEffect, useRef } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuid } from 'uuid'
 import { useAuthStore } from '@/stores/auth'

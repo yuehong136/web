@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { UNSAFE_DataRouterStateContext, useLocation } from 'react-router-dom'
+import { UNSAFE_DataRouterStateContext, useLocation } from 'react-router'
 import type { TranslationKey } from '@/locales/typed-translation'
 import { getWorkbenchSection, type WorkbenchSection } from './workbench-section'
 

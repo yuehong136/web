@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { katexFonts } from './scripts/vite/katex-fonts.mjs'
+import { propertyFallback } from './scripts/vite/property-fallback.mjs'
 import { inlineScripts, slideCharts } from './scripts/vite/chart-builds.mjs'
 import { grammarLiterals } from './scripts/vite/grammar-literals.mjs'
 import { sharedChunkGroups } from './scripts/vite/shared-chunks.mjs'
@@ -127,7 +128,7 @@ function monacoStaticAssetsPlugin(): Plugin {
 // `queryOptions` comes along: one line that imports nothing, which every page
 // with data asked for as a file of its own.
 const FRAMEWORK_PACKAGES =
-  /[\\/]node_modules[\\/](?:(?:react|react-dom|react-is|react-router|react-router-dom|scheduler|use-sync-external-store)[\\/]|@tanstack[\\/]react-query[\\/]build[\\/]modern[\\/]queryOptions\.js$)/
+  /[\\/]node_modules[\\/](?:(?:react|react-dom|react-is|react-router|scheduler|use-sync-external-store)[\\/]|@tanstack[\\/]react-query[\\/]build[\\/]modern[\\/]queryOptions\.js$)/
 
 const ICON_PACKAGE = /[\\/]node_modules[\\/]lucide-react[\\/]/
 
@@ -168,6 +169,7 @@ export default defineConfig(({ mode }) => {
       slideCharts(),
       react(),
       tailwindcss(),
+      propertyFallback(),
       monacoStaticAssetsPlugin(),
       embeddedDocumentsPlugin(),
       {
@@ -269,7 +271,8 @@ export default defineConfig(({ mode }) => {
       include: [
         'react',
         'react-dom',
-        'react-router-dom',
+        'react-router',
+        'react-router/dom',
         'zustand',
         'immer',
         '@tanstack/react-query',

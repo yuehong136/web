@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { AppShell } from '@/components/layout/app-shell'
 import { WorkbenchNavigationProvider } from '@/components/layout/workbench-navigation'

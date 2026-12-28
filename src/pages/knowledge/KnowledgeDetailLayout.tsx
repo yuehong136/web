@@ -1,7 +1,7 @@
 import { ModelOwner } from '@/hooks/model-owner'
 import { useMemo, type FC } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Outlet, useParams } from 'react-router-dom'
+import { Outlet, useParams } from 'react-router'
 import { useFetchKnowledgeDetail } from '@/hooks/use-knowledge-request'
 import { isOutage } from '@/lib/is-outage'
 import { PageErrorState } from '@/components/patterns'

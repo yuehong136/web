@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { ROUTES } from '@/constants'
-import { useHomeStore } from '@/stores/home'
+import { useHomeStore, type HomeQuestion } from '@/stores/home'
 import type { DialogApp } from '@/types/api'
 import { useStartingModel } from './use-starting-model'
 
@@ -64,6 +64,7 @@ export function useHomeQuestion({
   const startingModel = useStartingModel()
   const ready = selectedApps.length > 0 || selectedModelId !== ''
   const waiting = useRef<string | null>(null)
+  const leftFor = useRef<HomeQuestion['id'] | null>(null)
   const [viewLoaded, setViewLoaded] = useState(false)
 
   useEffect(() => {
@@ -78,7 +79,10 @@ export function useHomeQuestion({
       }
       if (!busy && conversationId) {
         // Leaves the saved conversation first, not its app; the question
-        // follows with the draft and the send of a new one.
+        // follows with the draft and the send of a new one. The address
+        // changes in a transition, so Home may render again before it does.
+        if (leftFor.current === asked.id) return
+        leftFor.current = asked.id
         if (app) selectApp(app)
         navigate(ROUTES.HOME, { state: visit, replace: true })
         return

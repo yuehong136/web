@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 
 export type Origin = { pid: string; bid: string; request: string }
 export function parseOrigin(text: string | null): Origin | undefined {

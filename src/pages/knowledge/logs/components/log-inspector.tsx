@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { knowledgeAPI } from '@/api/knowledge'
 import type { InspectorPanelProps } from '@/components/patterns'

@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog'
 import { ChatScrollViewport } from '@/components/patterns/chat/chat-scroll-viewport'
 import { MessageSquarePlus, Pencil } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useTranscript, useTranscriptIds } from '@/lib/chat/transcript-store'
 import { cn } from '@/lib/utils'
 import DebugContent from '../../debug-content'

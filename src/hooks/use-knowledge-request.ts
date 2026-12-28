@@ -17,7 +17,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { knowledgeAPI } from '@/api/knowledge'
 import { ROUTES } from '@/constants'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'

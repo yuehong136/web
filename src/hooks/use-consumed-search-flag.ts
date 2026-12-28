@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 
 /** Open the requested UI once and consume its URL flag without resetting the UI. */
 export function useConsumedSearchFlag(key: string, expected: string) {

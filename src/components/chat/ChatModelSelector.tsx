@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { Settings } from 'lucide-react'
 import { FormTooltip } from '@/components/ui/tooltip'
 import { ModelSelect } from '@/components/models/model-select'

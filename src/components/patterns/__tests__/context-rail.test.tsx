@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router'
 import { Database, User } from 'lucide-react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ContextRail } from '@/components/patterns/context-rail'

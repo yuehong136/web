@@ -1,6 +1,6 @@
 import { useCallback, useState, type ChangeEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { knowledgeAPI } from '@/api/knowledge'
 import {
   DEFAULT_PAGE_SIZE,

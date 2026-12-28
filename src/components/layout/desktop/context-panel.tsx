@@ -1,7 +1,7 @@
 import React from 'react'
 import { MessageSquarePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { PageEmptyState } from '@/components/patterns/page-states'
 import { Button } from '@/components/ui/button'
 import { useHomeConversation } from '@/hooks/use-home-conversation'

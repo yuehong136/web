@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { APIError } from '@/api/client'
 import { skillCoreAPI } from '@/api/skill-core'
 import type { CoreSpace } from '@/api/skill-core-types'

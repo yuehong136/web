@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Check, Copy, Link2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'

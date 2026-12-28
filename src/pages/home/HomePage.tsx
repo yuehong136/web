@@ -17,7 +17,7 @@ import {
 } from '@/lib/chat/retrieval-depth'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import {
   ConversationSkeleton,
   ConversationUnavailable,

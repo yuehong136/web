@@ -1,6 +1,6 @@
 import { v4 as uuid } from 'uuid'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth'
 import { useMemoryCapabilities } from '@/hooks/use-memory-revisions'

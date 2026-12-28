@@ -1,6 +1,6 @@
 import { useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { ROUTES } from '@/constants'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { stackedLabelClass } from '@/components/forms/stacked-field'

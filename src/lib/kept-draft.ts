@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { requestOwner } from '@/lib/request-identity'
 import { useAuthStore } from '@/stores/auth'
 

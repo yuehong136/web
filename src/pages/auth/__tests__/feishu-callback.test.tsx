@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LoginOptions } from '@/api/web-login'
 import { setProductLanguage } from '@/locales/i18n'
@@ -17,7 +17,8 @@ import { FeishuAccessError } from '../feishu/in-client'
 
 const startSession = vi.fn()
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: (select: (value: unknown) => unknown) => select({ startSession }),
+  useAuthStore: (select: (value: unknown) => unknown) =>
+    select({ startSession }),
 }))
 const options: LoginOptions = {
   password: { enabled: true, registration: false },
@@ -88,10 +89,15 @@ const returnFromFeishu = async (
   saveFlow(state, { flowSecret: 'fs', intent, returnTo: '/memory' }, 600)
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={[`/auth/feishu/callback?state=${state}&${query}`]}>
+      <MemoryRouter
+        initialEntries={[`/auth/feishu/callback?state=${state}&${query}`]}
+      >
         <Where />
         <Routes>
-          <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+          <Route
+            path="/auth/feishu/callback"
+            element={<FeishuCallbackPage />}
+          />
           <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>,
@@ -106,7 +112,13 @@ const openInClient = async (intent: 'login' | 'link' = 'login') => {
   const state = `ic${counter}`
   saveFlow(
     state,
-    { flowSecret: 'fs', intent, returnTo: '/memory', inClient: true, appId: 'cli_app' },
+    {
+      flowSecret: 'fs',
+      intent,
+      returnTo: '/memory',
+      inClient: true,
+      appId: 'cli_app',
+    },
     600,
   )
   await act(async () =>
@@ -114,7 +126,10 @@ const openInClient = async (intent: 'login' | 'link' = 'login') => {
       <MemoryRouter initialEntries={['/auth/feishu/callback']}>
         <Where />
         <Routes>
-          <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+          <Route
+            path="/auth/feishu/callback"
+            element={<FeishuCallbackPage />}
+          />
           <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>,
@@ -133,12 +148,13 @@ const fill = async (label: string, value: string) =>
   act(async () => {
     const input = [...container.querySelectorAll('input')].find(
       (candidate) =>
-        container.querySelector(`label[for="${candidate.id}"]`)?.textContent === label,
+        container.querySelector(`label[for="${candidate.id}"]`)?.textContent ===
+        label,
     )!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      value,
-    )
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 
@@ -204,22 +220,35 @@ describe('Feishu callback', () => {
     })
     await returnFromFeishu()
     expect(where).toBe('/auth/feishu/callback')
-    expect(text()).toContain('Hi, Ada Feishu. This Feishu account is new to Cairvo.')
+    expect(text()).toContain(
+      'Hi, Ada Feishu. This Feishu account is new to Cairvo.',
+    )
 
     api.registerFeishu.mockResolvedValue({
-      result: { outcome: 'pending_approval', registration: 'approval', profile },
+      result: {
+        outcome: 'pending_approval',
+        registration: 'approval',
+        profile,
+      },
       session: null,
     })
     await click(button('Request access'))
     expect(api.registerFeishu).toHaveBeenCalledWith('tk1')
-    expect(text()).toContain('Your access request is in, waiting for an administrator.')
+    expect(text()).toContain(
+      'Your access request is in, waiting for an administrator.',
+    )
     expect(text()).toContain('Waiting for an administrator')
     expect(startSession).not.toHaveBeenCalled()
   })
 
   it('links an existing account after one wrong password', async () => {
     api.completeFeishu.mockResolvedValue({
-      result: { outcome: 'account_not_found', ticket: 'tk2', registration: 'closed', profile },
+      result: {
+        outcome: 'account_not_found',
+        ticket: 'tk2',
+        registration: 'closed',
+        profile,
+      },
       session: null,
     })
     await returnFromFeishu()
@@ -258,11 +287,18 @@ describe('Feishu callback', () => {
 
   it('asks for a password link when the organisation admits existing accounts only', async () => {
     api.completeFeishu.mockResolvedValue({
-      result: { outcome: 'link_required', ticket: 'tk3', registration: 'closed', profile },
+      result: {
+        outcome: 'link_required',
+        ticket: 'tk3',
+        registration: 'closed',
+        profile,
+      },
       session: null,
     })
     await returnFromFeishu()
-    expect(text()).toContain('Your organization lets only existing accounts into Cairvo.')
+    expect(text()).toContain(
+      'Your organization lets only existing accounts into Cairvo.',
+    )
     expect(text()).toContain('tk_org')
     await click(button('I have an account, link it'))
 
@@ -274,7 +310,9 @@ describe('Feishu callback', () => {
     await fill('Account email', 'ada@example.com')
     await fill('Account password', 'right')
     await click(button('Verify and link'))
-    expect(text()).toContain('Your Cairvo account isn’t a member of this organization yet.')
+    expect(text()).toContain(
+      'Your Cairvo account isn’t a member of this organization yet.',
+    )
     expect(startSession).not.toHaveBeenCalled()
     expect(button('Copy request details')).toBeTruthy()
   })
@@ -312,9 +350,14 @@ describe('Feishu callback', () => {
     startFeishuFlow.mockReturnValue(new Promise(() => {}))
     await act(async () =>
       root.render(
-        <MemoryRouter initialEntries={['/auth/feishu/callback?state=elsewhere&code=c']}>
+        <MemoryRouter
+          initialEntries={['/auth/feishu/callback?state=elsewhere&code=c']}
+        >
           <Routes>
-            <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+            <Route
+              path="/auth/feishu/callback"
+              element={<FeishuCallbackPage />}
+            />
           </Routes>
         </MemoryRouter>,
       ),
@@ -423,7 +466,9 @@ describe('Feishu callback inside the Feishu client', () => {
     startFeishuFlow.mockResolvedValue({ started: false, outcome: 'disabled' })
     await openInClient()
     expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory')
-    expect(container.querySelector('[data-feishu-moment="disabled"]')).toBeTruthy()
+    expect(
+      container.querySelector('[data-feishu-moment="disabled"]'),
+    ).toBeTruthy()
   })
 
   it('says the client never answered, and leads a link back to the sign-in methods', async () => {
@@ -436,7 +481,9 @@ describe('Feishu callback inside the Feishu client', () => {
     expect(text()).toContain('Feishu didn’t answer.')
     expect(text()).not.toContain('You may have declined')
     expect(startFeishuFlow).not.toHaveBeenCalled()
-    expect(container.querySelector('details')?.textContent).toContain('No error code')
+    expect(container.querySelector('details')?.textContent).toContain(
+      'No error code',
+    )
     await click(button('Back to sign-in methods'))
     expect(where).toBe('/settings/login-methods')
     expect(autoSignInSuppressed()).toBe(false)
@@ -461,7 +508,10 @@ describe('Feishu callback inside the Feishu client', () => {
       root.render(
         <MemoryRouter initialEntries={['/auth/feishu/callback']}>
           <Routes>
-            <Route path="/auth/feishu/callback" element={<FeishuCallbackPage />} />
+            <Route
+              path="/auth/feishu/callback"
+              element={<FeishuCallbackPage />}
+            />
           </Routes>
         </MemoryRouter>,
       ),

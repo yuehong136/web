@@ -1,6 +1,7 @@
 import { act, useState } from 'react'
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/api/client'
 import { APIError } from '@/api/client-types'

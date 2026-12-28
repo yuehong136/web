@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import type { GatewayCatalogModel } from '@/api/model-gateway'
 import { SectionCard } from '@/components/patterns'
 import { ProviderLogo } from '@/components/patterns/provider-logo'

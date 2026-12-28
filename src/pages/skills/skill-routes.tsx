@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { useParams, type RouteObject } from 'react-router-dom'
+import { useParams, type RouteObject } from 'react-router'
 import { CORE_SKILLS as core } from '@/api/skill-protocol'
 import { routeMeta } from '@/components/layout/route-meta'
 

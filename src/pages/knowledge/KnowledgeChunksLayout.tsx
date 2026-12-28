@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router'
 
 /**
  * Route shell for a document's chunks. The page renders its own

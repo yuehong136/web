@@ -50,14 +50,16 @@
 | 组件              | 2026-08-13 快照                          | 决策                                                               |
 | ----------------- | ---------------------------------------- | ------------------------------------------------------------------ |
 | Node LTS          | `24.19.0`（Krypton，随附 npm `11.17.0`） | CLP-DESK 构建/CI 目标；修改 engines/packageManager 需独立升级任务  |
-| Electron          | `45.3.3`                                 | CLP-DESK 显式精确锁；跟随受支持 stable 升级节奏                    |
-| Rolldown          | `1.3.2`                                  | CLP-DESK main/preload direct build 显式精确锁                      |
+| Electron          | `45.8.2`                                 | CLP-DESK 显式精确锁；跟随受支持 stable 升级节奏                    |
+| Rolldown          | `1.6.0`                                  | CLP-DESK main/preload direct build 显式精确锁                      |
 | electron-builder  | `26.18.1`                                | CLP-DESK 显式精确锁；见下方 dist-tag 说明                          |
 | electron-updater  | `6.8.9`                                  | CLP-REL 候选；更新链路落地时精确锁并做签名/回滚测试                |
 | `@electron/fuses` | `2.1.3`                                  | CLP-DESK packaging/security 工具精确锁                             |
-| `@electron/asar`  | `4.3.2`                                  | CLP-DESK 最终 `app.asar` allowlist/integrity header 验证工具精确锁 |
+| `@electron/asar`  | `4.3.4`                                  | CLP-DESK 最终 `app.asar` allowlist/integrity header 验证工具精确锁 |
 
-2026-11-17 依赖升级把 Electron、Rolldown、electron-builder 与 `@electron/asar` 更新为上表版本，其余行仍是 2026-08-13 快照。
+2026-12-28 依赖升级把 Electron、Rolldown 与 `@electron/asar` 更新为上表版本；electron-builder 停在 2026-11-17 锁定的版本（`v26` 仍是 `26.18.1`），其余行仍是 2026-08-13 快照。
+
+同次升级把 jsdom 精确锁在 `31.0.1`：31.3 移动了内部文件，Vitest 5.1.2 读不到它的 Blob；31.1 起引用弹层的焦点用例在其他用例之后运行会失败，Chrome 里的同一检查通过。Vitest 支持后再升。`@types/node` 跟随 Node 24，不升到 26。
 
 2026-08-13 的 DESK0 本地 macOS arm64 证据使用 Node `24.4.1` / npm `11.5.1`，而不是本表的 release 目标 Node `24.19.0` / npm `11.17.0`。该结果只证明当前工作站链路；发布 CI 对齐仍需独立 toolchain 升级与重验。
 

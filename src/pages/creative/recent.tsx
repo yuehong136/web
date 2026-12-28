@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { GitBranch, Layers, ImageOff } from 'lucide-react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router'
 import { creative } from '@/api/creative'
 import { studioId, type ListedProject } from '@/api/creative-document'
 import { Button } from '@/components/ui/button'

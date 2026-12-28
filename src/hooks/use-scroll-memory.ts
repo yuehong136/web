@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type UIEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 
 const MAX_ENTRIES = 100
 const positions = new Map<string, number>()

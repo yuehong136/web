@@ -63,4 +63,7 @@ it('the real Markdown diagram adapter passes scoped mode, palette and text size 
   expect(dark.themeVariables.primaryTextColor).not.toBe(
     light.themeVariables.primaryTextColor,
   )
+  expect(dark.themeVariables.background).not.toBe(
+    light.themeVariables.background,
+  )
 })

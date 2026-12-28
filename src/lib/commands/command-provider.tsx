@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useNewChat } from '@/hooks/use-home-conversation'
 import { useHomeActivity } from '@/lib/chat-runs/home-activity'

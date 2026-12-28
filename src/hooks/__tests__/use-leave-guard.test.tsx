@@ -1,5 +1,6 @@
 import { act, useState } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
 import { useLeaveGuard } from '../use-leave-guard'

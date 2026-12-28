@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { v4 as uuid } from 'uuid'
 import { ImagePlus, PencilLine, X } from 'lucide-react'
 import { APIError } from '@/api/client'

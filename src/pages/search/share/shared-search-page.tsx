@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Check, RefreshCw, Search } from 'lucide-react'

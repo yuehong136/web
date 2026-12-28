@@ -9,7 +9,7 @@ import {
   SearchX,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import type {
   GatewayCatalog,
   GatewayCatalogModel,

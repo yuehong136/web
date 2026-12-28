@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { CircleStop, Download, FileQuestion, Hourglass } from 'lucide-react'
 import { DocumentImagePreviewProvider } from '@/components/knowledge/document-image'
 import { DetailTemplate } from '@/components/page-templates/detail-template'

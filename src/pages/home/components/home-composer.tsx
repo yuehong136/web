@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import { useContext, useEffect, useRef, type RefObject } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { OpenImageComposer } from '@/pages/home/utils/chat-images'

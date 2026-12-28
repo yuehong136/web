@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { agentAPI } from '@/api/agent'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { SessionDetailPane } from '../session-detail-pane'

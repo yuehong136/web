@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useDialogAppById, useDialogApps } from '@/hooks/use-dialog-apps'
 import {

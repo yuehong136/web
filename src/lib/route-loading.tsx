@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { DataRouter, RouteObject } from 'react-router-dom'
+import type { DataRouter, RouteObject } from 'react-router'
 import { routeLoader, type RoutePrefetch } from '@/lib/route-data'
 
 const noop = () => undefined

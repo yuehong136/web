@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import useGraphStore from '../store'
 import { trackDraft, useAgentDraft, type HydratedGraph } from '../draft'
 import { useSaveDraft } from './use-save-draft'

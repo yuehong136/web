@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/components/ui/alert'

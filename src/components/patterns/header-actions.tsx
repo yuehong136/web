@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Ellipsis, LoaderCircle } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import {

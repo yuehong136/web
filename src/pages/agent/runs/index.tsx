@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, History, X } from 'lucide-react'
 import { WorkspacePageTemplate } from '@/components/page-templates'
 import { WorkbenchBar } from '@/components/layout/workbench-header'

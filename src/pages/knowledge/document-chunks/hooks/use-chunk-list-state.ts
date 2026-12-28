@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { knowledgeAPI } from '@/api/knowledge'
 import { documentKeys } from '@/hooks/use-document-request'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'

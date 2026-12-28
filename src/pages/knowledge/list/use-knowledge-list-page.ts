@@ -1,7 +1,7 @@
 import { toast } from '@/lib/toast'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import type { CollectionView } from '@/components/patterns'
 import { ROUTES } from '@/constants'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'

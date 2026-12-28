@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
@@ -143,9 +143,13 @@ it('lists the linked account and the password, and unlinks after confirming', as
   await click(button('Unlink')!)
   expect(document.body.textContent).toContain('Unlink Feishu?')
   const dialogButtons = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button'),
+    document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button, [role="dialog"] button',
+    ),
   )
-  const confirm = dialogButtons.find((element) => element.textContent?.trim() === 'Unlink')
+  const confirm = dialogButtons.find(
+    (element) => element.textContent?.trim() === 'Unlink',
+  )
   identities = { ...identities, identities: [] }
   await click(confirm!)
 
@@ -173,7 +177,9 @@ it('explains a refused unlink inside the dialog', async () => {
   await render()
   await click(button('Unlink')!)
   const confirm = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button'),
+    document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button, [role="dialog"] button',
+    ),
   ).find((element) => element.textContent?.trim() === 'Unlink')
   await click(confirm!)
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(
@@ -183,7 +189,10 @@ it('explains a refused unlink inside the dialog', async () => {
 })
 
 it('keeps a sign-in method the organisation manages and says why', async () => {
-  identities = { ...identities, identities: [{ ...linkedFeishu, managed: true }] }
+  identities = {
+    ...identities,
+    identities: [{ ...linkedFeishu, managed: true }],
+  }
   await render()
   expect(container.textContent).toContain('Managed by your organization')
   expect(container.textContent).toContain(
@@ -199,7 +208,9 @@ it('explains an unlink the organisation refused meanwhile', async () => {
   await render()
   await click(button('Unlink')!)
   const confirm = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button'),
+    document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button, [role="dialog"] button',
+    ),
   ).find((element) => element.textContent?.trim() === 'Unlink')
   await click(confirm!)
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(
@@ -236,7 +247,10 @@ it('links through the Feishu client when opened inside it', async () => {
 
 it('says so when linking is unavailable and lets the user try again', async () => {
   identities = { ...identities, identities: [] }
-  mocks.startFeishuFlow.mockResolvedValue({ started: false, outcome: 'disabled' })
+  mocks.startFeishuFlow.mockResolvedValue({
+    started: false,
+    outcome: 'disabled',
+  })
   await render()
   await click(button('Link Feishu')!)
   expect(button('Link Feishu')?.disabled).toBe(false)

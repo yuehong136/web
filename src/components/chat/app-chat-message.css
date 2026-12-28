@@ -163,6 +163,8 @@
   cursor: grabbing;
 }
 .mermaid-diagram-canvas {
+  /* Mermaid ignores a variable passed as its font setting and reads this. */
+  --mermaid-fontFamily: var(--font-reading);
   display: flex;
   justify-content: center;
   transform-origin: center top;

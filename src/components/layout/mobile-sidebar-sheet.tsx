@@ -1,5 +1,5 @@
 import type { NavItem } from '@/components/layout/sidebar-config'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router'
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Settings, X } from 'lucide-react'

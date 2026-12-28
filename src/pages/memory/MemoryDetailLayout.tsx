@@ -4,7 +4,7 @@
  */
 
 import { useMemo, type FC } from 'react'
-import { Outlet, useParams } from 'react-router-dom'
+import { Outlet, useParams } from 'react-router'
 import {
   ResizableHandle,
   ResizablePanel,

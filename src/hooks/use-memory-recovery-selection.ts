@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 
 /** Only stable resource identities enter the URL; drafts and memory bodies stay out. */
 export function useMemoryRecoverySelection() {

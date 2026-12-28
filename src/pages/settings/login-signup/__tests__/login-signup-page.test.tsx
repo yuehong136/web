@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type {
@@ -128,16 +128,26 @@ beforeEach(async () => {
     settings = { ...settings, ...update }
     return settings
   })
-  mocks.listRegistrationRequests.mockResolvedValue({ total: 1, items: [request] })
-  mocks.approveRegistrationRequest.mockResolvedValue({ ...request, state: 'approved' })
+  mocks.listRegistrationRequests.mockResolvedValue({
+    total: 1,
+    items: [request],
+  })
+  mocks.approveRegistrationRequest.mockResolvedValue({
+    ...request,
+    state: 'approved',
+  })
   connections = [loginAppConnection, otherAppConnection]
   mocks.listEnterpriseConnections.mockImplementation(async () => connections)
-  mocks.setEnterpriseWebLogin.mockImplementation(async (id: string, enabled: boolean) => {
-    connections = connections.map((connection) =>
-      connection.id === id ? { ...connection, web_login_enabled: enabled } : connection,
-    )
-    return connections.find((connection) => connection.id === id)
-  })
+  mocks.setEnterpriseWebLogin.mockImplementation(
+    async (id: string, enabled: boolean) => {
+      connections = connections.map((connection) =>
+        connection.id === id
+          ? { ...connection, web_login_enabled: enabled }
+          : connection,
+      )
+      return connections.find((connection) => connection.id === id)
+    },
+  )
   client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -179,7 +189,9 @@ it('saves only what changed', async () => {
   expect(container.textContent).toContain('Working')
   expect(button('Save changes')?.disabled).toBe(true)
 
-  const open = container.querySelector<HTMLElement>('[role="radio"][value="open"]')!
+  const open = container.querySelector<HTMLElement>(
+    '[role="radio"][value="open"]',
+  )!
   expect(
     document.getElementById(open.getAttribute('aria-labelledby')!)?.textContent,
   ).toBe('Open')
@@ -209,9 +221,9 @@ it('explains what the admin service would refuse before saving', async () => {
 it('shows deployment-owned fields read-only', async () => {
   settings = { ...settings, locked: ['enabled', 'app_secret'] }
   await render()
-  expect(container.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled).toBe(
-    true,
-  )
+  expect(
+    container.querySelector<HTMLButtonElement>('[role="switch"]')?.disabled,
+  ).toBe(true)
   expect(button('Remove')).toBeUndefined()
   expect(container.textContent).toContain('Deployment config')
 })
@@ -227,7 +239,9 @@ it('approves a request and explains a refused review', async () => {
     'Approved Ada Feishu. Their account is ready.',
   )
 
-  mocks.rejectRegistrationRequest.mockRejectedValue(new Error('already_decided'))
+  mocks.rejectRegistrationRequest.mockRejectedValue(
+    new Error('already_decided'),
+  )
   await click(button('Reject')!)
   expect(mocks.error).toHaveBeenCalledWith(
     'The request from Ada Feishu was already handled.',
@@ -237,7 +251,9 @@ it('approves a request and explains a refused review', async () => {
 it('hands an organisation’s web sign-in to its enterprise connection of the sign-in app', async () => {
   await render()
   expect(container.textContent).toContain('Enterprise connections')
-  expect(container.textContent).toContain('Creates members automatically · Channels: Ops bot')
+  expect(container.textContent).toContain(
+    'Creates members automatically · Channels: Ops bot',
+  )
   // Another app's connection says why it cannot, and cannot be turned on.
   expect(container.textContent).toContain(
     'This enterprise connection uses a different Feishu app. Only a connection of the sign-in app itself can handle web sign-in.',
@@ -264,12 +280,19 @@ it('explains a refused enterprise connection change and shows what the service h
 
 it('warns that an unhealthy connection in use refuses sign-in, and still lets it be turned off', async () => {
   connections = [
-    { ...loginAppConnection, health: 'degraded', web_login_enabled: true, unusable: 'other_app' },
+    {
+      ...loginAppConnection,
+      health: 'degraded',
+      web_login_enabled: true,
+      unusable: 'other_app',
+    },
   ]
   await render()
   expect(container.textContent).toContain('Degraded')
   expect(enterpriseSwitch('Org A')?.disabled).toBe(false)
   await click(enterpriseSwitch('Org A')!)
   expect(mocks.setEnterpriseWebLogin).toHaveBeenCalledWith('conn-1', false)
-  expect(mocks.success).toHaveBeenCalledWith('Web sign-in for Org A is back on basic sign-in.')
+  expect(mocks.success).toHaveBeenCalledWith(
+    'Web sign-in for Org A is back on basic sign-in.',
+  )
 })

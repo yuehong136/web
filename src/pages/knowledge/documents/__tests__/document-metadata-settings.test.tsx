@@ -1,7 +1,7 @@
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { NaiveConfiguration } from '@/pages/knowledge/settings/configuration/naive'
 import { useFormContext } from 'react-hook-form'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'

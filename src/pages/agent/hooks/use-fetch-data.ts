@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import isEqual from 'lodash/isEqual.js'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import useGraphStore from '@/pages/agent/store'
 import {
   agentDetailQueryOptions,

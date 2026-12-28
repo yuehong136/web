@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { StudioPageTemplate } from '@/components/page-templates'
 import { PageErrorState, PageLoadingState } from '@/components/patterns'

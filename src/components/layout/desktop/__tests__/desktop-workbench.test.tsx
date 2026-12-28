@@ -242,10 +242,13 @@ describe('DesktopWorkbench', () => {
       useUIStore.getState().setDesktopSidebarCollapsed(false)
     })
 
+    // The library writes a panel's share of the group as a fraction.
     expect(
-      container.querySelector<HTMLElement>('#desktop-context-panel')?.style
-        .flexGrow,
-    ).toBe('27')
+      Number(
+        container.querySelector<HTMLElement>('#desktop-context-panel')?.style
+          .flexGrow,
+      ),
+    ).toBeCloseTo(0.27, 2)
     expect(
       container.querySelector('[data-separator]')?.getAttribute('aria-hidden'),
     ).toBe('false')

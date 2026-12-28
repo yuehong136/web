@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { generatePath, useLocation, useNavigate } from 'react-router-dom'
+import { generatePath, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ClipboardList, FileInput, LayoutTemplate, Plus } from 'lucide-react'
 import { CollectionTemplate } from '@/components/page-templates'

@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { agentAPI } from '@/api/agent'
 import { adaptAgentShareSummary } from '@/pages/agent/adapters/share'
 import type { AgentShareSummary } from '@/types/agent'

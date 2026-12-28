@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import {
   TooltipContent,
   TooltipRoot,

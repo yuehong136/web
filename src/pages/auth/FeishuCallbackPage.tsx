@@ -1,6 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { webLoginAPI, type FeishuResult } from '@/api/web-login'
 import { ROUTES } from '@/constants'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
@@ -102,7 +102,11 @@ export const FeishuCallbackPage: React.FC = () => {
         })
         return
       }
-      if (result.outcome === 'signed_in' && !result.account_created && session) {
+      if (
+        result.outcome === 'signed_in' &&
+        !result.account_created &&
+        session
+      ) {
         navigate(flow.returnTo, { replace: true })
         return
       }
@@ -227,36 +231,45 @@ export const FeishuCallbackPage: React.FC = () => {
     }
   }
 
-  const link = (flow: FinishedFlow) => (credentials: {
-    email: string
-    password: string
-  }) => {
-    const ticket = flow.result.ticket
-    if (!ticket) return
-    void run('link-account', async () => {
-      try {
-        const answer = await webLoginAPI.linkFeishu({ ticket, ...credentials })
-        if (answer.result.outcome !== 'invalid_credentials') {
-          land({ ...flow, ...answer })
-          return
+  const link =
+    (flow: FinishedFlow) =>
+    (credentials: { email: string; password: string }) => {
+      const ticket = flow.result.ticket
+      if (!ticket) return
+      void run('link-account', async () => {
+        try {
+          const answer = await webLoginAPI.linkFeishu({
+            ticket,
+            ...credentials,
+          })
+          if (answer.result.outcome !== 'invalid_credentials') {
+            land({ ...flow, ...answer })
+            return
+          }
+          const left = answer.result.attempts_left
+          setPhase({
+            kind: 'link',
+            flow: {
+              ...flow,
+              result: {
+                ...flow.result,
+                ticket: answer.result.ticket ?? ticket,
+              },
+            },
+            error:
+              left === undefined
+                ? t('auth.feishu.link.wrong')
+                : `${t('auth.feishu.link.wrong')} ${t('auth.feishu.link.attemptsLeft', { count: left })}`,
+          })
+        } catch {
+          setPhase({
+            kind: 'link',
+            flow,
+            error: t('common.errors.loginFailed'),
+          })
         }
-        const left = answer.result.attempts_left
-        setPhase({
-          kind: 'link',
-          flow: {
-            ...flow,
-            result: { ...flow.result, ticket: answer.result.ticket ?? ticket },
-          },
-          error:
-            left === undefined
-              ? t('auth.feishu.link.wrong')
-              : `${t('auth.feishu.link.wrong')} ${t('auth.feishu.link.attemptsLeft', { count: left })}`,
-        })
-      } catch {
-        setPhase({ kind: 'link', flow, error: t('common.errors.loginFailed') })
-      }
-    })
-  }
+      })
+    }
 
   const declinedExit = (intent: FeishuIntent): InClientExit =>
     intent === 'link'
@@ -272,7 +285,9 @@ export const FeishuCallbackPage: React.FC = () => {
           {inClient ? (
             <ConversationHeading
               title={t('auth.feishu.inClient.signingIn', { provider })}
-              description={t('auth.feishu.inClient.signingInHint', { provider })}
+              description={t('auth.feishu.inClient.signingInHint', {
+                provider,
+              })}
             />
           ) : (
             <ConversationHeading

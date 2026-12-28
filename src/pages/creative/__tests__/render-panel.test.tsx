@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { APIError } from '@/api/client'

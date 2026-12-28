@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useNavigate, type Location } from 'react-router-dom'
+import { useLocation, useNavigate, type Location } from 'react-router'
 import { useDesk, useSession } from './session'
 
 function searchFor(search: string, id: string | null) {

@@ -5,7 +5,7 @@ import {
 } from '@/components/layout/workbench-navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, PanelsTopLeft } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   WorkbenchHeaderSlot,
   useWorkbenchHeader,

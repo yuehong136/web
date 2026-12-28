@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { StackedField } from '@/components/forms/stacked-field'
 import { DocumentPipelineSelector } from '@/components/knowledge/document-parser/selectors'

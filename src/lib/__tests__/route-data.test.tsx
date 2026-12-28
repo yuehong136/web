@@ -1,5 +1,5 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
-import { createMemoryRouter, type RouteObject } from 'react-router-dom'
+import { createMemoryRouter, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 import {

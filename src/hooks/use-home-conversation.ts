@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { ROUTES } from '@/constants'
 import { useHomeActivity } from '@/lib/chat-runs/home-activity'
 import {

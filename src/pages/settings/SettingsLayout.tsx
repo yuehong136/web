@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useUIStore } from '@/stores'
 import { SidebarUtilities } from '@/components/layout/sidebar-utilities'

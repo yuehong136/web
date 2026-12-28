@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { FileInput, Plus, PowerOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { isMissingRouteError } from '@/api/legacy-fallback'
 import type { GatewayKey, GatewayKeyCreated } from '@/api/model-gateway'
 import {

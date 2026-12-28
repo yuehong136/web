@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ConsolePageTemplate } from '@/components/page-templates/console-page-template'
 import { PageHeader } from '@/components/patterns/page-header'

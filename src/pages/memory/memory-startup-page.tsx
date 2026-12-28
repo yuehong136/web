@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { ConsolePageTemplate } from '@/components/page-templates/console-page-template'
 import { PageHeader } from '@/components/patterns/page-header'

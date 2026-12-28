@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APIError } from '@/api/client-types'
 import type { LoginOptions } from '@/api/web-login'
 import { setProductLanguage } from '@/locales/i18n'
 import { LoginConversation } from '../components/login-conversation'
-import { autoSignInSuppressed, suppressAutoSignIn } from '../feishu/flow-storage'
+import {
+  autoSignInSuppressed,
+  suppressAutoSignIn,
+} from '../feishu/flow-storage'
 
 const login = vi.fn()
 vi.mock('@/stores/auth', () => ({
@@ -56,7 +59,10 @@ const render = async (entry: string | { pathname: string; state: unknown }) =>
       <MemoryRouter initialEntries={[entry]}>
         <Where />
         <Routes>
-          <Route path="/auth/login" element={<LoginConversation desktop={false} />} />
+          <Route
+            path="/auth/login"
+            element={<LoginConversation desktop={false} />}
+          />
           <Route path="/auth/feishu/callback" element={<p>callback</p>} />
           <Route path="*" element={null} />
         </Routes>
@@ -75,10 +81,10 @@ const button = (name: string) =>
 const type = async (value: string) =>
   act(async () => {
     const input = field()!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      value,
-    )
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 const click = async (target: HTMLElement) => act(async () => target.click())
@@ -115,7 +121,10 @@ afterEach(async () => {
 describe('sign-in conversation', () => {
   it('asks for the email, then the password, and lands where the user was going', async () => {
     login.mockResolvedValue(undefined)
-    await render({ pathname: '/auth/login', state: { from: '/knowledge?tab=2' } })
+    await render({
+      pathname: '/auth/login',
+      state: { from: '/knowledge?tab=2' },
+    })
     expect(text()).toMatch(/First, let’s confirm who you are\./)
     expect(field()?.type).toBe('email')
 
@@ -152,7 +161,9 @@ describe('sign-in conversation', () => {
 
   it('says a wrong password plainly and points at Feishu when it is on', async () => {
     options = withFeishu()
-    login.mockRejectedValue(new APIError(200, '109', 'email and password do not match'))
+    login.mockRejectedValue(
+      new APIError(200, '109', 'email and password do not match'),
+    )
     await render('/auth/login')
     await type('ada@example.com')
     await click(button('Continue'))
@@ -178,7 +189,11 @@ describe('sign-in conversation', () => {
     expect(field()).toBeNull()
 
     await click(button('Continue with Feishu'))
-    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory', redirectFlow)
+    expect(startFeishuFlow).toHaveBeenCalledWith(
+      'login',
+      '/memory',
+      redirectFlow,
+    )
     expect(text()).toContain('Opening the Feishu authorization page…')
   })
 
@@ -222,7 +237,9 @@ describe('sign-in conversation', () => {
   it('consumes only the expired flag and says the session expired', async () => {
     await render('/auth/login?expired=true&from=studio')
     expect(where).toBe('/auth/login?from=studio')
-    expect(text()).toContain('You were away for a while and your session expired.')
+    expect(text()).toContain(
+      'You were away for a while and your session expired.',
+    )
   })
 })
 
@@ -233,7 +250,11 @@ describe('sign-in inside the Feishu client', () => {
     startFeishuFlow.mockReturnValue(new Promise(() => {}))
     await render({ pathname: '/auth/login', state: { from: '/memory' } })
     expect(startFeishuFlow).toHaveBeenCalledTimes(1)
-    expect(startFeishuFlow).toHaveBeenCalledWith('login', '/memory', inClientFlow)
+    expect(startFeishuFlow).toHaveBeenCalledWith(
+      'login',
+      '/memory',
+      inClientFlow,
+    )
     expect(text()).toContain('Signing you in with Feishu…')
     expect(field()).toBeNull()
 

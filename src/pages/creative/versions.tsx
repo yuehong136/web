@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useBlocker, useNavigate } from 'react-router-dom'
+import { useBlocker, useNavigate } from 'react-router'
 import { Check, Eye, GitBranch, GitMerge, History, Save, X } from 'lucide-react'
 import { creative, newId } from '@/api/creative'
 import type { Cut, Preview, Revision } from '@/api/creative-document'

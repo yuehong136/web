@@ -7,7 +7,7 @@ import {
   MessageCircle,
   Pencil,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { teams, teamKeys, type SharedItem } from '@/api/creative-team'
 import { ROUTES } from '@/constants'
 import { useText } from './common'
