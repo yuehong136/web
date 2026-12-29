@@ -49,7 +49,7 @@ test('provider families keep one normalized candidate, zero limits and credentia
         modelType: 'chat',
         vision: true,
       },
-      { api_key: 'key', api_version: '2024-02-01' },
+      { api_key: 'key', api_version: '2024-10-21' },
       ['chat', 'image2text'],
     ],
     [
@@ -749,13 +749,15 @@ test('one Azure model probe reads the current deployment, version and key withou
     return candidate
   }
   const before = probe()
+  draft.azureApiVersion = '2024-02-01'
+  assert.equal(JSON.parse(probe().api_key).api_version, '2024-02-01')
   draft.modelName = 'second'
   draft.apiKey = 'fixture-two'
   draft.azureApiVersion = '2025-01-01-preview'
   const after = probe()
   assert.deepEqual(JSON.parse(before.api_key), {
     api_key: 'fixture-one',
-    api_version: '2024-02-01',
+    api_version: '2024-10-21',
   })
   assert.deepEqual(JSON.parse(after.api_key), {
     api_key: 'fixture-two',
