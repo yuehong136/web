@@ -114,7 +114,7 @@ export function SourceStrip({
                       onClick={withTriggerFocus(() => onOpen(chunk))}
                       className={cn(
                         'inline-flex h-[var(--control-height-sm)] min-w-0 items-center gap-space-xs rounded-radius-md border border-line px-space-sm text-xs text-fg-muted hover:bg-fill-hover hover:text-fg',
-                        'aria-[current=true]:border-line-focus aria-[current=true]:bg-accent-soft aria-[current=true]:text-accent-fg',
+                        'aria-current:bg-accent-soft aria-current:text-accent-fg aria-[current=true]:border-line-focus',
                         FOCUS,
                       )}
                     >
@@ -167,7 +167,7 @@ export function SourceStrip({
                       onClick={withTriggerFocus(() => onOpen(chunk))}
                       className={cn(
                         'flex w-full min-w-0 items-center gap-space-sm rounded-radius-lg border border-transparent px-space-sm py-space-xs text-start transition-colors hover:border-line-subtle hover:bg-fill-hover motion-reduce:transition-none',
-                        'aria-[current=true]:border-line-focus aria-[current=true]:bg-accent-soft',
+                        'aria-current:bg-accent-soft aria-[current=true]:border-line-focus',
                         FOCUS,
                       )}
                     >
