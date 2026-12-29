@@ -882,11 +882,18 @@ it('previews both delimiter inputs and sends the original unmodified sequences',
     [...document.querySelectorAll<HTMLInputElement>('input')].find(
       (input) => input.value === value,
     )!
-  await input(field('\\n'), '\\n`##`;;')
+  const primary = field('\\n')
+  await input(primary, '\\r\\n#`##`#')
+  expect(preview()).toEqual([
+    ['##', '↵', '#'],
+    ['↵', '#'],
+  ])
+  expect(writes()).toHaveLength(0)
+  await input(primary, '\\n`##`;;')
   await input(field('\\n#'), '\\t`END`🍀')
   expect(preview()).toEqual([
-    ['↵', '##', ';'],
-    ['⇥', 'END', '🍀'],
+    ['##', '↵', ';'],
+    ['END', '⇥', '🍀'],
   ])
   await save()
   await waitForSaveSettled()

@@ -516,12 +516,14 @@ it('previews the current delimiters without changing stored escapes, order or re
       [...preview.querySelectorAll('code')].map((chip) => chip.textContent),
     )
   expect(previews()).toEqual([
-    ['↵', '##', ';'],
-    ['␍', '↵', '⇥', '␣'],
+    ['##', '↵', ';'],
+    ['↵', '⇥', '␣'],
   ])
   const input = labelled('Text segmentation delimiter')
     .control as HTMLInputElement
   expect(input.value).toBe('\\n`##`;`##`')
+  const child = labelled('Child delimiter').control as HTMLInputElement
+  expect(child.value).toBe('\\r\\n\\t ')
   for (const field of [input, labelled('Child delimiter').control]) {
     expect(field?.getAttribute('aria-required')).toBe('true')
     await act(async () => (field as HTMLInputElement).focus())
@@ -538,7 +540,7 @@ it('previews the current delimiters without changing stored escapes, order or re
     parent_child: { use_parent_child: true, children_delimiter: '\r\n\t ' },
   })
   await act(async () => form.setValue('parser_config.enable_children', false))
-  expect(previews()).toEqual([['↵', '##', ';']])
+  expect(previews()).toEqual([['##', '↵', ';']])
 })
 
 it('keeps the extraction ranges and labelled controls when help opens', async () => {
