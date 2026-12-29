@@ -218,14 +218,7 @@ export function KnowledgeConfig({
           onChange={(value) => onChange('meta_data_filter', value)}
         />
         <ChatReferenceSettings config={config} onChange={onChange} />
-        {(['keyword', 'toc_enhance', 'use_kg'] as const).map((field) => (
-          <ToggleField
-            key={field}
-            config={config}
-            onChange={onChange}
-            field={field}
-          />
-        ))}
+        <ToggleField config={config} onChange={onChange} field="keyword" />
         <fieldset className="space-y-space-sm">
           <legend className="mb-space-sm text-sm font-medium text-fg">
             {t('studio.editor.crossLanguages')}

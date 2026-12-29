@@ -41,8 +41,7 @@ interface SearchOverride {
 }
 
 type SearchRequest = Parameters<typeof knowledgeAPI.retrievalTest.test>[0]
-export type SearchError =
-  'failed' | 'access' | 'network' | 'graphScope' | 'scopeMismatch'
+export type SearchError = 'failed' | 'access' | 'network' | 'scopeMismatch'
 
 export interface UseSearchExecutionResult {
   query: string
@@ -152,14 +151,6 @@ export const useSearchExecution = ({
       setResults([])
       setTotalResults(0)
       setDocAggs([])
-      // Graph retrieval currently receives dataset IDs only and may add sources
-      // outside doc_ids. Do not send a request that appears scoped but can broaden.
-      if (data.use_kg && (data.doc_ids?.length || data.meta_data_filter)) {
-        pending.current = null
-        setSearchError('graphScope')
-        setIsSearching(false)
-        return
-      }
       try {
         const response = await knowledgeAPI.retrievalTest.test(data, { signal })
         if (signal.aborted) return
@@ -234,7 +225,12 @@ export const useSearchExecution = ({
       await executeRequest({
         kb_ids: [kbId],
         question,
-        ...params,
+        similarity_threshold: params.similarity_threshold,
+        vector_similarity_weight: params.vector_similarity_weight,
+        top_k: params.top_k,
+        rerank_id: params.rerank_id,
+        highlight: params.highlight,
+        keyword: params.keyword,
         page: 1,
         size: override?.pageSize ?? latest.pageSize,
         doc_ids: docs.length ? [...docs] : null,

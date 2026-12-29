@@ -25,6 +25,7 @@ import {
   restoreParserForm,
 } from '../form/parser/families'
 import {
+  cleanRetrievalParams,
   normalizeRetrievalFormForStore,
   serializeRetrievalFormForDsl,
 } from '../form/retrieval/utils'
@@ -149,7 +150,9 @@ function normalizeWikipedia(form: FormRecord = {}) {
   return form.language === 'no' ? { ...form, language: 'nb' } : form
 }
 
-function normalizeWikipediaTool(tool: AgentToolEntry) {
+function normalizeAgentTool(tool: AgentToolEntry) {
+  if (tool?.component_name === Operator.Retrieval && tool.params)
+    return { ...tool, params: cleanRetrievalParams(tool.params) }
   return tool?.component_name === Operator.Wikipedia && tool.params
     ? { ...tool, params: normalizeWikipedia(tool.params) }
     : tool
@@ -222,7 +225,7 @@ const storeNormalizers: Partial<
   [Operator.Wikipedia]: normalizeWikipedia,
   [Operator.Agent]: (form = {}) =>
     Array.isArray(form.tools)
-      ? { ...form, tools: form.tools.map(normalizeWikipediaTool) }
+      ? { ...form, tools: form.tools.map(normalizeAgentTool) }
       : form,
   [Operator.Retrieval]: normalizeRetrievalFormForStore,
   [Operator.Iteration]: normalizeIterationFormForStore,
@@ -254,7 +257,7 @@ export type AgentToolEntry = {
 export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
   return tool?.component_name === Operator.PubMed && tool.params
     ? { ...tool, params: serializePubMedForm(tool.params) }
-    : normalizeWikipediaTool(tool)
+    : normalizeAgentTool(tool)
 }
 
 function serializeDocument(form: FormRecord = {}) {

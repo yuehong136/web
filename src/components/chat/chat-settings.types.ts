@@ -33,12 +33,8 @@ export interface ChatSettings {
   keyword: boolean
   /** 文本转语音 */
   tts: boolean
-  /** 目录增强 */
-  tocEnhance: boolean
   /** 多轮对话优化 */
   refineMultiturn: boolean
-  /** 使用知识图谱 */
-  useKnowledgeGraph: boolean
   /** 应用默认开启多轮知识库检索 */
   reasoning: boolean
 

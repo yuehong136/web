@@ -1633,3 +1633,59 @@ test('a delegated Agent keeps its display name, instance, description and empty 
     assert.equal(nested?.params.prompts, '')
   }
 })
+
+test('retrieval controls retire from the graph and executable tools without changing other operators', () => {
+  const current = {
+    cross_languages: ['Dutch'],
+    top_n: 5,
+    dataset_ids: ['kb'],
+    description: 'Sources',
+  }
+  const stale = { ...current, use_kg: false, toc_enhance: true }
+  const other = {
+    component_name: Operator.Google,
+    id: 'web',
+    params: { use_kg: true },
+  }
+  const tools = [
+    { component_name: Operator.Retrieval, id: 'search', params: stale },
+    other,
+  ]
+  const retrieval = buildGraphNode(Operator.Retrieval, {
+    id: 'Retrieval:root',
+    form: stale,
+  })
+  const agent = buildGraphNode(Operator.Agent, {
+    id: 'Agent:search',
+    form: { tools },
+  })
+  for (const node of [retrieval, agent]) {
+    assert.ok(!JSON.stringify(node.data.form).includes('"toc_enhance"'))
+  }
+  // Also save an existing draft before its forms have been reopened.
+  const graph = {
+    nodes: [
+      { ...retrieval, data: { ...retrieval.data, form: stale } },
+      { ...agent, data: { ...agent.data, form: { tools } } },
+    ],
+    edges: [],
+  }
+  const draft = serializeGraphToDsl({ graph })
+  const restored = deserializeDslToGraph(draft).graph
+  const saved = serializeGraphToDsl({ graph: restored })
+  for (const dsl of [draft, saved]) {
+    const params = dsl.components[retrieval.id].obj.params
+    assert.equal(params.top_n, 5)
+    assert.deepEqual(params.cross_languages, ['Dutch'])
+    assert.deepEqual(params.dataset_ids, ['kb'])
+    assert.deepEqual(dsl.components[agent.id].obj.params.tools, [
+      { ...tools[0], params: current },
+      other,
+    ])
+    for (const output of [dsl.graph, dsl.components]) {
+      assert.equal(JSON.stringify(output).includes('"toc_enhance"'), false)
+      assert.equal(JSON.stringify(output).match(/"use_kg"/g)?.length, 1)
+    }
+  }
+  assert.equal(stale.toc_enhance, true)
+})

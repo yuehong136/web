@@ -117,13 +117,20 @@ function normalizeNumber(value: unknown, fallback: number) {
   return fallback
 }
 
+export function cleanRetrievalParams(form: Record<string, unknown>) {
+  const params = { ...form }
+  delete params.use_kg
+  delete params.toc_enhance
+  return params
+}
+
 export function normalizeRetrievalFormForStore(
   form: Record<string, unknown> = {},
 ) {
   const datasetIds = normalizeStringArray(form.dataset_ids ?? form.kb_ids)
 
   return {
-    ...form,
+    ...cleanRetrievalParams(form),
     query: typeof form.query === 'string' ? form.query : '{sys.query}',
     top_n: normalizeNumber(form.top_n, 8),
     top_k: normalizeNumber(form.top_k, 1024),
@@ -141,8 +148,6 @@ export function normalizeRetrievalFormForStore(
       typeof form.empty_response === 'string' ? form.empty_response : '',
     retrieval_from: form.retrieval_from === 'memory' ? 'memory' : 'dataset',
     cross_languages: normalizeStringArray(form.cross_languages),
-    use_kg: Boolean(form.use_kg),
-    toc_enhance: Boolean(form.toc_enhance),
     meta_data_filter: normalizeMetadataFilter(form.meta_data_filter),
     outputs: retrievalOutputs,
   }

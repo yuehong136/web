@@ -36,9 +36,7 @@ export function dialogToSettings(
     quote?: boolean
     keyword?: boolean
     tts?: boolean
-    toc_enhance?: boolean
     refine_multiturn?: boolean
-    use_kg?: boolean
     cross_languages?: string[]
     reference_metadata?: ReferenceMetadataConfig
   }
@@ -59,9 +57,7 @@ export function dialogToSettings(
     quote: dialog.do_refer !== '0' && promptConfig.quote !== false,
     keyword: promptConfig.keyword || false,
     tts: promptConfig.tts || false,
-    tocEnhance: promptConfig.toc_enhance || false,
     refineMultiturn: promptConfig.refine_multiturn !== false, // 默认 true
-    useKnowledgeGraph: promptConfig.use_kg || false,
     reasoning: promptConfig.reasoning || false,
 
     // API Key

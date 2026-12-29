@@ -162,13 +162,6 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
             description={t(`knowledge.search.errors.${searchError}`)}
             onRetry={onRetry}
             retryLabel={t('knowledge.search.errors.retry')}
-            action={
-              searchError === 'graphScope' ? (
-                <Button variant="outline" onClick={onOpenConfig}>
-                  {t('knowledge.search.errors.reviewConfig')}
-                </Button>
-              ) : undefined
-            }
             role="alert"
           />
         ) : !hasSearched ? (

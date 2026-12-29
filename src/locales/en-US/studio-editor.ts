@@ -118,8 +118,6 @@ export const studioEditor = {
   topNHint: 'Maximum number of retrieved document chunks.',
   enhancements: 'Knowledge enhancements',
   keyword: 'Keyword analysis',
-  toc_enhance: 'Table of contents enhancement',
-  use_kg: 'Use knowledge graph',
   crossLanguages: 'Cross-language retrieval',
   tts: 'Read answers aloud automatically',
   ttsHint:
@@ -152,7 +150,8 @@ export const studioEditor = {
   prologue: 'Conversation opener',
   prologueHint: 'The greeting shown when a conversation starts.',
   emptyResponse: 'Response when no knowledge is found',
-  emptyResponseHint: 'How to respond when no relevant knowledge is retrieved.',
+  emptyResponseHint:
+    'Shown when a standard or deep search finds no relevant results and there is no attachment to use. Leave blank to use the default reply for apps with retrieval.',
   icon: 'Application icon',
   uploadIcon: 'Upload icon',
   remove: 'Remove',

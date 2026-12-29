@@ -1232,8 +1232,6 @@ export default {
       errors: {
         title: '检索失败',
         scopeMismatch: '返回的片段超出了已选文档范围，请核对来源后重试。',
-        graphScope:
-          '知识图谱检索暂不支持文档范围或元数据过滤。请在配置中关闭知识图谱，或清除范围和过滤后重试。',
         reviewConfig: '修改检索配置',
         failed: '检索请求未完成。请检查筛选配置及模型是否可用，然后重试。',
         access: '无法访问所选知识库。请检查登录状态和访问权限。',
@@ -1244,7 +1242,6 @@ export default {
         threshold: '阈值 {{value}}',
         vectorWeight: '向量权重 {{value}}',
         topK: 'Top-K {{value}}',
-        knowledgeGraph: '知识图谱',
         keyword: '关键词增强',
         crossLanguages: '{{count}} 种跨语言',
         metadataAuto: '自动元数据过滤',
@@ -1272,7 +1269,6 @@ export default {
         vectorSimilarityWeightTooltip:
           '用于关键词相似度与向量相似度或 rerank 分数的融合。',
         topKTooltip: '初始召回或送入 rerank 模型的片段数量。',
-        useKg: '使用知识图谱',
         highlight: '高亮匹配文本',
         keyword: '关键词增强',
         crossLanguage: '跨语言翻译',

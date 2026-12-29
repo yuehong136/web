@@ -352,25 +352,37 @@ it('the shared metadata editor displays numeric zero rather than a blank input',
   ).toBe('0')
 })
 
-it('knowledge graph search cannot silently bypass either document or metadata restrictions', async () => {
+it('sends only current controls when old state also carries graph or TOC settings', async () => {
   await search()
+  const stale = {
+    ...DEFAULT_SEARCH_PARAMS,
+    use_kg: true,
+    toc_enhance: true,
+    keyword: true,
+  }
   await act(async () => {
-    params.setSearchParams({ ...DEFAULT_SEARCH_PARAMS, use_kg: true })
+    params.setSearchParams(stale)
+    params.setMetadataMode('auto')
   })
+  await act(async () => execution.runSearch())
   await act(async () => execution.handleDocFilter('a', true))
-  const before = calls.length
-  await act(async () => execution.runSearch())
-  expect(calls).toHaveLength(before)
-  expect(execution.searchError).toBe('graphScope')
-  expect(button('Review search settings')).toBeTruthy()
-  await act(async () => execution.handleClearDocFilter())
+  const scoped = calls.at(-1)
+  expect(scoped).toMatchObject({
+    keyword: true,
+    doc_ids: ['a'],
+    meta_data_filter: { method: 'auto' },
+  })
+  expect(scoped).not.toHaveProperty('use_kg')
+  expect(scoped).not.toHaveProperty('toc_enhance')
   expect(execution.searchError).toBeUndefined()
-  expect(calls.at(-1)).toMatchObject({ use_kg: true, doc_ids: null })
-  await act(async () => params.setMetadataMode('auto'))
-  const unfiltered = calls.length
-  await act(async () => execution.runSearch())
-  expect(calls).toHaveLength(unfiltered)
-  expect(execution.searchError).toBe('graphScope')
+  expect(params.activeConfigBadges).not.toContain('TOC enhancement')
+  expect(params.activeConfigBadges).not.toContain('Knowledge graph')
+  await act(async () => execution.handleClearDocFilter())
+  expect(calls.at(-1)).toMatchObject({
+    doc_ids: null,
+    meta_data_filter: { method: 'auto' },
+  })
+  expect(calls.at(-1)).not.toHaveProperty('use_kg')
 })
 
 it('an HTTP-200 authorization failure explains access rather than an empty search or model problem', async () => {
@@ -404,21 +416,10 @@ it.each([{ doc_id: 'outside' }, { kb_id: 'another' }])(
   },
 )
 
-it('opts in to TOC enhancement without losing document and metadata scope', async () => {
+it('omits retired controls from default requests', async () => {
   await search()
-  expect(calls.at(-1)?.toc_enhance).toBe(false)
-  await act(async () => {
-    params.setSearchParams({ ...DEFAULT_SEARCH_PARAMS, toc_enhance: true })
-    params.setMetadataMode('auto')
-  })
-  await act(async () => execution.runSearch())
-  expect(params.activeConfigBadges).toContain('TOC enhancement')
-  await act(async () => execution.handleDocFilter('a', true))
-  expect(calls.at(-1)).toMatchObject({
-    toc_enhance: true,
-    doc_ids: ['a'],
-    meta_data_filter: { method: 'auto' },
-  })
+  expect(calls.at(-1)).not.toHaveProperty('use_kg')
+  expect(calls.at(-1)).not.toHaveProperty('toc_enhance')
 })
 
 it('uses sparse retrieval only for an explicitly unbound dataset, and restores fusion on a model change', async () => {

@@ -1309,8 +1309,6 @@ export default {
         title: 'Search failed',
         scopeMismatch:
           'The returned passages fall outside the selected document scope. Check the source and retry.',
-        graphScope:
-          'Knowledge graph search does not support document or metadata restrictions yet. Turn it off in settings, or clear both restrictions before retrying.',
         reviewConfig: 'Review search settings',
         failed:
           'The search request did not complete. Check the filter settings and model availability, then retry.',
@@ -1324,7 +1322,6 @@ export default {
         threshold: 'Threshold {{value}}',
         vectorWeight: 'Vector weight {{value}}',
         topK: 'Top-K {{value}}',
-        knowledgeGraph: 'Knowledge graph',
         keyword: 'Keyword boost',
         crossLanguages: '{{count}} cross-language',
         metadataAuto: 'Auto metadata filter',
@@ -1356,7 +1353,6 @@ export default {
           'Used to combine keyword similarity with vector similarity or rerank score.',
         topKTooltip:
           'Number of chunks initially recalled or sent into the rerank model.',
-        useKg: 'Use knowledge graph',
         highlight: 'Highlight matching text',
         keyword: 'Keyword boost',
         crossLanguage: 'Cross-language translation',

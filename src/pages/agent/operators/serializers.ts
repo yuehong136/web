@@ -33,6 +33,7 @@ import {
 } from './defaults'
 import {
   normalizeComponentFormForGraph,
+  normalizeOperatorFormForStore,
   serializeAgentTool,
   type AgentToolEntry,
 } from './normalizers'
@@ -751,9 +752,16 @@ export function serializeGraphToDsl({
   baseDsl,
   globalVariables,
 }: SerializeGraphOptions): AgentDsl {
-  const filteredNodes = (graph.nodes || []).filter((node) =>
-    isPersistedGraphOperator(node.data.label),
-  )
+  const filteredNodes = (graph.nodes || [])
+    .filter((node) => isPersistedGraphOperator(node.data.label))
+    .map((node) => {
+      // The editable graph is persisted beside the executable components.
+      const { label, form } = node.data
+      if (!form || (label !== Operator.Retrieval && label !== Operator.Agent))
+        return node
+      const current = normalizeOperatorFormForStore(label, form as FormRecord)
+      return { ...node, data: { ...node.data, form: current } }
+    })
   const filteredNodeIds = new Set(filteredNodes.map((node) => node.id))
   const filteredEdges = (graph.edges || [])
     .filter(

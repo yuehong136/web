@@ -220,7 +220,6 @@ export const translations = {
   'chat.settings.similarityThreshold': '유사도 임계값',
   'chat.settings.vectorSimilarityWeight': '벡터 유사도 가중치',
   'chat.settings.refineMultiturn': '멀티턴 최적화',
-  'chat.settings.useKnowledgeGraph': '지식 그래프 사용',
   'chat.settings.languages.english': '영어',
   'chat.settings.languages.chinese': '중국어',
   'chat.settings.languages.spanish': '스페인어',
@@ -241,7 +240,7 @@ export const translations = {
   'chat.generationPreset.custom': '사용자 정의',
   'chat.thread.thinking': '생각 중…',
   'chat.settings.emptyResponseTip':
-    '관련 검색 결과가 없을 때 표시할 답변입니다.',
+    '일반 검색이나 심층 검색에서 관련 결과를 찾지 못하고 사용할 첨부 파일도 없을 때 이 답변을 표시합니다. 비워 두면 모델이 답변합니다.',
   'chat.settings.crossLanguages': '다국어 검색',
   'chat.settings.crossLanguagesTip': '검색할 언어를 선택하세요.',
   'chat.thread.thought': '생각 완료',
@@ -260,8 +259,6 @@ export const translations = {
   'chat.settings.prologueTip': '대화를 시작할 때 표시할 인사말입니다.',
   'chat.settings.quote': '인용 표시',
   'chat.settings.quoteTip': '답변에 인용된 출처를 표시합니다.',
-  'chat.settings.tocEnhance': '목차 활용',
-  'chat.settings.tocEnhanceTip': '문서의 목차를 활용해 검색 정확도를 높입니다.',
   'chat.settings.similarityThresholdTip':
     '유사도가 이 기준값보다 높은 내용만 검색합니다.',
   'chat.settings.vectorSimilarityWeightTip':
@@ -271,8 +268,6 @@ export const translations = {
   'chat.settings.topNTip': '검색으로 반환할 최대 청크 수입니다.',
   'chat.settings.refineMultiturnTip':
     '대화 맥락을 활용해 후속 질문을 구체화합니다.',
-  'chat.settings.useKnowledgeGraphTip':
-    '여러 단계의 추론이 필요한 질문에 답하기 위해 지식 그래프에서 개체와 관계를 찾습니다. 추가 검색으로 응답 시간이 길어질 수 있습니다.',
   'chat.settings.topK': '후보 구절 수(Top K)',
   'chat.settings.topKTip':
     '순위를 매기기 전에 검색할 최대 후보 수입니다. 반환할 구절 수는 Top N으로 제한합니다.',

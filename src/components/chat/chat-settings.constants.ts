@@ -24,9 +24,7 @@ export const defaultChatSettings: ChatSettings = {
   quote: true,
   keyword: false,
   tts: false,
-  tocEnhance: false,
   refineMultiturn: true,
-  useKnowledgeGraph: false,
   reasoning: false,
 
   // API Key

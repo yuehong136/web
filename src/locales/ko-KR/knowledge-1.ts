@@ -250,8 +250,6 @@ export const translations = {
     '검색된 구절이 선택한 문서를 벗어났습니다. 출처를 확인하고 다시 시도하세요.',
   'knowledge.search.errors.title': '검색 실패',
   'knowledge.search.errors.retry': '다시 시도',
-  'knowledge.search.errors.graphScope':
-    '지식 그래프 검색은 문서 및 메타데이터 필터를 지원하지 않습니다. 설정에서 지식 그래프를 끄거나 두 필터를 모두 해제한 후 다시 시도하세요.',
   'knowledge.search.errors.reviewConfig': '검색 설정 확인',
   'knowledge.search.errors.failed':
     '필터 설정과 모델 상태를 확인하고 다시 시도하세요.',
@@ -321,7 +319,6 @@ export const translations = {
   'knowledge.search.scoreUnavailable': '확인 불가',
   'knowledge.search.selectedDocsCount': '문서 {{count}}개 선택됨',
   'knowledge.search.chunksCount': '청크 {{count}}개',
-  'knowledge.search.badges.knowledgeGraph': '지식 그래프',
   'knowledge.search.badges.threshold': '임계값 {{value}}',
   'knowledge.search.badges.keyword': '키워드 강조',
   'knowledge.search.badges.crossLanguages': '{{count}}개 언어로 번역',

@@ -274,8 +274,6 @@ export const initialRetrievalValues = {
   keywords_similarity_weight: 0.3,
   retrieval_from: RetrievalFrom.Dataset,
   cross_languages: [] as string[],
-  use_kg: false,
-  toc_enhance: false,
   meta_data_filter: {
     method: 'manual',
     logic: 'and',

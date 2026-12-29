@@ -113,8 +113,6 @@ export const studioEditor = {
   topNHint: '检索返回的最大文档片段数量。',
   enhancements: '知识增强',
   keyword: '关键词分析',
-  toc_enhance: '目录增强',
-  use_kg: '使用知识图谱',
   crossLanguages: '跨语言检索',
   tts: '自动朗读回答',
   ttsHint: '回答完成后自动朗读一次。每次朗读都会调用语音模型并计费。',
@@ -145,7 +143,8 @@ export const studioEditor = {
   prologue: '开场白',
   prologueHint: '用户开始对话时看到的第一条问候。',
   emptyResponse: '未找到知识时的回复',
-  emptyResponseHint: '未检索到相关知识时如何回应。',
+  emptyResponseHint:
+    '普通或深度检索没找到相关内容，且没有可用附件时，显示这条回复。启用检索的应用留空时会使用默认回复。',
   icon: '应用图标',
   uploadIcon: '上传图标',
   remove: '移除',

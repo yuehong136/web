@@ -473,7 +473,8 @@ export default {
       description: '助理描述',
       descriptionPlaceholder: '请输入助理描述',
       emptyResponse: '空回复',
-      emptyResponseTip: '当检索不到相关内容时，系统将返回此消息',
+      emptyResponseTip:
+        '普通或深度检索都没找到相关内容，且没有可用附件时，显示这条回复。留空则由模型回答。',
       emptyResponsePlaceholder: '例如：抱歉，我没有找到相关的信息',
       prologue: '开场白',
       prologueTip: '对话开始时的问候语',
@@ -484,8 +485,6 @@ export default {
       keywordTip: '分析问题中的关键词以提高检索准确性',
       tts: '自动朗读回答',
       ttsTip: '回答完成后自动朗读一次。每次朗读都会调用语音模型并计费。',
-      tocEnhance: '目录增强',
-      tocEnhanceTip: '使用文档目录结构增强检索',
       tavilyTip: '用于网络搜索增强',
       tavilyKey: 'Tavily API 密钥',
       tavilyHelp: '如何获取?',
@@ -501,9 +500,6 @@ export default {
       topNTip: '检索返回的最大文档块数量',
       refineMultiturn: '多轮对话优化',
       refineMultiturnTip: '优化多轮对话的上下文理解',
-      useKnowledgeGraph: '使用知识图谱',
-      useKnowledgeGraphTip:
-        '在知识图谱中查找实体和关系，帮助回答需要多步推理的问题。额外检索可能会延长响应时间。',
       reasoning: '深度检索',
       reasoningTip: '默认针对每个问题进行多轮知识库检索。',
       topK: '候选片段数（Top K）',

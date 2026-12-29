@@ -18,7 +18,6 @@ import { Input } from '@/components/ui/input'
 import { MultiSelectWithSearch } from '@/components/ui/multi-select-with-search'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronDown } from 'lucide-react'
@@ -51,8 +50,6 @@ const retrievalSchema = z.object({
   user_id: z.string().optional(),
   retrieval_from: z.string().optional(),
   cross_languages: z.array(z.string()).optional(),
-  use_kg: z.boolean().optional(),
-  toc_enhance: z.boolean().optional(),
   meta_data_filter: z.any().optional(),
   outputs: z.record(z.string(), z.any()).optional(),
 })
@@ -284,42 +281,6 @@ export function RetrievalForm({ node }: INextOperatorForm) {
                             'flow.selectCrossLanguages',
                             'Select languages',
                           )}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="use_kg"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between rounded-radius-md border border-line px-space-sm py-space-sm">
-                      <FormLabel>
-                        {t('flow.useKnowledgeGraph', 'Use Knowledge Graph')}
-                      </FormLabel>
-                      <FormControl>
-                        <Switch
-                          checked={field.value ?? false}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="toc_enhance"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between rounded-radius-md border border-line px-space-sm py-space-sm">
-                      <FormLabel>
-                        {t('flow.tocEnhance', 'TOC Enhance')}
-                      </FormLabel>
-                      <FormControl>
-                        <Switch
-                          checked={field.value ?? false}
-                          onCheckedChange={field.onChange}
                         />
                       </FormControl>
                     </FormItem>

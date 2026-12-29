@@ -18,9 +18,7 @@ interface DialogPromptConfigResponse {
   quote?: boolean
   keyword?: boolean
   tts?: boolean
-  toc_enhance?: boolean
   refine_multiturn?: boolean
-  use_kg?: boolean
   reasoning?: boolean
   tavily_api_key?: string
   cross_languages?: string[]
@@ -191,9 +189,7 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
       quote: promptConfig.quote ?? data.do_refer !== '0',
       keyword: Boolean(promptConfig.keyword),
       tts: Boolean(promptConfig.tts),
-      toc_enhance: Boolean(promptConfig.toc_enhance),
       refine_multiturn: promptConfig.refine_multiturn !== false,
-      use_kg: Boolean(promptConfig.use_kg),
       reasoning: Boolean(promptConfig.reasoning),
       tavily_api_key: promptConfig.tavily_api_key || '',
       cross_languages: [...(promptConfig.cross_languages ?? [])],
