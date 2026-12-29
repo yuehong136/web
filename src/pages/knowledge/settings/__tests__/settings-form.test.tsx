@@ -16,6 +16,7 @@ import {
   createKnowledgeSettingsFormSchema,
   getDefaultFormValues,
   type KnowledgeSettingsFormData,
+  DefaultRaptorPrompt,
 } from '@/types/knowledge-form'
 import { ChunkMethodForm } from '../ChunkMethodForm'
 import { GeneralForm } from '../GeneralForm'
@@ -218,18 +219,23 @@ it('takes the prompt of the service and of the app for the default', async () =>
       raptor: {
         use_raptor: true,
         scope: 'file',
-        prompt:
-          'Please summarize the following paragraphs. Be careful with the numbers, do not make things up. Paragraphs as following:\n      {cluster_content}\nThe above is the content you need to summarize.',
-        max_token: 256,
-        threshold: 0.1,
-        max_cluster: 64,
-        random_seed: 0,
-        clustering_method: 'gmm',
+        prompt: DefaultRaptorPrompt,
+        max_token: 512,
+        clustering_threshold: 0.3,
+        clustering_ratio: 0.5,
       },
     },
   })
   expect(summary()).toBe('All at their defaults')
   await act(async () => {
+    form.setValue('parser_config.raptor.clustering_threshold', 0)
+    form.setValue('parser_config.raptor.clustering_ratio', 1)
+  })
+  expect(summary()).toContain('RAPTOR Split percentile')
+  expect(summary()).toContain('RAPTOR Group ratio limit')
+  await act(async () => {
+    form.setValue('parser_config.raptor.clustering_threshold', 0.3)
+    form.setValue('parser_config.raptor.clustering_ratio', 0.5)
     form.setValue('parser_config.raptor.prompt', 'Shorter.')
     form.setValue('parser_config.raptor.scope', 'dataset')
   })

@@ -181,3 +181,43 @@ it.each(['', 'empty', 'wiki', 'tree', 'session_graph', 'session_essence'])(
       ).toBe('true')
   },
 )
+
+it('keeps the summary controls independent and exposes precise limits', async () => {
+  const changed = await mount({
+    kind: 'tree',
+    id: 'tree',
+    config: {
+      raptor: {
+        clustering_threshold: 0,
+        clustering_ratio: 1,
+        max_token: 2048,
+        rechunk: true,
+      },
+    },
+  })
+  const ratio = document.querySelector<HTMLInputElement>(
+    'input[id$="-clustering_ratio"]',
+  )!
+  expect(ratio.value).toBe('1')
+  const budget = document.querySelector<HTMLInputElement>(
+    'input[id$="-tokens"]',
+  )!
+  expect([budget.min, budget.max, budget.value]).toEqual([
+    '512',
+    '2048',
+    '2048',
+  ])
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(ratio, '0.125')
+    ratio.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(changed.mock.lastCall![0].config.raptor).toEqual({
+    clustering_threshold: 0,
+    clustering_ratio: 0.125,
+    max_token: 2048,
+    rechunk: true,
+  })
+})

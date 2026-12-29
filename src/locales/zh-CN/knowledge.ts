@@ -716,9 +716,6 @@ export default {
       raptor: {
         options: 'RAPTOR 摘要',
         afterParsing: '解析此文档后自动运行 RAPTOR',
-        clusteringMethod: '聚类方法',
-        clusteringMethodTooltip:
-          'GMM 使用高斯混合聚类，AHC 使用层次聚类。修改将在下次 RAPTOR 任务中生效。',
         enable: '用 RAPTOR 增强检索',
         enableHint: '为相近的内容写摘要，帮助回答需要综合多处内容的问题',
         enableTooltip:
@@ -729,19 +726,16 @@ export default {
         promptHint:
           '告诉模型怎样写摘要。生成时 {cluster_content} 会换成要总结的内容',
         promptPlaceholder: '请输入摘要生成提示词',
+        clusteringThreshold: '切分分位数',
+        clusteringThresholdHint:
+          '相邻分块越不相似，越容易在此处切分。调高数值会产生更多候选切分点。',
+        clusteringRatio: '分组比例上限',
+        clusteringRatioHint:
+          '每层最多生成多少组摘要。0.5 表示每 10 个分块最多分成 5 组，0 表示只生成 1 组。',
         defaultPrompt:
-          '请总结以下内容的核心要点。保持简洁、准确，突出关键信息。\n\n{cluster_content}\n\n总结：',
-        maxToken: '最大 Token',
-        maxTokenHint: '每份摘要的长度上限',
-        threshold: '聚类阈值',
-        thresholdHint: '越高，每组内容越少、越相近',
-        thresholdTooltip:
-          '在 RAPTOR 中，数据块会根据语义相似性进行聚类。阈值越高，每个聚类中的数据块越少；阈值越低，则每个聚类中的数据块越多。',
-        maxCluster: '最大聚类数',
-        maxClusterHint: '最多把内容分成多少组',
-        randomSeed: '随机种子',
-        randomSeedHint: '用同一个数字，重新生成时分组保持一致',
-        randomSeedTitle: '生成随机种子',
+          '请用原文语言生成简明标题和摘要，保留事实和数字。第一行只写标题，后续写摘要。\n\n{cluster_content}',
+        maxToken: '摘要长度上限',
+        maxTokenHint: '每组摘要可使用 512–2048 个 Token',
       },
       configuration: {
         selectParser: '先选择分块方法',
@@ -1707,9 +1701,6 @@ export default {
         singleFile: '单文件',
         global: '全局',
         maxToken: '最大 Token',
-        threshold: '聚类阈值',
-        maxCluster: '最大聚类数',
-        randomSeed: '随机种子',
         prompt: '提示词',
         graphRagEnhancement: 'GraphRAG 增强',
         method: '方法',

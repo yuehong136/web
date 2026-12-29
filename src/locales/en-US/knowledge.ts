@@ -753,9 +753,6 @@ export default {
       raptor: {
         options: 'RAPTOR summaries',
         afterParsing: 'Run RAPTOR after parsing this document',
-        clusteringMethod: 'Clustering method',
-        clusteringMethodTooltip:
-          'GMM uses Gaussian mixture clustering; AHC uses hierarchical clustering. Changes apply on the next RAPTOR run.',
         enable: 'Improve retrieval with RAPTOR',
         enableHint:
           'Summarizes related content, for questions that draw on several places',
@@ -768,19 +765,16 @@ export default {
         promptHint:
           'Tells the model how to summarize. {cluster_content} is replaced with the content',
         promptPlaceholder: 'Enter a summarization prompt',
+        clusteringThreshold: 'Split percentile',
+        clusteringThresholdHint:
+          'The least similar neighbors split first. Higher values allow more potential splits.',
+        clusteringRatio: 'Group ratio limit',
+        clusteringRatioHint:
+          'Limits groups per level. At 0.5, ten chunks form up to five groups. At 0, they form one.',
         defaultPrompt:
-          'Summarize the key points of the following content. Be concise, accurate, and highlight the important information.\n\n{cluster_content}\n\nSummary:',
-        maxToken: 'Max tokens',
-        maxTokenHint: 'The longest a summary can be',
-        threshold: 'Clustering threshold',
-        thresholdHint: 'The higher, the smaller and more alike each group',
-        thresholdTooltip:
-          'In RAPTOR, chunks are clustered by semantic similarity. Higher thresholds create fewer chunks in each cluster; lower thresholds create larger clusters.',
-        maxCluster: 'Max clusters',
-        maxClusterHint: 'The most groups the content is divided into',
-        randomSeed: 'Random seed',
-        randomSeedHint: 'The same number gives the same groups when run again',
-        randomSeedTitle: 'Generate random seed',
+          'Write a short title on the first line and a summary below it. Keep the source language, facts and numbers.\n\n{cluster_content}',
+        maxToken: 'Maximum summary tokens',
+        maxTokenHint: 'Choose 512–2048 tokens per summary',
       },
       configuration: {
         selectParser: 'Choose a chunk method first',
@@ -1811,9 +1805,6 @@ export default {
         singleFile: 'Single file',
         global: 'Global',
         maxToken: 'Max token',
-        threshold: 'Clustering threshold',
-        maxCluster: 'Max clusters',
-        randomSeed: 'Random seed',
         prompt: 'Prompt',
         graphRagEnhancement: 'GraphRAG enhancement',
         method: 'Method',

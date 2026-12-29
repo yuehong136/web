@@ -3,25 +3,13 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { Shuffle } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  FormField,
-  FormItem,
-  FormLabel,
-  FormControl,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+import { FormField } from '@/components/ui/form'
+import { summaryDefaults } from '@/lib/knowledge/raptor-config'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Textarea } from '@/components/ui/textarea'
 import { DefaultRaptorPrompt, RaptorScopeOptions } from '@/types/knowledge-form'
 import { NumberField } from './KnowledgeFormFields'
-import {
-  FieldHelp,
-  StackedField,
-  stackedLabelClass,
-  SwitchField,
-} from './stacked-field'
+import { StackedField, SwitchField } from './stacked-field'
 
 export function RaptorSwitchField() {
   const { t } = useTranslation()
@@ -81,7 +69,8 @@ export function RaptorOptionFields() {
                 <Textarea
                   {...field}
                   value={
-                    !field.value || field.value === DefaultRaptorPrompt
+                    field.value === undefined ||
+                    field.value === DefaultRaptorPrompt
                       ? text('defaultPrompt')
                       : field.value
                   }
@@ -96,84 +85,25 @@ export function RaptorOptionFields() {
             name="parser_config.raptor.max_token"
             copy="raptor.maxToken"
             details={false}
+            min={512}
             max={2048}
-            defaultValue={256}
+            defaultValue={summaryDefaults.max_token}
           />
           <NumberField
-            name="parser_config.raptor.threshold"
-            copy="raptor.threshold"
+            name="parser_config.raptor.clustering_threshold"
+            copy="raptor.clusteringThreshold"
+            details={false}
             max={1}
             step={0.01}
-            defaultValue={0.1}
-          />
-          <FormField
-            control={form.control}
-            name="parser_config.raptor.clustering_method"
-            render={({ field }) => (
-              <StackedField
-                label={text('clusteringMethod')}
-                hint={text('clusteringMethodTooltip')}
-              >
-                <SegmentedControl
-                  aria-label={text('clusteringMethod')}
-                  value={field.value ?? 'gmm'}
-                  onValueChange={field.onChange}
-                  options={['gmm', 'ahc'].map((method) => ({
-                    value: method,
-                    label: method.toUpperCase(),
-                  }))}
-                />
-              </StackedField>
-            )}
+            defaultValue={summaryDefaults.clustering_threshold}
           />
           <NumberField
-            name="parser_config.raptor.max_cluster"
-            copy="raptor.maxCluster"
+            name="parser_config.raptor.clustering_ratio"
+            copy="raptor.clusteringRatio"
             details={false}
-            min={1}
-            max={1024}
-            defaultValue={64}
-          />
-          <FormField
-            control={form.control}
-            name="parser_config.raptor.random_seed"
-            render={({ field }) => (
-              <FormItem className="space-y-space-sm">
-                <FormLabel className={stackedLabelClass}>
-                  {text('randomSeed')}
-                </FormLabel>
-                <div className="flex items-center gap-space-sm">
-                  <FormControl>
-                    <Input
-                      type="number"
-                      {...field}
-                      value={field.value ?? 0}
-                      onChange={(event) =>
-                        field.onChange(parseInt(event.target.value) || 0)
-                      }
-                      className="w-32"
-                    />
-                  </FormControl>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      form.setValue(
-                        'parser_config.raptor.random_seed',
-                        Math.floor(Math.random() * 10000),
-                      )
-                    }
-                  >
-                    <Shuffle aria-hidden="true" />
-                    {text('randomSeedTitle')}
-                  </Button>
-                </div>
-                <FieldHelp
-                  label={text('randomSeed')}
-                  hint={text('randomSeedHint')}
-                />
-              </FormItem>
-            )}
+            max={1}
+            step={0.01}
+            defaultValue={summaryDefaults.clustering_ratio}
           />
         </>
       )}

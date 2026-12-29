@@ -15,6 +15,7 @@ import type {
 } from '@/api/knowledge-compilation'
 import { WikiPreset, type WikiLayout } from './wiki-preset'
 import { Feedback } from './common'
+import { summaryDefaults } from '@/lib/knowledge/raptor-config'
 import { TemplateFields, hasInvalidFields } from './template-fields'
 
 // Saved names are user data. Suggest a distinct name only when adding a
@@ -112,10 +113,11 @@ export function GroupForm({
     templates: selected.map(({ id, ...fields }) => {
       if (fields.kind === 'tree') {
         const settings: Record<string, unknown> = {
-          tree_order: 4,
+          ...summaryDefaults,
+          max_errors: 3,
+          rechunk: false,
           ...(fields.config.raptor as Record<string, unknown>),
         }
-        delete settings.threshold
         fields.config = { ...fields.config, raptor: settings }
       }
       return group?.templates.some((item) => item.id === id)

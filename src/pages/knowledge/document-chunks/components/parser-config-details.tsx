@@ -101,22 +101,16 @@ export const ParserConfigDetails = ({
               value={parserConfig.raptor.max_token}
             />
           )}
-          {parserConfig.raptor.threshold !== undefined && (
+          {parserConfig.raptor.clustering_threshold !== undefined && (
             <NestedConfigRow
-              label={t('knowledge.chunks.info.threshold')}
-              value={parserConfig.raptor.threshold}
+              label={t('knowledge.settings.raptor.clusteringThreshold')}
+              value={parserConfig.raptor.clustering_threshold}
             />
           )}
-          {parserConfig.raptor.max_cluster !== undefined && (
+          {parserConfig.raptor.clustering_ratio !== undefined && (
             <NestedConfigRow
-              label={t('knowledge.chunks.info.maxCluster')}
-              value={parserConfig.raptor.max_cluster}
-            />
-          )}
-          {parserConfig.raptor.random_seed !== undefined && (
-            <NestedConfigRow
-              label={t('knowledge.chunks.info.randomSeed')}
-              value={parserConfig.raptor.random_seed}
+              label={t('knowledge.settings.raptor.clusteringRatio')}
+              value={parserConfig.raptor.clustering_ratio}
             />
           )}
           {parserConfig.raptor.prompt && (

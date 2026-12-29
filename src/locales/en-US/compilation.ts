@@ -150,11 +150,8 @@ export const compilation = {
   addField: 'Add field',
   removeField: 'Remove field',
   rerun: 'Rechunk with summaries',
-  treeOrder: 'Target chunks per group',
-  treeOrderHint:
-    'Choose 2–16 chunks. Smaller groups give finer summaries. Larger groups cover more context. The default is 4.',
-  finer: 'Use fewer chunks per group',
-  coarser: 'Use more chunks per group',
+  invalidTree:
+    'Add summary instructions, set a limit of 512–2048 tokens and choose both grouping values between 0 and 1.',
   tokens: 'Maximum summary tokens',
   summaryPrompt: 'Summary instructions',
   invalidNames: 'Use a distinct name for each template.',
