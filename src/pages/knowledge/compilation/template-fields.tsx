@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Minus, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ModelSelect } from '@/components/models/model-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -272,7 +273,7 @@ function TreeFields({
   const id = useId()
   const tree = config.raptor as
     | {
-        threshold?: number
+        tree_order?: number | ''
         max_token?: number
         prompt?: string
         rechunk?: boolean
@@ -280,6 +281,9 @@ function TreeFields({
     | undefined
   const change = (patch: Record<string, unknown>) =>
     update({ raptor: { ...tree, ...patch } })
+  const order = tree?.tree_order ?? 4
+  const current =
+    order === '' ? 4 : Math.max(2, Math.min(16, Math.round(order)))
   return (
     <>
       <Label htmlFor={id + '-summaryPrompt'} className="grid gap-space-xs">
@@ -305,21 +309,58 @@ function TreeFields({
           }
         />
       </Label>
-      <Label htmlFor={id + '-threshold'} className="grid gap-space-xs">
-        {t('knowledge.compilation.threshold')}
-        <Input
-          id={id + '-threshold'}
-          type="number"
-          min={0}
-          max={1}
-          step="any"
-          required
-          value={tree?.threshold ?? 0.1}
-          onChange={(e) =>
-            change({ threshold: e.target.value ? Number(e.target.value) : '' })
-          }
-        />
-      </Label>
+      <div className="grid gap-space-xs">
+        <div className="flex flex-wrap items-center justify-between gap-space-sm">
+          <Label htmlFor={id + '-order'}>
+            {t('knowledge.compilation.treeOrder')}
+          </Label>
+          <div className="flex items-center gap-space-xs">
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              aria-controls={id + '-order'}
+              aria-label={t('knowledge.compilation.finer')}
+              disabled={order !== '' && order <= 2}
+              onClick={() => change({ tree_order: Math.max(2, current - 1) })}
+            >
+              <Minus aria-hidden />
+            </Button>
+            <Input
+              id={id + '-order'}
+              aria-describedby={id + '-orderHint'}
+              className="w-16 text-center tabular-nums"
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={16}
+              step={1}
+              required
+              value={order}
+              onChange={(e) =>
+                change({
+                  tree_order:
+                    e.target.value === '' ? '' : e.target.valueAsNumber,
+                })
+              }
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              aria-controls={id + '-order'}
+              aria-label={t('knowledge.compilation.coarser')}
+              disabled={order !== '' && order >= 16}
+              onClick={() => change({ tree_order: Math.min(16, current + 1) })}
+            >
+              <Plus aria-hidden />
+            </Button>
+          </div>
+        </div>
+        <p id={id + '-orderHint'} className="text-xs text-fg-muted">
+          {t('knowledge.compilation.treeOrderHint')}
+        </p>
+      </div>
       <Label className="flex gap-space-sm">
         <Checkbox
           checked={tree?.rechunk ?? false}

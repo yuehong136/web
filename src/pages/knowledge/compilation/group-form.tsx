@@ -104,11 +104,19 @@ export function GroupForm({
     name,
     description,
     // Built-in IDs identify choices, not saved children of this group.
-    templates: selected.map(({ id, ...fields }) =>
-      group?.templates.some((item) => item.id === id)
+    templates: selected.map(({ id, ...fields }) => {
+      if (fields.kind === 'tree') {
+        const settings: Record<string, unknown> = {
+          tree_order: 4,
+          ...(fields.config.raptor as Record<string, unknown>),
+        }
+        delete settings.threshold
+        fields.config = { ...fields.config, raptor: settings }
+      }
+      return group?.templates.some((item) => item.id === id)
         ? { ...fields, id }
-        : fields,
-    ),
+        : fields
+    }),
   }
   const replace = (next: CompilationTemplate) =>
     select(selected.map((item) => (item.id === next.id ? next : item)))

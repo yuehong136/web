@@ -30,7 +30,12 @@ it('preserves saved child identities when adding a built-in to a group', async (
     kind: 'timeline',
     config: {},
   }
-  const builtin = { id: 'builtin', name: 'New tree', kind: 'tree', config: {} }
+  const builtin = {
+    id: 'builtin',
+    name: 'New tree',
+    kind: 'tree',
+    config: { raptor: { threshold: 0.1 } },
+  }
   const payloads: unknown[] = []
   const fetch = vi
     .spyOn(globalThis, 'fetch')
@@ -96,6 +101,15 @@ it('preserves saved child identities when adding a built-in to a group', async (
         )!
         .click(),
     )
+    const order = container.querySelector<HTMLInputElement>(
+      'input[id$="-order"]',
+    )!
+    expect(order.value).toBe('4')
+    const buttons = container.querySelectorAll<HTMLButtonElement>(
+      'button[aria-controls="' + order.id + '"]',
+    )
+    await act(async () => buttons[1].click())
+    expect(order.value).toBe('5')
     await act(async () => submit())
     expect(payloads).toEqual([
       {
@@ -103,7 +117,12 @@ it('preserves saved child identities when adding a built-in to a group', async (
         description: '',
         templates: [
           { ...saved, description: '' },
-          { name: 'New tree', kind: 'tree', config: {}, description: '' },
+          {
+            name: 'New tree',
+            kind: 'tree',
+            config: { raptor: { tree_order: 5 } },
+            description: '',
+          },
         ],
       },
     ])

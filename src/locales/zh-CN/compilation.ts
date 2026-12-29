@@ -141,7 +141,11 @@ export const compilation = {
   addField: '添加字段',
   removeField: '移除字段',
   rerun: '根据摘要重新分块',
-  threshold: '聚类阈值',
+  treeOrder: '每组目标分块数',
+  treeOrderHint:
+    '可选 2–16，默认 4。分块越少，摘要越细；分块越多，每条摘要涵盖的上下文越广。',
+  finer: '减少每组分块数',
+  coarser: '增加每组分块数',
   tokens: '摘要最大词元数',
   summaryPrompt: '摘要指令',
   invalidNames: '每个模板需要不同的名称。',
