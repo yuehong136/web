@@ -6,10 +6,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { KnowledgeBaseSelector } from '../KnowledgeBaseSelector'
 import { knowledgeAPI } from '@/api/knowledge'
 import type { KnowledgeBase } from '@/types/api'
-import i18n from '@/locales/i18n'
+import i18n, { changeLanguage } from '@/locales/i18n'
+import { useAuthStore } from '@/stores/auth'
 
 vi.mock('@/api/knowledge', () => ({
-  knowledgeAPI: { knowledgeBase: { list: vi.fn(), get: vi.fn() } },
+  knowledgeAPI: {
+    knowledgeBase: { list: vi.fn(), get: vi.fn(), byIds: vi.fn() },
+  },
 }))
 const kb = (id: string, embd_id = 'embedding@A') =>
   ({ id, name: id, embd_id, parser_id: 'naive' }) as KnowledgeBase
@@ -80,8 +83,11 @@ beforeEach(async () => {
     .mockReset()
     .mockResolvedValue({ kbs: [kb('original')], total: 1 })
   vi.mocked(knowledgeAPI.knowledgeBase.get).mockReset()
+  vi.mocked(knowledgeAPI.knowledgeBase.byIds)
+    .mockReset()
+    .mockImplementation(async (ids) => ids.map((id) => kb(id)))
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await i18n.changeLanguage('en-US')
+  await changeLanguage('en-US')
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -146,10 +152,10 @@ it('ignores an older search response and keeps search available for an empty res
 
 it('resolves saved selections outside the current page and fails closed while unresolved', async () => {
   let resolveDetail: (value: KnowledgeBase) => void = () => {}
-  vi.mocked(knowledgeAPI.knowledgeBase.get).mockImplementation(
+  vi.mocked(knowledgeAPI.knowledgeBase.byIds).mockImplementation(
     () =>
       new Promise((resolve) => {
-        resolveDetail = resolve
+        resolveDetail = (value) => resolve([value])
       }),
   )
   await open(['outside'])
@@ -157,7 +163,11 @@ it('resolves saved selections outside the current page and fails closed while un
   await act(async () => resolveDetail(kb('outside', 'embedding@B')))
   await flush(20)
   expect(option('original')?.getAttribute('aria-disabled')).toBe('true')
-  expect(knowledgeAPI.knowledgeBase.get).toHaveBeenCalledWith('outside')
+  expect(knowledgeAPI.knowledgeBase.byIds).toHaveBeenCalledWith(
+    ['outside'],
+    expect.any(AbortSignal),
+  )
+  expect(knowledgeAPI.knowledgeBase.get).not.toHaveBeenCalled()
 })
 
 it('loads subsequent pages using the server total', async () => {
@@ -253,10 +263,10 @@ const options = () =>
 
 it('names a saved choice from outside the page, and never shows its id while waiting', async () => {
   let resolveDetail: (value: KnowledgeBase) => void = () => {}
-  vi.mocked(knowledgeAPI.knowledgeBase.get).mockImplementation(
+  vi.mocked(knowledgeAPI.knowledgeBase.byIds).mockImplementation(
     () =>
       new Promise((resolve) => {
-        resolveDetail = resolve
+        resolveDetail = (value) => resolve([value])
       }),
   )
   await act(async () => root.render(<Probe ids={['kb-outside']} />))
@@ -267,7 +277,7 @@ it('names a saved choice from outside the page, and never shows its id while wai
   await flush(20)
   expect(container.textContent).toContain('Field notes')
   expect(container.textContent).not.toContain('kb-outside')
-  // Naming a choice does not list the knowledge bases.
+  expect(knowledgeAPI.knowledgeBase.byIds).toHaveBeenCalledOnce()
   expect(knowledgeAPI.knowledgeBase.list).not.toHaveBeenCalled()
 })
 
@@ -365,7 +375,7 @@ it('disables only explicitly empty datasets and lets an owner remove saved unava
 })
 
 it('applies availability and the saved model when the selected dataset is outside the page', async () => {
-  vi.mocked(knowledgeAPI.knowledgeBase.get).mockResolvedValue(kb('saved'))
+  vi.mocked(knowledgeAPI.knowledgeBase.byIds).mockResolvedValue([kb('saved')])
   vi.mocked(knowledgeAPI.knowledgeBase.list).mockResolvedValue({
     kbs: [
       { ...kb('empty'), chunk_count: 0 },
@@ -475,9 +485,103 @@ it('fills a short menu, retries a failed page on demand, and keeps the later cho
     expect(selected).toEqual(['later'])
     expect(container.textContent).toContain('later')
     expect(knowledgeAPI.knowledgeBase.get).not.toHaveBeenCalled()
+    expect(knowledgeAPI.knowledgeBase.byIds).not.toHaveBeenCalled()
   } finally {
     globalThis.ResizeObserver = previousObserver
     height.mockRestore()
     scroll.mockRestore()
+  }
+})
+
+it('resolves all saved names in one request and preserves the selection order', async () => {
+  const fetch = vi.mocked(knowledgeAPI.knowledgeBase.byIds)
+  fetch.mockResolvedValue([
+    { ...kb('a'), name: 'First' },
+    { ...kb('z'), name: 'Last' },
+  ])
+  await act(async () => root.render(<Probe ids={['z', 'a']} />))
+  await flush(30)
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    ['a', 'z'],
+    expect.any(AbortSignal),
+  )
+  expect(container.textContent).toMatch(/Last.*First/)
+  expect(knowledgeAPI.knowledgeBase.get).not.toHaveBeenCalled()
+  expect(knowledgeAPI.knowledgeBase.list).not.toHaveBeenCalled()
+})
+
+it('keeps inaccessible choices removable and retries without revealing ids or private errors', async () => {
+  const fetch = vi.mocked(knowledgeAPI.knowledgeBase.byIds)
+  fetch
+    .mockRejectedValueOnce(new Error('sensitive failure'))
+    .mockResolvedValue([{ ...kb('secret-id'), name: 'Project notes' }])
+  await open(['secret-id'])
+  await flush(30)
+  expect(document.body.textContent).not.toContain('secret-id')
+  expect(document.body.textContent).not.toContain('sensitive failure')
+  expect(selected).toEqual(['secret-id'])
+  expect(option('original')?.getAttribute('aria-disabled')).toBe('true')
+  await click(
+    [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes(i18n.t('common.retry')),
+    ),
+  )
+  await flush(30)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(container.textContent).toContain('Project notes')
+  expect(option('original')?.getAttribute('aria-disabled')).not.toBe('true')
+  expect(selected).toEqual(['secret-id'])
+})
+
+it('cancels stale saved-name lookups when the selection is cleared', async () => {
+  let signal: AbortSignal | undefined
+  vi.mocked(knowledgeAPI.knowledgeBase.byIds).mockImplementationOnce(
+    (_ids, s) => {
+      signal = s
+      return new Promise(() => {})
+    },
+  )
+  await open(['gone'])
+  expect(signal?.aborted).toBe(false)
+  await click(
+    [...document.querySelectorAll('button')].find(
+      (b) =>
+        b.textContent?.trim() ===
+        i18n.t('knowledge.shared.knowledgeBaseSelector.clear'),
+    ),
+  )
+  await flush(20)
+  expect(selected).toEqual([])
+  expect(signal?.aborted).toBe(true)
+})
+
+it('resolves equivalent saved UUIDs once and releases the result on account change', async () => {
+  const fetch = vi.mocked(knowledgeAPI.knowledgeBase.byIds)
+  const id = '0000000000000000000000000000000a'
+  const saved = '00000000-0000-0000-0000-00000000000A'
+  const user = useAuthStore.getState().user
+  fetch
+    .mockResolvedValueOnce([{ ...kb(id), name: 'Private notes' }])
+    .mockRejectedValue(new Error('denied'))
+  try {
+    await act(async () => root.render(<Probe ids={[saved, id]} />))
+    await flush(30)
+    expect(fetch).toHaveBeenCalledExactlyOnceWith([id], expect.any(AbortSignal))
+    expect(
+      container.querySelectorAll('button[aria-label$=" Private notes"]'),
+    ).toHaveLength(1)
+    await act(async () => {
+      useAuthStore.setState({
+        user: { ...user, id: 'other-account' } as NonNullable<typeof user>,
+      })
+    })
+    expect(container.textContent).not.toContain('Private notes')
+    await flush(30)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(container.textContent).not.toContain('Private notes')
+  } finally {
+    await act(async () => {
+      useAuthStore.setState({ user })
+    })
   }
 })

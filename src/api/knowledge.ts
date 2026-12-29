@@ -1,3 +1,4 @@
+import { datasetSelectionId } from '@/lib/knowledge/dataset-id'
 import * as z from 'zod/mini'
 import { directParserConfig } from '../lib/knowledge/raptor-config'
 import { isBuiltinParser, parserFormId } from '../types/document-parser'
@@ -213,10 +214,53 @@ async function owners(signal?: AbortSignal) {
   return rows
 }
 
+const idBatchSize = 100
+
+async function byIds(
+  ids: readonly string[],
+  signal?: AbortSignal,
+): Promise<KnowledgeBase[]> {
+  const unique = [...new Set(ids.map(datasetSelectionId))]
+  if (!unique.length) return []
+  if (unique.some((id) => !id || id.includes(',')))
+    throw new APIError(400, 'INVALID_DATASET_IDS', 'Invalid dataset selection')
+  const current = apiClient.captureOwner()
+  const assertActive = () => {
+    if (signal?.aborted || !current())
+      throw new DOMException('Aborted', 'AbortError')
+  }
+  const found = new Map<string, KnowledgeBase>()
+  for (let i = 0; i < unique.length; i += idBatchSize) {
+    assertActive()
+    const batch = unique.slice(i, i + idBatchSize)
+    const { kbs, total } = await knowledgeAPI.knowledgeBase.list({
+      page: 1,
+      page_size: batch.length,
+      ids: batch,
+      signal,
+    })
+    assertActive()
+    const expected = new Set(batch)
+    if (
+      total !== batch.length ||
+      kbs.length !== batch.length ||
+      kbs.some((kb) => !expected.delete(kb.id))
+    )
+      throw new APIError(
+        502,
+        'INVALID_DATASET_SELECTION',
+        'Unexpected dataset selection',
+      )
+    for (const kb of kbs) found.set(kb.id, kb)
+  }
+  return unique.map((id) => found.get(id)!)
+}
+
 export const knowledgeAPI = {
   // 知识库管理
   knowledgeBase: {
     owners,
+    byIds,
     builtinParsers,
     builtinPipeline,
     backendLanguage: async (): Promise<'go' | 'python'> => {
@@ -234,6 +278,8 @@ export const knowledgeAPI = {
       orderby?: string
       desc?: boolean
       keywords?: string
+      ids?: readonly string[]
+      signal?: AbortSignal
       owner_ids?: string[]
       parser_id?: string
       include_parsing_status?: boolean
@@ -243,8 +289,21 @@ export const knowledgeAPI = {
           params!,
           (page) => knowledgeAPI.knowledgeBase.list({ ...params, ...page }),
           'kbs',
+          params?.signal,
         )
       const query = new URLSearchParams()
+      if (params?.ids !== undefined) {
+        if (
+          !params.ids.length ||
+          params.ids.some((id) => !id.trim() || id.includes(','))
+        )
+          throw new APIError(
+            400,
+            'INVALID_DATASET_IDS',
+            'Invalid dataset selection',
+          )
+        for (const id of params.ids) query.append('ids', id)
+      }
       query.set('page', String(params?.page ?? 1))
       query.set('page_size', String(params?.page_size ?? 12))
       query.set('orderby', params?.orderby || 'update_time')
@@ -258,12 +317,33 @@ export const knowledgeAPI = {
 
       const env = await apiClient.get<ApiEnvelope<DatasetDTO[]>>(
         `/v1/datasets?${query.toString()}`,
-        { ...sdkBase, withEnvelope: true },
+        {
+          ...sdkBase,
+          withEnvelope: 'total_datasets',
+          responseContract: 'rest200',
+          signal: params?.signal,
+        },
       )
-      return {
-        kbs: (env.data ?? []).map(normalizeDataset),
-        total: env.total ?? 0,
+      if (
+        !Array.isArray(env.data) ||
+        typeof env.total !== 'number' ||
+        !Number.isSafeInteger(env.total) ||
+        env.total < env.data.length ||
+        env.data.some(
+          (row) =>
+            !row ||
+            typeof row.id !== 'string' ||
+            !row.id ||
+            typeof row.name !== 'string',
+        )
+      ) {
+        throw new APIError(
+          502,
+          'INVALID_DATASET_LIST',
+          'Invalid dataset list response',
+        )
       }
+      return { kbs: env.data.map(normalizeDataset), total: env.total }
     },
 
     // 获取知识库详情

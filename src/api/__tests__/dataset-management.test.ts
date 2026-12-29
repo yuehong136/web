@@ -26,7 +26,11 @@ test('large selector windows aggregate REST pages without dropping filters or la
         { length: Math.min(100, 250 - (page - 1) * 100) },
         (_, index) => ({ id: String((page - 1) * 100 + index) }),
       )
-      if (url.pathname === '/v1/datasets') return { data: items, total: 250 }
+      if (url.pathname === '/v1/datasets')
+        return {
+          data: items.map((row) => ({ ...row, name: row.id })),
+          total: 250,
+        }
       if (url.pathname === '/memories')
         return { memory_list: items, total_count: 250 }
       const key = (
@@ -66,7 +70,7 @@ test('large selector windows aggregate REST pages without dropping filters or la
   )
 })
 
-test('pagination preserves legal zero and rejects partial pages or subsequent failures', async () => {
+test('pagination does not aggregate zero windows and rejects partial pages or subsequent failures', async () => {
   assert.equal(isLargeListWindow({ page: 0, page_size: 0 }), false)
   assert.equal(isLargeListWindow({ page: 1, page_size: 0 }), false)
   assert.equal(isLargeListWindow({ page_size: 100.5 }), false)
@@ -116,7 +120,7 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     requests.push(url)
     const offset = (Number(url.searchParams.get('page')) - 1) * 100
     return Response.json({
-      retcode: 0,
+      code: 0,
       total_datasets: 205,
       data: Array.from({ length: Math.min(100, 205 - offset) }, (_, index) => ({
         id: String(offset + index),

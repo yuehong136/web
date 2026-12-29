@@ -1,5 +1,6 @@
+import { useSelectedKnowledge } from '@/hooks/use-selected-knowledge'
 import { useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { dialogAPI } from '@/api/dialog'
 import { knowledgeAPI } from '@/api/knowledge'
 import { llmAPI } from '@/api/llm'
@@ -47,15 +48,11 @@ export function useEditorData(
     queryFn: () => knowledgeAPI.knowledgeBase.list(params),
     enabled: pickerOpen,
   })
-  const selectedQueries = useQueries({
-    queries: kbIds.map((kbId) => ({
-      queryKey: knowledgeKeys.detail(kbId),
-      queryFn: () => knowledgeAPI.knowledgeBase.get(kbId),
-    })),
-  })
+  const known = new Map(knowledge.data?.kbs.map((kb) => [kb.id, kb]))
+  const { selectedKbs } = useSelectedKnowledge(kbIds, known)
   const knowledgeBases = kbIds.map(
     (kbId, index) =>
-      selectedQueries[index].data ??
+      selectedKbs[index] ??
       buildKnowledgeFallback(
         (detail.data ?? {}) as DialogDetailResponse,
         kbId,

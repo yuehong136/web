@@ -185,8 +185,7 @@ export const conversationAPI = {
   /**
    * One page of an app's sessions, most recently updated first: the order the
    * lists show and group by, so the first page is always the newest sessions.
-   * `page_size` is 1–100 on the server (0 returns every session with all of
-   * its messages). The route has no title search, only an exact `name`.
+   * The server accepts 1–100 sessions per page and matches an exact `name`.
    */
   getConversationPage: async (
     dialogId: string,

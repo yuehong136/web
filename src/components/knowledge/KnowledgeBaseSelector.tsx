@@ -1,5 +1,6 @@
+import { datasetSelectionId } from '@/lib/knowledge/dataset-id'
 import type { FC } from 'react'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckIcon } from 'lucide-react'
 import { Command } from '@/components/ui/command'
@@ -75,7 +76,7 @@ const KnowledgeBaseOptionLabel: FC<{
 )
 
 export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
-  selectedIds,
+  selectedIds: savedIds,
   onChange,
   knowledgeBases,
   extraKnowledgeBases = EMPTY_KNOWLEDGE_BASES,
@@ -92,6 +93,10 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
   ...control
 }) => {
   const { t } = useTranslation()
+  const selectedIds = useMemo(
+    () => [...new Set(savedIds.map(datasetSelectionId))],
+    [savedIds],
+  )
   const [open, setOpen] = useState(false)
   const {
     prepare,
@@ -99,6 +104,8 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
     setSearchValue,
     selectedKbs,
     isResolving,
+    selectionFailed,
+    retrySelection,
     displayKbs,
     isDisabled,
     isSearching,
@@ -174,8 +181,15 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
             const resolving = isResolving(index)
             return {
               value: id,
-              label: kb?.name || (resolving ? t('common.loading') : id),
-              badge: { tone: 'info', className: 'max-w-[min(100%,15rem)]' },
+              label:
+                kb?.name ||
+                (resolving
+                  ? t('common.loading')
+                  : t('knowledge.list.errorTitle')),
+              badge: {
+                tone: !kb && !resolving ? 'warning' : 'info',
+                className: 'max-w-[min(100%,15rem)]',
+              },
               content: kb ? (
                 <>
                   <KnowledgeAvatar knowledgeBase={kb} size="2xs" />
@@ -261,6 +275,16 @@ export const KnowledgeBaseSelector: FC<KnowledgeBaseSelectorProps> = ({
                     {loadMoreFailed && !isLoadingMore
                       ? t('common.retry')
                       : t('common.more')}
+                  </Button>
+                )}
+                {selectionFailed && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={retrySelection}
+                  >
+                    {t('knowledge.list.errorTitle')} · {t('common.retry')}
                   </Button>
                 )}
                 {selectedIds.length > 0 && (

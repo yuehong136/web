@@ -63,10 +63,10 @@ export interface RequestConfig extends RequestInit {
   data?: unknown
   /**
    * 返回完整信封而非仅 data.data。开启后返回 {@link ApiEnvelope}，
-   * 用于取回信封顶层的分页总数（如 RESTful list 的 `total_datasets`）。
+   * true 读取 total，数据集列表显式指定 total_datasets。
    * 默认 false —— 其它接口行为完全不变（opt-in）。
    */
-  withEnvelope?: boolean
+  withEnvelope?: boolean | 'total_datasets'
   /** Require actual HTTP 200 and an original integer REST code before normalization. */
   responseContract?: 'rest200'
   /** Domain-owned binary reader; keeps timeout/caller abort alive through body consumption. */
@@ -75,7 +75,7 @@ export interface RequestConfig extends RequestInit {
 
 /**
  * opt-in 信封返回（{@link RequestConfig.withEnvelope}）。
- * `total` 取自响应顶层 `total_datasets`（兼容 `total`），不在 `data` 内。
+ * `total` 仅取自该接口指定的顶层字段。
  */
 export interface ApiEnvelope<T = any> {
   data: T
