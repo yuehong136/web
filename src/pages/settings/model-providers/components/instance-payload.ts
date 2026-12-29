@@ -53,7 +53,7 @@ export const stepFunEndpoints: Readonly<Record<string, string>> = {
 export function stepFunEndpointError(baseUrl: string, region: string) {
   const selected = region || 'china'
   if (!Object.hasOwn(stepFunEndpoints, selected)) return 'invalid-region'
-  if (!baseUrl) return
+  if (!baseUrl) return undefined
   let url: URL
   try {
     url = new URL(baseUrl)
@@ -76,6 +76,7 @@ export function stepFunEndpointError(baseUrl: string, region: string) {
     url.href.replace(/\/+$/, '') !== stepFunEndpoints[selected]
   )
     return 'region-url-conflict'
+  return undefined
 }
 
 /** Only exact official endpoints imply a target. Custom endpoints keep the explicit choice. */
