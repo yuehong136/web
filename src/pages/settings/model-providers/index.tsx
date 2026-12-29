@@ -461,7 +461,7 @@ function ModelProviderWorkspace({
             }
           }}
         >
-          {(invalidate) => (
+          {(invalidateTarget, baseUrl) => (
             <div className="flex flex-col gap-space-sm">
               <Label htmlFor="model-instance-name">
                 {t('settings.models.instances.name')}
@@ -483,8 +483,9 @@ function ModelProviderWorkspace({
               <ProviderRegionField
                 provider={provider}
                 value={region}
+                baseUrl={baseUrl}
                 onChange={(value) => {
-                  invalidate()
+                  invalidateTarget()
                   setRegion(value)
                 }}
                 urls={providerUrls}

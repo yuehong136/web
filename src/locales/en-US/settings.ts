@@ -102,6 +102,12 @@ export default {
       filterCapabilitiesHint:
         'Select multiple capabilities to show providers that support all of them.',
       regions: {
+        stepTarget: 'Region or subscription',
+        stepPlan: 'Step Plan subscription',
+        stepPlanHint:
+          'Use a Step Plan key. Leave Base URL empty to use the subscription endpoint.',
+        stepConflict:
+          'Check the selected target or clear Base URL to use its official endpoint.',
         newKey: 'Enter the API key for the new region or endpoint.',
         cn: 'China',
         intl: 'International',

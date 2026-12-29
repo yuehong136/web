@@ -997,7 +997,7 @@ it.each([
 it('requires a fresh StepFun key after moving a saved connection', async () => {
   mocks.providers.mockResolvedValue([{ name: 'StepFun' }])
   mocks.instances.mockResolvedValue([
-    { ...instance('primary', 'StepFun'), region: 'default' },
+    { ...instance('primary', 'StepFun'), region: 'plan' },
   ])
   mocks.updateInstance.mockResolvedValue({})
   await render('instance-a')
@@ -1022,8 +1022,11 @@ it('requires a fresh StepFun key after moving a saved connection', async () => {
   expect(
     container.querySelector('#region-instance-a')?.getAttribute('role'),
   ).toBe('combobox')
-  expect(container.textContent).toContain('International')
+  expect(container.textContent).toContain('Step Plan')
+  await set('url', 'https://api.stepfun.com/v1')
   await set('key', 'before')
+  expect(save().disabled).toBe(true)
+  expect(container.querySelector('[role=alert]')).toBeTruthy()
   await set('url', 'https://private.invalid/step')
   expect(
     container.querySelector<HTMLInputElement>('#key-instance-a')?.value,
