@@ -9,14 +9,13 @@ import { wikiLink } from '../wiki-link'
 export const pageKey = ({
   page_type,
   slug,
-}: Pick<ArtifactItem, 'page_type' | 'slug'>) =>
-  slug.startsWith(page_type + '/') ? slug : `${page_type}/${slug}`
+}: Pick<ArtifactItem, 'page_type' | 'slug'>) => `${page_type}/${slug}`
 
 /** A page the list does not know, from a link that was kept or shared. */
 export function readPageKey(key: string): ArtifactItem | null {
   const end = key.indexOf('/')
   return end > 0 && end < key.length - 1
-    ? { page_type: key.slice(0, end), slug: key, title: '' }
+    ? { page_type: key.slice(0, end), slug: key.slice(end + 1), title: '' }
     : null
 }
 

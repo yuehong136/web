@@ -69,7 +69,7 @@ vi.mock('@/components/chat/evidence-source-reader', () => ({
 
 const items: ArtifactItem[] = ['Chunking', 'Recall', 'Rerank'].map((title) => ({
   page_type: 'concept',
-  slug: `concept/${title.toLowerCase()}`,
+  slug: title.toLowerCase(),
   title,
   topic: 'Search',
   summary: `About ${title}`,
@@ -123,11 +123,15 @@ beforeEach(async () => {
   })
   vi.spyOn(compilationAPI, 'allArticles').mockResolvedValue(items)
   vi.spyOn(compilationAPI, 'article').mockImplementation(async (_id, page) => {
-    const found = items.find(({ slug }) => slug === page.slug)
+    const found = items.find(
+      ({ slug, page_type }) =>
+        slug === page.slug && page_type === page.page_type,
+    )
     return found
       ? ({
           ...found,
           id: 'row',
+          can_edit: true,
           content_md_rendered: text(found.title),
           source_doc_ids: ['doc-a', 'kb', 'doc-gone', 'doc-a'],
           source_chunk_ids: ['c1', 'c2'],
@@ -201,7 +205,7 @@ async function type(
 }
 
 it('reads a concept and an entity under the same topic without changing their kinds', async () => {
-  const entity = { ...items[1], page_type: 'entity', slug: 'entity/recall' }
+  const entity = { ...items[1], page_type: 'entity', slug: 'recall' }
   vi.mocked(compilationAPI.allArticles).mockResolvedValue([items[0], entity])
   vi.mocked(compilationAPI.article).mockImplementation(async (_id, page) => ({
     ...page,
@@ -219,7 +223,7 @@ it('reads a concept and an entity under the same topic without changing their ki
   )
   expect(compilationAPI.article).toHaveBeenLastCalledWith(
     'kb',
-    expect.objectContaining({ page_type: 'entity', slug: 'entity/recall' }),
+    expect.objectContaining({ page_type: 'entity', slug: 'recall' }),
   )
 })
 
@@ -394,7 +398,7 @@ it('saves an edit without asking for a reason and holds the way out until then',
   await settle(() => expect(title()).toBe('Recall'))
   expect(update).toHaveBeenCalledExactlyOnceWith(
     'kb',
-    expect.objectContaining({ slug: 'concept/recall' }),
+    expect.objectContaining({ slug: 'recall' }),
     '# Recall\nRewritten',
     '',
   )
@@ -685,15 +689,17 @@ it('says under the title what a page is about, unless the text does', async () =
 
 it('keeps navigation separate from article and skills builds, including a read-only server', async () => {
   const navigation = vi.spyOn(compilationAPI, 'navigation').mockResolvedValue({
-    clusters: [],
-    documents: [
+    total: 0,
+    items: [
       {
         id: 'node',
         name: 'Harvest',
         doc_id: 'doc',
-        md_with_weight: 'Tree crops',
+        type: 'doc',
+        description: 'Tree crops',
+        has_children: false,
+        doc_count: 1,
         parent_kwd: 'root',
-        depth_int: 0,
       },
     ],
   })
@@ -708,7 +714,7 @@ it('keeps navigation separate from article and skills builds, including a read-o
   await click(byText('button', 'Outline & page index'))
   await settle(() => expect(host.textContent).toContain('Tree crops'))
   expect(router.state.location.search).toContain('view=navigation')
-  expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
+  expect(navigation).toHaveBeenCalledWith('kb', '', expect.any(AbortSignal))
 })
 
 it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {

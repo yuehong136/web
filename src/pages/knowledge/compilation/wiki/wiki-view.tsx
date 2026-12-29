@@ -293,12 +293,14 @@ function PageGraph({ id, address }: { id: string; address: ReadingAddress }) {
                       })}
                       className="wiki-read-link"
                     />
-                    {filter.node !== slug && (
+                    {filter.node !== pageKey({ page_type: type, slug }) && (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => filter.focus(slug, name)}
+                        onClick={() =>
+                          filter.focus(pageKey({ page_type: type, slug }), name)
+                        }
                       >
                         {t('knowledge.compilation.graphNeighbours')}
                       </Button>

@@ -15,20 +15,20 @@ import { readBuild } from '../use-build'
 
 const page = (title: string, topic = title, summary = ''): ArtifactItem => ({
   page_type: 'concept',
-  slug: `concept/${title}`,
+  slug: title,
   title,
   topic,
   summary,
 })
 
-it('names a page by type and slug, whether or not the slug repeats the type', () => {
+it('names a page by type and slug, preserving a first path segment matching the type', () => {
   expect(pageKey({ page_type: 'concept', slug: 'concept/a/b' })).toBe(
-    'concept/a/b',
+    'concept/concept/a/b',
   )
   expect(pageKey({ page_type: 'concept', slug: 'a' })).toBe('concept/a')
   expect(readPageKey('concept/a/b')).toMatchObject({
     page_type: 'concept',
-    slug: 'concept/a/b',
+    slug: 'a/b',
   })
   for (const broken of ['', 'concept', '/a', 'concept/'])
     expect(readPageKey(broken)).toBeNull()
