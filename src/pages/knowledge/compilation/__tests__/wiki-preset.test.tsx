@@ -90,3 +90,25 @@ it('edits a resizable multi-paragraph instruction independently of the page and 
   expect(page.value).toBe(config.example)
   expect(update).toHaveBeenLastCalledWith({ ...config, instruction: next })
 })
+
+it('keeps the mode independent of writing layout and extraction rules', async () => {
+  const config = {
+    mode: 'topic',
+    instruction: 'Keep names',
+    example: 'Overview',
+    global_rules: 'Cite evidence',
+  }
+  const { toggle, update } = await mount(config)
+  await toggle()
+  expect(update).toHaveBeenLastCalledWith({
+    ...config,
+    instruction: '',
+    example: '',
+  })
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[role=radio][value=entity]')!
+      .click(),
+  )
+  expect(update).toHaveBeenLastCalledWith({ ...config, mode: 'entity' })
+})

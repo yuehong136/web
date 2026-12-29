@@ -2,6 +2,24 @@ import { APIError, apiClient } from './client'
 import { readNavigation } from './knowledge-navigation'
 import { collectListWindow } from './list-pagination'
 import { knowledgeRestConfig } from './knowledge-config'
+import {
+  type WikiPreset,
+  type CompilationTemplate,
+  type CompilationGroup,
+  type GroupDraft,
+  validTemplateConfigs,
+  groupPayload,
+  verifyGroup,
+} from './knowledge-templates'
+
+export {
+  type WikiPreset,
+  type CompilationTemplate,
+  type CompilationGroup,
+  type GroupDraft,
+  groupPayload,
+  supportsSemanticRechunk,
+} from './knowledge-templates'
 
 export type SourceKind = 'wiki' | 'graph' | 'mindmap' | 'timeline' | 'tree'
 
@@ -20,90 +38,6 @@ function sourceIds(value: unknown): value is string[] {
     value.every((id) => typeof id === 'string' && id.trim()) &&
     new Set(value).size === value.length
   )
-}
-
-export interface WikiPreset {
-  id: string
-  topic: string
-  instruction: string
-  example: string
-}
-export interface CompilationTemplate {
-  id: string
-  name?: string
-  kind: string
-  config: Record<string, unknown>
-  description?: string
-  display_name?: string
-}
-export interface CompilationGroup {
-  id: string
-  name: string
-  description?: string
-  scope: 'file' | 'dataset'
-  templates: CompilationTemplate[]
-}
-export interface GroupDraft {
-  id?: string
-  name: string
-  templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
-  description?: string
-}
-
-export function supportsSemanticRechunk(kind: string) {
-  return [
-    'knowledge_graph',
-    'mind_map',
-    'page_index',
-    'timeline',
-    'hypergraph',
-    'list',
-    'set',
-  ].includes(kind)
-}
-
-function validTemplateConfigs(templates: GroupDraft['templates']) {
-  return (
-    Array.isArray(templates) &&
-    templates.every((template) => {
-      const config = template?.config
-      return (
-        config &&
-        typeof config === 'object' &&
-        !Array.isArray(config) &&
-        (config.rechunk === undefined || typeof config.rechunk === 'boolean') &&
-        (config.rechunk_rules === undefined ||
-          typeof config.rechunk_rules === 'string') &&
-        (!config.rechunk || supportsSemanticRechunk(template.kind))
-      )
-    })
-  )
-}
-
-function verifyGroup(group: CompilationGroup, id?: string) {
-  if (
-    !group?.id ||
-    (id && group.id !== id) ||
-    !validTemplateConfigs(group.templates)
-  )
-    throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
-  return group
-}
-
-export function groupPayload(group: GroupDraft) {
-  return {
-    name: group.name.trim(),
-    description: group.description ?? '',
-    templates: group.templates.map(
-      ({ id, name, display_name, kind, config, description }) => ({
-        ...(group.id && id ? { id } : {}),
-        name: display_name || name,
-        kind,
-        config,
-        description: description ?? '',
-      }),
-    ),
-  }
 }
 
 export interface CompilationGraph {

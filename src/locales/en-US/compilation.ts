@@ -214,6 +214,15 @@ export const compilation = {
   dataset: 'Wiki source',
   templates: 'Choose one or more templates',
   createFirst: 'Create a template group to organize this document.',
+  wikiMode: 'Organize pages',
+  wikiModes: {
+    entity: 'By entity',
+    entityNote: 'Give each person, product or concept its own page.',
+    topic: 'By topic',
+    topicNote: 'Group related concepts into a single article.',
+  },
+  wikiModeRebuild:
+    'The next wiki build will reorganize the pages. Use the same mode for all sources in a wiki.',
   preset: 'Wiki layout',
   useLayout: 'Use this layout',
   instruction: 'Writing instructions',
@@ -266,7 +275,7 @@ export const compilation = {
   artifact: 'Wiki',
   skill: 'Skills',
   wikiNote:
-    'One article per topic, written with sources from parsed documents that use a wiki template.',
+    'Articles organized by entity or topic, with sources from parsed documents that use a wiki template.',
   skillNote:
     'Reusable ways of working, drawn from your parsed documents and organized as a tree.',
   toggleSkill: 'Show or hide the skills under {{name}}',
