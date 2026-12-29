@@ -9,7 +9,7 @@ import {
 import { agentAPI } from '@/api/agent'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { adaptAgentFlow, adaptAgentSession } from '@/pages/agent/adapters'
+import { adaptAgentSession } from '@/pages/agent/adapters'
 import { agentQueryKeys } from './agent-query-keys'
 import type {
   CreateAgentSessionInput,
@@ -31,17 +31,21 @@ export function agentSaved(
   client: QueryClient,
   id: string,
   sent: Pick<SetAgentPayload, 'dsl' | 'release'> & { title?: string },
+  updatedAt: number,
+  autosave = false,
 ) {
   void client.invalidateQueries({ queryKey: agentQueryKeys.lists() })
   void client.invalidateQueries({ queryKey: agentQueryKeys.tagCounts() })
   if (!id) return
-  // The canvas goes on from what it sent. The read that follows can take a
-  // while or fail, and until then the next save starts from this.
+  // Cancel a stale read before committing the sent graph to the cache.
+  const detail = agentQueryKeys.detail(id)
+  if (autosave) void client.cancelQueries({ queryKey: detail, exact: true })
   client.setQueryData<AgentFlow>(
-    agentQueryKeys.detail(id),
+    detail,
     (current) =>
       current && {
         ...current,
+        update_time: updatedAt,
         ...(sent.title === undefined ? {} : { title: sent.title }),
         // A saved canvas is the published one only when it was sent as such.
         ...(sent.dsl
@@ -49,7 +53,7 @@ export function agentSaved(
           : {}),
       },
   )
-  void client.invalidateQueries({ queryKey: agentQueryKeys.detail(id) })
+  if (!autosave) void client.invalidateQueries({ queryKey: detail })
   void client.invalidateQueries({ queryKey: agentQueryKeys.versions(id) })
 }
 
@@ -64,10 +68,24 @@ export const useSetAgent = (options?: UseSetAgentOptions) => {
     meta: { errorFeedback },
     // Saves wait for each other: without a connection one has to fail, not wait.
     networkMode: 'always',
-    mutationFn: async (payload: SetAgentPayload) =>
-      adaptAgentFlow(await agentAPI.setAgent(payload)),
+    mutationFn: async ({
+      autosave: _,
+      ...payload
+    }: SetAgentPayload & { autosave?: boolean }) => {
+      const saved = await agentAPI.setAgent(payload)
+      const id = payload.id || ('id' in saved && saved.id)
+      if (typeof id !== 'string' || !id)
+        throw new APIError(502, 'INVALID_AGENT_ID', 'Missing canvas id')
+      return { id, update_time: saved.update_time }
+    },
     onSuccess: (data, variables) => {
-      agentSaved(queryClient, variables.id || data.id, variables)
+      agentSaved(
+        queryClient,
+        data.id,
+        variables,
+        data.update_time,
+        variables.autosave,
+      )
       if (showToast) {
         toast.success(i18n.t('common.saved'))
       }
@@ -188,13 +206,14 @@ export const useUpdateAgentSetting = () => {
   const mutation = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: agentAPI.updateSetting,
-    onSuccess: (_, variables) => {
+    onSuccess: (receipt, variables) => {
       queryClient.setQueryData<AgentFlow>(
         agentQueryKeys.detail(variables.id),
         (current) =>
           current
             ? {
                 ...current,
+                update_time: receipt.update_time,
                 title: variables.title,
                 ...(variables.description !== undefined
                   ? { description: variables.description }

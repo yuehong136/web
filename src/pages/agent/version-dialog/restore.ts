@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import isEqual from 'lodash/isEqual'
+import { APIError } from '@/api/client-types'
+import { validSaveTime } from '@/api/agent-save'
 import { agentAPI } from '@/api/agent'
 import { replaceAgentDsl } from '@/api/agent-restore'
 import { agentQueryKeys } from '@/hooks/agent-query-keys'
@@ -87,13 +89,17 @@ function withOptionsOf(now: AgentDsl, dsl: AgentDsl): AgentDsl {
 /** The answer can get lost after the server did what it was asked to. */
 async function send({ canvasId, dsl }: Replacement) {
   try {
-    await replaceAgentDsl(canvasId, dsl)
-  } catch {
+    return (await replaceAgentDsl(canvasId, dsl)).update_time
+  } catch (error) {
+    if (!(error instanceof APIError && error.status === 0))
+      throw new RestoreError('replace')
     const now = await agentAPI.fetchAgent(canvasId).catch(() => {
       throw new RestoreError('answer')
     })
+    if (!validSaveTime(now.update_time)) throw new RestoreError('answer')
     if (!isEqual(asStored(now.dsl), asStored(dsl)))
       throw new RestoreError('replace')
+    return now.update_time
   }
 }
 
@@ -109,6 +115,7 @@ async function replace(replacement: Replacement) {
   }
   if (hasEdits(id)) return false
   if (isOpen(id)) useAgentDraft.setState({ phase: 'saving' })
+  let savedAt: number
   try {
     replacement.before ??= await agentAPI.fetchAgent(id).then(
       (flow) => flow.dsl,
@@ -117,7 +124,7 @@ async function replace(replacement: Replacement) {
       },
     )
     replacement.dsl = withOptionsOf(replacement.before, replacement.dsl)
-    await send(replacement)
+    savedAt = await send(replacement)
   } catch (error) {
     settle()
     // Another tab can save before the next try. Without an answer the canvas
@@ -137,8 +144,9 @@ async function replace(replacement: Replacement) {
     ...client.getQueryData<AgentFlow>(detail),
     id,
     dsl: replacement.dsl,
+    update_time: savedAt,
   })
-  agentSaved(client, id, { dsl: flow.dsl })
+  agentSaved(client, id, { dsl: flow.dsl }, savedAt)
   if (isOpen(id)) {
     // Nothing of the old canvas carries over, not even what was selected.
     withoutHistory(() =>
@@ -147,7 +155,7 @@ async function replace(replacement: Replacement) {
     openGraph(flow, true)
     useAgentDraft.setState(({ replaced = 0 }) => ({
       phase: 'saved',
-      savedAt: Date.now(),
+      savedAt,
       replaced: replaced + 1,
     }))
   }

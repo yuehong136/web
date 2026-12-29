@@ -8,6 +8,7 @@ import {
   type HydratedGraph,
 } from '../draft'
 import { useFetchAgent } from './use-fetch-data'
+import useGraphStore from '../store'
 import { useSaveGraph } from './use-save-graph'
 
 /**
@@ -20,11 +21,12 @@ export const useSaveDraft = (saved: HydratedGraph = savedGraph) => {
   const { saveGraph } = useSaveGraph(id, false) // 不显示toast
   const { data: flowDetail } = useFetchAgent()
 
-  return async () => {
+  return async (autosave = false) => {
     // The save under way may already hold everything.
     await pendingSaves()
     const baseline = saved.current
     if (!id || baseline?.id !== id) return true
+    if (autosave && !useGraphStore.getState().nodes.length) return false
     if (!isDraftDirty(baseline)) {
       // A failed save that had nothing new to send leaves nothing to repeat.
       trackDraft(baseline)
@@ -36,6 +38,7 @@ export const useSaveDraft = (saved: HydratedGraph = savedGraph) => {
       typeof flowDetail.title === 'object'
         ? flowDetail.title.zh || flowDetail.title.en || 'Untitled'
         : flowDetail.title
-    return !!(await saveGraph(draftTitle() || savedTitle))
+    const title = draftTitle() || savedTitle
+    return !!(await saveGraph(title, { autosave }))
   }
 }

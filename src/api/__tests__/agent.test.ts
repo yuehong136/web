@@ -94,7 +94,7 @@ test('setAgent does not backfill agent_canvas during graph-only updates', async 
 
   apiClient.put = (async (endpoint: string, data?: unknown) => {
     calls.push({ endpoint, data })
-    return { id: 'pipeline-1' }
+    return { update_time: 1234 }
   }) as typeof apiClient.put
 
   try {
@@ -133,7 +133,7 @@ test('updateSetting maps basic settings to the RESTful agent update contract', a
     config?: { baseURL?: string },
   ) => {
     calls.push({ endpoint, data, baseURL: config?.baseURL })
-    return true
+    return { update_time: 1234 }
   }) as typeof apiClient.put
 
   try {
@@ -494,7 +494,7 @@ test('setAgent forwards classification labels without changing execution categor
   const calls: Record<string, unknown>[] = []
   apiClient.put = (async (_endpoint: string, data: Record<string, unknown>) => {
     calls.push(data)
-    return { id: 'agent' }
+    return { update_time: 1234 }
   }) as typeof apiClient.put
   try {
     await agentAPI.setAgent({
@@ -661,4 +661,37 @@ test('copies keep the category and surface scoped conflicts without retrying ano
     await assert.rejects(agentAPI.createAgentCopy('Copy', dsl, source))
   }
   assert.equal(transport.mock.calls.length, 5)
+})
+
+test('save receipts require a valid server timestamp and never synthesize a canvas', async () => {
+  const original = apiClient.put
+  const request = { id: 'a1', title: 'Saved' }
+  try {
+    for (const data of [
+      true,
+      false,
+      null,
+      {},
+      { update_time: 0 },
+      { update_time: '1234' },
+      { update_time: -1 },
+      { update_time: Infinity },
+    ]) {
+      apiClient.put = (async () => data) as typeof apiClient.put
+      await assert.rejects(agentAPI.setAgent(request), {
+        code: 'INVALID_AGENT_RECEIPT',
+      })
+      await assert.rejects(agentAPI.updateSetting(request), {
+        code: 'INVALID_AGENT_RECEIPT',
+      })
+    }
+    apiClient.put = (async () => ({
+      update_time: 1789012345678,
+    })) as typeof apiClient.put
+    assert.deepEqual(await agentAPI.setAgent(request), {
+      update_time: 1789012345678,
+    })
+  } finally {
+    apiClient.put = original
+  }
 })

@@ -181,7 +181,7 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   vi.useFakeTimers()
   answers = []
-  setAgent.mockReset().mockImplementation(async () => true)
+  setAgent.mockReset().mockResolvedValue({ update_time: 1234 })
   fetchAgent
     .mockReset()
     .mockImplementation(
@@ -339,7 +339,7 @@ it.each([
     'right after it was renamed in the list',
     () => {
       visited()
-      agentSaved(client, 'a1', { title: 'Help desk' })
+      agentSaved(client, 'a1', { title: 'Help desk' }, 1234)
     },
     0,
   ],
@@ -365,7 +365,7 @@ it('does not read again what was read for this page', async () => {
   let reads = 0
   setAgent.mockImplementation(async () => {
     reads = fetchAgent.mock.calls.length
-    return true
+    return { update_time: 1234 }
   })
   await press('save')
   expect(setAgent).toHaveBeenCalledOnce()
@@ -381,9 +381,9 @@ it('does not bring the old name back with a run that waited for the new one', as
   await act(async () => renameDraft('Front desk', 'Support'))
   await press('save')
   await press('run')
-  await act(async () => done[0](true))
+  await act(async () => done[0]({ update_time: 1234 }))
   await wait()
-  await act(async () => done[1](true))
+  await act(async () => done[1]({ update_time: 1235 }))
   expect(setAgent.mock.calls.map(([{ title }]) => title)).toEqual([
     'Front desk',
     'Front desk',
