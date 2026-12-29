@@ -158,6 +158,36 @@ describe('Studio save and readback', () => {
     expect(source.prompt_config.tavily_api_key).toBe('fixture-only')
   })
 
+  it('keeps zeroes and leaves individual null settings disabled on both editors', () => {
+    const values = {
+      temperature: 0,
+      top_p: 0,
+      presence_penalty: 0,
+      frequency_penalty: 0,
+    }
+    for (const setting of [
+      values,
+      { ...values, temperature: null, max_tokens: null },
+      { presence_penalty: null, frequency_penalty: 0 },
+      null,
+    ]) {
+      const expected = Object.fromEntries(
+        Object.entries(setting ?? {}).filter(([, value]) => value != null),
+      )
+      const saved = { ...response(fixture()), llm_setting: setting }
+      const studio = normalizeDialogConfig(saved)
+      const explore = dialogToSettings(
+        saved as unknown as Parameters<typeof dialogToSettings>[0],
+        '',
+      )
+      expect(settingsToDialogUpdate(explore, '').llm_setting).toEqual(expected)
+      expect(buildChatSaveRequest(studio.config, '').llm_setting).toEqual(
+        expected,
+      )
+      expect(explore.generationPreset).toEqual(studio.matchedPreset)
+    }
+  })
+
   it('restores persisted parameter switches without treating zero as disabled', () => {
     const config = fixture()
     config.llm_setting = {

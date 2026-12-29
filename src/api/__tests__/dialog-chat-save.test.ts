@@ -422,6 +422,37 @@ test('explicit saves use one authorized registration for both the ID and modalit
   }
 })
 
+test('chat writes never submit server-resolved model columns, including on clear', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const source = {
+    name: 'Example',
+    llm_id: 'chosen',
+    rerank_id: 'rank',
+    tenant_llm_id: 'old',
+    tenant_rerank_id: 'other',
+  }
+  await dialogAPI.createChat(source)
+  await dialogAPI.updateChat('chat-1', source)
+  await dialogAPI.patchChat('chat-1', {
+    ...source,
+    llm_id: '',
+    rerank_id: null,
+  })
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ['POST', 'PUT', 'PATCH'],
+  )
+  for (const { method, body } of calls) {
+    assert.deepEqual(
+      body,
+      method === 'PATCH'
+        ? { name: 'Example', llm_id: '', rerank_id: null }
+        : { name: 'Example', llm_id: 'chosen', rerank_id: 'rank' },
+    )
+  }
+  assert.equal(source.tenant_llm_id, 'old')
+})
+
 test('saving apps excludes server-managed owner fields and retains the app image', async (t) => {
   const calls = mockChatsEndpoint(t)
   const app = {
