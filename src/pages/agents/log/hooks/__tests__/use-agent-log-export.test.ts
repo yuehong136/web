@@ -175,7 +175,7 @@ test('structured messages export only visible content and retain empty turns', (
     sessions: [
       {
         id: 'one',
-        message: [
+        messages: [
           {
             role: 'user',
             content: [
@@ -218,4 +218,18 @@ test('structured messages export only visible content and retain empty turns', (
     }),
     /private/,
   )
+})
+
+test('log exports ignore the retired singular message field', () => {
+  const csv = buildAgentLogCsv({
+    canvasId: 'agent',
+    sessions: [
+      {
+        id: 'old',
+        message: [{ role: 'assistant', content: 'private legacy data' }],
+      },
+    ],
+  })
+
+  assert.doesNotMatch(csv, /private legacy data/)
 })
