@@ -1,4 +1,4 @@
-import { useId, type RefObject } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Dialog,
@@ -38,7 +38,10 @@ export function VariableDialog({
   } = controller
   const { t } = useTranslation()
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<ReturnType<typeof handleAddVariable>>()
   const close = () => {
+    setError(undefined)
     setShowVariableModal(false)
     setVariableForm(DEFAULT_VARIABLE_FORM)
   }
@@ -53,22 +56,46 @@ export function VariableDialog({
         <DialogHeader>
           <DialogTitle>{t('studio.editor.addVariable')}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-space-lg p-space-lg">
+        <form
+          id={id}
+          noValidate
+          className="space-y-space-lg p-space-lg"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const failure = handleAddVariable()
+            setError(failure)
+            if (failure) input.current?.focus()
+          }}
+        >
           <div className="space-y-space-sm">
             <Label htmlFor={`${id}-key`}>
               {t('studio.editor.variableName')}
             </Label>
             <Input
               id={`${id}-key`}
+              ref={input}
               value={variableForm.key}
-              onChange={(event) =>
+              required
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? id + '-error' : undefined}
+              onChange={(event) => {
+                setError(undefined)
                 setVariableForm((previous) => ({
                   ...previous,
                   key: event.target.value,
                 }))
-              }
+              }}
               placeholder={t('studio.editor.variableNamePlaceholder')}
             />
+            {error && (
+              <p
+                role="alert"
+                id={id + '-error'}
+                className="text-sm text-danger-fg"
+              >
+                {t(`studio.editor.${error}`)}
+              </p>
+            )}
           </div>
           <div className="flex items-center justify-between gap-space-base">
             <Label htmlFor={`${id}-optional`}>
@@ -85,12 +112,14 @@ export function VariableDialog({
           <p className="text-xs leading-relaxed text-fg-muted">
             {t('studio.editor.variableLimit')}
           </p>
-        </div>
+        </form>
         <DialogFooter>
           <Button variant="outline" onClick={close}>
             {t('studio.editor.cancel')}
           </Button>
-          <Button onClick={handleAddVariable}>{t('studio.editor.add')}</Button>
+          <Button type="submit" form={id}>
+            {t('studio.editor.add')}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

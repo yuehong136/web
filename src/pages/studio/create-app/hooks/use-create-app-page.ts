@@ -298,18 +298,10 @@ export const useCreateAppPage = () => {
   )
 
   const handleAddVariable = useCallback(() => {
-    if (!variableForm.key.trim()) {
-      toast.error(t('studio.editor.variableRequired'))
-      return
-    }
-
-    const exists = config.prompt_config.parameters.some(
-      (item) => item.key === variableForm.key.trim(),
-    )
-    if (exists) {
-      toast.error(t('studio.editor.variableExists'))
-      return
-    }
+    const key = variableForm.key.trim()
+    if (!key) return 'variableRequired' as const
+    if (config.prompt_config.parameters.some((item) => item.key === key))
+      return 'variableExists' as const
 
     setConfig((previousConfig) => ({
       ...previousConfig,
@@ -317,13 +309,13 @@ export const useCreateAppPage = () => {
         ...previousConfig.prompt_config,
         parameters: [
           ...previousConfig.prompt_config.parameters,
-          { ...variableForm, key: variableForm.key.trim() },
+          { ...variableForm, key },
         ],
       },
     }))
     setVariableForm(DEFAULT_VARIABLE_FORM)
     setShowVariableModal(false)
-  }, [config.prompt_config.parameters, variableForm, setConfig, t])
+  }, [config.prompt_config.parameters, variableForm, setConfig])
 
   const handleRemoveVariable = useCallback(
     (key: string) => {
