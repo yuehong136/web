@@ -85,6 +85,27 @@ try {
 }
 const template = builtins.find((item) => item.kind === 'timeline')
 assert.ok(template)
+for (const builtin of builtins) {
+  if (
+    [
+      'knowledge_graph',
+      'mind_map',
+      'page_index',
+      'timeline',
+      'session_graph',
+      'session_essence',
+    ].includes(builtin.kind)
+  ) {
+    assert.equal(typeof builtin.config.rechunk_rules, 'string')
+    assert.ok(builtin.config.rechunk_rules)
+  }
+  assert.ok(!builtin.config.rechunk)
+}
+const enabled = {
+  ...template.config,
+  rechunk: true,
+  rechunk_rules: 'Keep dates together.\n\nSplit at the next event.',
+}
 const conversation = ['session_graph', 'session_essence'].map((kind) => {
   const match = builtins.find((item) => item.kind === kind)
   assert.ok(match)
@@ -93,13 +114,14 @@ const conversation = ['session_graph', 'session_essence'].map((kind) => {
 })
 const group = await api.saveGroup({
   name: 'timeline-' + randomUUID(),
-  templates: [template, ...conversation],
+  templates: [{ ...template, config: enabled }, ...conversation],
 })
 assert.ok(group.id)
 try {
   assert.equal(group.scope, 'file')
   const read = (await api.groups()).groups.find((item) => item.id === group.id)
   assert.equal(read?.templates[0]?.kind, 'timeline')
+  assert.deepEqual(read.templates[0].config, enabled)
   for (const item of conversation) {
     const saved = read?.templates.find((value) => value.kind === item.kind)
     assert.deepEqual(saved?.config, item.config)
@@ -124,7 +146,11 @@ try {
         },
         name: treeName,
       },
-      { ...timeline, display_name: timelineName },
+      {
+        ...timeline,
+        display_name: timelineName,
+        config: { ...enabled, rechunk: false, rechunk_rules: '' },
+      },
     ],
   })
   const after = (await api.groups()).groups.find((item) => item.id === group.id)
@@ -132,6 +158,11 @@ try {
   assert.equal(after.templates.length, 2)
   const retained = after.templates.find((item) => item.id === timeline.id)
   assert.equal(retained?.name, timelineName)
+  assert.deepEqual(retained.config, {
+    ...enabled,
+    rechunk: false,
+    rechunk_rules: '',
+  })
   const added = after.templates.find((item) => item.kind === 'tree')
   assert.ok(added?.id)
   assert.equal(added.name, treeName)

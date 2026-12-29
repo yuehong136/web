@@ -213,6 +213,10 @@ export const compilation = {
   preset: 'Wiki layout',
   useLayout: 'Use this layout',
   instruction: 'Writing instructions',
+  semanticRechunk: 'Group passages by topic',
+  semanticRechunkHint:
+    'The model combines adjacent passages without rewriting them. The first enabled template sets the boundaries for all document templates in this pipeline.',
+  rechunkRules: 'Grouping instructions',
   synthesize: 'Write a summary for each entity',
   synthesisOutput: 'Save each summary as',
   summaryOutput: 'Session summary',

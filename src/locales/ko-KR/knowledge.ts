@@ -271,6 +271,10 @@ const compilation = {
   preset: '위키 레이아웃',
   useLayout: '이 레이아웃 사용',
   instruction: '작성 지침',
+  semanticRechunk: '주제별로 인접한 문단 묶기',
+  semanticRechunkHint:
+    '모델이 원문을 바꾸지 않고 인접한 문단을 묶습니다. 파이프라인에서 이 옵션을 처음으로 켠 템플릿의 분할 기준이 모든 문서 템플릿에 적용됩니다.',
+  rechunkRules: '문단 묶기 지침',
   synthesize: '각 엔티티 요약 생성',
   synthesisOutput: '요약 저장 형식',
   summaryOutput: '세션 요약',

@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { useLLMGroupedOptions } from '@/hooks/use-llm-request'
 import type { CompilationTemplate } from '@/api/knowledge-compilation'
+import { RechunkFields } from './rechunk-fields'
 
 const fields = {
   entity: ['type', 'description', 'rule'],
@@ -476,6 +477,7 @@ export function TemplateFields({
         value={typeof config.llm_id === 'string' ? config.llm_id : ''}
         onChange={(value) => update({ llm_id: value })}
       />
+      <RechunkFields template={template} update={update} />
       {template.kind === 'tree' ? (
         <TreeFields config={config} update={update} />
       ) : (

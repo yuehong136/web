@@ -132,3 +132,52 @@ it.each([
     expect(hasInvalidFields(changed.mock.lastCall![0])).toBe(true)
   },
 )
+
+it.each(['knowledge_graph', 'mind_map', 'page_index', 'timeline'])(
+  'preserves custom %s rules while the switch is off',
+  async (kind) => {
+    const config = {
+      rechunk_rules: 'Default grouping',
+      global_rules: 'Extraction',
+    }
+    const changed = await mount({ kind, id: 'test', config })
+    const toggle = document.querySelector<HTMLElement>('[role=switch]')!
+    const rules = () =>
+      document.getElementById(
+        toggle.getAttribute('aria-controls') ?? '',
+      ) as HTMLTextAreaElement | null
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(rules()).toBeNull()
+    await click(toggle)
+    expect(rules()?.value).toBe(config.rechunk_rules)
+    const custom = 'Paragraph rules\n\nDo not rewrite.'
+    await fill(rules()!, custom)
+    await click(toggle)
+    expect(changed.mock.lastCall![0].config).toEqual({
+      ...config,
+      rechunk: false,
+      rechunk_rules: custom,
+    })
+    expect(rules()).toBeNull()
+    await click(toggle)
+    expect(rules()?.value).toBe(custom)
+    await fill(rules()!, '')
+    expect(changed.mock.lastCall![0].config).toEqual({
+      ...config,
+      rechunk: true,
+      rechunk_rules: '',
+    })
+  },
+)
+it.each(['', 'empty', 'wiki', 'tree', 'session_graph', 'session_essence'])(
+  'omits the semantic switch for %s',
+  async (kind) => {
+    const config = kind === 'tree' ? { raptor: { rechunk: true } } : {}
+    await mount({ kind, id: 'test', config })
+    expect(document.querySelector('[role=switch]')).toBeNull()
+    if (kind === 'tree')
+      expect(
+        document.querySelector('[role=checkbox]')?.getAttribute('aria-checked'),
+      ).toBe('true')
+  },
+)
