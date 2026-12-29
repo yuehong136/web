@@ -287,7 +287,6 @@ export const conversationAPI = {
         chat_id: request.chat_id,
         llm_id: request.llm_id,
         messages: toBranchHistory(request.messages),
-        pass_all_history_messages: true,
         store_history_messages: false,
         temperature: request.temperature,
         thinking: request.thinking,

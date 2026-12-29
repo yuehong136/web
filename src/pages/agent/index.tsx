@@ -18,7 +18,11 @@ import { AgentEditorHeader } from './components/agent-editor-header'
 import { EditorOverview } from './components/editor-overview'
 import { LeaveAgentDialog } from './components/leave-agent-dialog'
 import { SaveStatus } from './components/save-status'
-import { useAgentDraft } from './draft'
+import { useAuthStore } from '@/stores/auth'
+import { isOwnAgent } from '@/pages/agents/agent-identity'
+import { SharedAgentCanvas } from './components/shared-agent-canvas'
+import { useAgentDraft, type HydratedGraph } from './draft'
+import type { IFlow } from './types'
 import { useAgentTitle } from './hooks/use-agent-title'
 import { useEditorOverview } from './hooks/use-editor-overview'
 import { useEditorPanels } from './hooks/use-editor-panels'
@@ -31,45 +35,15 @@ import { exportDsl } from './utils/dsl-bridge'
 
 export default function AgentEditorPage() {
   const { id } = useParams()
-  return <AgentEditorSession key={id} />
+  const actor = useAuthStore((state) => state.user?.id)
+  return <AgentEditorSession key={JSON.stringify([id, actor])} actor={actor} />
 }
 
-function AgentEditorSession() {
+function AgentEditorSession({ actor }: { actor: string | undefined }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { id = '' } = useParams<{ id: string }>()
   const { flowDetail, loading, hydrated } = useFetchDataOnMount()
-  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
-  const mode = isPipelineFlow(flowDetail) ? 'pipeline' : 'agent'
-  const agentMode = mode === 'agent'
-  const saveDraft = useWatchAgentChange(hydrated)
-  const replaced = useAgentDraft((state) => state.replaced)
-
-  const { title, savedTitle, setTitle } = useAgentTitle(flowDetail)
-  usePageEntityTitle(title)
-
-  const runtime = useRuntimePanel(mode)
-  const variables = agentMode ? flowDetail?.dsl.variables : undefined
-  const issues = useGraphIssues(!!flowDetail, buildDslData, variables)
-  const overviewId = useId()
-  const overview = useEditorOverview({
-    worthReading:
-      issues && (issues.length > 0 || Object.keys(variables ?? {}).length > 0),
-    ran: !!runtime.summary.lastRunAt,
-    closeRun: () => runtime.setOpen(false),
-  })
-  const openExplore = () => navigate(`/agent/${id}/explore`)
-  const { panels, ...open } = useEditorPanels({
-    id,
-    flow: flowDetail,
-    mode,
-    title,
-    saving,
-    buildDslData,
-    onOpenExplore: openExplore,
-  })
-
   useEffect(() => {
     if (!flowDetail?.id) {
       return
@@ -83,7 +57,7 @@ function AgentEditorSession() {
     }
   }, [flowDetail, location.pathname, location.search, navigate])
 
-  if (loading) {
+  if (loading || !actor) {
     return (
       <PageLoadingState
         scene={AppScene.STUDIO}
@@ -111,6 +85,53 @@ function AgentEditorSession() {
       />
     )
   }
+
+  // A reader never mounts the editor's save queue, shortcuts or publish panels.
+  if (!isOwnAgent(flowDetail, actor)) {
+    return <SharedAgentCanvas flow={flowDetail} />
+  }
+
+  return <OwnedAgentEditor flowDetail={flowDetail} hydrated={hydrated} />
+}
+
+function OwnedAgentEditor({
+  flowDetail,
+  hydrated,
+}: {
+  flowDetail: IFlow
+  hydrated: HydratedGraph
+}) {
+  const navigate = useNavigate()
+  const id = flowDetail.id
+  const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
+  const mode = isPipelineFlow(flowDetail) ? 'pipeline' : 'agent'
+  const agentMode = mode === 'agent'
+  const saveDraft = useWatchAgentChange(hydrated)
+  const replaced = useAgentDraft((state) => state.replaced)
+
+  const { title, savedTitle, setTitle } = useAgentTitle(flowDetail)
+  usePageEntityTitle(title)
+
+  const runtime = useRuntimePanel(mode)
+  const variables = agentMode ? flowDetail.dsl.variables : undefined
+  const issues = useGraphIssues(true, buildDslData, variables)
+  const overviewId = useId()
+  const overview = useEditorOverview({
+    worthReading:
+      issues && (issues.length > 0 || Object.keys(variables ?? {}).length > 0),
+    ran: !!runtime.summary.lastRunAt,
+    closeRun: () => runtime.setOpen(false),
+  })
+  const openExplore = () => navigate(`/agent/${id}/explore`)
+  const { panels, ...open } = useEditorPanels({
+    id,
+    flow: flowDetail,
+    mode,
+    title,
+    saving,
+    buildDslData,
+    onOpenExplore: openExplore,
+  })
 
   return (
     <ModelOwner.Provider value={flowDetail.user_id || undefined}>

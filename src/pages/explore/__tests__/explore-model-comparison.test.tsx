@@ -584,8 +584,8 @@ it('keeps a comparison draft and the surviving conversation when the first colum
   expect(requests[2].body).toMatchObject({
     llm_id: 'a',
     store_history_messages: false,
-    pass_all_history_messages: true,
   })
+  expect(requests[2].body).not.toHaveProperty('pass_all_history_messages')
   expect(requests[2].body.session_id).toBeUndefined()
   expect(requests[2].body.messages.map((m) => m.content)).toEqual([
     'shared question',

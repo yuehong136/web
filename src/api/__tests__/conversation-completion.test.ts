@@ -430,13 +430,15 @@ test('comparison always uses the complete local branch without a session or dial
       session_id: 'original',
       conversation_id: 'other',
       store_history_messages: true,
+      pass_all_history_messages: true,
+      store_history: true,
+      pass_all_history: true,
     }
     const controller = new AbortController()
     await conversationAPI.comparison(untrusted, controller)
     assert.deepEqual(calls, [
       {
         ...branch,
-        pass_all_history_messages: true,
         store_history_messages: false,
         stream: true,
         audio_output: 'none',
