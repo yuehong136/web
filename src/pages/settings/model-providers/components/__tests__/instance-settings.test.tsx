@@ -120,6 +120,25 @@ describe('credential-preserving connection edits', () => {
     expect(createSettingsEdit(instance('BaiduYiyan')).fields).toEqual([])
   })
 
+  it('stages Spark API keys only for the active chat instance', () => {
+    const spark = instance('XunFei Spark')
+    const edit = createSettingsEdit(spark)
+    expect(Object.keys(edit.values)).toEqual(['api_key'])
+    expect(settingsChange(spark, edit, false)).toEqual({})
+    expect(settingsChange(spark, edit, true)).toEqual({
+      error: 'replaceCredential',
+    })
+    edit.values.api_key = 'replacement'
+    expect(settingsChange(spark, edit, false)).toEqual({
+      credential: 'replacement',
+    })
+    expect(createSettingsEdit(spark, 'replacement')).toEqual(edit)
+    edit.values.api_key = '{"spark_api_password":"old"}'
+    expect(settingsChange(spark, edit, false)).toEqual({
+      error: 'invalidOptions',
+    })
+  })
+
   it('validates OCR settings and requires fresh credentials for a changed endpoint', () => {
     const paddle = instance('PaddleOCR', {
       paddleocr_api_url: 'https://legacy.invalid/ocr',

@@ -20,12 +20,6 @@ test('provider families keep one normalized candidate, zero limits and credentia
       ['speech2text'],
     ],
     [
-      'XunFei Spark',
-      { modelName: 'spark', sparkApiPassword: 'password' },
-      { spark_api_password: 'password' },
-      ['chat'],
-    ],
-    [
       'Fish Audio',
       { modelName: 's1', fishAudioAk: 'key', fishAudioRefId: 'voice-id' },
       { fish_audio_ak: 'key', fish_audio_refid: 'voice-id' },
@@ -294,7 +288,7 @@ test('special cloud models register all selected capabilities in one atomic cand
     ...createProviderDraft('XunFei Spark'),
     modelName: 'multi',
     modelType: 'chat,tts',
-    sparkApiPassword: 'synthetic',
+    apiKey: 'synthetic',
     sparkAppId: 'app',
     sparkApiSecret: 'secret',
     sparkApiKey: 'key',
@@ -771,4 +765,68 @@ test('one Azure model probe reads the current deployment, version and key withou
   assert.equal(after.custom_model?.model_name, 'second')
   assert.deepEqual(after.custom_model?.model_types, ['chat', 'image2text'])
   assert.deepEqual(after.model_ids, [])
+})
+
+test('Spark binds a direct MaaS ID and only carries speech settings for a selected voice capability', () => {
+  const provider = 'XunFei Spark'
+  const draft = { ...createProviderDraft(provider), apiKey: ' synthetic ' }
+  const form = buildProviderFormCandidate(provider, draft, false, true)
+  assert.ok(form.ok)
+  const candidate = buildConnectionCandidate(
+    provider,
+    form.apiKey,
+    form.baseUrl,
+    form.fields,
+    '',
+  )
+  assert.equal(candidate.api_key, 'synthetic')
+  assert.equal(candidate.base_url, 'https://maas-api.cn-huabei-1.xf-yun.com/v2')
+  assert.deepEqual(candidate.custom_model, {
+    model_name: 'spark-x2.5-1.7b',
+    model_types: ['chat'],
+    max_tokens: 128000,
+    is_tools: true,
+  })
+  assert.equal(
+    buildProviderFormCandidate(
+      provider,
+      { ...draft, apiKey: '{"spark_api_password":"private"}' },
+      false,
+      true,
+    ).ok,
+    false,
+  )
+  const voice = {
+    ...draft,
+    modelType: 'chat,tts',
+    sparkAppId: 'voice',
+    sparkApiSecret: 'secret',
+    sparkApiKey: 'key',
+  }
+  const both = buildProviderFormCandidate(provider, voice, false, true)
+  assert.ok(both.ok)
+  assert.deepEqual(
+    JSON.parse(
+      buildConnectionCandidate(
+        provider,
+        both.apiKey,
+        both.baseUrl,
+        both.fields,
+        '',
+      ).api_key,
+    ),
+    {
+      spark_api_password: 'synthetic',
+      spark_app_id: 'voice',
+      spark_api_secret: 'secret',
+      spark_api_key: 'key',
+    },
+  )
+  const chat = buildProviderFormCandidate(
+    provider,
+    changeProviderDraft(voice, 'modelType', 'chat'),
+    false,
+    true,
+  )
+  assert.deepEqual(chat, form)
 })

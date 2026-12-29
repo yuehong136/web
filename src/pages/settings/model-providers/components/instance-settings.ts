@@ -50,6 +50,8 @@ function settingsFields(instance: ModelInstance): Field[] {
         ? [secret('yiyan_ak', 'accessId'), secret('yiyan_sk', 'secretKey')]
         : []
     case 'XunFei Spark':
+      if (!instance.provider_settings?.has_speech_credentials)
+        return [genericKey]
       return [
         secret('spark_api_password', 'apiPassword'),
         { name: 'spark_app_id', label: 'appId' },
@@ -246,13 +248,14 @@ export function settingsChange(
     return { credential: JSON.stringify({ api_key: settings }) }
   }
   if (provider === 'XunFei Spark') {
+    if (!instance.provider_settings?.has_speech_credentials) {
+      if (!values.api_key) return missing
+      if (values.api_key.startsWith('{') || values.api_key.startsWith('['))
+        return invalid
+      return { credential: values.api_key }
+    }
     const speech = ['spark_app_id', 'spark_api_key', 'spark_api_secret']
-    if (
-      !values.spark_api_password ||
-      ((instance.provider_settings?.has_speech_credentials ||
-        speech.some((key) => values[key])) &&
-        speech.some((key) => !values[key]))
-    )
+    if (!values.spark_api_password || speech.some((key) => !values[key]))
       return missing
   } else if (
     edit.fields.some(({ kind, name }) => kind === 'secret' && !values[name])

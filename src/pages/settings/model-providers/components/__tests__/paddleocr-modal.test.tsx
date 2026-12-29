@@ -113,6 +113,30 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('uses the selected Spark ID and requires a fresh key after an endpoint edit', async () => {
+  await render(true, 'XunFei Spark')
+  expect(field('Model name').value).toBe('spark-x2.5-1.7b')
+  expect(field('Base URL').value).toBe(
+    'https://maas-api.cn-huabei-1.xf-yun.com/v2',
+  )
+  await change(field('API Key'), 'private')
+  await change(field('Base URL'), 'https://endpoint.example/v2')
+  expect(field('API Key').value).toBe('')
+  await act(async () => button('Test connection').click())
+  expect(verify).not.toHaveBeenCalled()
+  await change(field('API Key'), 'selected')
+  await act(async () => button('Test connection').click())
+  expect(verify).toHaveBeenCalledExactlyOnceWith(
+    'selected',
+    'https://endpoint.example/v2',
+    expect.objectContaining({
+      llm_name: 'spark-x2.5-1.7b',
+      is_tools: true,
+      max_tokens: 128000,
+    }),
+  )
+})
+
 it('checks only video metadata when switching Google Cloud away from the default chat type', async () => {
   await render(true, 'Google Cloud')
   const option = [...document.querySelectorAll('label')].find(
