@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { importDsl } from '@/pages/agent/utils/dsl-bridge'
 import { AgentCanvasCategory, AgentCanvasType } from '@/types/agent'
 import {
   buildAgentCanvasPath,
+  buildInitialDsl,
   downloadFlowJson,
   isPipelineFlow,
   resolveCanvasCategory,
@@ -108,15 +110,7 @@ test('downloadFlowJson exports a round-trippable agent json payload', async () =
       canvas_type: AgentCanvasType.AGENT,
       canvas_category: AgentCanvasCategory.AGENT,
       avatar: 'avatar',
-      dsl: {
-        graph: { nodes: [], edges: [] },
-        components: {},
-        history: [],
-        messages: [],
-        reference: [],
-        globals: {},
-        retrieval: [],
-      },
+      dsl: buildInitialDsl(AgentCanvasType.AGENT),
       update_time: 0,
       create_time: 0,
       user_id: 'u1',
@@ -131,17 +125,20 @@ test('downloadFlowJson exports a round-trippable agent json payload', async () =
   assert.equal(capturedDownload, 'agent-sales-agent-agent-12.json')
   const exported = JSON.parse(await capturedBlob!.text())
   assert.deepEqual(Object.keys(exported).sort(), [
-    'avatar',
-    'canvas_category',
-    'canvas_type',
-    'description',
-    'dsl',
-    'exportedAt',
-    'schemaVersion',
-    'title',
+    'components',
+    'globals',
+    'graph',
+    'history',
+    'messages',
+    'path',
+    'reference',
+    'retrieval',
+    'variables',
   ])
-  assert.deepEqual(exported.dsl.graph, { nodes: [], edges: [] })
-  assert.deepEqual(exported.dsl.components, {})
+  assert.deepEqual(exported.globals, {})
+  assert.equal(exported.graph.nodes[0].id, 'begin')
+  assert.equal(exported.components.begin.obj.component_name, 'Begin')
+  assert.equal(importDsl(exported).kind, AgentCanvasType.AGENT)
 })
 
 test('template names and search follow the selected language and keep literal titles', () => {

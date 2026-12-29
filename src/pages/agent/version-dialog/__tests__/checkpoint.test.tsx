@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import * as downloads from '@/lib/download'
+import { importDsl, exportDsl } from '../../utils/dsl-bridge'
 import { agentAPI } from '@/api/agent'
 import { changeLanguage } from '@/locales/i18n'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
@@ -87,6 +89,10 @@ it('requires an addressable version of this canvas and complete graph data', () 
   expect(adaptAgentVersionSummaries([{ id: '' }])[0]?.id).toBe('')
   expect(readVersion(version('v1'), 'canvas', 'v2')).toBeNull()
   expect(readVersion(version('v1'), 'other', 'v1')).toBeNull()
+  expect(readVersion(version('v1'), 'canvas', 'v1', true)).toBeNull()
+  const wrongCategory = version('v1')
+  wrongCategory.dsl.graph!.nodes[0]!.data.label = 'File'
+  expect(readVersion(wrongCategory, 'canvas', 'v1')).toBeNull()
   expect(
     readVersion(
       { ...version('v1'), canvas_category: 'unknown' },
@@ -379,6 +385,37 @@ describe('checkpoint actions', () => {
     vi.unstubAllGlobals()
   })
 
+  it('downloads the selected checkpoint only as a sanitized, executable file', async () => {
+    const selected = version('v1')
+    const source = selected.dsl
+    Object.assign(source.graph!.nodes[2]!.data.form as object, {
+      content: ['Historical message'],
+      api_key: secret,
+    })
+    source.history.push(secret)
+    source.globals = { query: secret }
+    const frozen = JSON.stringify(source)
+    vi.spyOn(agentAPI, 'fetchVersion').mockResolvedValueOnce(selected)
+    const download = vi
+      .spyOn(downloads, 'downloadJsonFile')
+      .mockImplementation(() => {})
+    await render()
+    await settle()
+    await click(
+      host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Export JSON"]',
+      ) ?? undefined,
+    )
+    expect(download).toHaveBeenCalledOnce()
+    const [file, name] = download.mock.calls[0]
+    expect(name).toBe('Old.json')
+    expect(file).toEqual(exportDsl(source))
+    expect(JSON.stringify(file)).not.toContain(secret)
+    expect(importDsl(file).dsl.components.reply.obj.params.content).toEqual([
+      'Historical message',
+    ])
+    expect(JSON.stringify(source)).toBe(frozen)
+  })
   it('keeps a missing or cross-canvas snapshot unavailable and offers a read retry without creating anything', async () => {
     const get = vi
       .spyOn(agentAPI, 'fetchVersion')
@@ -390,6 +427,7 @@ describe('checkpoint actions', () => {
     await render()
     await settle()
     expect(host.textContent).toContain('no verifiable canvas')
+    expect(host.querySelector('button[aria-label="Export JSON"]')).toBeNull()
     expect(button('Create copy')).toBeUndefined()
     await click(button('Retry'))
     expect(get).toHaveBeenCalledTimes(2)

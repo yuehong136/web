@@ -99,6 +99,7 @@ it('downloads the search options without exposing credentials from the fetched c
         ...dsl.graph,
         nodes: [
           ...dsl.graph.nodes,
+          { id: 'research', data: { label: 'Agent' } },
           { id: 'QueritSearch:q', data: { label: 'QueritSearch', form } },
         ],
       },
@@ -127,6 +128,11 @@ it('downloads the search options without exposing credentials from the fetched c
     await vi.waitFor(() => expect(file).toHaveBeenCalledOnce())
   })
   const [content, filename] = file.mock.calls[0]
+  expect(content).not.toHaveProperty('dsl')
+  expect(content.globals).toEqual({})
+  expect(content.graph.nodes.map((node: { id: string }) => node.id)).toEqual(
+    Object.keys(content.components),
+  )
   expect(JSON.stringify(content)).not.toContain('private-key')
   expect(JSON.stringify(content)).toContain('docs.example.org')
   expect(JSON.stringify(content)).toContain('"count":7')

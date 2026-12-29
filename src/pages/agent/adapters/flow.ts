@@ -5,7 +5,29 @@ import {
   COMPILATION_GROUP,
 } from '@/types/agent'
 import { buildDefaultDslGlobals, deserializeDslToGraph } from '../operators'
-import { stripDeepLKeys } from '../utils/dsl-bridge'
+
+function plainObject(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// Legacy DeepL nodes kept a credential both in the editable graph and in
+// component params, including tools nested inside agents.
+export function stripDeepLKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(stripDeepLKeys) as T
+  if (!plainObject(value) || Object.getPrototypeOf(value) !== Object.prototype)
+    return value
+  const result = Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [key, stripDeepLKeys(child)]),
+  )
+  const params =
+    result.component_name === 'DeepL'
+      ? result.params
+      : result.label === 'DeepL'
+        ? result.form
+        : null
+  if (plainObject(params)) delete params.auth_key
+  return result as T
+}
 
 export function parseDslPayload(dsl: AgentFlow['dsl'] | string | undefined) {
   if (!dsl) {

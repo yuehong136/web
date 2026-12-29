@@ -62,7 +62,7 @@ function hasValidGraph(graph: AgentGraph) {
   )
 }
 
-function hasValidComponents(dsl: Partial<AgentDsl>) {
+export function hasValidComponents(dsl: Partial<AgentDsl>) {
   const { components } = dsl
   if (!record(components)) return false
   const entries = Object.entries(components)
@@ -121,6 +121,17 @@ export function readSnapshot(raw: unknown): Snapshot | null {
   }
 }
 
+// A stored agent can contain an older chunking step. Only canvases
+// without a declared start node need to infer the kind from their steps.
+export function snapshotKind({ graph }: Snapshot) {
+  const agent = graph.nodes.some((node) => node.data.label === Operator.Begin)
+  const pipeline = graph.nodes.some((node) => node.data.label === Operator.File)
+  if (agent && pipeline) return null
+  if (agent) return AgentCanvasType.AGENT
+  if (pipeline) return AgentCanvasType.PIPELINE
+  return inferCanvasTypeFromGraph(graph)
+}
+
 export function readVersion(
   raw: unknown,
   canvasId: string,
@@ -134,11 +145,12 @@ export function readVersion(
     !record(raw) ||
     raw.id !== versionId ||
     raw.user_canvas_id !== canvasId ||
-    (raw.canvas_category != null && raw.canvas_category !== category) ||
-    (raw.canvas_type === AgentCanvasType.PIPELINE && !pipeline)
+    (raw.canvas_category != null && raw.canvas_category !== category)
   )
     return null
-  return readSnapshot(raw.dsl)
+  const snapshot = readSnapshot(raw.dsl)
+  const kind = pipeline ? AgentCanvasType.PIPELINE : AgentCanvasType.AGENT
+  return snapshot && snapshotKind(snapshot) === kind ? snapshot : null
 }
 
 export function isAgentSnapshot(snapshot: Snapshot) {
@@ -170,7 +182,11 @@ function schema(value: unknown): unknown {
   if (!record(value)) return {}
   const result: Record<string, unknown> = {}
   for (const [key, item] of Object.entries(value)) {
-    if (key === 'properties') result[key] = outputSchema(item)
+    // File pipeline operators require their declared empty collection.
+    // A populated output belongs to the run and never travels in a file.
+    if (key === 'value' && Array.isArray(item) && item.length === 0)
+      result[key] = []
+    else if (key === 'properties') result[key] = outputSchema(item)
     else if (key === 'items' || key === 'schema') result[key] = schema(item)
     else if (
       [
@@ -222,7 +238,7 @@ export function cleanConfig(value: unknown, inputName?: string): unknown {
   const result: Record<string, unknown> = {}
   for (const [key, item] of Object.entries(value)) {
     const field = normalizedKey(key)
-    if (!identity(key) || temporary.test(field)) continue
+    if (!identity(key) || field === 'authkey' || temporary.test(field)) continue
     if (field === 'inputs' && record(item)) {
       result[key] = Object.fromEntries(
         Object.entries(item)
@@ -293,6 +309,15 @@ export function privateCopy(
             getOperatorDefinition(node.data.label)?.type === node.data.label,
         )
   if (!valid) throw new Error('Unsupported checkpoint')
+  return sanitizedDsl(snapshot)
+}
+
+/** No per-run system values or conversation state cross a file boundary. */
+export function buildPortableDsl(snapshot: Snapshot): AgentDsl {
+  return { ...sanitizedDsl(snapshot), globals: {} }
+}
+
+function sanitizedDsl(snapshot: Snapshot): AgentDsl {
   const graph = exportGraph(snapshot)
   // A new webhook URL must receive its own explicit access decision.
   for (const { data } of graph.nodes) {
@@ -305,10 +330,23 @@ export function privateCopy(
   }
   const globalVariables = Object.fromEntries(
     Object.entries(snapshot.variables)
-      .filter(([key, entry]) => identity(key) && record(entry))
+      .filter(
+        ([key, entry]) =>
+          identity(key) && !key.startsWith('sys.') && record(entry),
+      )
       .map(([key, { name, type, required }]) => [
         key,
-        { name, type, required },
+        {
+          name:
+            typeof name === 'string' && !secretText.test(name)
+              ? name
+              : undefined,
+          type:
+            typeof type === 'string' && !secretText.test(type)
+              ? type
+              : undefined,
+          required: typeof required === 'boolean' ? required : undefined,
+        },
       ]),
   )
   const dsl = serializeGraphToDsl({ graph, globalVariables })

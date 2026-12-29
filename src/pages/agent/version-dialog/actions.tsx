@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { agentQueryKeys } from '@/hooks/agent-query-keys'
-import { downloadJsonFile } from '@/lib/download'
+import { downloadDsl } from '../utils/download-dsl'
 import { toast } from '@/lib/toast'
 import type { AgentFlow } from '@/types/agent'
 import { parseDslPayload } from '../adapters/flow'
@@ -19,7 +19,7 @@ import { AgentDialogueMode, Operator } from '../constant'
 import { sameCanvas } from './compare'
 import type { Version } from './history'
 import type { RestoreSource } from './restore-dialog'
-import { exportGraph, isAgentSnapshot, type Snapshot } from './snapshot'
+import { isAgentSnapshot, type Snapshot } from './snapshot'
 
 const runsOnWebhook = (snapshot: Snapshot | null) =>
   !!snapshot?.graph.nodes.some(
@@ -87,7 +87,7 @@ export function VersionActions({
 
   function exportVersion() {
     try {
-      downloadJsonFile(exportGraph(snapshot), version.name + '.json')
+      downloadDsl({ snapshot }, version.name + '.json')
     } catch {
       toast.error(t('agent.delivery.checkpoint.exportFailed'))
     }
@@ -113,7 +113,7 @@ export function VersionActions({
             variant="ghost"
             aria-label={t('flow.exportJson')}
             title={t('flow.exportJson')}
-            disabled={loading}
+            disabled={loading || version.empty}
             onClick={exportVersion}
           >
             <Download aria-hidden />
