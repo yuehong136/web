@@ -19,7 +19,7 @@ import { QuestionScope } from '../document-scope-chips'
 // composer before it is sent, and named again under the question.
 
 const doc = (id: string, name: string, kb_id: string, status = '1') =>
-  ({ id, name, kb_id, status, run: '3' }) as Document
+  ({ id, name, kb_id, status, run: '3', chunk_num: 8 }) as Document
 const LIBRARY: Record<string, Document[]> = {
   contracts: [
     doc('main', 'Master agreement.pdf', 'contracts'),
@@ -275,6 +275,43 @@ it('stays open for several from its button and drops one again', async () => {
   expect(seen.docIds).toEqual([])
   expect(document.activeElement).toBe(draft())
   expect(host.textContent).not.toContain('Searches only')
+})
+
+it('offers whatever has chunks and says what is wrong with the others', async () => {
+  const file = (name: string, run: string, chunk_num: number) => ({
+    ...doc(name, name, 'contracts'),
+    run,
+    chunk_num,
+  })
+  library = {
+    contracts: [
+      file('New.pdf', '0', 0),
+      file('Failed.pdf', '4', 0),
+      file('Readme.md', '4', 42),
+      file('Again.pdf', '1', 5),
+      file('Done.pdf', '3', 9),
+    ],
+  }
+  await show(['contracts'])
+  await type(draft(), '@')
+  const states = [...popup()!.querySelectorAll('[role=option]')].map(
+    (option) => [
+      option.querySelector('[title]')!.textContent,
+      option.querySelector('[title] + span')?.textContent,
+      option.getAttribute('aria-disabled') === 'true',
+    ],
+  )
+  expect(states).toEqual([
+    ['Readme.md', 'Partly parsed', false],
+    ['Again.pdf', 'Parsing', false],
+    ['Done.pdf', undefined, false],
+    ['New.pdf', 'Nothing to search', true],
+    ['Failed.pdf', 'Nothing to search', true],
+  ])
+  await click(row('Failed.pdf'))
+  expect(seen.docIds).toEqual([])
+  await click(row('Readme.md'))
+  expect(seen.docIds).toEqual(['Readme.md'])
 })
 
 it('offers what it can read and says that a dataset is missing', async () => {

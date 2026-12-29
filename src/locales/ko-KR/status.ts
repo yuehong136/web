@@ -29,7 +29,7 @@ export const koreanTranslationStatus = {
   },
   chat: {
     translated: 255,
-    englishFallback: 219,
+    englishFallback: 222,
   },
   agent: {
     translated: 479,

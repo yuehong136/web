@@ -8,6 +8,7 @@ import { Command } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useKnowledgeBasesById } from '@/hooks/use-knowledge-by-id'
+import { TaskStatus } from '@/hooks/use-document-request'
 import {
   rememberScopedDocument,
   useDocumentSearch,
@@ -16,9 +17,23 @@ import {
   MAX_SCOPED_DOCUMENTS,
   type DocumentScope,
 } from '@/lib/chat/document-scope'
+import type { Document } from '@/types/api'
 import './document-scope.css'
 
 const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase()
+
+/** A run that failed can leave chunks behind, and those are searched. */
+const hasChunks = ({ chunk_num }: Document) => chunk_num > 0
+
+/** Why a document cannot be chosen, or finds less than it holds. */
+const stateOf = (document: Document) => {
+  if (document.status === '0') return 'off'
+  if (document.run === TaskStatus.RUNNING) return 'parsing'
+  if (!hasChunks(document)) return 'blank'
+  return document.run === TaskStatus.FAIL || document.run === TaskStatus.CANCEL
+    ? 'partial'
+    : undefined
+}
 
 /** The app's documents by name; choosing one adds or drops it. */
 export function DocumentScopeList({
@@ -60,15 +75,18 @@ export function DocumentScopeList({
       .filter(
         ({ name }) => !isWaiting || normalize(name).includes(normalize(typed)),
       )
+      // What can be chosen comes first.
+      .sort((a, b) => Number(hasChunks(b)) - Number(hasChunks(a)))
       .map((document) => {
-        const isOff = document.status === '0'
+        const state = stateOf(document)
         const isChosen = docIds.includes(document.id)
         return {
           value: document.id,
           name: document.name,
-          isOff,
+          state,
           isChosen,
-          disabled: !isChosen && (isOff || isFull),
+          disabled:
+            !isChosen && (state === 'off' || !hasChunks(document) || isFull),
         }
       }),
   }))
@@ -132,14 +150,16 @@ export function DocumentScopeList({
         </div>
       }
     >
-      {({ name, isOff, isChosen }) => (
+      {({ name, state, isChosen }) => (
         <span className="flex min-w-0 flex-1 items-center gap-space-sm pointer-coarse:min-h-9">
           <FileKindTile name={name} size="sm" />
           <span className="min-w-0 flex-1 truncate" title={name}>
             {name}
           </span>
-          {isOff && (
-            <span className="shrink-0 text-xs">{t('chat.scope.off')}</span>
+          {state && (
+            <span className="shrink-0 text-xs text-fg-muted">
+              {t(`chat.scope.${state}`)}
+            </span>
           )}
           {isChosen && (
             <Check aria-hidden="true" className="size-icon-sm text-accent-fg" />

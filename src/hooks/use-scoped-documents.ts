@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query'
 import { knowledgeAPI } from '@/api/knowledge'
-import { documentKeys, TaskStatus } from '@/hooks/use-document-request'
+import { documentKeys } from '@/hooks/use-document-request'
 import type { Document } from '@/types/api'
 
 export interface ScopedDocument {
@@ -95,7 +95,8 @@ export interface DocumentSearchGroup {
   total: number
 }
 
-/** Parsed documents of these datasets, newest first, by part of their name. */
+/** Documents of these datasets, newest first, by part of their name. Whether
+ * one can be searched shows in its chunks, not in how its last run ended. */
 export const useDocumentSearch = (
   datasetIds: readonly string[],
   keywords: string,
@@ -110,7 +111,7 @@ export const useDocumentSearch = (
             keywords,
             page: 1,
             page_size: PAGE_SIZE,
-            filter_params: { run_status: [TaskStatus.DONE] },
+            filter_params: {},
           }),
         ),
       )
