@@ -129,13 +129,19 @@ export function sampleRequest(
   const search = required('query')
     .map(({ name }) => `${name}=${encodeURIComponent(valueOf(name))}`)
     .join('&')
+  const auth = endpoint.security?.[0]
+  const credential = auth?.BetaBearer
+    ? 'YOUR_BETA_TOKEN'
+    : auth?.SessionBearer
+      ? 'YOUR_SESSION_TOKEN'
+      : 'YOUR_API_KEY'
   const request: SampleRequest = {
     method: endpoint.method,
     url:
       url.replace(/\{(\w+)\}/g, (_, name: string) => valueOf(name)) +
       (search && `?${search}`),
     headers: {
-      Authorization: 'Bearer YOUR_API_KEY',
+      Authorization: `Bearer ${credential}`,
       ...Object.fromEntries(
         required('header').map(({ name }) => [name, valueOf(name)]),
       ),

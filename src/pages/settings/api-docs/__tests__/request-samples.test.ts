@@ -204,7 +204,7 @@ it('writes a complete request for every operation of the bundled document', () =
   const text = readFileSync('public/openapi.json', 'utf8')
   const bundled = JSON.parse(text) as OpenAPISpec
   const endpoints = convertToAPIEndpoints(bundled)
-  expect(endpoints).toHaveLength(57)
+  expect(endpoints).toHaveLength(58)
   for (const endpoint of endpoints) {
     const request = sampleRequest(
       bundled,
@@ -229,4 +229,114 @@ it('writes a complete request for every operation of the bundled document', () =
   // It is published with the app: no personal contact, no retired name.
   expect(text).not.toMatch(/multi-?rag|notion\.site|@[\w.]+\.com/i)
   expect(bundled.info).not.toHaveProperty('contact')
+})
+
+it('documents one bounded window for all published lists and dataset filters', () => {
+  const spec = JSON.parse(
+    readFileSync('public/openapi.json', 'utf8'),
+  ) as OpenAPISpec
+  const endpoints = convertToAPIEndpoints(spec)
+  for (const path of [
+    '/agents',
+    '/agents/{canvas_id}/sessions',
+    '/chats',
+    '/chats/{chat_id}/sessions',
+    '/datasets',
+    '/datasets/{dataset_id}/documents',
+    '/datasets/{dataset_id}/documents/{document_id}/chunks',
+    '/files',
+  ]) {
+    const endpoint = endpoints.find(
+      (item) => item.method === 'GET' && item.path === '/api/v1' + path,
+    )
+    const fields = Object.fromEntries(
+      (endpoint?.parameters ?? []).map((item) => [item.name, item.schema]),
+    )
+    expect(fields.page, path).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      default: 1,
+    })
+    expect(fields.page_size, path).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: 100,
+      default: 30,
+    })
+    expect(fields).not.toHaveProperty('security_scopes')
+    if (path === '/datasets') {
+      expect(fields.type?.description).toContain('filter')
+      expect(fields.ids?.description).toContain('type=filter')
+      expect(fields.owner_ids).toBeDefined()
+      expect(fields.include_parsing_status?.default).toBe(false)
+    }
+    if (path === '/agents') {
+      expect(fields.keywords).toBeDefined()
+      expect(fields.title).toBeUndefined()
+      expect(fields.id).toBeUndefined()
+    }
+  }
+})
+
+it('writes requests for current execution, session, log and retrieval routes using the right credentials', () => {
+  const spec = JSON.parse(
+    readFileSync('public/openapi.json', 'utf8'),
+  ) as OpenAPISpec
+  const endpoints = convertToAPIEndpoints(spec)
+  function sample(path: string, method: APIEndpoint['method']) {
+    const endpoint = endpoints.find(
+      (item) => item.method === method && item.path === '/api/v1' + path,
+    )
+    if (!endpoint) throw new Error('Undocumented ' + method + ' ' + path)
+    return sampleRequest(spec, endpoint, 'https://h' + endpoint.path)
+  }
+  const run = sample('/agents/chat/completions', 'POST')
+  expect(run.headers.Authorization).toBe('Bearer YOUR_SESSION_TOKEN')
+  expect(run.json).toEqual({
+    agent_id: 'YOUR_AGENT_ID',
+    query: 'What can you do?',
+    stream: false,
+  })
+  expect(sample('/agents/{canvas_id}/sessions', 'POST').json).toEqual({
+    name: 'Example',
+    release: false,
+  })
+  expect(
+    sample('/agents/{canvas_id}/sessions/{session_id}', 'DELETE').url,
+  ).toBe('https://h/api/v1/agents/YOUR_CANVAS_ID/sessions/YOUR_SESSION_ID')
+  expect(
+    sample('/agents/{canvas_id}/logs/{message_id}', 'GET').headers
+      .Authorization,
+  ).toBe('Bearer YOUR_SESSION_TOKEN')
+  expect(
+    sample('/agentbots/{agent_id}/logs/{message_id}', 'GET').headers
+      .Authorization,
+  ).toBe('Bearer YOUR_BETA_TOKEN')
+  expect(sample('/retrieval', 'POST').json).toEqual({
+    question: 'What can you do?',
+    dataset_ids: ['YOUR_DATASET_ID'],
+  })
+  const shared = sample('/searchbots/retrieval', 'POST')
+  expect(shared.headers.Authorization).toBe('Bearer YOUR_BETA_TOKEN')
+  expect(shared.json).toEqual({
+    kb_id: 'YOUR_KB_ID',
+    question: 'What can you do?',
+  })
+  const sharedBody =
+    spec.components?.schemas?.SearchBotRetrievalTestRequest.properties
+  expect(sharedBody.page).toMatchObject({ default: 1, minimum: 1 })
+  expect(sharedBody.size).toMatchObject({
+    default: 30,
+    minimum: 1,
+    maximum: 100,
+  })
+  expect(sharedBody).not.toHaveProperty('page_size')
+  for (const path of [
+    '/agents/{agent_id}/completions',
+    '/agents_openai/{agent_id}/chat/completions',
+    '/searchbots/retrieval_test',
+    '/searchbots/retrieval-test',
+  ]) {
+    expect(spec.paths['/api/v1' + path]).toBeUndefined()
+  }
 })
