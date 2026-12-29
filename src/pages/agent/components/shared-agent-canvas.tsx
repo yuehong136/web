@@ -82,7 +82,9 @@ export function SharedAgentCanvas({ flow }: { flow: IFlow }) {
         </WorkbenchBar>
       }
     >
+      {/* Editor locks retain node debug actions. This view only runs the published agent. */}
       <ReactFlow
+        className="[&_[data-node-toolbar]]:hidden"
         nodes={nodes}
         edges={edges}
         nodesDraggable={false}
