@@ -858,7 +858,7 @@ export default {
         newest: '最新上传优先',
         oldest: '最早上传优先',
         name: '按名称',
-        largest: '文件最大优先',
+        updated: '最近修改优先',
       },
       inspector: {
         testRetrieval: '在这份文档中测试检索',
