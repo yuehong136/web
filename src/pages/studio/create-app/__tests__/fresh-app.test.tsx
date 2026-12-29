@@ -110,3 +110,29 @@ it('does not open the old copy when the app cannot be read', async () => {
   expect(editor.config.systemPrompt).toBe('New prompt')
   expect(editor.isDirty).toBe(false)
 })
+
+it('requires a unique trimmed variable name independently of whether the value is optional', async () => {
+  vi.spyOn(dialogAPI, 'getDetail').mockResolvedValue(app('Variables'))
+  const save = vi.spyOn(dialogAPI, 'updateChat')
+  await open()
+  await settled(() => expect(editor.initialLoading).toBe(false))
+  const add = async (key: string, optional: boolean) => {
+    await act(async () => editor.setVariableForm({ key, optional }))
+    let error: ReturnType<typeof editor.handleAddVariable>
+    await act(async () => {
+      error = editor.handleAddVariable()
+    })
+    return error!
+  }
+  expect(await add('    ', true)).toBe('variableRequired')
+  expect(editor.isDirty).toBe(false)
+  expect(await add(' project ', true)).toBeUndefined()
+  expect(await add('project', false)).toBe('variableExists')
+  expect(await add('target', false)).toBeUndefined()
+  expect(editor.config.prompt_config.parameters).toEqual([
+    { key: 'project', optional: true },
+    { key: 'target', optional: false },
+  ])
+  expect(editor.variableForm.key).toBe('')
+  expect(save).not.toHaveBeenCalled()
+})

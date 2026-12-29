@@ -729,3 +729,46 @@ it.each(['isFetching', 'isLoading', 'isError'])(
     expect(router.state.location.search).toBe('?page=2')
   },
 )
+
+it('changes the page size from page two and restores the filtered URL on back', async () => {
+  mock.list.mockReturnValue({
+    agents: [flow],
+    total: 72,
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+  })
+  const router = await render('/agents?q=cv&tag=ops&size=12&page=2&from=team')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 2, page_size: 12 }),
+  )
+  const change = button('12 / page')
+  await act(async () =>
+    change.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    ),
+  )
+  await settle()
+  const choice = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+  ].find((el) => el.textContent?.includes('48 / page'))!
+  await click(choice)
+  await settle()
+  const search = new URLSearchParams(router.state.location.search)
+  expect(search.get('page') ?? '1').toBe('1')
+  expect(search.get('size')).toBe('48')
+  expect(search.get('q')).toBe('cv')
+  expect(search.get('tag')).toBe('ops')
+  expect(search.get('from')).toBe('team')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, page_size: 48 }),
+  )
+  await act(async () => router.navigate(-1))
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 2, page_size: 12 }),
+  )
+  await act(async () => router.navigate(1))
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, page_size: 48 }),
+  )
+})

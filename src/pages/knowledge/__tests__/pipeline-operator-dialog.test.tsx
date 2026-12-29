@@ -344,7 +344,7 @@ it('adds and removes child delimiters without submitting the operator until expl
 })
 
 it('round trips literal separators in token mode without leaking their visual escapes', async () => {
-  const node = {
+  const node: PipelineNode = {
     id: 'split',
     name: 'tokenchunker',
     params: { delimiters: ['\r\n', ' ', '`END`', '\\n'] },
