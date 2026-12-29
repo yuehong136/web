@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { instanceSchema, type ModelInstance } from '@/api/llm-provider-types'
-import { createSettingsEdit, settingsChange } from '../instance-settings'
+import {
+  createSettingsEdit,
+  refreshSettingsEdit,
+  settingsChange,
+} from '../instance-settings'
 
 function instance(
   provider: string,
@@ -20,6 +24,31 @@ function instance(
 }
 
 describe('credential-preserving connection edits', () => {
+  it('keeps only edited fields on refresh and never carries a replacement key across an address change', () => {
+    const old = instance('Azure-OpenAI', { api_version: '2024-06-01' })
+    const current = instance('Azure-OpenAI', { api_version: '2024-10-21' })
+    const edit = createSettingsEdit(old)
+    edit.values.api_key = 'replacement'
+    const fresh = refreshSettingsEdit(old, current, edit)
+    expect(fresh.edit.values).toEqual({
+      api_key: 'replacement',
+      api_version: '2024-10-21',
+    })
+    edit.values.api_version = '2025-01-01-preview'
+    const moved = refreshSettingsEdit(
+      old,
+      { ...current, base_url: 'https://new.invalid' },
+      edit,
+    )
+    expect(moved.targetChanged).toBe(true)
+    expect(moved.edit.values).toEqual({
+      api_key: '',
+      api_version: '2025-01-01-preview',
+    })
+    expect(settingsChange(current, moved.edit, false)).toEqual({
+      error: 'replaceCredential',
+    })
+  })
   it('keeps an unmodified private envelope, including a false delete switch and safe defaults', () => {
     const miner = instance('MinerU', {
       mineru_delete_output: false,

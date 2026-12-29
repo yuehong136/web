@@ -1196,3 +1196,30 @@ it.each(['Jina', 'Tongyi-Qianwen'])(
     expect(mocks.create).not.toHaveBeenCalled()
   },
 )
+
+it('keeps a typed name and an explicitly cleared key when a late discovery response arrives', async () => {
+  let resolve!: (value: unknown) => void
+  mocks.discover.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done
+    }),
+  )
+  await render(undefined, 'initial-credential')
+  expect(mocks.discover).toHaveBeenCalledOnce()
+  await change('discovery-instance-name', 'typed name')
+  await change('discovery-key', '')
+  const signal = mocks.discover.mock.calls[0][3] as AbortSignal
+  expect(signal.aborted).toBe(true)
+  await render(undefined, 'refreshed-credential')
+  await act(async () =>
+    resolve({ items: rows, total: 2, page: 1, page_size: 100 }),
+  )
+  const value = (id: string) =>
+    (document.getElementById(id) as HTMLInputElement).value
+  expect(value('discovery-instance-name')).toBe('typed name')
+  expect(value('discovery-key')).toBe('')
+  expect(document.querySelector('[role=checkbox]')).toBeNull()
+  expect(mocks.discover).toHaveBeenCalledOnce()
+  expect(mocks.verify).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
+})

@@ -1140,3 +1140,52 @@ it('edits an unselected candidate locally, preserves it across refresh, and subm
   expect(mocks.editModel).not.toHaveBeenCalled()
   expect(mocks.addModel).not.toHaveBeenCalled()
 })
+
+it('refreshes untouched fields, keeps the pending name and never transfers a key to a changed endpoint', async () => {
+  const current = instance('primary')
+  mocks.instances.mockResolvedValue([current])
+  mocks.updateInstance.mockResolvedValue({})
+  await render(current.id)
+  const field = (prefix: string) =>
+    container.querySelector<HTMLInputElement>(`#${prefix}-instance-a`)!
+  await vi.waitFor(() => expect(field('name')).toBeTruthy())
+  const set = async (prefix: string, value: string) =>
+    act(async () => {
+      const input = field(prefix)
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const refresh = async (row: typeof current) => {
+    mocks.instances.mockResolvedValue([row])
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: modelProviderKeys.instances('OpenAI'),
+      })
+    })
+    await flush()
+  }
+  await set('name', 'backup')
+  await set('key', 'local-replacement')
+  await refresh({ ...current, instance_name: 'upstream' })
+  expect(field('name').value).toBe('backup')
+  expect(field('key').value).toBe('local-replacement')
+  await refresh({
+    ...current,
+    base_url: 'https://updated.invalid',
+    region: 'zone-b',
+  })
+  expect(field('name').value).toBe('backup')
+  expect(field('url').value).toBe('https://updated.invalid')
+  expect(field('region').value).toBe('zone-b')
+  expect(field('key').value).toBe('')
+  await act(async () => field('name').form!.requestSubmit())
+  await flush()
+  expect(mocks.updateInstance).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    current.id,
+    { instance_name: 'backup' },
+  )
+})
