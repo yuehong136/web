@@ -113,6 +113,7 @@ export function ConnectionRow({
   const kling = instance.provider_name === 'Kling'
   const mistral = instance.provider_name === 'Mistral'
   const stepFun = instance.provider_name === 'StepFun'
+  const soMark = instance.provider_name === 'SoMark'
   const changedEndpoint = (baseUrl ?? '').trim() !== (instance.base_url ?? '')
   const settings = settingsChange(instance, edit, changedEndpoint)
   const parser = ['PaddleOCR', 'OpenDataLoader', 'MinerU'].includes(
@@ -121,7 +122,8 @@ export function ConnectionRow({
   const needsKey =
     !!settings.error ||
     (!key.trim() &&
-      (((mistral || stepFun) && changedEndpoint) ||
+      (((mistral || stepFun || (soMark && instance.has_api_key && !clear)) &&
+        changedEndpoint) ||
         (stepFun && region !== instance.region)))
   const google = instance.provider_name === 'Google Cloud'
   const regional =
@@ -458,7 +460,7 @@ export function ConnectionRow({
                 autoComplete="new-password"
                 value={baseUrl}
                 onChange={(event) => {
-                  if (stepFun) setKey('')
+                  if (stepFun || soMark) setKey('')
                   setBaseUrl(event.target.value)
                 }}
               />

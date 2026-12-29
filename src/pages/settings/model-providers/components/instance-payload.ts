@@ -5,7 +5,7 @@ import type {
   InstanceModelInput,
   ConnectionCandidate,
 } from '@/api/llm-provider-types'
-import { modelTypesSchema } from '@/api/llm-provider-types'
+import { modelTypesSchema, soMarkOptionsSchema } from '@/api/llm-provider-types'
 
 // Only provider protocols supported by the discovery endpoint use this form.
 export const supportsModelDiscovery = (provider: string) =>
@@ -39,6 +39,7 @@ export function discoveredModelRegistration(
     model_types: [...model.model_types],
     max_tokens: model.max_tokens,
     is_tools: model.is_tools,
+    ...(model.extra ? { extra: soMarkOptionsSchema.parse(model.extra) } : {}),
   }
 }
 
@@ -110,7 +111,7 @@ export function buildConnectionCandidate(
 ): ConnectionCandidate {
   const credential = fields.api_key ?? key
   if (
-    provider === 'SILICONFLOW' &&
+    (provider === 'SILICONFLOW' || provider === 'SoMark') &&
     (typeof credential !== 'string' || credential.trim().startsWith('{'))
   )
     throw Error('raw-credential-required')
@@ -153,6 +154,7 @@ export function buildConnectionCandidate(
     'region',
     'source_fid',
     'verify',
+    'extra',
   ])
   for (const [field, value] of Object.entries(fields))
     if (!reserved.has(field) && value !== undefined) envelope[field] = value
@@ -188,6 +190,9 @@ export function buildConnectionCandidate(
               model_types: [...new Set(modelTypes)],
               max_tokens: maxTokens,
               is_tools: fields.is_tools === true,
+              ...(provider === 'SoMark'
+                ? { extra: soMarkOptionsSchema.parse(fields.extra ?? {}) }
+                : {}),
             },
           }
         : {}),

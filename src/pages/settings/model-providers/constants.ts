@@ -111,7 +111,6 @@ export const SPECIAL_FORM_FACTORIES = [
   'VolcEngine', // 火山引擎：EndpointID + ARK API Key
   'Bedrock', // AWS Bedrock：AK + SK + Region
   'MinerU', // MinerU：API Server + Output Dir + Backend + Server URL
-  'SoMark',
   'Mistral OCR',
   'PaddleOCR', // PaddleOCR：API URL + Access Token + Algorithm
   'OpenDataLoader', // OpenDataLoader：API Server + optional API key/timeout

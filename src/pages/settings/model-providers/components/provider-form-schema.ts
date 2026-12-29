@@ -335,7 +335,7 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
     },
     tokens,
   ],
-  SoMark: () => [modelName, baseUrl],
+  SoMark: () => [baseUrl, { ...key, required: false }, modelName],
   MinerU: (d) => [
     modelName,
     text('mineruApiServer', 'apiServer'),

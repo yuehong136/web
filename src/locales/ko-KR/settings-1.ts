@@ -93,6 +93,8 @@ export const translations = {
     '인증 정보, 쿼리 매개변수, 프래그먼트 없이 HTTP 또는 HTTPS 기본 URL을 입력하세요.',
   'settings.models.somark.advanced': '출력 및 페이지 레이아웃',
   'settings.models.somark.noImages': '이미지 제외',
+  'settings.models.somark.scope': '이 OCR 모델에만 적용됩니다.',
+  'settings.models.somark.somark_cs_format': '화학 구조식',
   'settings.models.somark.somark_image_format': '이미지',
   'settings.models.somark.somark_formula_format': '수식',
   'settings.models.somark.somark_table_format': '표',

@@ -45,6 +45,8 @@ export default {
         invalidUrl: '请输入 HTTP 或 HTTPS 服务地址，去掉凭据、查询参数和片段。',
         advanced: '输出格式与页面布局',
         noImages: '不输出图片',
+        scope: '仅影响当前 OCR 模型。',
+        somark_cs_format: '化学结构式',
         somark_image_format: '图片',
         somark_formula_format: '公式',
         somark_table_format: '表格',

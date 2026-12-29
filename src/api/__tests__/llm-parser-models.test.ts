@@ -969,3 +969,68 @@ test('binds same-name connection checks to the selected registration with no cre
     `/api/v1/providers/Provider/instances/${second}/connection?model_id=${fixtureId(32)}`,
   ])
 })
+
+test('registered OCR models send only selected settings and require confirmed values', async (t) => {
+  const extra = {
+    somark_enable_table_image: false,
+    somark_enable_image_understanding: false,
+    somark_image_format: 'base64' as const,
+  }
+  const payload = {
+    ...extra,
+    verify: 'success',
+    somark_api_key: 'must-never-be-sent',
+    opaque: 'ignore',
+  }
+  const registered = {
+    ...model(12),
+    provider_name: 'SoMark',
+    model_types: ['ocr'],
+    extra: { ...payload, is_tools: false },
+  }
+  const declaration = {
+    model_name: registered.name,
+    model_types: ['ocr' as const],
+    max_tokens: 0,
+    is_tools: false,
+    extra: payload,
+  }
+  const calls: Record<string, unknown>[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_input: string | Request | URL, init?: RequestInit) => {
+      calls.push(JSON.parse(String(init?.body)))
+      return response(registered)
+    },
+  )
+  const created = await modelProvidersAPI.addModel(
+    'SoMark',
+    registered.instance_id,
+    declaration,
+  )
+  assert.deepEqual(created.extra, {
+    ...extra,
+    is_tools: false,
+    verify: 'success',
+  })
+  const edited = await modelProvidersAPI.editModel(
+    'SoMark',
+    registered.instance_id,
+    created.id,
+    declaration,
+  )
+  assert.deepEqual(edited.extra, created.extra)
+  assert.equal(calls.length, 2)
+  for (const call of calls)
+    assert.deepEqual(call.extra, { ...extra, is_tools: false })
+  registered.extra.somark_enable_table_image = true
+  await assert.rejects(
+    modelProvidersAPI.editModel(
+      'SoMark',
+      registered.instance_id,
+      created.id,
+      declaration,
+    ),
+  )
+})

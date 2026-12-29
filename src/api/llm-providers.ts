@@ -19,6 +19,7 @@ import {
   modelImportResultSchema,
   type ModelImport,
   tenantModelSchema,
+  soMarkOptionsSchema,
   discoveredModelSchema,
   type InstanceInput,
   type ConnectionCandidate,
@@ -116,6 +117,12 @@ function confirmedModel(
     row.data.name !== input.model_name ||
     row.data.max_tokens !== input.max_tokens ||
     row.data.is_tools !== input.is_tools ||
+    Object.entries(soMarkOptionsSchema.parse(input.extra ?? {})).some(
+      ([key, value]) =>
+        row.data.extra?.[
+          key as keyof NonNullable<InstanceModelInput['extra']>
+        ] !== value,
+    ) ||
     row.data.model_types.length !== input.model_types.length ||
     !input.model_types.every((type) => row.data.model_types.includes(type))
   )
@@ -529,7 +536,10 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             model_name: input.model_name,
             model_type: input.model_types,
             max_tokens: input.max_tokens,
-            extra: { is_tools: input.is_tools },
+            extra: {
+              ...soMarkOptionsSchema.parse(input.extra ?? {}),
+              is_tools: input.is_tools,
+            },
           },
           rest,
         ),
@@ -549,7 +559,10 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             model_id: modelIdSchema.parse(id),
             model_type: input.model_types,
             max_tokens: input.max_tokens,
-            extra: { is_tools: input.is_tools },
+            extra: {
+              ...soMarkOptionsSchema.parse(input.extra ?? {}),
+              is_tools: input.is_tools,
+            },
           },
           rest,
         ),
