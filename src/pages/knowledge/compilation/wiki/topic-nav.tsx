@@ -359,10 +359,13 @@ function Hit({
     </>
   )
   const key =
-    hit.compile_kwd !== 'essence' && hit.slug_kwd && hit.page_type_kwd
-      ? pageKey({ page_type: hit.page_type_kwd, slug: hit.slug_kwd })
+    hit.compile_kwd !== 'essence' &&
+    hit.slug_kwd &&
+    hit.page_type_kwd &&
+    readPageKey(hit.slug_kwd)?.page_type === hit.page_type_kwd
+      ? hit.slug_kwd
       : ''
-  if (key && readPageKey(key))
+  if (key)
     return (
       <Link
         to={address.to({ view: 'wiki', page: key })}

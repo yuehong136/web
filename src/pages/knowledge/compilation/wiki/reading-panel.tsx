@@ -74,7 +74,7 @@ export type ReadingPanel =
       kind: 'history'
       slug: string
       title: string
-      onRestore: (content: string) => void
+      onRestore?: (content: string) => void
     }
 
 /**
@@ -154,10 +154,14 @@ export function useReadingPanel(dataset: string, scopeKey: string) {
               id={dataset}
               slug={panel.slug}
               title={panel.title}
-              onRestore={(content) => {
-                open(null)
-                panel.onRestore(content)
-              }}
+              onRestore={
+                panel.onRestore
+                  ? (content) => {
+                      open(null)
+                      panel.onRestore?.(content)
+                    }
+                  : undefined
+              }
             />
           ),
         }),

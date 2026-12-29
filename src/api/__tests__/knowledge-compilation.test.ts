@@ -12,6 +12,15 @@ test('compilation uses the REST dataset, searches explicit text, and encodes art
     async (input: string, init: RequestInit) => {
       const url = new URL(input)
       calls.push({ url, init })
+      if (url.pathname.includes('/artifacts/'))
+        return Response.json({
+          code: 0,
+          data: {
+            ...page,
+            can_edit: true,
+            content_md_rendered: 'Updated content',
+          },
+        })
       if (url.pathname.includes('/skills/'))
         return Response.json({
           code: 0,
@@ -27,7 +36,7 @@ test('compilation uses the REST dataset, searches explicit text, and encodes art
   )
   const page = {
     page_type: 'concept',
-    slug: 'concept/folder/A & B',
+    slug: 'folder/A & B',
     title: 'New',
   }
   await compilationAPI.search('kb', 'A & B + 1')
@@ -217,7 +226,7 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
     return Response.json({
       code: 0,
       data: {
-        items: [{ topic, title: 'Water', slug: 'topic/ocean', page_count: 7 }],
+        items: [{ topic, title: 'Water', slug: 'ocean', page_count: 7 }],
         total: 201,
       },
     })
@@ -225,7 +234,7 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   const topic = 'Atlas / 太阳 + Oceans'
   const folders = await compilationAPI.artifactTopics('shared kb', {
     page: 2,
-    page_size: 200,
+    page_size: 100,
   })
   assert.equal(folders.items[0]?.page_count, 7)
   await compilationAPI.articles('shared kb', 1, topic)
@@ -236,54 +245,89 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   )
   assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
     page: '2',
-    page_size: '200',
+    page_size: '100',
   })
   assert.equal(urls[1].searchParams.get('topic'), topic)
   assert.equal(urls[2].searchParams.has('topic'), false)
 })
 
-test('topic and table-of-contents requests keep concepts and entities across pages', async (t) => {
-  const pages = [
-    {
-      title: 'Wind',
-      slug: 'concept/wind',
-      page_type: 'concept',
-      topic: 'Energy',
-    },
-    {
-      title: 'Farm',
-      slug: 'entity/farm',
-      page_type: 'entity',
-      topic: 'Energy',
-    },
-  ]
+test('the Wiki catalogue verifies typed identities and every page before showing results', async (t) => {
+  const items = Array.from({ length: 203 }, (_, i) => ({
+    slug: 'entry-' + Math.floor(i / 2),
+    page_type: i % 2 ? 'entity' : 'concept',
+    title: 'Wind ' + i,
+    topic: 'Energy',
+  }))
   const urls: URL[] = []
+  let total = 0
+  let fault = ''
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     const url = new URL(input)
     urls.push(url)
-    const page = Number(url.searchParams.get('page'))
+    const offset = (Number(url.searchParams.get('page')) - 1) * 100
+    const page = items.slice(offset, Math.min(total, offset + 100))
+    if (offset && fault === 'duplicate') page[0] = items[0]
     return Response.json({
       code: 0,
-      data: { total: 2, items: pages.slice(page - 1, page) },
+      data: {
+        total: offset && fault === 'drift' ? total + 1 : total,
+        items: offset && fault === 'missing' ? [] : page,
+      },
     })
   })
   await compilationAPI.articles('kb', 1, 'Energy')
-  assert.deepEqual(await compilationAPI.allArticles('kb'), pages)
-  assert.deepEqual(
-    urls.map((url) => url.searchParams.get('topic')),
-    ['Energy', null, null],
-  )
-  for (const url of urls) {
-    assert.equal(url.pathname, '/api/v1/datasets/kb/artifacts')
-    assert.equal(url.searchParams.has('page_type'), false)
+  assert.equal(urls[0].searchParams.get('topic'), 'Energy')
+  for (total of [0, 100, 101, 203]) {
+    urls.length = 0
+    assert.deepEqual(
+      await compilationAPI.allArticles('kb'),
+      items.slice(0, total),
+    )
+    assert.equal(urls.length, Math.max(1, Math.ceil(total / 100)))
+    urls.forEach((url, index) => {
+      assert.equal(url.pathname, '/api/v1/datasets/kb/artifacts')
+      assert.deepEqual(Object.fromEntries(url.searchParams), {
+        page: String(index + 1),
+        page_size: '100',
+      })
+    })
   }
+  for (fault of ['duplicate', 'missing', 'drift'])
+    await assert.rejects(compilationAPI.allArticles('kb'), APIError)
+  const stop = new AbortController()
+  stop.abort()
+  await assert.rejects(compilationAPI.allArticles('kb', stop.signal), {
+    name: 'AbortError',
+  })
+})
+
+test('a slash-prefixed first segment can equal the page type without losing a level', async (t) => {
+  const page = { page_type: 'entity', slug: 'entity/春 #1%', title: 'Spring' }
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    requests++
+    const url = new URL(input)
+    assert.equal(
+      url.pathname,
+      '/api/v1/datasets/kb/artifacts/entity/entity/' +
+        encodeURIComponent('春 #1%'),
+    )
+    return Response.json({
+      code: 0,
+      data: { ...page, slug: '春 #1%', content_md_rendered: 'different' },
+    })
+  })
+  await assert.rejects(compilationAPI.article('kb', page), APIError)
+  await assert.rejects(compilationAPI.update('kb', page, 'changed'), APIError)
+  assert.equal(requests, 2)
 })
 
 test('revision details stay scoped to the active dataset and page', async (t) => {
-  const page = { slug: 'topic/a & b', title: 'a', page_type: 'topic' }
+  const key = 'topic/a & b'
+  const page = { slug: 'a & b', title: 'a', page_type: 'topic' }
   const snapshot = {
     id: 'rev',
-    slug: page.slug,
+    slug: key,
     kb_id: 'kb',
     content_after: 'updated',
     diff: '+updated',
@@ -297,9 +341,12 @@ test('revision details stay scoped to the active dataset and page', async (t) =>
       calls.push({ url, init })
       return Response.json({
         code: 0,
-        data: url.pathname.endsWith('/commits')
-          ? { commits: [snapshot], total: 1 }
-          : snapshot,
+        data:
+          init.method === 'PUT'
+            ? { ...page, content_md_rendered: 'updated', can_edit: true }
+            : url.pathname.endsWith('/commits')
+              ? { commits: [snapshot], total: 1 }
+              : snapshot,
       })
     },
   )
@@ -308,26 +355,20 @@ test('revision details stay scoped to the active dataset and page', async (t) =>
     content_md: 'updated',
     comments: 'Describe the harvest',
   })
-  await compilationAPI.revisions('kb', page.slug, 2)
+  await compilationAPI.revisions('kb', key, 2)
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {
-    slug: page.slug,
+    slug: key,
     page: '2',
     page_size: '20',
   })
-  assert.deepEqual(
-    await compilationAPI.revision('kb', page.slug, 'rev'),
-    snapshot,
-  )
+  assert.deepEqual(await compilationAPI.revision('kb', key, 'rev'), snapshot)
   assert.equal(calls[2].url.pathname, '/api/v1/datasets/kb/commits/rev')
-  await assert.rejects(
-    compilationAPI.revisions('other', page.slug, 1),
-    APIError,
-  )
+  await assert.rejects(compilationAPI.revisions('other', key, 1), APIError)
   await assert.rejects(
     compilationAPI.revision('kb', 'topic/other', 'rev'),
     APIError,
   )
-  await assert.rejects(compilationAPI.revision('kb', page.slug, '..'), APIError)
+  await assert.rejects(compilationAPI.revision('kb', key, '..'), APIError)
 })
 
 test('renaming an extraction template preserves its child ID and custom fields', async (t) => {

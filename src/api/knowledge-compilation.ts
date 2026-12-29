@@ -123,7 +123,14 @@ export interface CompilationGraph {
       chunk_ids: string[]
     }[]
   }[]
-  relations: { from: string; to: string; type?: string; description?: string }[]
+  relations: {
+    from: string
+    to: string
+    from_type?: string
+    to_type?: string
+    type?: string
+    description?: string
+  }[]
 }
 export type DatasetStructureKind =
   'graph' | 'mindmap' | 'timeline' | 'session_graph' | 'session_essence'
@@ -147,6 +154,7 @@ export interface ArtifactItem {
   summary?: string
 }
 export interface Article extends ArtifactItem {
+  can_edit?: boolean
   id?: string
   content_md_rendered: string
   source_doc_ids?: string[]
@@ -222,18 +230,26 @@ function validSkills(nodes: SkillNode[], seen = new Set<string>()): boolean {
 }
 
 function pagePath(id: string, page: ArtifactItem) {
-  const prefix = page.page_type + '/'
-  const tail = page.slug.startsWith(prefix)
-    ? page.slug.slice(prefix.length)
-    : page.slug
   return (
     datasetPath(id) +
     '/artifacts/' +
     segment(page.page_type) +
     '/' +
-    tail.split('/').map(segment).join('/')
+    page.slug.split('/').map(segment).join('/')
   )
 }
+function checkedArticle(page: ArtifactItem, result: Article | null) {
+  if (result === null) return null
+  if (
+    result?.slug !== page.slug ||
+    result.page_type !== page.page_type ||
+    typeof result.content_md_rendered !== 'string' ||
+    (result.can_edit !== undefined && typeof result.can_edit !== 'boolean')
+  )
+    throw new APIError(502, 'INVALID_ARTICLE', 'Unexpected Wiki page')
+  return result
+}
+
 export const RAPTOR_DATASET_DOC = 'graph_raptor_x'
 const graphPath = (id: string, doc: string) =>
   datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph'
@@ -428,32 +444,60 @@ export const compilationAPI = {
     ),
   /** The whole table of contents, which reading moves through in order. */
   allArticles: async (id: string, signal?: AbortSignal) => {
-    const found: ArtifactItem[] = []
-    for (let page = 1; ; page++) {
-      const { items, total } = await compilationAPI.articles(
-        id,
-        page,
-        undefined,
-        signal,
-        200,
-      )
-      found.push(...items)
-      if (!items.length || found.length >= total) return found
-    }
+    const directory = await collectListWindow(
+      null,
+      async ({ page, page_size }) => {
+        const result = await compilationAPI.articles(
+          id,
+          page,
+          undefined,
+          signal,
+          page_size,
+        )
+        if (!Array.isArray(result?.items))
+          throw new APIError(502, 'INVALID_ARTICLES', 'Invalid Wiki directory')
+        return {
+          total: result.total,
+          items: result.items.map((item) => {
+            if (
+              !item ||
+              typeof item.page_type !== 'string' ||
+              !item.page_type.trim() ||
+              typeof item.slug !== 'string' ||
+              !item.slug.trim() ||
+              typeof item.title !== 'string'
+            )
+              throw new APIError(
+                502,
+                'INVALID_ARTICLE',
+                'Invalid Wiki directory entry',
+              )
+            return { id: pagePath(id, item), item }
+          }),
+        }
+      },
+      'items',
+      signal,
+    )
+    return directory.items.map(({ item }) => item)
   },
   article: (id: string, page: ArtifactItem) =>
-    apiClient.get<Article | null>(pagePath(id, page), config),
+    apiClient
+      .get<Article | null>(pagePath(id, page), config)
+      .then((result) => checkedArticle(page, result)),
   update: (
     id: string,
     page: ArtifactItem,
     content: string,
     comments?: string,
   ) =>
-    apiClient.put<Article | null>(
-      pagePath(id, page),
-      { content_md: content, comments },
-      config,
-    ),
+    apiClient
+      .put<Article | null>(
+        pagePath(id, page),
+        { content_md: content, comments },
+        config,
+      )
+      .then((result) => checkedArticle(page, result)),
   graph: (
     id: string,
     params?: { keywords?: string; node?: string; top_n?: number },

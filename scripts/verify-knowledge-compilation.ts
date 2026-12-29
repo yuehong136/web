@@ -180,16 +180,18 @@ assert.equal(
 const articles = await api.articles(dataset, 1)
 const topic = process.env.DATASET_ACCEPTANCE_TOPIC
 assert.equal(articles.total, topic ? 3 : 1)
-const first = articles.items.find((item) => item.slug === 'topic/apple')
+const first = articles.items.find(
+  (item) => item.page_type === 'topic' && item.slug === 'apple',
+)
 assert.ok(first)
-assert.equal(first.slug, 'topic/apple')
+assert.equal(first.slug, 'apple')
 const page = await api.article(dataset, first)
 assert.ok(page?.id)
 if (topic) {
-  const topics = await api.artifactTopics(dataset, { page: 1, page_size: 200 })
+  const topics = await api.artifactTopics(dataset, { page: 1, page_size: 100 })
   assert.deepEqual(topics, {
     total: 1,
-    items: [{ topic, title: 'Apple', slug: 'topic/apple', page_count: 2 }],
+    items: [{ topic, title: 'Apple', slug: 'apple', page_count: 2 }],
   })
   const scoped = await api.articles(dataset, 1, topic)
   assert.equal(scoped.total, 3)
@@ -201,7 +203,7 @@ if (topic) {
     0,
   )
   await assert.rejects(
-    api.artifactTopics(foreign, { page: 1, page_size: 200 }),
+    api.artifactTopics(foreign, { page: 1, page_size: 100 }),
     (error: unknown) =>
       error instanceof APIError && [403, 404].includes(error.status),
   )
@@ -236,18 +238,22 @@ assert.ok(
 assert.ok(Number.isFinite(summary.score))
 const graph = await api.graph(dataset)
 assert.ok(graph.entities.length)
+assert.deepEqual(graph.relations, [
+  { from_type: 'concept', from: 'earth', to_type: 'entity', to: 'earth' },
+])
 const text = '## Apple\n\nFresh body'
 const edited = await api.update(dataset, first, text, 'Add the fresh body')
 assert.equal(edited?.content_md_rendered, text)
 assert.equal((await api.article(dataset, first))?.content_md_rendered, text)
 assert.ok((await api.versions(page.id)).length)
-const history = await api.revisions(dataset, first.slug, 1)
+const articleKey = first.page_type + '/' + first.slug
+const history = await api.revisions(dataset, articleKey, 1)
 assert.equal(history.commits[0]?.comments, 'Add the fresh body')
-const detail = await api.revision(dataset, first.slug, history.commits[0].id)
+const detail = await api.revision(dataset, articleKey, history.commits[0].id)
 assert.equal(detail.content_after, text)
 assert.match(detail.diff, /\+Fresh body/)
 await assert.rejects(
-  api.revision(foreign, first.slug, detail.id),
+  api.revision(foreign, articleKey, detail.id),
   (error: unknown) =>
     error instanceof APIError && [403, 404].includes(error.status),
 )

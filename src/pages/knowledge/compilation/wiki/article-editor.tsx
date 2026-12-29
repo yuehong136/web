@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { useLeaveGuard } from '@/hooks/use-leave-guard'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
+import { pageKey } from './pages'
 import { Feedback } from '../common'
 import { Markdown } from '../markdown'
 import '@/styles/typography.css'
@@ -63,11 +64,15 @@ export function ArticleEditor({
     onSuccess: async (result) => {
       client.setQueryData(queryKey, result)
       await Promise.all(
-        [['versions', article.slug], ['graph'], ['search'], ['articles']].map(
-          ([kind, ...parts]) =>
-            client.invalidateQueries({
-              queryKey: compilationKeys.result(id, kind, ...parts),
-            }),
+        [
+          ['versions', pageKey(article)],
+          ['graph'],
+          ['search'],
+          ['articles'],
+        ].map(([kind, ...parts]) =>
+          client.invalidateQueries({
+            queryKey: compilationKeys.result(id, kind, ...parts),
+          }),
         ),
       )
       onClose()

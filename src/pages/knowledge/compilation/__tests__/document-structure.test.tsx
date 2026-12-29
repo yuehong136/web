@@ -243,12 +243,12 @@ it('finds a wiki page by alias and keeps its pin across ranking changes until cl
   await setProductLanguage('en-US')
   const { Representation } = await import('../representation')
   const page = {
-    slug: 'entity/blue',
+    slug: 'blue',
     name: 'Blue planet',
     type: 'entity',
     aliases: ['Terra'],
   }
-  const other = { slug: 'entity/red', name: 'Red planet', type: 'entity' }
+  const other = { slug: 'red', name: 'Red planet', type: 'entity' }
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -296,17 +296,17 @@ it('finds a wiki page by alias and keeps its pin across ranking changes until cl
 it('connects wiki pages only by unambiguous loaded slugs, even when IDs or labels collide', () => {
   const graph = {
     entities: [
-      { id: 'row-a', slug: 'entity/a', name: 'Alpha' },
-      { id: 'row-b', slug: 'entity/b', name: 'entity/missing' },
-      { id: 'row-c', slug: 'entity/c', name: 'Gamma' },
-      { id: 'row-d', slug: 'entity/c', name: 'Delta' },
+      { id: 'row-a', type: 'entity', slug: 'a', name: 'Alpha' },
+      { id: 'row-b', type: 'entity', slug: 'b', name: 'entity/missing' },
+      { id: 'row-c', type: 'entity', slug: 'c', name: 'Gamma' },
+      { id: 'row-d', type: 'entity', slug: 'c', name: 'Delta' },
     ],
     relations: [
-      { from: 'entity/a', to: 'entity/b' },
-      { from: 'entity/b', to: 'entity/missing' },
-      { from: 'row-a', to: 'entity/b' },
-      { from: 'entity/c', to: 'entity/a' },
-      { from: 'entity/b', to: 'entity/c' },
+      { from_type: 'entity', to_type: 'entity', from: 'a', to: 'b' },
+      { from_type: 'entity', to_type: 'entity', from: 'b', to: 'missing' },
+      { from_type: 'entity', to_type: 'entity', from: 'row-a', to: 'b' },
+      { from_type: 'entity', to_type: 'entity', from: 'c', to: 'a' },
+      { from_type: 'entity', to_type: 'entity', from: 'b', to: 'c' },
     ],
   }
   const { nodes, edges } = indexGraph(graph, undefined, '?').data
@@ -325,8 +325,8 @@ it('sizes wiki nodes by relative outlinks and drops edges outside the loaded sli
       { slug: 'e', name: 'Missing', type: 'entity', weight: Number.NaN },
     ],
     relations: [
-      { from: 'a', to: 'b' },
-      { from: 'a', to: 'not-loaded' },
+      { from_type: 'entity', to_type: 'concept', from: 'a', to: 'b' },
+      { from_type: 'entity', to_type: 'concept', from: 'a', to: 'not-loaded' },
     ],
   }
   const { data, entries } = indexGraph(graph, undefined, 'Unnamed')
