@@ -11,7 +11,7 @@ import {
   PageLoadingState,
 } from '@/components/patterns'
 import { buildAgentCanvasPath, isPipelineFlow } from '@/lib/agent'
-import { downloadJsonFile } from '@/lib/download'
+import { toast } from '@/lib/toast'
 import AgentCanvas from './canvas'
 import { NODE_ORIGIN } from './canvas/viewport'
 import { AgentEditorHeader } from './components/agent-editor-header'
@@ -31,7 +31,7 @@ import { useGraphIssues } from './hooks/use-graph-issues'
 import { useRuntimePanel } from './hooks/use-runtime-panel'
 import { useSaveGraph } from './hooks/use-save-graph'
 import { useWatchAgentChange } from './hooks/use-watch-agent-change'
-import { exportDsl } from './utils/dsl-bridge'
+import { downloadDsl } from './utils/download-dsl'
 
 export default function AgentEditorPage() {
   const { id } = useParams()
@@ -101,6 +101,7 @@ function OwnedAgentEditor({
   flowDetail: IFlow
   hydrated: HydratedGraph
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const id = flowDetail.id
   const { saveGraph, buildDslData, loading: saving } = useSaveGraph(id)
@@ -166,11 +167,16 @@ function OwnedAgentEditor({
               run: runtime.summary,
               onOpenRuntime: runtime.openRuntime,
               onOpenSettings: open.openSettings,
-              onExport: () =>
-                downloadJsonFile(
-                  exportDsl(buildDslData()),
-                  `${title || 'agent'}.json`,
-                ),
+              onExport: () => {
+                try {
+                  downloadDsl(
+                    { dsl: buildDslData() },
+                    (title || 'agent') + '.json',
+                  )
+                } catch {
+                  toast.error(t('agents.exportFailed'))
+                }
+              },
               onOpenHistory: open.openHistory,
               ...(agentMode && {
                 onOpenExplore: openExplore,
