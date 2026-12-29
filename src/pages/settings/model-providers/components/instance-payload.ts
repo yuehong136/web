@@ -11,6 +11,7 @@ import { modelTypesSchema, soMarkOptionsSchema } from '@/api/llm-provider-types'
 export const supportsModelDiscovery = (provider: string) =>
   [
     'Ollama',
+    'Gemini',
     'Fish Audio',
     'Jina',
     'Tongyi-Qianwen',
