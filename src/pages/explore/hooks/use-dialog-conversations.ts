@@ -13,7 +13,7 @@ export function useDialogConversations(
   enabled: boolean,
   open: { id?: string; name?: string; update_time?: number } | null,
 ) {
-  const { loaded, isLoaded, ...list } = useConversationPages(
+  const { loaded, ...list } = useConversationPages(
     chatKeys.dialogConversations(selectedApp),
     selectedApp,
     { enabled, retry: 1 },
@@ -21,10 +21,10 @@ export function useDialogConversations(
   const { id, name, update_time = 0 } = open ?? {}
   const conversations = useMemo<DialogConversationSummary[]>(
     () =>
-      isLoaded && id && !loaded.some((item) => item.id === id)
+      id && !loaded.some((item) => item.id === id)
         ? [...loaded, { id, name, update_time }]
         : loaded,
-    [id, isLoaded, loaded, name, update_time],
+    [id, loaded, name, update_time],
   )
   return { ...list, conversations }
 }

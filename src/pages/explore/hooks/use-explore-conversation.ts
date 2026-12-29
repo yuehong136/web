@@ -308,7 +308,7 @@ export function useExploreConversation() {
           (message, index): ExploreMessage => ({
             modelIdentity: identities[index],
             role: message.role === 'user' ? 'user' : 'assistant',
-            content: message.content ?? '',
+            content: typeof message.content === 'string' ? message.content : '',
             id: message.id,
             turn: turns[index],
             references: references[index] ?? [],

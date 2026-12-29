@@ -40,6 +40,15 @@ describe('Explore send lifecycle and ownership', () => {
   let canSearch: boolean
   let docIds: readonly string[] | undefined
   const originalIdentity = useAuthStore.getState().token
+  const file = {
+    id: 'uploaded',
+    name: 'pic.png',
+    extension: 'png',
+    size: 42,
+    mime_type: 'image/png',
+    created_at: 123,
+  }
+  let uploadedAttachments: (typeof file)[] = []
   const clearFiles = vi.fn()
   const refetch = vi.fn()
   const setInputValue = vi.fn()
@@ -56,7 +65,7 @@ describe('Explore send lifecycle and ownership', () => {
       retrievalDepth,
       docIds,
       enableInternet: false,
-      uploadedAttachments: [],
+      uploadedAttachments,
       clearUploadFiles: clearFiles,
       setInputValue,
       refetchConversations: refetch,
@@ -85,6 +94,7 @@ describe('Explore send lifecycle and ownership', () => {
   beforeEach(async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     useAuthStore.setState({ token: 'identity-A' })
+    uploadedAttachments = []
     clearFiles.mockClear()
     refetch.mockClear()
     setInputValue.mockClear()
@@ -306,24 +316,74 @@ describe('Explore send lifecycle and ownership', () => {
     expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
   })
 
-  it('identifies the actual fallback request when application conversation creation fails', async () => {
-    vi.spyOn(conversationAPI, 'createConversation').mockRejectedValue(
-      new Error('fixture creation failure'),
-    )
+  it.each(['refused', 'invalid'] as const)(
+    'keeps an image question in the app and retries once after %s creation',
+    async (reason) => {
+      const create = vi.spyOn(conversationAPI, 'createConversation')
+      if (reason === 'refused')
+        create.mockRejectedValueOnce(new Error('unavailable'))
+      else
+        create.mockResolvedValueOnce({ id: ' ', messages: [], reference: [] })
+      create.mockResolvedValueOnce({ id: 'saved', messages: [], reference: [] })
+      uploadedAttachments = [file]
+      selectedApp = 'app-A'
+      await render()
+      await act(async () => {
+        await send('   ')
+      })
+      const [question, failed] = shown()
+      expect(failed.runPhase).toBe('failed')
+      expect(failed.modelIdentity).toMatchObject({
+        reference: 'app-model@OpenAI',
+      })
+      expect(question.files).toEqual([file])
+      expect(question.content.trim()).not.toBe('')
+      expect(conversationAPI.completion).not.toHaveBeenCalled()
+      expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
+      expect(clearFiles).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        await send(question.content, {
+          base: [],
+          questionId: question.id,
+          files: question.files,
+        })
+      })
+      expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
+      expect(conversationAPI.completion).toHaveBeenCalledTimes(1)
+      const body = vi.mocked(conversationAPI.completion).mock.calls[0][0]
+      expect(body).toMatchObject({
+        chat_id: 'app-A',
+        session_id: 'saved',
+        messages: [{ id: question.id, role: 'user', files: [file] }],
+      })
+      expect(clearFiles).toHaveBeenCalledTimes(1)
+      expect(shown().filter((m) => m.role === 'user')).toHaveLength(1)
+    },
+  )
+
+  it('does not discard an uploaded file or a new draft at the text-only direct entrance', async () => {
+    uploadedAttachments = [file]
+    await render()
+    expect(send('')).toBe(false)
+    expect(send('with a file')).toBe(false)
+    expect(shown()).toHaveLength(0)
+    expect(clearFiles).not.toHaveBeenCalled()
+    expect(setInputValue).not.toHaveBeenCalled()
+    expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
     selectedApp = 'app-A'
+    vi.spyOn(conversationAPI, 'createConversation').mockResolvedValueOnce({
+      id: 'saved',
+      messages: [],
+      reference: [],
+    })
     await render()
     await act(async () => {
-      await send('Question')
+      await send('with a file')
     })
-    expect(shown()[1].modelIdentity).toMatchObject({
-      reference: 'fixture-model',
-      label: 'fixture-model',
-    })
-    expect(conversationAPI.chatServiceStream).toHaveBeenCalledWith(
-      expect.objectContaining({ llm_name: 'fixture-model' }),
-      expect.anything(),
-    )
-    expect(conversationAPI.completion).not.toHaveBeenCalled()
+    expect(conversationAPI.completion).toHaveBeenCalledTimes(1)
+    expect(
+      vi.mocked(conversationAPI.completion).mock.calls[0][0].messages[0].files,
+    ).toEqual([file])
   })
 
   it('regenerating from earlier messages asks the server to replace the stored branch', async () => {

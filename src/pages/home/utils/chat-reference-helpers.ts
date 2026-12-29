@@ -17,7 +17,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * Use a reply's own source snapshot first, including an explicit empty list.
- * Legacy history has one group per completed reply after the optional prologue.
+ * Stored groups have a slot per reply after the optional prologue. Errors
+ * are failure notices, without a reference slot.
  * Keep slots for interrupted turns, but never borrow a group for a blank reply.
  */
 export const alignHistoryReferences = (
@@ -34,7 +35,14 @@ export const alignHistoryReferences = (
   })
   if (!Array.isArray(groups)) return aligned
   const answers = messages.flatMap((message, index) =>
-    index > 0 && message?.role === 'assistant' ? [index] : [],
+    index > 0 &&
+    message?.role === 'assistant' &&
+    !(
+      typeof message.content === 'string' &&
+      message.content.trimStart().startsWith('**ERROR**:')
+    )
+      ? [index]
+      : [],
   )
   if (answers.length !== groups.length) return aligned
   answers.forEach((messageIndex, groupIndex) => {

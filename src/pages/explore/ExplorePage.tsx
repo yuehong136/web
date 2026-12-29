@@ -163,10 +163,13 @@ function ExploreWorkspace({
     chooseDepth(undefined)
   }, [clearUploadFiles, setQuote, chooseDepth])
   // The documents are for the conversation.
-  const leaveConversation = useCallback(() => {
-    clearAdditions()
-    clearDocuments()
-  }, [clearAdditions, clearDocuments])
+  const leaveConversation = useCallback(
+    (keepUnassignedFiles: boolean) => {
+      if (!keepUnassignedFiles) clearAdditions()
+      clearDocuments()
+    },
+    [clearAdditions, clearDocuments],
+  )
   const openConversation = useExploreAddress({
     conversation,
     selectedApp,
@@ -189,7 +192,9 @@ function ExploreWorkspace({
     selectedConversationDetail,
   )
   const { isPending: editing, run: runEdit } = useSubmitGate()
+  const filesNeedApp = !selectedApp && uploads.ready.length > 0
   const canSend =
+    !filesNeedApp &&
     !editing &&
     !isStreaming &&
     !isLoadingConversation &&
@@ -343,6 +348,7 @@ function ExploreWorkspace({
       placement={isEmptyThread ? 'empty' : 'thread'}
       draft={draft}
       canSend={canSend}
+      filesNeedApp={filesNeedApp}
       quote={quote}
       onQuoteRemove={() => setQuote('')}
       onSubmit={handleSubmit}
