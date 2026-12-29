@@ -8,7 +8,10 @@ import { PageLoadingState } from '@/components/patterns/page-states'
 import { APIError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import {
+  compilationKeys,
+  refreshAfterSkillDeletion,
+} from '@/hooks/use-knowledge-compilation'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { ArticleTool, DownloadMarkdown } from '../article-tools'
 import { Feedback } from '../common'
@@ -95,15 +98,13 @@ export function SkillsView({
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: (name: string) => compilationAPI.deleteSkills(id, name),
     onSuccess: async () => {
-      await client.invalidateQueries({
-        queryKey: compilationKeys.result(id, 'skills'),
-      })
+      await refreshAfterSkillDeletion(client, id)
       // The page being read is gone: on to the first one that is left.
       await navigate(address.to({ skill: '' }), { replace: true })
       askDelete('')
     },
     // Also after a failure, which can come after the skill was deleted.
-    onSettled: () =>
+    onError: () =>
       client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
   })
   const query = search.text.trim().toLowerCase()
@@ -256,7 +257,12 @@ function SkillReader({
   const { t } = useTranslation()
   const skill = useQuery({
     queryKey: compilationKeys.result(id, 'skill', name),
-    queryFn: ({ signal }) => compilationAPI.skill(id, name, signal),
+    queryFn: async ({ signal }) => {
+      // A page transition can discard its first mount before any bytes are needed.
+      await Promise.resolve()
+      signal.throwIfAborted()
+      return compilationAPI.skill(id, name, signal)
+    },
     ...skillChecks,
     retry: false,
   })
