@@ -4,6 +4,7 @@ import type {
   InstanceModelInput,
   ModelDiscoveryPage,
 } from '@/api/llm-provider-types'
+import { getCurrentLanguage } from '@/locales/i18n'
 import { ModelCapabilities } from '@/components/models/model-capabilities'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,6 +22,7 @@ import { InstanceModelEditor } from './instance-model-editor'
 
 interface Props {
   provider: string
+  edits: ReadonlyMap<string, InstanceModelInput>
   edit: (draft: InstanceModelInput) => void
   page: ModelDiscoveryPage
   selected: ReadonlyMap<string, InstanceModelInput>
@@ -31,6 +33,7 @@ interface Props {
 
 export function DiscoveredModelPicker({
   provider,
+  edits,
   edit,
   page,
   selected,
@@ -42,11 +45,13 @@ export function DiscoveredModelPicker({
   const id = useId()
   const [query, setQuery] = useState('')
   const normalized = query.trim().toLowerCase()
-  const models = page.items.filter((model) =>
-    `${model.display_name} ${model.model_name}`
-      .toLowerCase()
-      .includes(normalized),
-  )
+  const models = page.items
+    .map((model) => ({ ...model, ...edits.get(model.model_name) }))
+    .filter((model) =>
+      `${model.display_name} ${model.model_name}`
+        .toLowerCase()
+        .includes(normalized),
+    )
   const additions = models.filter((model) => !selected.has(model.model_name))
   return (
     <fieldset disabled={pending} className="flex flex-col gap-space-sm">
@@ -109,10 +114,26 @@ export function DiscoveredModelPicker({
                       {model.model_name}
                     </span>
                   )}
-                  <ModelCapabilities
-                    types={model.model_types}
-                    tools={model.is_tools}
-                  />
+                  <span className="flex flex-wrap items-center gap-space-xs text-xs text-fg-muted">
+                    <ModelCapabilities
+                      types={model.model_types}
+                      tools={model.is_tools}
+                    />
+                    {edits.has(model.model_name) && (
+                      <>
+                        <span className="rounded-radius-md bg-accent-soft px-space-xs text-accent-fg">
+                          {t('settings.models.sync.edited')}
+                        </span>
+                        {t('settings.models.sync.context', {
+                          total: model.max_tokens
+                            ? model.max_tokens.toLocaleString(
+                                getCurrentLanguage(),
+                              )
+                            : '—',
+                        })}
+                      </>
+                    )}
+                  </span>
                   {model.features.includes('thinking') && (
                     <span className="block text-xs text-fg-muted">
                       {t('settings.models.discovery.thinking')}
