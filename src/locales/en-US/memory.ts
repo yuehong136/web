@@ -362,7 +362,7 @@ export default {
       name: 'Name',
       namePlaceholder: 'Enter memory bank name',
       avatar: 'Avatar',
-      avatarUploadTips: 'JPG and PNG supported, up to 5 MB',
+      avatarUploadTips: 'JPG and PNG supported, up to 4 MB',
       description: 'Description',
       descriptionPlaceholder: 'Enter a description',
       storageType: 'Storage type',
@@ -438,7 +438,7 @@ export default {
     },
     upload: {
       invalidType: 'Select an image file.',
-      tooLarge: 'Avatar image must be 5 MB or smaller.',
+      tooLarge: 'Avatar image must be 4 MB or smaller.',
       readFailed: 'Failed to read the file.',
       changeAvatar: 'Change avatar',
       removeAvatar: 'Remove avatar',

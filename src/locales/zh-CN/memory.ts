@@ -337,7 +337,7 @@ export default {
       name: '名称',
       namePlaceholder: '请输入记忆库名称',
       avatar: '头像',
-      avatarUploadTips: '支持 JPG、PNG，最大 5MB',
+      avatarUploadTips: '支持 JPG、PNG，最大 4MB',
       description: '描述',
       descriptionPlaceholder: '请输入描述信息',
       storageType: '存储类型',
@@ -405,7 +405,7 @@ export default {
     },
     upload: {
       invalidType: '请选择图片文件',
-      tooLarge: '头像文件大小不能超过 5MB',
+      tooLarge: '头像文件大小不能超过 4MB',
       readFailed: '读取文件失败',
       changeAvatar: '更换头像',
       removeAvatar: '移除头像',

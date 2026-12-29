@@ -4,6 +4,8 @@ export const translations = {
   'memory.filters.memoryType': '메모리 유형',
   'memory.fields.name': '이름',
   'memory.fields.avatar': '아바타',
+  'memory.fields.avatarUploadTips': 'JPG 및 PNG 지원, 최대 4 MB',
+  'memory.upload.tooLarge': '아바타 이미지는 4 MB 이하여야 합니다.',
   'memory.fields.description': '설명',
   'memory.fields.storageType': '저장소 유형',
   'memory.fields.permission': '권한',

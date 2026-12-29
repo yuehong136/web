@@ -4,8 +4,8 @@ import { creativeStatus } from './creative-status'
 export const koreanTranslationStatus = {
   creative: creativeStatus,
   common: {
-    translated: 130,
-    englishFallback: 122,
+    translated: 131,
+    englishFallback: 121,
   },
   layout: {
     translated: 72,
@@ -64,8 +64,8 @@ export const koreanTranslationStatus = {
     englishFallback: 118,
   },
   memory: {
-    translated: 109,
-    englishFallback: 969,
+    translated: 111,
+    englishFallback: 967,
   },
   studio: {
     translated: 169,
