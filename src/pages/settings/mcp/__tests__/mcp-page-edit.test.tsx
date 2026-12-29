@@ -144,3 +144,49 @@ it('starts every edit and test from the server as it was last saved', async () =
     }),
   )
 })
+
+it('blocks dismissing a pending edit and keeps a failed change for one retry', async () => {
+  await view.render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={['/settings/mcp']}>
+        <MCPPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await settle(() =>
+    document.querySelector('button[aria-label="Actions for Tickets"]'),
+  )
+  await edit()
+  await type(field('Description'), 'Draft for support')
+  let reject!: (cause: Error) => void
+  update.mockImplementationOnce(
+    () =>
+      new Promise<MCPServer>((_, fail) => {
+        reject = fail
+      }),
+  )
+  const form = dialog()!.querySelector('form')!
+  await act(async () => {
+    form.requestSubmit()
+    form.requestSubmit()
+  })
+  expect(update).toHaveBeenCalledTimes(1)
+  const close = dialog()!.querySelector<HTMLButtonElement>(
+    'button[aria-label="Close"]',
+  )!
+  expect(close.disabled).toBe(true)
+  await act(async () => {
+    close.click()
+    form.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+  })
+  expect(dialog()?.querySelector('form')).toBe(form)
+  await act(async () => reject(new Error('Connection failed')))
+  expect(close.disabled).toBe(false)
+  expect(field('Description').value).toBe('Draft for support')
+  expect(stored.description).toBeUndefined()
+  await save()
+  expect(update).toHaveBeenCalledTimes(2)
+  expect(stored.description).toBe('Draft for support')
+})

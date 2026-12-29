@@ -464,3 +464,38 @@ it('keeps connection drafts local to their origin, restores the original and for
     }),
   )
 })
+
+it('discards a delayed save after the form switches to another record', async () => {
+  let finish!: () => void
+  api.updateServer.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+  )
+  const form = container.querySelector('form')!
+  await act(async () => {
+    form.requestSubmit()
+    form.requestSubmit()
+  })
+  expect(api.updateServer).toHaveBeenCalledTimes(1)
+  expect(form.getAttribute('aria-busy')).toBe('true')
+  await act(async () =>
+    root.render(
+      <MCPServerForm
+        server={{ ...existing, id: 'different', name: 'Other' }}
+        onSuccess={onSuccess}
+        onCancel={onCancel}
+      />,
+    ),
+  )
+  await act(async () => finish())
+  expect(onSuccess).not.toHaveBeenCalled()
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(container.querySelector('input')?.value).toBe('Other')
+  await act(async () => form.requestSubmit())
+  expect(api.updateServer).toHaveBeenLastCalledWith(
+    expect.objectContaining({ mcp_id: 'different' }),
+  )
+  expect(onSuccess).toHaveBeenCalledOnce()
+})

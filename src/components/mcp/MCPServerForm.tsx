@@ -43,6 +43,7 @@ import { cn } from '@/lib/utils'
 
 interface MCPServerFormProps {
   server?: MCPServer | null
+  onSavingChange?: (saving: boolean) => void
   onSuccess: () => void
   onCancel: () => void
 }
@@ -58,6 +59,7 @@ const tabs: { id: TabType; labelKey: string; icon: React.ElementType }[] = [
 
 export const MCPServerForm: React.FC<MCPServerFormProps> = ({
   server,
+  onSavingChange,
   onSuccess,
   onCancel,
 }) => {
@@ -76,6 +78,15 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
   const formData = { ...fields, ...mcpConnectionPayload(connection, server) }
 
   const [loading, setLoading] = useState(false)
+  // Lock before React commits the disabled buttons. Ignore results for a
+  // record that has since been replaced or unmounted.
+  const submission = React.useRef<symbol | null>(null)
+  React.useLayoutEffect(
+    () => () => {
+      submission.current = null
+    },
+    [server?.id],
+  )
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{
     success: boolean
@@ -85,6 +96,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
 
   const [previousServer, setPreviousServer] = useState(server)
   if (previousServer !== server) {
+    if (previousServer?.id !== server?.id) setLoading(false)
     setPreviousServer(server)
     setDraft(mcpServerFormDefaults(server))
     setTestResult(null)
@@ -166,6 +178,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submission.current) return
 
     if (!formData.name.trim() || !formData.url.trim()) {
       toast.error(t('mcp.form.required'))
@@ -176,6 +189,9 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
       toast.error(t('mcp.errors.invalidUrl'))
       return
     }
+    const operation = Symbol()
+    submission.current = operation
+    onSavingChange?.(true)
     try {
       setLoading(true)
 
@@ -185,21 +201,26 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
           ...formData,
         }
         await mcpAPI.updateServer(request)
-        toast.success(t('mcp.form.updated'))
       } else {
         const request: CreateMCPServerRequest = formData
         await mcpAPI.createServer(request)
-        toast.success(t('mcp.form.created'))
       }
 
+      if (submission.current !== operation) return
+      toast.success(t(isEditing ? 'mcp.form.updated' : 'mcp.form.created'))
       onSuccess()
     } catch (error) {
+      if (submission.current !== operation) return
       const fallback = isEditing
         ? 'mcp.form.updateFailed'
         : 'mcp.form.createFailed'
       toast.error(t(mcpConnectionErrorKey(error) ?? fallback))
     } finally {
-      setLoading(false)
+      if (submission.current === operation) {
+        submission.current = null
+        setLoading(false)
+        onSavingChange?.(false)
+      }
     }
   }
 
@@ -227,6 +248,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
           variant="ghost"
           size="icon"
           onClick={onCancel}
+          disabled={loading}
           aria-label={t('common.close')}
           className="h-8 w-8 text-fg-subtle hover:text-fg"
         >
@@ -234,8 +256,13 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
         </Button>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <form
+        onSubmit={handleSubmit}
+        aria-busy={loading}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <Tabs
+          inert={loading}
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as TabType)}
           className="flex min-h-0 flex-1 flex-col"
