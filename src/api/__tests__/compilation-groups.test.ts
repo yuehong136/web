@@ -14,7 +14,7 @@ test('template selectors include every saved group in server order', async (t) =
   const pages: number[] = []
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     const url = new URL(input)
-    assert.equal(url.pathname, '/api/v1/compilation_template_groups')
+    assert.equal(url.pathname, '/api/v1/compilation-template-groups')
     assert.equal(url.searchParams.get('page_size'), '100')
     const page = Number(url.searchParams.get('page'))
     pages.push(page)

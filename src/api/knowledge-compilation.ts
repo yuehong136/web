@@ -206,7 +206,7 @@ interface SkillPage {
 export type CompilationKind = 'wiki' | 'skill'
 
 const config = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
-const groupsPath = '/v1/compilation_template_groups'
+const groupsPath = '/v1/compilation-template-groups'
 const datasetPath = (id: string) => '/v1/datasets/' + encodeURIComponent(id)
 function segment(value: string) {
   if (!value || value === '.' || value === '..' || /[\\/]/.test(value))
@@ -288,7 +288,7 @@ export const compilationAPI = {
     ),
   wikiPresets: ({ signal }: { signal?: AbortSignal } = {}) =>
     apiClient
-      .get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
+      .get<WikiPreset[]>('/v1/compilation-templates/wiki-presets', {
         ...config,
         signal,
       })
@@ -309,7 +309,7 @@ export const compilationAPI = {
       }),
   templates: () =>
     apiClient
-      .get<CompilationTemplate[]>('/v1/compilation_templates/builtins', config)
+      .get<CompilationTemplate[]>('/v1/compilation-templates/builtins', config)
       .then((templates) => {
         if (!validTemplateConfigs(templates))
           throw new APIError(
@@ -419,7 +419,7 @@ export const compilationAPI = {
     signal?: AbortSignal,
   ) =>
     apiClient.get<{ total: number; items: ArtifactTopic[] }>(
-      datasetPath(id) + '/artifacts_topics',
+      datasetPath(id) + '/artifacts/topics',
       { ...config, params, signal },
     ),
   articles: (
@@ -514,7 +514,7 @@ export const compilationAPI = {
   versions: (id: string) =>
     apiClient.get<
       { commit_id: string; message: string; create_time: number }[]
-    >('/v1/files/' + segment(id) + '/versions', config),
+    >('/v1/workspace-files/' + segment(id) + '/versions', config),
   skills: (id: string, signal?: AbortSignal) =>
     apiClient
       .get<SkillTree | null>(skillPath(id), { ...config, signal })

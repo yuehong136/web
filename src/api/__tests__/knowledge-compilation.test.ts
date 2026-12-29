@@ -91,7 +91,7 @@ test('saved templates preserve model identity and built-in rules. Failed saves r
     ],
   }
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    assert.equal(new URL(url).pathname, '/api/v1/compilation_template_groups')
+    assert.equal(new URL(url).pathname, '/api/v1/compilation-template-groups')
     assert.equal(init.method, 'POST')
     assert.deepEqual(JSON.parse(String(init.body)), {
       name: 'Atlas',
@@ -147,7 +147,7 @@ test('wiki layouts load by ID and preserve multiple presets per topic', async (t
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     assert.equal(
       new URL(input).pathname,
-      '/api/v1/compilation_templates/wiki_presets',
+      '/api/v1/compilation-templates/wiki-presets',
     )
     return Response.json({ code: 0, data: presets })
   })
@@ -232,7 +232,7 @@ test('the exact topic selects a folder and clearing it includes legacy pages', a
   await compilationAPI.articles('shared kb', 1)
   assert.equal(
     urls[0].pathname,
-    '/api/v1/datasets/shared%20kb/artifacts_topics',
+    '/api/v1/datasets/shared%20kb/artifacts/topics',
   )
   assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
     page: '2',
@@ -337,7 +337,7 @@ test('renaming an extraction template preserves its child ID and custom fields',
     async (input: string, init: RequestInit) => {
       assert.equal(
         new URL(input).pathname,
-        '/api/v1/compilation_template_groups/group',
+        '/api/v1/compilation-template-groups/group',
       )
       assert.equal(init.method, 'PUT')
       const body = JSON.parse(String(init.body))
@@ -572,7 +572,7 @@ test('the editor never treats a missing or mismatched detail response as a new g
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     assert.equal(
       new URL(input).pathname,
-      '/api/v1/compilation_template_groups/mine',
+      '/api/v1/compilation-template-groups/mine',
     )
     return Response.json({ code: 0, data: replies.shift() })
   })
@@ -602,4 +602,15 @@ test('invalid grouping options never reach the network or fall back to defaults'
     )
   }
   assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('file versions encode the workspace file ID once and never retry a retired route', async (t) => {
+  const calls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    calls.push(new URL(input).pathname)
+    return Response.json({ code: 404, message: 'unavailable' }, { status: 404 })
+  })
+  assert.throws(() => compilationAPI.versions('a/b'), APIError)
+  await assert.rejects(compilationAPI.versions('a b?#'), APIError)
+  assert.deepEqual(calls, ['/api/v1/workspace-files/a%20b%3F%23/versions'])
 })
