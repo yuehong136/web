@@ -13,6 +13,8 @@ import { Markdown } from '../markdown'
 
 /** What the server calls a version it wrote itself. */
 const ORIGINS: Record<string, string> = {
+  'Generate Wiki page': 'knowledge.compilation.versionGenerated',
+  'Edit Wiki page': 'knowledge.compilation.versionEdited',
   'Generate artifact': 'knowledge.compilation.versionGenerated',
   'Edit artifact': 'knowledge.compilation.versionEdited',
 }

@@ -11,7 +11,7 @@ export function pipelineGroups(groups: CompilationGroup[]) {
     (group) =>
       group.scope === 'file' &&
       group.templates.some(
-        ({ kind }) => kind && kind !== 'artifacts' && kind !== 'empty',
+        ({ kind }) => kind && kind !== 'wiki' && kind !== 'empty',
       ),
   )
 }

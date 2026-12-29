@@ -97,7 +97,7 @@ function useChangedSources(id: string, kind: CompilationKind, since?: number) {
   const { parsed } = useSources(kind === 'skill' ? id : '', false)
   const changes = useQuery({
     queryKey: compilationKeys.result(id, 'wiki-sources'),
-    enabled: kind === 'artifact',
+    enabled: kind === 'wiki',
     queryFn: ({ signal }) => compilationAPI.wikiAlteration(id, signal),
     retry: false,
     gcTime: 0,

@@ -420,7 +420,7 @@ export function TemplateFields({
           }
         />
       )}
-      {template.kind !== 'artifacts' && (
+      {template.kind !== 'wiki' && (
         <Label htmlFor={id + '-rules'} className="grid gap-space-xs">
           {t('knowledge.compilation.rules')}
           <Textarea

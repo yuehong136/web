@@ -47,7 +47,7 @@ const group = (
 const groups = [
   group('Atlas', 'tree'),
   group('Guide', 'knowledge_graph'),
-  group('Wiki', 'artifacts'),
+  group('Wiki', 'wiki'),
   group('Dataset', 'tree', 'dataset'),
 ]
 const list = { groups, total: groups.length }

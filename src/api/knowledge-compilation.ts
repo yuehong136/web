@@ -159,7 +159,7 @@ interface SkillPage {
   md_with_weight: string
   source_doc_ids?: string[]
 }
-export type CompilationKind = 'artifact' | 'skill'
+export type CompilationKind = 'wiki' | 'skill'
 
 const config = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
 const groupsPath = '/v1/compilation_template_groups'

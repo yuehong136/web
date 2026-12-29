@@ -4,9 +4,9 @@ import { buildEvents, progressPercent } from '../wiki/build-progress'
 it('keeps times and measured work without exposing provider or document text', () => {
   const trace = buildEvents(
     [
-      'created task artifact',
+      'created task wiki',
       '',
-      '09:48:59 Compiling artifact',
+      '09:48:59 Compiling wiki',
       '09:49:00 wiki MAP: file secret.pdf',
       'wiki REDUCE: dedup',
       'wiki PLAN: KB reconciliation',

@@ -16,9 +16,9 @@ import {
  * Only translate known events and display bounded counters, never the raw line. */
 function event(line: string) {
   if (/^created task \w+$/i.test(line)) return { key: 'queued' } as const
-  if (/^Compiling (artifact|skill|structure)$/i.test(line))
+  if (/^Compiling (wiki|artifact|skill|structure)$/i.test(line))
     return { key: 'running' } as const
-  if (/^Compiled (artifact|skill|structure)$/i.test(line))
+  if (/^Compiled (wiki|artifact|skill|structure)$/i.test(line))
     return { key: 'complete' } as const
   if (/^Pause requested|\[Canceled\]$/i.test(line))
     return { key: 'buildStopped' } as const
