@@ -374,7 +374,6 @@ export const DEFAULT_BASE_URLS: Record<string, string> = {
   Xinference: 'http://localhost:9997',
   LocalAI: 'http://localhost:8080',
   'LM-Studio': 'http://localhost:1234',
-  FunASR: 'http://localhost:8000/v1',
   VLLM: 'http://localhost:8000',
   GPUStack: 'http://localhost:8000',
   RAGcon: 'https://connect.ragcon.com/v1',
