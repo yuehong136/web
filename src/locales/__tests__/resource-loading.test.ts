@@ -156,6 +156,21 @@ describe('lazy locale resource registry', () => {
     },
   )
 
+  it.each(localeCodes)(
+    'loads one agent without the list catalog in %s',
+    async (locale) => {
+      for (const path of ['/agent/fixture', '/agent/fixture/explore']) {
+        const { instance } = await renderCold(locale, path, null)
+        expect(instance.exists('flow.exportJson')).toBe(true)
+        expect(instance.exists('agents.exportJson')).toBe(false)
+      }
+      for (const path of ['/agents', '/agents/log', '/agent-templates']) {
+        const { instance } = await renderCold(locale, path, null)
+        expect(instance.exists('agents.exportJson'), path).toBe(true)
+      }
+    },
+  )
+
   it('renders shared model selectors with only the consuming route resources', async () => {
     for (const locale of localeCodes) {
       for (const path of [

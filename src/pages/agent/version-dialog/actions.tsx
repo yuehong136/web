@@ -111,8 +111,8 @@ export function VersionActions({
             type="button"
             size="icon"
             variant="ghost"
-            aria-label={t('agents.exportJson')}
-            title={t('agents.exportJson')}
+            aria-label={t('flow.exportJson')}
+            title={t('flow.exportJson')}
             disabled={loading}
             onClick={exportVersion}
           >

@@ -13,7 +13,9 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
       pathname,
     )
   ) {
-    domains.push('agent', 'agents', 'flow', 'chat', 'knowledge', 'mcp')
+    domains.push('agent', 'flow', 'chat', 'knowledge', 'mcp')
+    // One agent's own pages carry no list of agents.
+    if (!/^\/agent\//.test(pathname)) domains.push('agents')
     if (/^\/agent\/[^/]+\/runs(\/|$)/.test(pathname)) domains.push('runs')
   } else if (/^\/(knowledge|documents?)(\/|$)/.test(pathname)) {
     domains.push(
