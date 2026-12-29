@@ -1694,3 +1694,66 @@ test('retrieval controls retire from the graph and executable tools without chan
   }
   assert.equal(stale.toc_enhance, true)
 })
+
+test('Agent tool configuration survives save and reopening with two independent retrievals', () => {
+  const names = [
+    'CodeExec',
+    'GoogleScholar',
+    'KeenableSearch',
+    'QueritSearch',
+    'TavilyExtract',
+    'TavilySearch',
+    'YahooFinance',
+  ]
+  const tools = [
+    ...names.map((component_name, index) => ({
+      component_name,
+      id: 'tool-' + index,
+      name: component_name,
+      params: { description: 'settings-' + index },
+    })),
+    ...['first', 'second'].map((id) => ({
+      component_name: 'Retrieval',
+      id,
+      name: id,
+      params: { dataset_ids: [id], top_n: 3 },
+    })),
+  ]
+  const parent = buildGraphNode(Operator.Agent, {
+    id: 'parent',
+    form: { tools },
+  })
+  const saved = serializeGraphToDsl({ graph: { nodes: [parent], edges: [] } })
+  const restored = deserializeDslToGraph(saved)
+  const copy = serializeGraphToDsl({ graph: restored.graph })
+  const rows = copy.components.parent!.obj.params.tools as typeof tools
+  assert.deepEqual(
+    rows.map((row) => row.component_name),
+    [...names, 'Retrieval', 'Retrieval'],
+  )
+  assert.deepEqual(
+    rows.slice(-2).map((row) => row.params),
+    tools.slice(-2).map((row) => row.params),
+  )
+  assert.deepEqual(
+    rows.slice(0, 7).map((row) => row.params),
+    tools.slice(0, 7).map((row) => row.params),
+  )
+  const node = restored.graph.nodes.find((item) => item.id === 'parent')!
+  node.data.form = {
+    ...node.data.form,
+    tools: rows.filter((item) => item.id !== 'first'),
+  }
+  const trimmed = serializeGraphToDsl({ graph: restored.graph })
+  const remaining = trimmed.components.parent!.obj.params.tools as typeof tools
+  assert.deepEqual(
+    remaining
+      .filter((row) => row.component_name === 'Retrieval')
+      .map((row) => row.params),
+    [tools.at(-1)!.params],
+  )
+  assert.equal(
+    (saved.components.parent!.obj.params.tools as typeof tools).length,
+    9,
+  )
+})
