@@ -31,7 +31,7 @@ export function EvidenceChunkRow({
   const { t } = useTranslation()
   const { t: tw } = useTypedTranslation('chat.aiWorkspace')
   const scoreLine = useEvidenceScoreLine(chunk)
-  const mark = useSourceWords().mark(chunk, references)
+  const place = useSourceWords().place(chunk, references)
   const name = chunk.document_name || t('sources.unknownDocument')
   return (
     <button
@@ -57,7 +57,7 @@ export function EvidenceChunkRow({
         </span>
         <span className="block truncate text-xs text-fg-subtle">
           {[
-            cited === false ? tw('notCited') : cited && mark,
+            cited === false ? tw('notCited') : cited && place,
             truncateText(toPlainText(chunk.content), 120),
           ]
             .filter(Boolean)

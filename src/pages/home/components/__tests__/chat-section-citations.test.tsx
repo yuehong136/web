@@ -176,24 +176,22 @@ it('numbers repeated, out-of-order and unknown citations by reference position',
   const unknown = markers().find((sup) => !sup.querySelector('button'))
   expect(unknown?.textContent).toBe('10')
 
-  // 正文写文档名；点一下就在旁边打开原文，返回后是引用片段
+  // 正文写编号和文档名；点一下就在旁边打开原文，「详情」里是引用片段
   const marker = container.querySelector<HTMLButtonElement>('sup button')!
-  expect(marker.textContent).toBe('report')
+  expect(marker.textContent).toBe('3report')
   expect(marker.getAttribute('aria-label')).toBe('引用 3：report.pdf')
   await act(async () => {
     marker.click()
     await vi.dynamicImportSettled()
   })
   await settle()
-  const back = await vi.waitFor(() => {
-    const button = document.querySelector<HTMLElement>(
-      '[aria-label="返回引用片段"]',
-    )
+  const details = await vi.waitFor(() => {
+    const button = document.querySelector<HTMLElement>('[data-source-details]')
     expect(button).not.toBeNull()
     return button!
   })
   expect(evidenceText()).toContain('report.pdf')
-  await act(async () => back.click())
+  await act(async () => details.click())
   expect(evidenceText()).toContain('片段 2 的内容')
   expect(marker.getAttribute('aria-current')).toBe('true')
   const current = () =>
@@ -272,7 +270,7 @@ it('opens every retrieved chunk, cited or not, with its scores', async () => {
   ).toContain('全部片段')
   const rows = [...panel.querySelectorAll('[data-evidence-chunks] button')]
   expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringContaining('harness.pdf片段 0 的内容'),
+    expect.stringContaining('harness.pdf引用 1 · 片段 0 的内容'),
     expect.stringContaining('harness.pdf未引用 · '),
   ])
   expect(rows[0].textContent).toContain('综合 62% · 向量 70% · 关键词 50%')

@@ -36,7 +36,7 @@ interface InlineCitationProps {
   label: string
   selected?: boolean
   onStart: () => void
-  /** What the marker says in place of its first number. */
+  /** What the marker says after its first number. */
   text?: ReactNode
   /** Where a press leads. Without it, a press pins the card. */
   onOpen?: () => void
@@ -102,6 +102,8 @@ export function InlineCitation({
   const popup = useRef<HTMLDivElement>(null)
   const requestedAction = useRef<Action | null>(null)
   const openingDetail = useRef(false)
+  /** The pointer has not left the marker since it was pressed. */
+  const pressed = useRef(false)
   const pinned = mode === 'pinned'
 
   const show = (next: Mode) => {
@@ -141,6 +143,7 @@ export function InlineCitation({
           return
         }
         show(null)
+        pressed.current = trigger.current?.matches(':hover') ?? false
         // WebKit does not focus a pressed button, and this is where the
         // reader comes back to.
         trigger.current?.focus({ preventScroll: true })
@@ -151,8 +154,8 @@ export function InlineCitation({
         open={mode === 'preview'}
         onOpenChange={(open, details) => {
           if (pinned || (open && details.reason !== 'trigger-hover')) return
-          // What it would preview is already open beside the answer.
-          if (open && onOpen && selected) return
+          // Someone who has just opened the source is not asking for its card.
+          if (open && pressed.current) return
           // Keep one deliberate selection while the pointer passes over
           // nearby markers. Clicking another marker still switches directly.
           if (
@@ -177,6 +180,9 @@ export function InlineCitation({
             data-citation-chip
             data-citation-number={numbers.join(',')}
             onKeyDown={stepOnKey}
+            onPointerLeave={() => {
+              pressed.current = false
+            }}
             render={
               <HoverCardTrigger
                 delay={120}
@@ -191,7 +197,8 @@ export function InlineCitation({
             }
           >
             {numbers.length > 1 && <Files className="size-3" aria-hidden />}
-            {text || numbers[0]}
+            {numbers[0]}
+            {text}
             {numbers.length > 1 && <span>+{numbers.length - 1}</span>}
           </PopoverTrigger>
         </sup>

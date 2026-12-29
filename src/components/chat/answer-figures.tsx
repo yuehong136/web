@@ -71,7 +71,9 @@ function Picture({
   const name = chunk.document_name || t('sources.unknownDocument')
   const words = useSourceWords()
   const label = words.label(chunk, references)
-  const mark = words.mark(chunk, references)
+  const mark = [words.number(chunk, references), words.mark(chunk, references)]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <figure className="answer-figure">
       <div className="answer-figure-frame">
@@ -91,7 +93,7 @@ function Picture({
           title={name}
           onClick={withTriggerFocus(() => onOpen(chunk))}
         >
-          {mark && <span className="answer-figure-mark">{mark}</span>}
+          <span className="answer-figure-mark">{mark}</span>
           <span className="answer-figure-name">{name}</span>
         </button>
       </figcaption>

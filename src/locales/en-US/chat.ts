@@ -219,6 +219,9 @@ export default {
       blank: 'Nothing to search',
       empty: 'No documents in this app’s datasets yet',
       noMatch: 'No document has this name',
+      group: 'Documents',
+      noMention: 'Nothing matches',
+      preview: 'Shows the first {{count}} of each. Type a name to find others',
       more_one: '{{count}} more. Type a name to find it',
       more_other: '{{count}} more. Type a name to find them',
       unread_one: 'The documents of {{count}} dataset did not load',
@@ -341,6 +344,8 @@ export default {
     citation: {
       relevance: 'Relevance',
       viewInPanel: 'View in panel',
+      details: 'Details',
+      detailsHint: 'See the scores, technical details and other passages',
       page: 'p. {{page}}',
       openDocument: 'Open whole document',
       askDocument: 'Ask only this document',

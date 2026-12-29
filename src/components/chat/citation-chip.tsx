@@ -33,6 +33,7 @@ import {
   ReaderReferenceContext,
   useActiveCitation,
   useChatWorkspace,
+  type EvidenceView,
 } from './chat-workspace-context'
 import { ChunkExcerpt } from '@/components/chat/chunk-excerpt'
 
@@ -40,8 +41,9 @@ const ICON_BUTTON =
   'inline-flex size-8 pointer-coarse:size-9 shrink-0 items-center justify-center rounded-radius-md text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none'
 
 export interface CitationActions {
-  /** Open the chunk in the evidence panel (or the caller's detail sheet). */
-  onViewDetail?: (chunk: ReferenceChunk) => void
+  /** Open the chunk in the evidence panel (or the caller's detail sheet). A
+   * press on the marker leads to the original, the card to the details. */
+  onViewDetail?: (chunk: ReferenceChunk, view?: EvidenceView) => void
   onCopy?: (text: string) => void
 }
 
@@ -51,6 +53,8 @@ interface CitationCardProps extends CitationActions {
   position: number
   count: number
   onStep: (delta: number) => void
+  /** A press on the marker already opens the source beside the answer. */
+  opensBeside: boolean
 }
 
 /** The passage as it looks on its page. Its room is kept while it loads, so
@@ -81,6 +85,7 @@ function CitationCard({
   position,
   count,
   onStep,
+  opensBeside,
   onCopy,
   onViewDetail,
 }: CitationCardProps) {
@@ -98,7 +103,7 @@ function CitationCard({
     chunk.doc_type === 'table' && Boolean(chunk.content?.includes('<table'))
   const words = useSourceWords()
   const location = [
-    words.mark(chunk, references),
+    words.place(chunk, references),
     chunk.doc_type === 'table' || chunk.doc_type === 'image'
       ? t(`reference.docType.${chunk.doc_type}`)
       : null,
@@ -205,10 +210,14 @@ function CitationCard({
                 className="min-h-8 rounded-radius-md px-space-sm font-medium text-accent-fg hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus pointer-coarse:min-h-9"
                 onClick={() => {
                   openDetail()
-                  onViewDetail(chunk)
+                  onViewDetail(chunk, 'sources')
                 }}
               >
-                {t('chat.citation.viewInPanel')}
+                {t(
+                  opensBeside
+                    ? 'chat.citation.details'
+                    : 'chat.citation.viewInPanel',
+                )}
               </button>
             )}
           </div>
@@ -225,7 +234,7 @@ export interface CitationChipProps extends CitationActions {
 }
 
 /**
- * Names the document and page a statement rests on. Where a source can open
+ * Numbers and names the document and page a statement rests on. Where a source can open
  * beside the text, one press does that; elsewhere it pins the preview card.
  */
 export function CitationChip({
@@ -272,6 +281,7 @@ export function CitationChip({
         position={index}
         count={chunks.length}
         onStep={(delta) => setPosition(index + delta)}
+        opensBeside={Boolean(openBeside)}
         onCopy={onCopy}
         onViewDetail={inspect ?? onViewDetail}
       />

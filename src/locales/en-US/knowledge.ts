@@ -1536,7 +1536,6 @@ export default {
       passage: {
         label: 'Cited passage',
         back: 'Back to the cited passage',
-        backToDetail: 'Back to the source details',
         previous: 'Previous match',
         next: 'Next match',
         position: 'Match {{index}} of {{count}}',

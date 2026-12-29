@@ -63,7 +63,7 @@ export function EvidenceSourceDetail({
       toast.error(t('sources.copyFailed'))
     }
   }, [content, plain, t])
-  const mark = useSourceWords().mark(chunk, references)
+  const place = useSourceWords().place(chunk, references)
   const isCited = isCitedChunk(chunk, cited)
   const sequence = cited?.length ? cited : references
   const position = sequence.indexOf(chunk)
@@ -73,7 +73,7 @@ export function EvidenceSourceDetail({
   const link = original && getOriginalSourceLink(original)
   const opensHere = Boolean(onOpenOriginal) && original?.kind === 'document'
   const where = [
-    isCited === false ? tw('notCited') : isCited && mark,
+    isCited === false ? tw('notCited') : isCited && place,
     chunk.doc_type === 'table' || chunk.doc_type === 'image'
       ? t(`reference.docType.${chunk.doc_type}`)
       : null,

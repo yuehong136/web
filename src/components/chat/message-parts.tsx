@@ -110,9 +110,9 @@ export const MessageParts = memo(function MessageParts({
       citationTag
         ? {
             [citationTag]: createCitationChipComponent(references, {
-              onViewDetail: (chunk) =>
+              onViewDetail: (chunk, view = 'original') =>
                 onViewReference(chunk, references, {
-                  view: 'original',
+                  view,
                   cited,
                   messageId,
                 }),

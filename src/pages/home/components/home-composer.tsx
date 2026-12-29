@@ -71,6 +71,9 @@ const DocumentScopePicker = lazyPanel(
   }),
   <Skeleton className="h-[var(--control-height-sm)] w-[var(--control-height-sm)] rounded-radius-full sm:w-28" />,
 )
+const HomeMentions = lazyPanel(async () => ({
+  default: (await import('./home-mentions')).HomeMentions,
+}))
 const DocumentScopeChips = lazyPanel(async () => ({
   default: (await import('@/components/chat/document-scope-chips'))
     .DocumentScopeChips,
@@ -155,8 +158,8 @@ export function HomeComposer({
     removeAtSymbol,
     finalFocus,
   } = useAtTrigger(sender, locked)
-  // With an app that searches datasets, an @ in the draft names a document;
-  // apps and connectors stay behind the button.
+  // With an app that searches datasets, an @ in the draft can also name one of
+  // its documents.
   const documents = useContext(DocumentScopeContext)
   const queuing = Boolean(onQueue) && request.phase === 'running'
   const scopeLocked = !documents || (sendBlocked && !queuing)
@@ -249,6 +252,13 @@ export function HomeComposer({
       setSkillPanelOpen(false)
     }
   }
+  // The list goes with the app that had the documents, and the focus with it.
+  const mention =
+    <Target,>(choose: (target: Target) => void) =>
+    (target: Target) => {
+      choose(target)
+      sender.current?.focus()
+    }
   // The queue holds text: files and tools would have to be chosen anew.
   const queueBlocked = tray?.files.length
     ? t('chat.queue.files')
@@ -291,6 +301,23 @@ export function HomeComposer({
                 const next = documentAt.removeAtSymbol(value)
                 if (next !== value) onChange(next)
               }}
+              // While an answer runs, only its follow-up can be limited.
+              mentions={
+                locked
+                  ? undefined
+                  : {
+                      label: t('home.mentions.title'),
+                      list: (list) => (
+                        <HomeMentions
+                          {...list}
+                          selectedAppId={appId}
+                          selectedSkillIds={selectedMCPIds}
+                          onSelectApp={mention(chooseApp)}
+                          onSelectSkill={mention(chooseSkill)}
+                        />
+                      ),
+                    }
+              }
             />
           )}
           {hasKnowledgeSearch(app) && (

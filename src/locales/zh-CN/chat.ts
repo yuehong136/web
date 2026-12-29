@@ -212,6 +212,9 @@ export default {
       blank: '没有可搜的内容',
       empty: '应用的知识库里还没有文档',
       noMatch: '没有名称匹配的文档',
+      group: '文档',
+      noMention: '没有匹配的内容',
+      preview: '每组只列出前 {{count}} 项，输入名称找其他的',
       more_one: '还有 {{count}} 份没有显示，输入名称继续找',
       more_other: '还有 {{count}} 份没有显示，输入名称继续找',
       unread_one: '有 {{count}} 个知识库的文档没有加载出来',
@@ -329,6 +332,8 @@ export default {
     citation: {
       relevance: '相关度',
       viewInPanel: '在面板中查看',
+      details: '详情',
+      detailsHint: '查看得分、技术详情和其他片段',
       page: '第 {{page}} 页',
       openDocument: '打开整份文档',
       askDocument: '只问这份文档',

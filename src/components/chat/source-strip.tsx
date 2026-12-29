@@ -99,6 +99,7 @@ export function SourceStrip({
               </TraceCollapsibleTrigger>
               {!open &&
                 cited.slice(0, QUICK_SOURCES).map((chunk) => {
+                  const number = words.number(chunk, references)
                   const mark = words.mark(chunk, references)
                   const name =
                     chunk.document_name || t('sources.unknownDocument')
@@ -118,6 +119,11 @@ export function SourceStrip({
                       )}
                     >
                       <SourceTile chunk={chunk} size="xs" />
+                      {number && (
+                        <span className="shrink-0 text-citation-fg">
+                          {number}
+                        </span>
+                      )}
                       <span className="max-w-36 truncate">
                         {getSourceTitle(name)}
                       </span>
@@ -148,7 +154,7 @@ export function SourceStrip({
           <TraceCollapsibleContent className="ps-space-sm">
             <ul className="grid gap-space-2xs sm:grid-cols-2">
               {cited.map((chunk) => {
-                const mark = words.mark(chunk, references)
+                const place = words.place(chunk, references)
                 const score = readRetrievalScore(chunk.similarity)
                 const name = chunk.document_name || t('sources.unknownDocument')
                 return (
@@ -182,14 +188,12 @@ export function SourceStrip({
                               : truncateText(toPlainText(chunk.content), 60)}
                           </TraceDescription>
                         </span>
-                        {mark && (
-                          <span
-                            aria-hidden="true"
-                            className="shrink-0 text-xs text-fg-subtle"
-                          >
-                            {mark}
-                          </span>
-                        )}
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 text-xs text-fg-subtle"
+                        >
+                          {place}
+                        </span>
                       </TraceLine>
                     </button>
                   </li>

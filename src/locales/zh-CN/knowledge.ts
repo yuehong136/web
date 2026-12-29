@@ -1445,7 +1445,6 @@ export default {
       passage: {
         label: '引用位置',
         back: '回到引用处',
-        backToDetail: '返回引用片段',
         previous: '上一处引用',
         next: '下一处引用',
         position: '第 {{index}} 处，共 {{count}} 处',

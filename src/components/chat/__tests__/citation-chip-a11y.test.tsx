@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setProductLanguage } from '@/locales/i18n'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import {
+  ActiveCitationContext,
   ChatWorkspaceContext,
   CitationMarks,
   type ChatWorkspaceActions,
 } from '../chat-workspace-context'
 import { CitationChip, createCitationChipComponent } from '../citation-chip'
+import { getPassageHeading } from '../citation-place'
 
 const chunk: ReferenceChunk = {
   id: 'chunk-0',
@@ -82,7 +84,7 @@ const pointAtMarker = async (
 }
 
 describe('CitationChip accessibility', () => {
-  it('is a native button that names its document', async () => {
+  it('is a native button that numbers and names its document', async () => {
     await act(async () =>
       root.render(<CitationChip chunks={[chunk]} references={[chunk]} />),
     )
@@ -91,7 +93,7 @@ describe('CitationChip accessibility', () => {
     // 原生 button：Tab 可聚焦，Enter / Space 由浏览器转成点击
     expect(button.type).toBe('button')
     expect(button.tabIndex).toBe(0)
-    expect(button.textContent).toBe('harness')
+    expect(button.textContent).toBe('1harness')
     expect(button.dataset.citationNumber).toBe('1')
     expect(button.getAttribute('aria-label')).toBe('引用 1：harness.pdf')
   })
@@ -293,13 +295,13 @@ describe('CitationChip accessibility', () => {
     const positions = [[14, 60, 500, 100, 115]]
     const at = (over: Partial<ReferenceChunk>) => ({ ...chunk, ...over })
     const chips: [ReferenceChunk, string, string][] = [
-      [at({ positions }), 'harness第 14 页', '引用 1：harness.pdf · 第 14 页'],
+      [at({ positions }), '1harness第 14 页', '引用 1：harness.pdf · 第 14 页'],
       // The chunk's number in all five places is no page.
-      [at({ positions: [[2, 2, 2, 2, 2]] }), 'harness', '引用 1：harness.pdf'],
+      [at({ positions: [[2, 2, 2, 2, 2]] }), '1harness', '引用 1：harness.pdf'],
       // A Word document has no pages of its own.
       [
         at({ positions, document_name: '主协议.docx' }),
-        '主协议',
+        '1主协议',
         '引用 1：主协议.docx',
       ],
     ]
@@ -353,6 +355,88 @@ describe('CitationChip accessibility', () => {
     // The panel comes back to the marker that opened it.
     expect(view).toHaveLastReturnedWith(button)
     expect(document.querySelector('[data-citation-card]')).toBeNull()
+  })
+
+  it('still previews the source that is open, with the way to its scores', async () => {
+    const view = vi.fn()
+    const workspace: ChatWorkspaceActions = {
+      viewArtifact: vi.fn(),
+      viewReference: vi.fn(),
+      prepareOriginal: vi.fn(),
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await act(async () =>
+      root.render(
+        <ChatWorkspaceContext value={workspace}>
+          <ActiveCitationContext value={chunk}>
+            <input aria-label="Draft" />
+            <CitationChip
+              chunks={[chunk]}
+              references={[chunk]}
+              onViewDetail={view}
+            />
+          </ActiveCitationContext>
+        </ChatWorkspaceContext>,
+      ),
+    )
+    expect(trigger()!.getAttribute('aria-current')).toBe('true')
+    await pointAtMarker('pointerover', container.querySelector('input')!)
+    const details = document.querySelector<HTMLButtonElement>(
+      '[data-citation-card] [data-reference-details]',
+    )!
+    expect(details.textContent).toBe('详情')
+    await act(async () => details.click())
+    expect(view).toHaveBeenCalledExactlyOnceWith(chunk, 'sources')
+  })
+
+  it('keeps its card away after a press, until the pointer has left', async () => {
+    const workspace: ChatWorkspaceActions = {
+      viewArtifact: vi.fn(),
+      viewReference: vi.fn(),
+      prepareOriginal: vi.fn(),
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await act(async () =>
+      root.render(
+        <ChatWorkspaceContext value={workspace}>
+          <input aria-label="Draft" />
+          <CitationChip
+            chunks={[chunk]}
+            references={[chunk]}
+            onViewDetail={vi.fn()}
+          />
+        </ChatWorkspaceContext>,
+      ),
+    )
+    const draft = container.querySelector('input')!
+    const card = () => document.querySelector('[data-citation-card]')
+    // The pointer rests on the marker, which jsdom cannot know.
+    const matches = trigger()!.matches.bind(trigger()!)
+    vi.spyOn(trigger()!, 'matches').mockImplementation(
+      (selector) => selector === ':hover' || matches(selector),
+    )
+    await pointAtMarker('pointerover', draft)
+    expect(card()).not.toBeNull()
+    await act(async () => trigger()!.click())
+    await pointAtMarker('pointerover', draft)
+    expect(card()).toBeNull()
+    await pointAtMarker('pointerout', draft)
+    await pointAtMarker('pointerover', draft)
+    expect(card()).not.toBeNull()
+  })
+
+  it('reads the heading of a Markdown passage, and of no other format', () => {
+    const heading = (content: string, document_name = 'README.md') =>
+      getPassageHeading({ ...chunk, content, document_name })
+    expect(heading('## 用一份文档试两次检索\n用本仓库的指南')).toBe(
+      '用一份文档试两次检索',
+    )
+    expect(heading('\r\n# Set up `uv` with [Ollama](./x.md) ##\r\ntext')).toBe(
+      'Set up uv with Ollama',
+    )
+    expect(heading('<p align="center">\n## Later')).toBeUndefined()
+    expect(heading('#hashtag')).toBeUndefined()
+    expect(heading('# Not a heading', 'report.pdf')).toBeUndefined()
   })
 
   it('steps through the citations with J and K from a marker only', async () => {

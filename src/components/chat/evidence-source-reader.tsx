@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { ArrowLeft, ExternalLink, FileSearch } from 'lucide-react'
+import { ExternalLink, FileSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   DocumentImage,
@@ -7,7 +7,6 @@ import {
 } from '@/components/knowledge/document-image'
 import { DocumentPreview } from '@/components/knowledge/document-preview'
 import { Button } from '@/components/ui/button'
-import { Tooltip } from '@/components/ui/tooltip'
 import { Watermark } from '@/components/ui/watermark'
 import { usePreviewResource } from '@/hooks/use-preview-resource'
 import { previewErrorMessageKey } from '@/lib/knowledge/preview-error'
@@ -16,7 +15,7 @@ import { useTypedTranslation } from '@/locales/use-typed-translation'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { CitationPager } from './citation-pager'
 import { isCitedChunk } from './citation-utils'
-import { useSourceWords } from './citation-place'
+import { getPassageHeading, useSourceWords } from './citation-place'
 import { PassageText } from './passage-text'
 import {
   getOriginalSource,
@@ -32,7 +31,8 @@ export interface EvidenceSourceReaderProps {
   references: ReferenceChunk[]
   cited?: ReferenceChunk[] | null
   onSelectChunk: (chunk: ReferenceChunk) => void
-  onBack: () => void
+  /** Shows the passage with its scores and the other chunks instead. */
+  onDetails: () => void
   /** Limits the next questions to this document. */
   onAskDocument?: (chunk: ReferenceChunk) => void
 }
@@ -44,7 +44,7 @@ export function EvidenceSourceReader({
   references,
   cited,
   onSelectChunk,
-  onBack,
+  onDetails,
   onAskDocument,
 }: EvidenceSourceReaderProps) {
   const { t } = useTranslation()
@@ -54,26 +54,18 @@ export function EvidenceSourceReader({
   const original = getOriginalSource(chunk)
   const link = original && getOriginalSourceLink(original)
   const isCited = isCitedChunk(chunk, cited)
+  const words = useSourceWords()
   const where = [
     isCited === false && tw('notCited'),
-    useSourceWords().mark(chunk, references),
+    // An uncited chunk has a number too, but no marker that shows it.
+    isCited ? words.place(chunk, references) : words.mark(chunk, references),
+    getPassageHeading(chunk),
   ]
     .filter(Boolean)
     .join(' · ')
   return (
     <div className="evidence-reader">
       <header className="evidence-reader-head">
-        <Tooltip content={t('knowledge.preview.passage.backToDetail')} asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('knowledge.preview.passage.backToDetail')}
-            onClick={onBack}
-          >
-            <ArrowLeft aria-hidden className="size-icon-sm" />
-          </Button>
-        </Tooltip>
         <SourceTile chunk={chunk} size="sm" />
         <div
           className="min-w-0 flex-1"
@@ -91,6 +83,17 @@ export function EvidenceSourceReader({
           count={sequence.length}
           onStep={(delta) => onSelectChunk(sequence[position + delta])}
         />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          title={t('chat.citation.detailsHint')}
+          data-source-details
+          onClick={onDetails}
+        >
+          {t('chat.citation.details')}
+        </Button>
       </header>
       {original?.kind === 'document' ? (
         <>

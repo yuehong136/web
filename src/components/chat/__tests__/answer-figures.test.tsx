@@ -112,7 +112,7 @@ it('shows pictures where the text cites them and does not repeat them at the end
   // The caption names document and citation, and leads to the evidence.
   expect(
     [...strip.querySelectorAll('figcaption')].map((item) => item.textContent),
-  ).toEqual(['screen-1.png', 'screen-2.png'])
+  ).toEqual(['1screen-1.png', '2screen-2.png'])
   await act(async () =>
     button('View in panel · Citation 2: screen-2.png').click(),
   )
@@ -168,7 +168,7 @@ it('shows a single cited picture by itself after the text', async () => {
   const figures = host.querySelector('.answer-figures')!
   expect(figures.querySelectorAll('img')).toHaveLength(1)
   expect(figures.querySelector('ul')).toBeNull()
-  expect(figures.textContent).toBe('screen-3.png')
+  expect(figures.textContent).toBe('3screen-3.png')
 })
 
 it('steps through a strip that does not fit, and stops at its ends', async () => {
@@ -237,7 +237,7 @@ it('keeps the caption of a picture that fails, with a way to load it again', asy
   await answer('Fill in[ID:4][ID:7]', [one, two])
   expect(host.querySelector('img')).toBeNull()
   expect(host.textContent).not.toContain('PRIVATE')
-  expect(host.querySelector('figcaption')?.textContent).toBe('screen-1.png')
+  expect(host.querySelector('figcaption')?.textContent).toBe('4screen-1.png')
   load.mockImplementation(async () => image())
   const retry = [...host.querySelectorAll('button')].find(
     (item) => item.textContent === 'Retry image',

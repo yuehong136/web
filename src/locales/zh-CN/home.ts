@@ -90,6 +90,10 @@ export default {
       podcast: '播客',
       chart: '图表',
     },
+    mentions: {
+      title: '选择文档、应用或连接器',
+      search: '搜索文档、应用和连接器',
+    },
     skillPanel: {
       loadFailed: '加载连接器列表失败',
       searchPlaceholder: '搜索连接器',

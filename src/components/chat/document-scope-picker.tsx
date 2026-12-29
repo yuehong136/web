@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { FileSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -15,6 +15,7 @@ import {
 import type { DocumentScope } from '@/lib/chat/document-scope'
 import { whenSettled } from '@/lib/idle'
 import { cn } from '@/lib/utils'
+import type { DocumentScopeListProps } from './document-scope-list'
 import type { AtTrigger } from './use-at-trigger'
 
 const DocumentScopeList = lazyPanel(async () => ({
@@ -27,6 +28,7 @@ export function DocumentScopePicker({
   scope,
   trigger,
   onChosen,
+  mentions,
   side = 'top',
   disabled = false,
 }: {
@@ -34,6 +36,11 @@ export function DocumentScopePicker({
   trigger: AtTrigger
   /** Takes the @ out of the draft. */
   onChosen: () => void
+  /** What a typed @ lists instead, where it can name more than documents. */
+  mentions?: {
+    label: string
+    list: (props: DocumentScopeListProps) => ReactNode
+  }
   side?: 'top' | 'bottom'
   disabled?: boolean
 }) {
@@ -48,6 +55,17 @@ export function DocumentScopePicker({
   // A tap on the button should not bring up a keyboard over the list.
   const focusSearch = () =>
     typed || !window.matchMedia?.('(pointer: coarse)').matches
+  const list: DocumentScopeListProps = {
+    scope,
+    focusSearch: focusSearch(),
+    onChosen: () => {
+      onChosen()
+      // One @ stands for one document; the button is for several.
+      if (typed) setOpen(false)
+    },
+    onClose: () => setOpen(false),
+  }
+  const mixed = typed ? mentions : undefined
   return (
     <Popover
       triggerId={id}
@@ -84,7 +102,7 @@ export function DocumentScopePicker({
       </PopoverTrigger>
       <PopoverContent
         ref={popup}
-        aria-label={t('chat.scope.title')}
+        aria-label={mixed?.label ?? t('chat.scope.title')}
         align="start"
         side={side}
         sideOffset={8}
@@ -98,16 +116,7 @@ export function DocumentScopePicker({
         finalFocus={() => (dismissedOutside.current ? false : finalFocus())}
         className="flex h-[clamp(13rem,36dvh,22rem)] w-[23rem] flex-col overflow-hidden overscroll-contain p-0"
       >
-        <DocumentScopeList
-          scope={scope}
-          focusSearch={focusSearch()}
-          onChosen={() => {
-            onChosen()
-            // One @ stands for one document; the button is for several.
-            if (typed) setOpen(false)
-          }}
-          onClose={() => setOpen(false)}
-        />
+        {mixed ? mixed.list(list) : <DocumentScopeList {...list} />}
       </PopoverContent>
     </Popover>
   )

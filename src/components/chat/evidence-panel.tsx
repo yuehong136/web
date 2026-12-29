@@ -265,7 +265,7 @@ export function EvidencePanel({
               references={reference.references}
               cited={reference.cited}
               onSelectChunk={onSelectChunk}
-              onBack={() => onOriginalChange(undefined)}
+              onDetails={() => onOriginalChange(undefined)}
               onAskDocument={
                 onAskDocument &&
                 ((chunk) => {

@@ -301,9 +301,8 @@ describe('actual image consumers and authenticated resource ownership', () => {
     expect(container.querySelectorAll('img[src="blob:owned-1"]')).toHaveLength(
       1,
     )
-    // Named like the citation in the text: by its document, or where a list of
-    // sources is numbered, by that number too.
-    expect(container.querySelector('figcaption')?.textContent).toBe('image')
+    // Marked like the citation in the text, with the same number.
+    expect(container.querySelector('figcaption')?.textContent).toBe('3image')
     expect(container.querySelector('img')?.alt).toBe('Citation 3: image')
     await render(<CitationMarks value="number">{answer}</CitationMarks>)
     expect(container.querySelector('figcaption')?.textContent).toBe(

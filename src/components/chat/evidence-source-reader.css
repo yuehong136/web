@@ -77,6 +77,9 @@
 }
 
 @media (pointer: coarse) {
+  .evidence-reader-head > [data-source-details] {
+    min-height: 2.75rem;
+  }
   .evidence-reader-foot > * {
     min-height: 2.75rem;
     flex: 1;

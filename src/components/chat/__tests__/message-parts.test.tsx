@@ -145,7 +145,7 @@ it('a completed body never loses small updates and preserves actual citation mar
   const chip = host.querySelector<HTMLButtonElement>(
     'sup [data-citation-chip]',
   )!
-  expect(chip.textContent).toBe('Evidence')
+  expect(chip.textContent).toBe('1Evidence')
   expect(chip.getAttribute('aria-label')).toBe('Citation 1: Evidence.pdf')
   const preview = host.querySelector<HTMLButtonElement>(
     '[data-source-preview]',
@@ -402,12 +402,12 @@ it('groups back-to-back citations into one chip whose card pages through them', 
     ...host.querySelectorAll<HTMLButtonElement>('sup [data-citation-chip]'),
   ]
   expect(chips).toHaveLength(2)
-  expect(chips[0].textContent).toBe('Retrieval paper+1')
+  expect(chips[0].textContent).toBe('1Retrieval paper+1')
   expect(chips[0].dataset.citationNumber).toBe('1,2')
   expect(chips[0].getAttribute('aria-label')).toBe(
     'Citation 1: Retrieval paper.pdf, and 1 more source',
   )
-  expect(chips[1].textContent).toBe('notes')
+  expect(chips[1].textContent).toBe('3notes')
   await act(async () => chips[0].click())
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   const card = document.querySelector<HTMLElement>('[role="dialog"]')!
@@ -427,7 +427,7 @@ it('groups back-to-back citations into one chip whose card pages through them', 
     card.querySelector<HTMLButtonElement>('[data-reference-details]')!.click(),
   )
   expect(view).toHaveBeenLastCalledWith(references[1], references, {
-    view: 'original',
+    view: 'sources',
     cited: references,
     messageId: 'm1',
   })

@@ -144,8 +144,6 @@ it('opens the original at the cited passage beside the conversation', async () =
     rects: [{ page: 3, x1: 60, x2: 500, y1: 100, y2: 115 }],
     slide: 3,
   })
-  // The strings of the viewer arrive with it.
-  expect(find('[aria-label="返回引用片段"]')).not.toBeNull()
   const link = find('.evidence-reader a')!
   expect(link.getAttribute('href')).toBe(
     '/document/d1/preview?name=d1.pdf&chunk=c1&dataset=kb-1',
@@ -208,6 +206,26 @@ it('goes straight to the original from the answer, and Escape goes straight back
   expect(find('.evidence-reader-head')?.textContent).toContain('第 3 页')
   await escape()
   expect(closed).toHaveBeenCalledOnce()
+})
+
+it('says which passage it is, and shows its details at the press of a button', async () => {
+  const passage = {
+    ...chunk('c4', 'd3'),
+    document_name: 'README.md',
+    content: '## Try two searches\nWith the guide of this repository.',
+  }
+  await act_(() => root.render(<Panel view="answer" first={passage} />))
+  await vi.waitFor(() => expect(find('[data-preview]')).not.toBeNull())
+  const head = find('.evidence-reader-head')!
+  expect(head.textContent).toContain('README.md')
+  expect(head.textContent).toContain('Try two searches')
+  const details = find('[data-source-details]')!
+  expect(details.textContent).toBe('详情')
+  await act_(() => details.click())
+  expect(find('.evidence-reader')).toBeNull()
+  expect(find('[data-evidence-source="c4"]')).not.toBeNull()
+  // From there the original is one press away again.
+  expect(document.activeElement).toBe(find('[data-open-original]'))
 })
 
 it('steps with J and K, but not in a field of the document', async () => {

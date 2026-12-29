@@ -106,6 +106,10 @@ export default {
       podcast: 'Podcast',
       chart: 'Charts',
     },
+    mentions: {
+      title: 'Choose a document, app or connector',
+      search: 'Search documents, apps and connectors',
+    },
     skillPanel: {
       loadFailed: 'Failed to load connectors',
       searchPlaceholder: 'Search connectors',
