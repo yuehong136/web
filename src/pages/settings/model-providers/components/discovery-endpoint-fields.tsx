@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ProviderRegionField } from './provider-region-field'
 
 type Props = {
   provider: string
@@ -66,7 +67,14 @@ export function DiscoveryEndpointFields({
         <p id="gateway-url-hint" className="text-xs text-fg-muted">
           {t('settings.models.discovery.gatewayHint')}
         </p>
-      ) : (
+      ) : provider === 'Tongyi-Qianwen' ? (
+        <ProviderRegionField
+          provider={provider}
+          id="discovery-region"
+          value={region}
+          onChange={onRegionChange}
+        />
+      ) : provider === 'Jina' ? null : (
         <>
           <Label htmlFor="discovery-region">
             {t('settings.models.instances.region')}

@@ -12,6 +12,8 @@ export const supportsModelDiscovery = (provider: string) =>
   [
     'Ollama',
     'Fish Audio',
+    'Jina',
+    'Tongyi-Qianwen',
     'MinerU',
     'aimlapi.com',
     'GreenPT',
