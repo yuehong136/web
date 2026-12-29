@@ -22,6 +22,11 @@ const compilation = {
   structureGraph: '지식 그래프',
   structureChat: '세션 그래프',
   structureAll: '모든 유형 생성',
+  structureChanges: '문서 {{added}}개 추가 · {{removed}}개 삭제',
+  structureComparisonFailed: '문서 변경 사항을 비교할 수 없습니다.',
+  structureUpdate: '업데이트',
+  structurePreview:
+    '문서 미리보기입니다. 이 보기를 생성하면 여러 문서의 내용을 합칠 수 있습니다.',
   structureEmpty: '해당 템플릿으로 문서를 컴파일한 후 이 보기를 생성하세요.',
   structureStale:
     '일부 원본 문서가 변경되었습니다. 변경 사항을 포함하려면 다시 생성하세요.',
