@@ -848,7 +848,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
     id: 'TokenChunker:token-1',
     form: {
       delimiter_mode: 'delimiter',
-      delimiters: [{ value: '\n' }],
+      delimiters: [{ value: '\n' }, { value: 'a|' }, { value: '`END`' }],
       enable_children: true,
       children_delimiters: [{ value: '##' }],
       image_table_context_window: 3,
@@ -979,7 +979,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
     dsl.components['TitleChunker:title-1']?.obj.component_name,
     Operator.TitleChunker,
   )
-  assert.deepEqual(tokenChunkerParams.delimiters, ['\n'])
+  assert.deepEqual(tokenChunkerParams.delimiters, ['\n', 'a|', '`END`'])
   assert.deepEqual(tokenChunkerParams.children_delimiters, ['##'])
   assert.equal(
     'enable_children' in
