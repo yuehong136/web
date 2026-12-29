@@ -1,3 +1,4 @@
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import { agentLanguageOptions } from '@/constants/retrieval-languages'
 import { PromptEditor } from '@/components/prompt-editor'
 import {
@@ -60,6 +61,7 @@ type RetrievalFormValues = z.input<typeof retrievalSchema>
 
 export function RetrievalForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
+  const languageOptions = useLanguageOptions(agentLanguageOptions)
   const values = normalizeRetrievalFormForStore(
     useFormValues(initialRetrievalValues, node),
   )
@@ -275,7 +277,7 @@ export function RetrievalForm({ node }: INextOperatorForm) {
                       </FormLabel>
                       <FormControl>
                         <MultiSelectWithSearch
-                          options={agentLanguageOptions}
+                          options={languageOptions}
                           value={Array.isArray(field.value) ? field.value : []}
                           onChange={field.onChange}
                           placeholder={t(

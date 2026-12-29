@@ -1,3 +1,4 @@
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import { agentLanguageOptions } from '@/constants/retrieval-languages'
 import {
   Collapsible,
@@ -49,6 +50,7 @@ const schema = z.object({
 
 function RetrievalToolFields() {
   const { t } = useTranslation()
+  const languageOptions = useLanguageOptions(agentLanguageOptions)
   const form = useFormContext()
   const retrievalFrom = useWatch({
     control: form.control,
@@ -237,7 +239,7 @@ function RetrievalToolFields() {
                     </FormLabel>
                     <FormControl>
                       <MultiSelectWithSearch
-                        options={agentLanguageOptions}
+                        options={languageOptions}
                         value={Array.isArray(field.value) ? field.value : []}
                         onChange={field.onChange}
                         placeholder={t(

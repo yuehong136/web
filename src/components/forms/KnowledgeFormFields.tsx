@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import { useFormContext } from 'react-hook-form'
 import { LockKeyhole, SlidersHorizontal, UsersRound } from 'lucide-react'
 import { DelimiterPreview } from './delimiter-preview'
@@ -240,6 +241,10 @@ export function MinerUOptionsFormField() {
   const { t } = useTranslation()
   const form = useFormContext()
   const documentScope = useDocumentParserFields()
+  const languageOptions = useLanguageOptions(
+    mineruLanguageOptions(documentScope),
+    form.watch('parser_config.mineru_lang'),
+  )
   const layoutRecognize = form.watch('parser_config.layout_recognize')
   if (!layoutRecognize?.toLowerCase().includes('mineru')) return null
 
@@ -277,7 +282,7 @@ export function MinerUOptionsFormField() {
             <SelectWithSearch
               value={field.value || 'English'}
               onChange={field.onChange}
-              options={mineruLanguageOptions(documentScope)}
+              options={languageOptions}
               placeholder={t(`${copy}LanguagePlaceholder`)}
             />
           </StackedField>

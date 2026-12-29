@@ -10,13 +10,12 @@ export function documentOverlapFraction(value: number): number {
   return value > 0 && value < 1 ? value : value / 100
 }
 
+const documentLanguageOptions = [
+  ...MineruLanguageOptions,
+  { value: 'Bulgarian' },
+  { value: 'Turkish' },
+]
+
 export function mineruLanguageOptions(documentScope: boolean) {
-  const options: { label: string; value: string }[] = MineruLanguageOptions.map(
-    (option) => ({ ...option }),
-  )
-  if (documentScope)
-    options.push(
-      ...['Bulgarian', 'Turkish'].map((value) => ({ label: value, value })),
-    )
-  return options
+  return documentScope ? documentLanguageOptions : MineruLanguageOptions
 }
