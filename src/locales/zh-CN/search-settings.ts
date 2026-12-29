@@ -25,6 +25,10 @@ export const searchSettingsResource = {
     model: '模型',
     preset: '自由度',
     select: '请选择',
+    defaults: '搜索默认值',
+    defaultModel: '恢复默认模型',
+    generationHint:
+      '摘要和相关问题共用这些设置。关闭某项后使用默认值，再次开启可恢复上次设置。',
     precise: '精准（低随机）',
     balanced: '平衡（推荐）',
     creative: '创意（高发散）',

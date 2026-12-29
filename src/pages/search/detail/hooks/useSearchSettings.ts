@@ -4,62 +4,40 @@ import { toast } from '@/lib/toast'
 import { useUpdateSearch } from '@/hooks/use-search-request'
 import { DEFAULT_SEARCH_CONFIG } from '../../constants'
 import type { SearchApp, SearchConfig } from '@/types/search'
+import { normalizeSummarySettings } from '../components/search-summary-presets'
 
-const buildDefaultConfig = (): SearchConfig => ({
-  kb_ids: [],
-  similarity_threshold: DEFAULT_SEARCH_CONFIG.similarity_threshold,
-  vector_similarity_weight: DEFAULT_SEARCH_CONFIG.vector_similarity_weight,
-  top_k: DEFAULT_SEARCH_CONFIG.top_k,
-  summary: DEFAULT_SEARCH_CONFIG.summary,
-  related_search: DEFAULT_SEARCH_CONFIG.related_search,
-  use_rerank: DEFAULT_SEARCH_CONFIG.use_rerank,
-  rerank_id: '',
-  use_kg: DEFAULT_SEARCH_CONFIG.use_kg,
-  web_search: false,
-  query_mindmap: false,
-  cross_languages: [],
-  meta_data_filter: {
+const normalizeModelConfig = (raw: Partial<SearchConfig>): SearchConfig => ({
+  // Project the editable fields only. The server merges them into the saved scope.
+  similarity_threshold:
+    raw.similarity_threshold ?? DEFAULT_SEARCH_CONFIG.similarity_threshold,
+  vector_similarity_weight:
+    raw.vector_similarity_weight ??
+    DEFAULT_SEARCH_CONFIG.vector_similarity_weight,
+  top_k: raw.top_k ?? DEFAULT_SEARCH_CONFIG.top_k,
+  summary: raw.summary ?? DEFAULT_SEARCH_CONFIG.summary,
+  related_search: raw.related_search ?? DEFAULT_SEARCH_CONFIG.related_search,
+  use_rerank: raw.use_rerank ?? DEFAULT_SEARCH_CONFIG.use_rerank,
+  use_kg: raw.use_kg ?? DEFAULT_SEARCH_CONFIG.use_kg,
+  reference_metadata: raw.reference_metadata,
+  // A partial or malformed scope must not silently broaden a search.
+  kb_ids:
+    Array.isArray(raw.kb_ids) &&
+    raw.kb_ids.every((id) => typeof id === 'string' && id.trim())
+      ? raw.kb_ids
+      : [],
+  llm_setting: normalizeSummarySettings(raw.llm_setting),
+  chat_id: raw.chat_id ?? '',
+  rerank_id: raw.rerank_id || '',
+  web_search: raw.web_search || false,
+  query_mindmap: raw.query_mindmap || false,
+  cross_languages: raw.cross_languages || [],
+  meta_data_filter: raw.meta_data_filter || {
     method: 'disabled',
     logic: 'and',
     semi_auto: [],
     manual: [],
   },
 })
-
-const normalizeModelConfig = (
-  rawConfig: Partial<SearchConfig>,
-): SearchConfig => {
-  const selectedModel = rawConfig.chat_id || rawConfig.llm_id
-
-  return {
-    ...buildDefaultConfig(),
-    ...rawConfig,
-    similarity_threshold:
-      rawConfig.similarity_threshold ??
-      DEFAULT_SEARCH_CONFIG.similarity_threshold,
-    // A partial or malformed scope must not silently broaden a search.
-    kb_ids:
-      Array.isArray(rawConfig.kb_ids) &&
-      rawConfig.kb_ids.every((id) => typeof id === 'string' && id.trim())
-        ? rawConfig.kb_ids
-        : [],
-    llm_setting: Object.keys(rawConfig.llm_setting ?? {}).length
-      ? rawConfig.llm_setting
-      : undefined,
-    chat_id: selectedModel || undefined,
-    llm_id: selectedModel || undefined,
-    rerank_id: rawConfig.rerank_id || '',
-    web_search: rawConfig.web_search || false,
-    query_mindmap: rawConfig.query_mindmap || false,
-    cross_languages: rawConfig.cross_languages || [],
-    meta_data_filter: rawConfig.meta_data_filter || {
-      method: 'disabled',
-      logic: 'and',
-      semi_auto: [],
-      manual: [],
-    },
-  }
-}
 
 type BasicInfo = Pick<SearchApp, 'name' | 'description' | 'avatar'>
 interface SettingsSnapshot {
@@ -237,7 +215,6 @@ export const useSearchSettings = (searchApp: SearchApp | null) => {
       owner.current === currentOwner && activeSave.current === ownSave
     setState((prev) => ({ ...prev, saveId }))
     try {
-      const normalizedConfig = normalizeModelConfig(config)
       const response = await updateSearch({
         search_id: searchApp.id,
         name: trimmedName,
@@ -245,11 +222,7 @@ export const useSearchSettings = (searchApp: SearchApp | null) => {
         description: (basicInfo.description || '').trim(),
         avatar: basicInfo.avatar || '',
         tenant_id: searchApp.tenant_id,
-        search_config: {
-          ...normalizedConfig,
-          // The API merges top-level keys. An empty object clears saved overrides.
-          llm_setting: normalizedConfig.llm_setting ?? {},
-        },
+        search_config: normalizeModelConfig(config),
       })
       if (!ownsSave()) return
       if (!isSaveAcknowledgement(response, searchApp))

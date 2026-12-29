@@ -121,30 +121,66 @@ it('blocks incomplete knowledge scopes instead of searching a different set', as
   expect(current.appliedConfig.kb_ids).toEqual([])
 })
 
-it('submits explicit zero and false values, and clears the last saved override', async () => {
+it('persists disabled values and clears the selected model without posting obsolete fields', async () => {
   const update = vi
     .spyOn(searchAPI, 'update')
     .mockImplementation(async (request) => acknowledge(request))
   const app = makeApp()
   app.search_config.llm_setting = { temperature: 0, presence_penalty: 0 }
+  Reflect.set(app.search_config, 'llm_id', 'obsolete')
+  Reflect.set(app.search_config.llm_setting, 'top_p', null)
+  Reflect.set(app.search_config.llm_setting, 'temperatureEnabled', false)
   app.search_config.similarity_threshold = 0
   await renderApp(app)
-  expect(current.config.llm_setting).toEqual({
+  const stored = {
     temperature: 0,
+    temperature_enabled: true,
+    top_p: 0.3,
+    top_p_enabled: true,
+    frequency_penalty: 0.7,
+    frequency_penalty_enabled: true,
     presence_penalty: 0,
-  })
-  await act(async () => current.updateConfig({ llm_setting: { top_p: 0 } }))
+    presence_penalty_enabled: true,
+  }
+  expect(current.config.chat_id).toBe('')
+  expect(current.config.llm_setting).toEqual(stored)
+  const disabled = {
+    ...stored,
+    top_p: 0,
+    temperature_enabled: false,
+    top_p_enabled: false,
+    presence_penalty_enabled: false,
+    frequency_penalty_enabled: false,
+  }
+  await act(async () =>
+    current.updateConfig({ chat_id: 'a'.repeat(32), llm_setting: disabled }),
+  )
   await act(async () => current.saveConfig())
   expect(update.mock.calls[0][0].search_config).toMatchObject({
     similarity_threshold: 0,
     summary: false,
     use_kg: false,
-    llm_setting: { top_p: 0 },
+    chat_id: 'a'.repeat(32),
+    llm_setting: disabled,
   })
-  await act(async () => current.updateConfig({ llm_setting: undefined }))
+  expect(update.mock.calls[0][0].search_config).not.toHaveProperty('llm_id')
+  expect(current.appliedConfig.llm_setting).toEqual(disabled)
+  await act(async () =>
+    current.updateConfig({
+      chat_id: '',
+      llm_setting: { ...disabled, temperature_enabled: true },
+    }),
+  )
   await act(async () => current.saveConfig())
-  expect(update.mock.calls[1][0].search_config?.llm_setting).toEqual({})
-  expect(current.appliedConfig.llm_setting).toBeUndefined()
+  expect(update.mock.calls[1][0].search_config).toMatchObject({
+    chat_id: '',
+    llm_setting: { ...disabled, temperature_enabled: true },
+  })
+  expect(current.appliedConfig.llm_setting).toEqual({
+    ...disabled,
+    temperature_enabled: true,
+  })
+  expect(current.appliedConfig.chat_id).toBe('')
 })
 
 it('applies only the acknowledged server configuration, including normalized basic info', async () => {
