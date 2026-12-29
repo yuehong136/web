@@ -61,11 +61,12 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
         (provider === 'SoMark' || provider === 'XunFei Spark') &&
         name === 'baseUrl' &&
         value !== current.baseUrl
-      )
+      ) {
         next.apiKey = ''
-      if (provider === 'XunFei Spark') {
-        next.sparkApiKey = ''
-        next.sparkApiSecret = ''
+        if (provider === 'XunFei Spark') {
+          next.sparkApiKey = ''
+          next.sparkApiSecret = ''
+        }
       }
       return next
     })

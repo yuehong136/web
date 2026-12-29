@@ -261,7 +261,9 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
   ],
   'XunFei Spark': (d) => [
     ...modelFields('XunFei Spark'),
-    key,
+    d.modelType.split(',').includes('tts')
+      ? text('apiKey', 'apiPassword', true, true)
+      : key,
     { ...baseUrl, required: false },
     ...(d.modelType.split(',').includes('tts')
       ? [
