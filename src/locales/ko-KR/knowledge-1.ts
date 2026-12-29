@@ -398,7 +398,7 @@ export const translations = {
   'knowledge.documents.sort.newest': '최근 업로드순',
   'knowledge.documents.sort.oldest': '오래된 업로드순',
   'knowledge.documents.sort.name': '이름순',
-  'knowledge.documents.sort.largest': '파일 크기순',
+  'knowledge.documents.sort.updated': '최근 수정순',
   'knowledge.documents.filters.optionCount': '{{label}} ({{count}}개)',
   'knowledge.documents.filters.taskStatus': '작업 상태',
   'knowledge.documents.filters.system': '시스템 속성',

@@ -9,7 +9,7 @@ export const DOCUMENT_SORTS = {
   newest: { orderby: 'create_time', desc: true },
   oldest: { orderby: 'create_time', desc: false },
   name: { orderby: 'name', desc: false },
-  largest: { orderby: 'size', desc: true },
+  updated: { orderby: 'update_time', desc: true },
 } as const satisfies Record<string, SortConfig>
 
 export type DocumentSort = keyof typeof DOCUMENT_SORTS

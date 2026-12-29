@@ -115,6 +115,20 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
+it('resets the page and requests the latest changes when sorting by modification time', async () => {
+  await render('/knowledge/kb/documents?page=2&sort=largest')
+  expect(state.sort).toBe('newest')
+  expect(mocks.list).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ page: 2, orderby: 'create_time', desc: true }),
+  )
+
+  await change(() => state.setSort('updated'))
+  expect(address()).toBe('?sort=updated')
+  expect(mocks.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, orderby: 'update_time', desc: true }),
+  )
+})
+
 it('opens on the page, filters and search its address names', async () => {
   await render(
     '/knowledge/kb/documents?q=report&page=2&size=10&sort=name&type=pdf&status=4',

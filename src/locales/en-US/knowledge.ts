@@ -911,7 +911,7 @@ export default {
         newest: 'Newest uploads first',
         oldest: 'Oldest uploads first',
         name: 'Name',
-        largest: 'Largest files first',
+        updated: 'Recently modified first',
       },
       inspector: {
         testRetrieval: 'Test retrieval in this document',
