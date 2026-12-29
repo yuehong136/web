@@ -287,7 +287,7 @@ export interface AgentVersionSummary {
 export interface AgentSessionMessage {
   id?: string
   role?: string
-  content?: string
+  content?: string | null | Record<string, unknown> | Record<string, unknown>[]
   files?: unknown[]
   downloads?: unknown[]
   create_time?: number
