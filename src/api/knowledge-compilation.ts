@@ -181,21 +181,28 @@ export interface CompilationHit {
   page_type_kwd: string
 }
 export interface SkillNode {
-  skill_kwd: string
-  md_with_weight: string
-  children_kwd?: SkillNode[]
+  kwd: string
+  title: string
+  page_type: string
+  children: SkillNode[]
+  outlinks: number
+  inlinks: number
 }
 interface SkillTree {
   kb_id: string
   can_delete?: boolean
-  skill_with_weight: SkillNode[]
+  total: number
+  tree: SkillNode[]
 }
 interface SkillPage {
   id: string
   kb_id: string
-  skill_kwd: string
-  md_with_weight: string
-  source_doc_ids?: string[]
+  kwd: string
+  title: string
+  content_md: string
+  inlinks: string[]
+  outlinks: string[]
+  source_doc_ids: string[]
 }
 export type CompilationKind = 'wiki' | 'skill'
 
@@ -214,19 +221,43 @@ function skillPath(id: string, key?: string) {
     : path + '/' + key.split('/').map(segment).join('/')
 }
 
-function validSkills(nodes: SkillNode[], seen = new Set<string>()): boolean {
-  return (
-    Array.isArray(nodes) &&
-    nodes.every((node) => {
-      if (typeof node?.skill_kwd !== 'string' || seen.has(node.skill_kwd))
-        return false
-      node.skill_kwd.split('/').forEach(segment)
-      seen.add(node.skill_kwd)
-      return (
-        node.children_kwd === undefined || validSkills(node.children_kwd, seen)
-      )
-    })
+function validSkills(tree: SkillTree, id: string): boolean {
+  if (
+    !tree ||
+    tree.kb_id !== id ||
+    !Array.isArray(tree.tree) ||
+    !Number.isSafeInteger(tree.total) ||
+    tree.total < 0
   )
+    return false
+  const seen = new Set<string>()
+  const nodes = [...tree.tree]
+  for (const node of nodes) {
+    if (
+      typeof node?.kwd !== 'string' ||
+      seen.has(node.kwd) ||
+      typeof node.title !== 'string' ||
+      typeof node.page_type !== 'string' ||
+      !Array.isArray(node.children) ||
+      !Number.isSafeInteger(node.outlinks) ||
+      node.outlinks < 0 ||
+      !Number.isSafeInteger(node.inlinks) ||
+      node.inlinks < 0
+    )
+      return false
+    if (
+      node.kwd
+        .split('/')
+        .some(
+          (part) =>
+            !part.trim() || ['.', '..'].includes(part) || part.includes('\\'),
+        )
+    )
+      return false
+    seen.add(node.kwd)
+    nodes.push(...node.children)
+  }
+  return nodes.length === tree.total
 }
 
 function pagePath(id: string, page: ArtifactItem) {
@@ -548,27 +579,34 @@ export const compilationAPI = {
     apiClient.get<
       { commit_id: string; message: string; create_time: number }[]
     >('/v1/workspace-files/' + segment(id) + '/versions', config),
-  skills: (id: string, signal?: AbortSignal) =>
+  skills: (id: string, signal?: AbortSignal, kwd?: string) =>
     apiClient
-      .get<SkillTree | null>(skillPath(id), { ...config, signal })
+      .get<SkillTree>(skillPath(id), {
+        ...config,
+        signal,
+        params: kwd ? { kwd } : undefined,
+      })
       .then((tree) => {
         if (
-          tree !== null &&
-          (tree?.kb_id !== id || !validSkills(tree.skill_with_weight))
+          !validSkills(tree, id) ||
+          (kwd && tree.tree.some((node) => node.kwd !== kwd))
         )
           throw new APIError(502, 'INVALID_SKILLS', 'Unexpected skill tree')
         return tree
       }),
   skill: (id: string, key: string, signal?: AbortSignal) =>
     apiClient
-      .get<SkillPage | null>(skillPath(id, key), { ...config, signal })
+      .get<SkillPage>(skillPath(id, key), { ...config, signal })
       .then((page) => {
         if (
-          page !== null &&
-          (page?.kb_id !== id ||
-            page.skill_kwd !== key ||
-            !page.id ||
-            typeof page.md_with_weight !== 'string')
+          page?.kb_id !== id ||
+          page.kwd !== key ||
+          !page.id ||
+          typeof page.title !== 'string' ||
+          typeof page.content_md !== 'string' ||
+          !sourceIds(page.inlinks) ||
+          !sourceIds(page.outlinks) ||
+          !sourceIds(page.source_doc_ids)
         )
           throw new APIError(502, 'INVALID_SKILL', 'Unexpected skill page')
         return page

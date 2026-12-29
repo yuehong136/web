@@ -27,8 +27,12 @@ test('compilation uses the REST dataset, searches explicit text, and encodes art
           data: {
             id: 'page',
             kb_id: 'kb',
-            skill_kwd: 'folder/A & B',
-            md_with_weight: 'Page',
+            kwd: 'folder/A & B',
+            content_md: 'Page',
+            title: 'Page',
+            source_doc_ids: [],
+            inlinks: [],
+            outlinks: [],
           },
         })
       return Response.json({ code: 0, data: { items: [], id: 'accepted' } })
@@ -439,14 +443,34 @@ test('compiled skill operations require the selected dataset, path, and a confir
     data = invalid
     await assert.rejects(compilationAPI.deleteSkills('kb'), APIError)
   }
-  const node = { skill_kwd: 'root', md_with_weight: '' }
-  data = { kb_id: 'other', skill_with_weight: [node] }
+  const node = {
+    kwd: 'root',
+    title: 'Root',
+    page_type: 'skill',
+    inlinks: 0,
+    outlinks: 0,
+    children: [],
+  }
+  data = { kb_id: 'kb', skill_with_weight: [] }
   await assert.rejects(compilationAPI.skills('kb'), APIError)
-  data = { kb_id: 'kb', skill_with_weight: [node, node] }
+  data = { kb_id: 'kb', total: 2, tree: [node] }
   await assert.rejects(compilationAPI.skills('kb'), APIError)
-  data = { kb_id: 'kb', skill_with_weight: [node] }
+  data = { kb_id: 'other', total: 1, tree: [node] }
+  await assert.rejects(compilationAPI.skills('kb'), APIError)
+  data = { kb_id: 'kb', total: 2, tree: [node, node] }
+  await assert.rejects(compilationAPI.skills('kb'), APIError)
+  data = { kb_id: 'kb', total: 1, tree: [node] }
   assert.equal((await compilationAPI.skills('kb'))?.can_delete, undefined)
-  data = { kb_id: 'kb', id: 'page', ...node }
+  data = {
+    kb_id: 'kb',
+    id: 'page',
+    kwd: 'root',
+    title: 'Root',
+    content_md: 'page',
+    inlinks: [],
+    outlinks: [],
+    source_doc_ids: [],
+  }
   await assert.rejects(compilationAPI.skill('kb', 'other'), APIError)
 })
 
