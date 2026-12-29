@@ -1,3 +1,4 @@
+import { wikiMode } from '@/api/knowledge-templates'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -89,6 +90,7 @@ export function GroupForm({
     ),
   )
   const wiki = selected.find((item) => item.kind === 'wiki')
+  const savedWiki = group?.templates.find((item) => item.kind === 'wiki')
   const steps = [
     t('knowledge.compilation.details'),
     t('knowledge.compilation.configure'),
@@ -311,6 +313,7 @@ export function GroupForm({
         {step === 2 && wiki && (
           <WikiPreset
             config={wiki.config}
+            originalMode={savedWiki && wikiMode(savedWiki.config)}
             draft={draft}
             changeDraft={changeDraft}
             update={(config) => replace({ ...wiki, config })}

@@ -94,9 +94,7 @@ export function createLangfuseAPI(origin = API_BASE_URL) {
         return read(saved, response)
       }),
     remove: () =>
-      safe(async () =>
-        read(z.literal(true), await apiClient.delete(path, config)),
-      ),
+      safe(async () => read(z.boolean(), await apiClient.delete(path, config))),
   }
 }
 

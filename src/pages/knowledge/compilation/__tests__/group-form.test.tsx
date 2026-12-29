@@ -206,7 +206,21 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
         ),
       )
       await click('button[type="submit"]')
-      if (wiki) await click('button[type="submit"]')
+      if (wiki) {
+        await click('button[type="submit"]')
+        expect(
+          container
+            .querySelector('[role=radio][value=entity]')
+            ?.getAttribute('aria-checked'),
+        ).toBe('true')
+        await click('[role=radio][value=topic]')
+        expect(
+          container
+            .querySelector('[role=radio][value=topic]')
+            ?.getAttribute('aria-checked'),
+        ).toBe('true')
+        expect(container.querySelector('[role=status]')).not.toBeNull()
+      }
       const toggle = '[role=checkbox]:not([aria-label])'
       const sample = () =>
         container.querySelector<HTMLTextAreaElement>(
@@ -229,7 +243,7 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
               ...saved,
               description: '',
               config: wiki
-                ? { ...config, instruction: '', example: '' }
+                ? { ...config, mode: 'topic', instruction: '', example: '' }
                 : { ...config, synthesis: { ...synthesis, enabled: false } },
             },
           ],

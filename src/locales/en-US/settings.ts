@@ -2111,6 +2111,8 @@ export default {
       disconnectTitle: 'Disconnect Langfuse?',
       disconnectHint:
         'This removes the saved keys for this workspace. Existing traces remain in Langfuse.',
+      alreadyDisconnected:
+        'Langfuse was already disconnected from this workspace.',
       disconnectFailed: 'Could not disconnect Langfuse. Try again.',
     },
     apiKeys: {

@@ -342,3 +342,52 @@ it('adds and removes child delimiters without submitting the operator until expl
   expect(close).toHaveBeenCalledOnce()
   expect(update).not.toHaveBeenCalled()
 })
+
+it('round trips literal separators in token mode without leaking their visual escapes', async () => {
+  const node = {
+    id: 'split',
+    name: 'tokenchunker',
+    params: { delimiters: ['\r\n', ' ', '`END`', '\\n'] },
+  }
+  const inputs = () =>
+    Array.from(
+      document.querySelectorAll<HTMLInputElement>(
+        'dialog input[aria-label^="Preferred breaks"]',
+      ),
+    )
+  await mount(node)
+  expect(inputs().map((input) => input.value)).toEqual([
+    '\\r\\n',
+    '\\s',
+    '`END`',
+    '\\\\n',
+  ])
+  const remove = document.querySelector<HTMLButtonElement>(
+    'button[aria-label="Remove Preferred breaks 3"]',
+  )!
+  await act(async () => remove.click())
+  await click('Cancel')
+  expect(apply).not.toHaveBeenCalled()
+  await act(async () => root.render(null))
+  await mount(node)
+  expect(inputs()).toHaveLength(4)
+  await click('Confirm')
+  expect(apply.mock.calls[0][1].delimiters).toEqual(node.params.delimiters)
+  expect(update).not.toHaveBeenCalled()
+})
+
+it('preserves an explicit empty list across a mode switch', async () => {
+  await mount({
+    id: 'split',
+    name: 'tokenchunker',
+    params: { delimiter_mode: 'token_size', delimiters: [] },
+  })
+  expect(document.body.textContent).toContain('Using built-in breaks')
+  await click('Delimiters')
+  expect(document.body.textContent).not.toContain('Using built-in breaks')
+  await click('Token Size')
+  expect(document.body.textContent).toContain('Using built-in breaks')
+  await click('Confirm')
+  expect(apply.mock.calls[0][1].delimiters).toEqual([])
+  expect(update).not.toHaveBeenCalled()
+})

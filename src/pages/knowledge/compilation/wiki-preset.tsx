@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { compilationAPI } from '@/api/knowledge-compilation'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
+import { wikiMode } from '@/api/knowledge-templates'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,11 +33,13 @@ function readLayout(config: Config): WikiLayout {
 
 export function WikiPreset({
   config,
+  originalMode,
   update,
   draft,
   changeDraft,
 }: {
   config: Config
+  originalMode?: ReturnType<typeof wikiMode>
   draft?: WikiLayout
   changeDraft: (value: WikiLayout) => void
   update: (value: Config) => void
@@ -46,6 +50,8 @@ export function WikiPreset({
   const [selection, select] = useState('')
   const [undo, setUndo] = useState<WikiLayout>()
   const layout = draft ?? readLayout(config)
+  const mode = wikiMode(config)
+  const changed = originalMode && mode !== originalMode
   const change = (next: WikiLayout) => {
     changeDraft(next)
     update({
@@ -65,6 +71,52 @@ export function WikiPreset({
 
   return (
     <div className="grid min-w-0 gap-space-sm">
+      <section className="grid min-w-0 gap-space-xs border-b border-line pb-space-md">
+        <h3 id={id + '-mode'} className="text-sm font-medium text-fg">
+          {t('knowledge.compilation.wikiMode')}
+        </h3>
+        <RadioGroup
+          aria-labelledby={id + '-mode'}
+          value={mode}
+          onValueChange={(mode) => update({ ...config, mode })}
+          className="sm:grid-cols-2"
+        >
+          {(['entity', 'topic'] as const).map((value) => (
+            <Label
+              key={value}
+              className={
+                'flex min-w-0 cursor-pointer items-start gap-space-sm rounded-radius-md border p-space-sm transition-colors ' +
+                (mode === value
+                  ? 'border-line-focus bg-sunken'
+                  : 'border-line hover:bg-canvas')
+              }
+            >
+              <RadioGroupItem
+                value={value}
+                aria-label={t('knowledge.compilation.wikiModes.' + value)}
+                aria-describedby={id + '-' + value}
+                className="mt-0.5"
+              />
+              <span className="grid min-w-0 gap-space-2xs">
+                <span className="text-sm font-medium text-fg">
+                  {t('knowledge.compilation.wikiModes.' + value)}
+                </span>
+                <span
+                  id={id + '-' + value}
+                  className="text-xs leading-relaxed font-normal text-fg-muted"
+                >
+                  {t('knowledge.compilation.wikiModes.' + value + 'Note')}
+                </span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
+        {changed && (
+          <p role="status" className="text-xs leading-relaxed text-fg-muted">
+            {t('knowledge.compilation.wikiModeRebuild')}
+          </p>
+        )}
+      </section>
       <Feedback error={presets.error} retry={() => void presets.refetch()} />
       {presets.isPending && <output>{t('knowledge.common.loading')}</output>}
       {items.length > 0 && (
