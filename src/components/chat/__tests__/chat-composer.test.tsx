@@ -227,6 +227,20 @@ const voiceButton = (name: string) =>
   host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const clickVoice = (name: string) => act(async () => voiceButton(name).click())
 
+it.each([undefined, null, true, 'present'])(
+  'keeps text usable when getUserMedia is not callable (%s)',
+  async (getUserMedia) => {
+    const { transcribe } = microphone()
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+    await render({ kind: 'ready' }, 'typed message', scope)
+    expect(voiceButton(startVoice)).toBeNull()
+    expect(send).not.toHaveBeenCalled()
+    await key()
+    expect(send).toHaveBeenCalledExactlyOnceWith('typed message')
+    expect(transcribe).not.toHaveBeenCalled()
+  },
+)
+
 it.each([
   ['audio/webm;codecs=opus', 'webm'],
   ['audio/mp4', 'm4a'],
@@ -239,7 +253,9 @@ it.each([
     await render()
     expect(voiceButton(startVoice)).toBeNull()
     await render({ kind: 'ready' }, 'draft', scope)
+    expect(voiceButton(startVoice).type).toBe('button')
     await clickVoice(startVoice)
+    expect(voiceButton(endVoice).type).toBe('button')
     expect(getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true })
     await key()
     await render({ kind: 'ready' }, 'edited', scope)
@@ -261,7 +277,9 @@ it('cancels active recording on Escape and discards late permission grants', asy
   getUserMedia.mockReturnValueOnce(granting.promise)
   await render({ kind: 'ready' }, 'draft', scope)
   await clickVoice(startVoice)
+  expect(voiceButton('Cancel voice input').type).toBe('button')
   await clickVoice('Cancel voice input')
+  expect(send).not.toHaveBeenCalled()
   await act(async () => granting.resolve(stream))
   expect(stopTrack).toHaveBeenCalledOnce()
   await clickVoice(startVoice)
