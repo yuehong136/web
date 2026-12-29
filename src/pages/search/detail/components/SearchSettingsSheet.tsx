@@ -118,17 +118,13 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
 
   const updateLLMField = useCallback(
     (field: LLMSettingField, enabled: boolean, value?: number) => {
-      const nextLLMSetting = { ...(config.llm_setting || {}) }
-      if (enabled) {
-        nextLLMSetting[field] = value ?? DEFAULT_LLM_SETTING[field]
-      } else {
-        delete nextLLMSetting[field]
-      }
-
       onConfigChange({
-        llm_setting: Object.keys(nextLLMSetting).length
-          ? nextLLMSetting
-          : undefined,
+        llm_setting: {
+          ...config.llm_setting,
+          [field]:
+            value ?? config.llm_setting?.[field] ?? DEFAULT_LLM_SETTING[field],
+          [`${field}_enabled`]: enabled,
+        },
       })
     },
     [config.llm_setting, onConfigChange],
@@ -193,10 +189,11 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
       onConfigChange({
         llm_setting: {
           ...(config.llm_setting || {}),
-          temperature: next.temperature,
-          top_p: next.top_p,
-          presence_penalty: next.presence_penalty,
-          frequency_penalty: next.frequency_penalty,
+          ...next,
+          temperature_enabled: true,
+          top_p_enabled: true,
+          presence_penalty_enabled: true,
+          frequency_penalty_enabled: true,
         },
       })
     },
@@ -349,25 +346,38 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
           onCheckedChange={(checked) => onConfigChange({ summary: checked })}
         />
 
-        {config.summary ? (
+        <ToggleRow
+          label={t('searchPage.settings.relatedQuestions')}
+          checked={config.related_search}
+          onCheckedChange={(checked) =>
+            onConfigChange({ related_search: checked })
+          }
+        />
+
+        {config.summary || config.related_search ? (
           <div className="space-y-4 pl-space-xs">
             <div className="space-y-space-sm">
-              <Label className="text-sm">
-                {t('searchPage.settings.model')}
-              </Label>
+              <div className="flex items-center justify-between gap-space-sm">
+                <Label className="text-sm">
+                  {t('searchPage.settings.model')}
+                </Label>
+                {config.chat_id && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onConfigChange({ chat_id: '' })}
+                  >
+                    {t('searchPage.settings.defaultModel')}
+                  </Button>
+                )}
+              </div>
               <ChatModelSelector
                 models={chatModelProviders}
-                selectedModelName={config.chat_id || config.llm_id || null}
-                onSelect={(modelName) => {
-                  if (!modelName) {
-                    onConfigChange({
-                      chat_id: undefined,
-                      llm_id: undefined,
-                    })
-                    return
-                  }
-                  onConfigChange({ chat_id: modelName, llm_id: modelName })
-                }}
+                selectedModelName={config.chat_id || null}
+                onSelect={(modelId) =>
+                  onConfigChange({ chat_id: modelId ?? '' })
+                }
                 loading={modelLoading}
                 error={modelError}
                 variant="compact"
@@ -390,6 +400,9 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
                   <SelectValue placeholder={t('searchPage.settings.select')} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={SummaryPreset.DEFAULT}>
+                    {t('searchPage.settings.defaults')}
+                  </SelectItem>
                   <SelectItem value={SummaryPreset.PRECISE}>
                     {t('searchPage.settings.precise')}
                   </SelectItem>
@@ -406,91 +419,40 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
               </Select>
             </div>
 
-            <SliderWithInput
-              label={t('searchPage.settings.temperature')}
-              tooltip={t('searchPage.settings.temperatureTip')}
-              value={getLLMValue('temperature')}
-              onChange={(value) => updateLLMField('temperature', true, value)}
-              enabled={config.llm_setting?.temperature !== undefined}
-              onEnabledChange={(enabled) =>
-                updateLLMField(
-                  'temperature',
-                  enabled,
-                  getLLMValue('temperature'),
-                )
-              }
-              min={0}
-              max={2}
-              step={0.01}
-              precision={2}
-            />
-
-            <SliderWithInput
-              label={t('searchPage.settings.topP')}
-              tooltip={t('searchPage.settings.topPTip')}
-              value={getLLMValue('top_p')}
-              onChange={(value) => updateLLMField('top_p', true, value)}
-              enabled={config.llm_setting?.top_p !== undefined}
-              onEnabledChange={(enabled) =>
-                updateLLMField('top_p', enabled, getLLMValue('top_p'))
-              }
-              min={0}
-              max={1}
-              step={0.01}
-              precision={2}
-            />
-
-            <SliderWithInput
-              label={t('searchPage.settings.presencePenalty')}
-              tooltip={t('searchPage.settings.presenceTip')}
-              value={getLLMValue('presence_penalty')}
-              onChange={(value) =>
-                updateLLMField('presence_penalty', true, value)
-              }
-              enabled={config.llm_setting?.presence_penalty !== undefined}
-              onEnabledChange={(enabled) =>
-                updateLLMField(
-                  'presence_penalty',
-                  enabled,
-                  getLLMValue('presence_penalty'),
-                )
-              }
-              min={0}
-              max={2}
-              step={0.01}
-              precision={2}
-            />
-
-            <SliderWithInput
-              label={t('searchPage.settings.frequencyPenalty')}
-              tooltip={t('searchPage.settings.frequencyTip')}
-              value={getLLMValue('frequency_penalty')}
-              onChange={(value) =>
-                updateLLMField('frequency_penalty', true, value)
-              }
-              enabled={config.llm_setting?.frequency_penalty !== undefined}
-              onEnabledChange={(enabled) =>
-                updateLLMField(
+            <p className="text-xs leading-relaxed text-fg-muted">
+              {t('searchPage.settings.generationHint')}
+            </p>
+            {(
+              [
+                ['temperature', 'temperature', 'temperatureTip', 0, 2],
+                ['top_p', 'topP', 'topPTip', 0, 1],
+                ['presence_penalty', 'presencePenalty', 'presenceTip', -2, 2],
+                [
                   'frequency_penalty',
-                  enabled,
-                  getLLMValue('frequency_penalty'),
-                )
-              }
-              min={0}
-              max={2}
-              step={0.01}
-              precision={2}
-            />
+                  'frequencyPenalty',
+                  'frequencyTip',
+                  -2,
+                  2,
+                ],
+              ] as const
+            ).map(([field, label, tip, min, max]) => (
+              <SliderWithInput
+                key={field}
+                label={t(`searchPage.settings.${label}`)}
+                tooltip={t(`searchPage.settings.${tip}`)}
+                value={getLLMValue(field)}
+                onChange={(value) => updateLLMField(field, true, value)}
+                enabled={config.llm_setting?.[`${field}_enabled`] ?? true}
+                onEnabledChange={(enabled) => updateLLMField(field, enabled)}
+                min={min}
+                max={max}
+                step={0.01}
+                precision={2}
+              />
+            ))}
           </div>
         ) : null}
 
-        <ToggleRow
-          label={t('searchPage.settings.relatedQuestions')}
-          checked={config.related_search}
-          onCheckedChange={(checked) =>
-            onConfigChange({ related_search: checked })
-          }
-        />
         <ToggleRow
           label={t('searchPage.settings.mindmap')}
           checked={!!config.query_mindmap}
