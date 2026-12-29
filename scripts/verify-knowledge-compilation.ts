@@ -207,12 +207,15 @@ if (topic) {
   )
 }
 const navigation = await api.navigation(dataset)
-const orchard = navigation.clusters.find((item) => item.name === 'navc_apple')
-assert.equal(orchard?.md_with_weight, 'Orchard')
+const orchard = navigation.items.find((item) => item.name === 'navc_apple')
+assert.equal(orchard?.description, 'Orchard')
 assert.equal(orchard.parent_kwd, 'root')
-assert.deepEqual(orchard.doc_ids_kwd, [doc])
-const source = navigation.documents.find((item) => item.doc_id === doc)
-assert.equal(source?.md_with_weight, 'Apple trees')
+assert.equal(orchard.doc_count, 1)
+const children = await api.navigationChildren(dataset, orchard.name)
+const source = children.items.find(
+  (item) => item.type === 'doc' && item.doc_id === doc,
+)
+assert.equal(source?.description, 'Apple trees')
 assert.ok(source.name)
 assert.equal(source.parent_kwd, orchard.name)
 await assert.rejects(

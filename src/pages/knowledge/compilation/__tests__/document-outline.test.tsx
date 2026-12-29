@@ -9,39 +9,56 @@ import { DocumentOutline, NavigationEntries } from '../document-outline'
 it('loads the outline on demand and links only readable documents in the selected dataset', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const navigation = vi.spyOn(compilationAPI, 'navigation').mockResolvedValue({
-    clusters: [
+    total: 1,
+    items: [
       {
-        name: 'leaf',
-        parent_kwd: 'fruit',
-        depth_int: 1,
-        md_with_weight: 'Orchard',
-        doc_ids_kwd: ['doc', 'private'],
-      },
-      {
+        type: 'cluster',
         name: 'fruit',
         parent_kwd: 'root',
-        depth_int: 0,
-        md_with_weight: 'Food',
-        doc_ids_kwd: ['doc', 'private'],
-      },
-    ],
-    documents: [
-      {
-        doc_id: 'doc',
-        parent_kwd: 'leaf',
-        depth_int: 2,
-        name: 'Harvest',
-        md_with_weight: 'Apple trees',
+        description: 'Food',
+        doc_count: 2,
+        has_children: true,
       },
       {
-        doc_id: 'notes',
-        parent_kwd: 'removed',
-        depth_int: 1,
+        type: 'doc',
         name: 'Notes',
-        md_with_weight: 'Extra notes',
+        doc_id: 'notes',
+        parent_kwd: 'root',
+        description: 'Extra notes',
+        doc_count: 1,
+        has_children: false,
       },
     ],
   })
+  const children = vi
+    .spyOn(compilationAPI, 'navigationChildren')
+    .mockResolvedValueOnce({
+      total: 1,
+      items: [
+        {
+          type: 'cluster',
+          name: 'leaf',
+          parent_kwd: 'fruit',
+          description: 'Orchard',
+          doc_count: 2,
+          has_children: true,
+        },
+      ],
+    })
+    .mockResolvedValueOnce({
+      total: 1,
+      items: [
+        {
+          type: 'doc',
+          doc_id: 'doc',
+          parent_kwd: 'leaf',
+          name: 'Harvest',
+          description: 'Apple trees',
+          doc_count: 1,
+          has_children: false,
+        },
+      ],
+    })
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -64,17 +81,35 @@ it('loads the outline on demand and links only readable documents in the selecte
     )
     expect(navigation).not.toHaveBeenCalled()
     await expand()
-    expect(navigation).toHaveBeenCalledWith('dataset', expect.any(AbortSignal))
+    expect(navigation).toHaveBeenCalledWith(
+      'dataset',
+      '',
+      expect.any(AbortSignal),
+    )
     await vi.waitFor(async () => {
       await act(async () => {})
       expect(container.textContent).toContain('Food')
     })
     expect(container.textContent).toContain('Extra notes')
     expect(container.textContent).not.toContain('Apple trees')
-    await expand()
-    expect(container.textContent).toContain('Orchard')
-    await expand()
-    expect(container.textContent).toContain('Apple trees')
+    expect(children).not.toHaveBeenCalled()
+    for (const [index, name, title] of [
+      [1, 'fruit', 'Orchard'],
+      [2, 'leaf', 'Apple trees'],
+    ] as const) {
+      await expand()
+      await vi.waitFor(async () => {
+        await act(async () => {})
+        expect(container.textContent).toContain(title)
+      })
+      expect(children).toHaveBeenNthCalledWith(
+        index,
+        'dataset',
+        name,
+        '',
+        expect.any(AbortSignal),
+      )
+    }
     expect(
       Array.from(container.querySelectorAll('a'), (a) =>
         a.getAttribute('href'),
@@ -88,12 +123,13 @@ it('loads the outline on demand and links only readable documents in the selecte
     await act(async () => root.unmount())
     container.remove()
     client.clear()
+    children.mockRestore()
     navigation.mockRestore()
     vi.unstubAllGlobals()
   }
 })
 
-it('keeps empty and self-referencing groups readable and removable without a toggle', async () => {
+it('keeps empty and inaccessible groups readable and removable without a toggle', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const remove = vi.fn()
   const container = document.createElement('div')
@@ -106,25 +142,27 @@ it('keeps empty and self-referencing groups readable and removable without a tog
             id="dataset"
             remove={remove}
             data={{
-              clusters: [
+              total: 2,
+              items: [
                 {
+                  type: 'cluster',
                   id: 'cluster',
                   name: 'empty',
-                  parent_kwd: 'empty',
-                  depth_int: 0,
-                  md_with_weight: 'Empty topic',
-                  doc_ids_kwd: [],
+                  parent_kwd: 'root',
+                  description: 'Empty topic',
+                  doc_count: 0,
+                  has_children: false,
                 },
                 {
+                  type: 'cluster',
                   id: 'hidden',
                   name: 'unknown',
-                  parent_kwd: 'missing',
-                  depth_int: 1,
-                  md_with_weight: 'Hidden branch',
-                  doc_ids_kwd: ['unreadable'],
+                  parent_kwd: 'root',
+                  description: 'Hidden branch',
+                  doc_count: 1,
+                  has_children: false,
                 },
               ],
-              documents: [],
             }}
           />
         </MemoryRouter>,
@@ -140,6 +178,88 @@ it('keeps empty and self-referencing groups readable and removable without a tog
     expect(remove).toHaveBeenCalledWith('cluster', 'Empty topic', 0)
   } finally {
     await act(async () => root.unmount())
+    vi.unstubAllGlobals()
+  }
+})
+
+it('renders the full matching path without loading unrelated siblings', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const children = vi.spyOn(compilationAPI, 'navigationChildren')
+  const structure = vi.spyOn(compilationAPI, 'structure').mockResolvedValue({
+    templates: [
+      {
+        template_id: 'overview',
+        template_name: 'Outline',
+        entities: [
+          { name: 'Pears', description: 'Autumn harvest' },
+          { name: 'Other', description: 'Not in result' },
+        ],
+        relations: [],
+      },
+    ],
+  })
+  const client = new QueryClient()
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <QueryClientProvider client={client}>
+            <NavigationEntries
+              id="dataset"
+              keywords="pear"
+              data={{
+                total: 1,
+                items: [
+                  {
+                    type: 'doc',
+                    name: 'Pear report',
+                    doc_id: 'doc',
+                    parent_kwd: 'fruit',
+                    description: 'First',
+                    matched: true,
+                    match_kind: 'chapter',
+                    matched_chapters: ['Pears'],
+                    doc_count: 1,
+                    has_children: false,
+                  },
+                  {
+                    type: 'cluster',
+                    name: 'fruit',
+                    parent_kwd: 'root',
+                    description: 'Food',
+                    doc_count: 8,
+                    has_children: true,
+                  },
+                ],
+              }}
+            />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      ),
+    )
+    expect(container.querySelector('a')?.textContent).toBe('Pear report')
+    expect(container.querySelector('mark')).toBeNull()
+    expect(children).not.toHaveBeenCalled()
+    expect(structure).not.toHaveBeenCalled()
+    await act(async () => container.querySelectorAll('button')[1]!.click())
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(container.textContent).toContain('Autumn harvest')
+    })
+    expect(container.textContent).not.toContain('Not in result')
+    expect(structure).toHaveBeenCalledWith(
+      'dataset',
+      'doc',
+      '',
+      expect.any(AbortSignal),
+    )
+  } finally {
+    await act(async () => root.unmount())
+    children.mockRestore()
+    structure.mockRestore()
+    client.clear()
     vi.unstubAllGlobals()
   }
 })
