@@ -23,13 +23,10 @@ type Config = Record<string, unknown>
 export type WikiLayout = { enabled: boolean; instruction: string; page: string }
 
 function readLayout(config: Config): WikiLayout {
-  const raw = typeof config.example === 'string' ? config.example.trim() : ''
-  const split = raw.indexOf('\n\n')
-  return {
-    enabled: !!raw,
-    instruction: split < 0 ? raw : raw.slice(0, split),
-    page: split < 0 ? '' : raw.slice(split + 2),
-  }
+  const page = typeof config.example === 'string' ? config.example : ''
+  const instruction =
+    typeof config.instruction === 'string' ? config.instruction : ''
+  return { enabled: !!(instruction.trim() || page.trim()), instruction, page }
 }
 
 export function WikiPreset({
@@ -53,11 +50,8 @@ export function WikiPreset({
     changeDraft(next)
     update({
       ...config,
-      example: next.enabled
-        ? [next.instruction.trim(), next.page.trim()]
-            .filter(Boolean)
-            .join('\n\n')
-        : '',
+      instruction: next.enabled ? next.instruction : '',
+      example: next.enabled ? next.page : '',
     })
   }
   const presets = useQuery({
@@ -111,9 +105,7 @@ export function WikiPreset({
                 aria-label={t('knowledge.compilation.browsePresets')}
                 className="h-36 resize-y text-xs"
                 value={
-                  preset.instruction.trim() +
-                  '\n\n' +
-                  preset.page_example.trim()
+                  preset.instruction.trim() + '\n\n' + preset.example.trim()
                 }
               />
               <div>
@@ -126,10 +118,10 @@ export function WikiPreset({
                     change({
                       enabled: true,
                       instruction: preset.instruction,
-                      page: preset.page_example,
+                      page: preset.example,
                     })
                     select('')
-                    example.current?.focus()
+                    requestAnimationFrame(() => example.current?.focus())
                   }}
                 >
                   {t('knowledge.compilation.applyPreset')}
@@ -170,6 +162,8 @@ export function WikiPreset({
       </Label>
       <Textarea
         id={id + '-instruction'}
+        rows={8}
+        className="resize-y leading-relaxed"
         disabled={!layout.enabled}
         value={layout.instruction}
         onChange={(event) => {
@@ -183,7 +177,7 @@ export function WikiPreset({
       <Textarea
         ref={example}
         id={id + '-example'}
-        className="min-h-40 resize-y"
+        className="min-h-40 resize-y font-mono text-xs leading-relaxed"
         value={layout.page}
         disabled={!layout.enabled}
         onChange={(event) => {

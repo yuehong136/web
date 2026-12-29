@@ -148,7 +148,12 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
       other: 'private',
     }
     const config = wiki
-      ? { kind, example: 'Instructions\n\nPage body', global_rules: 'Keep me' }
+      ? {
+          kind,
+          instruction: 'Instructions\n\nKeep details',
+          example: 'Page body',
+          global_rules: 'Keep me',
+        }
       : { kind: 'knowledge_graph', synthesis }
     const saved = { id: 'saved', name: 'Record', kind, config }
     const client = new QueryClient({
@@ -218,7 +223,7 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
               ...saved,
               description: '',
               config: wiki
-                ? { ...config, example: '' }
+                ? { ...config, instruction: '', example: '' }
                 : { ...config, synthesis: { ...synthesis, enabled: false } },
             },
           ],

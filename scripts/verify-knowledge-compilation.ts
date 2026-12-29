@@ -46,12 +46,14 @@ for (const kind of ['graph', 'mindmap', 'timeline', 'tree'] as const) {
 await assert.rejects(api.sourceChanges(foreign, 'graph'), APIError)
 const layouts = await api.wikiPresets()
 const engineering = layouts.find((item) => item.id === 'engineering')
-assert.ok(engineering?.page_example && engineering.instruction)
+assert.ok(engineering?.example && engineering.instruction)
 assert.ok(layouts.some((item) => item.id === 'brand'))
 const wikiConfig = {
   ...wiki.config,
-  example: engineering.page_example,
-  global_rules: engineering.instruction,
+  example: engineering.example,
+  instruction:
+    engineering.instruction + '\n\nKeep captions near the original links.',
+  global_rules: 'Keep product identifiers',
 }
 const wikiGroup = await api.saveGroup({
   name: 'wiki-' + randomUUID(),

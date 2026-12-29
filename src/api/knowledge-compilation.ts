@@ -25,7 +25,7 @@ export interface WikiPreset {
   id: string
   topic: string
   instruction: string
-  page_example: string
+  example: string
 }
 export interface CompilationTemplate {
   id: string
@@ -247,10 +247,26 @@ export const compilationAPI = {
       { ...config, params: { q, limit }, signal },
     ),
   wikiPresets: ({ signal }: { signal?: AbortSignal } = {}) =>
-    apiClient.get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
-      ...config,
-      signal,
-    }),
+    apiClient
+      .get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
+        ...config,
+        signal,
+      })
+      .then((items) => {
+        if (
+          !Array.isArray(items) ||
+          !sourceIds(items.map((item) => item?.id)) ||
+          items.some(
+            (item) =>
+              typeof item.topic !== 'string' ||
+              typeof item.instruction !== 'string' ||
+              typeof item.example !== 'string',
+          )
+        ) {
+          throw new APIError(502, 'INVALID_WIKI_PRESET', 'Invalid Wiki layout')
+        }
+        return items
+      }),
   templates: () =>
     apiClient.get<CompilationTemplate[]>(
       '/v1/compilation_templates/builtins',
