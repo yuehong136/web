@@ -58,3 +58,17 @@ it('keeps a bounded tail even if the provider repeats exceptionally long lines',
     0, 0, 0, 10, 99, 100, 100,
   ])
 })
+
+it('classifies structure tasks and never includes untrusted log text', () => {
+  const rows = buildEvents(
+    'Queued structure rebuild\nReading compiled document structures\nPublished 30 structure records.\nStructure build failed. Check sources and retry.\nPublished 7 structure records. EXTRA',
+  )
+  expect(rows.map((row) => row.key)).toEqual([
+    'queued',
+    'running',
+    'complete',
+    'failed',
+    'logHidden',
+  ])
+  expect(JSON.stringify(rows)).not.toContain('EXTRA')
+})

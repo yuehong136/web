@@ -113,7 +113,7 @@ beforeEach(async () => {
     async () => trace as IndexTrace,
   )
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue({ groups: [], total: 0 })
-  vi.spyOn(compilationAPI, 'wikiAlteration').mockResolvedValue({
+  vi.spyOn(compilationAPI, 'sourceChanges').mockResolvedValue({
     newly_uploaded: 0,
     removed: 0,
     newly_uploaded_doc_ids: [],
@@ -712,7 +712,7 @@ it('keeps navigation separate from article and skills builds, including a read-o
 })
 
 it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {
-  vi.mocked(compilationAPI.wikiAlteration)
+  vi.mocked(compilationAPI.sourceChanges)
     .mockRejectedValueOnce(new Error('hidden detail'))
     .mockResolvedValue({
       newly_uploaded: 2,

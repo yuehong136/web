@@ -433,7 +433,7 @@ test('navigation removes exactly a selected row or an explicitly confirmed publi
   )
 })
 
-test('wiki comparison encodes dataset identity and rejects incomplete provenance', async (t) => {
+test('source comparisons encode dataset and type and reject incomplete provenance', async (t) => {
   const comparison = {
     newly_uploaded: 1,
     removed: 0,
@@ -442,22 +442,30 @@ test('wiki comparison encodes dataset identity and rejects incomplete provenance
     eligible_doc_ids: ['doc'],
     involved_doc_ids: [],
   }
+  const kinds: (string | null)[] = []
   let data: unknown = comparison
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     assert.equal(
       new URL(input).pathname,
       '/api/v1/datasets/a%20b/artifacts/alteration',
     )
+    kinds.push(new URL(input).searchParams.get('kind'))
     return Response.json({ code: 0, data })
   })
-  assert.deepEqual(await compilationAPI.wikiAlteration('a b'), comparison)
+  assert.deepEqual(await compilationAPI.sourceChanges('a b'), comparison)
+  for (const kind of ['graph', 'mindmap', 'timeline', 'tree'] as const)
+    assert.deepEqual(
+      await compilationAPI.sourceChanges('a b', kind),
+      comparison,
+    )
+  assert.deepEqual(kinds, ['wiki', 'graph', 'mindmap', 'timeline', 'tree'])
   for (data of [
     null,
     { ...comparison, removed: 2 },
     { ...comparison, involved_doc_ids: [42] },
     { ...comparison, eligible_doc_ids: ['one', 'one'] },
   ]) {
-    await assert.rejects(compilationAPI.wikiAlteration('a b'), APIError)
+    await assert.rejects(compilationAPI.sourceChanges('a b'), APIError)
   }
 })
 

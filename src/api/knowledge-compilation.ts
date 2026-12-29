@@ -1,7 +1,9 @@
 import { APIError, apiClient } from './client'
 import { knowledgeRestConfig } from './knowledge-config'
 
-export interface WikiAlteration {
+export type SourceKind = 'wiki' | 'graph' | 'mindmap' | 'timeline' | 'tree'
+
+export interface SourceChanges {
   newly_uploaded: number
   removed: number
   newly_uploaded_doc_ids: string[]
@@ -87,6 +89,7 @@ export interface StructureGraph extends CompilationGraph {
   kind?: string
   template_id: string
   template_name: string
+  document_preview?: boolean
 }
 export interface ArtifactTopic {
   page_count: number
@@ -308,10 +311,14 @@ export const compilationAPI = {
     if (result?.deleted !== 1)
       throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
   },
-  async wikiAlteration(id: string, signal?: AbortSignal) {
-    const data = await apiClient.get<WikiAlteration>(
+  async sourceChanges(
+    id: string,
+    kind: SourceKind = 'wiki',
+    signal?: AbortSignal,
+  ) {
+    const data = await apiClient.get<SourceChanges>(
       datasetPath(id) + '/artifacts/alteration',
-      { ...config, signal },
+      { ...config, params: { kind }, signal },
     )
     if (
       !sourceIds(data?.newly_uploaded_doc_ids) ||
@@ -323,8 +330,8 @@ export const compilationAPI = {
     )
       throw new APIError(
         502,
-        'INVALID_WIKI_SOURCES',
-        'Incomplete wiki source comparison',
+        'INVALID_COMPILATION_SOURCES',
+        'Incomplete source comparison',
       )
     return data
   },

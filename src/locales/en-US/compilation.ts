@@ -342,6 +342,11 @@ export const compilation = {
     'The skills are organized again from the documents as they are now, which uses the model.',
   buildRunning: 'Generating from your documents',
   buildUpdating: 'Updating. Below is the previous version',
+  structureChanges: 'Documents added {{added}} · Removed {{removed}}',
+  structureComparisonFailed: 'Could not compare documents.',
+  structureUpdate: 'Update',
+  structurePreview:
+    'Document preview. Generate this view to combine the sources.',
   structureTab: 'Structures',
   structureKind: 'Structure type',
   structureGraph: 'Knowledge graph',

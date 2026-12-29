@@ -5,6 +5,7 @@ import { APIError } from '@/api/client'
 import {
   compilationAPI,
   type CompilationKind,
+  type SourceKind,
   type CompilationGroup,
 } from '@/api/knowledge-compilation'
 import {
@@ -122,6 +123,19 @@ export function useDocumentCompilation(id: string, doc: Document) {
       client.invalidateQueries({ queryKey: documentKeys.datasetLists(id) }),
   })
   return { mutate }
+}
+
+export function useSourceChanges(id: string, kind?: SourceKind) {
+  return useQuery({
+    queryKey:
+      kind === 'wiki'
+        ? compilationKeys.result(id, 'wiki-sources')
+        : compilationKeys.result(id, 'structure', kind ?? '', 'sources'),
+    enabled: !!kind,
+    queryFn: ({ signal }) => compilationAPI.sourceChanges(id, kind, signal),
+    retry: false,
+    gcTime: 0,
+  })
 }
 
 export function useCompilationTask(
