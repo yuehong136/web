@@ -59,7 +59,10 @@ export function useSettingsSaveActions({
         cancelLabel={t('knowledge.common.unsaved.keep')}
         confirmLabel={t('knowledge.common.unsaved.discard')}
         variant="destructive"
-        onConfirm={onDiscard}
+        onConfirm={() => {
+          onDiscard()
+          setDiscarding(false)
+        }}
       />
       <ConfirmDialog
         open={leaving.held}
