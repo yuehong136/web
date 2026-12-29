@@ -1161,6 +1161,11 @@ it.each(['Jina', 'Tongyi-Qianwen'])(
         .querySelector('[aria-label="First model"]')
         ?.getAttribute('aria-checked'),
     ).toBe('false')
+    const candidate = document
+      .querySelector('[aria-label="First model"]')
+      ?.closest('li')
+    expect(candidate?.textContent).toContain('Edited')
+    expect(candidate?.textContent).toContain('32,768')
     await choose('First model')
     await click(button('Test connection'))
     expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([

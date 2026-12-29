@@ -496,6 +496,7 @@ function ModelDiscoveryForm({
           ) : page ? (
             <DiscoveredModelPicker
               provider={provider}
+              edits={edits}
               edit={(model) => {
                 setEdits((current) =>
                   new Map(current).set(model.model_name, model),
@@ -509,12 +510,9 @@ function ModelDiscoveryForm({
               }}
               page={{
                 ...page,
-                items: page.items
-                  .filter((model) => !customModels.has(model.model_name))
-                  .map((model) => ({
-                    ...model,
-                    ...edits.get(model.model_name),
-                  })),
+                items: page.items.filter(
+                  (model) => !customModels.has(model.model_name),
+                ),
               }}
               selected={selected}
               pending={pending}
