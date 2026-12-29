@@ -106,6 +106,7 @@ export function InstanceModelForm({
                             model_types: saved.model_types,
                             max_tokens: saved.max_tokens,
                             is_tools: saved.is_tools,
+                            extra: saved.extra ?? row.extra,
                           }
                         : row,
                     )

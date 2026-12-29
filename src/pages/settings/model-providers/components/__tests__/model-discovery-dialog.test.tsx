@@ -757,7 +757,7 @@ it('reserves just the connection name in the discovery-only form without sending
 })
 
 it.each([
-  ['FunASR', 'http://localhost:8000/v1', '', 'sensevoice'],
+  ['FunASR', 'https://speech.invalid/proxy/v1', '', 'sensevoice'],
   ['RAGcon', 'https://connect.ragcon.com/v1', 'synthetic-key', 'whisper-1'],
 ])(
   'discovers and saves a speech deployment on %s',
@@ -769,9 +769,11 @@ it.each([
         </QueryClientProvider>,
       ),
     )
-    expect(
-      (document.getElementById('discovery-url') as HTMLInputElement).value,
-    ).toBe(base)
+    const url = document.getElementById('discovery-url') as HTMLInputElement
+    expect(url.value).toBe(provider === 'FunASR' ? '' : base)
+    expect(url.autocomplete).toBe('new-password')
+    expect(button('Find models').disabled).toBe(true)
+    expect(mocks.discover).not.toHaveBeenCalled()
     if (key) {
       expect(button('Find models').disabled).toBe(true)
       await change('discovery-key', key)

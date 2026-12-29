@@ -147,6 +147,22 @@ export const imageGenerationSchema = z.object({
   per_request_unless: z.optional(z.array(z.string())),
 })
 export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
+// Parser settings can be edited independently of the connection secret.
+// Parse a dedicated set of fields so saved verification state is never resubmitted.
+const soMarkFields = {
+  somark_image_format: z.optional(z.enum(['url', 'base64', 'none'])),
+  somark_formula_format: z.optional(z.enum(['latex', 'mathml', 'ascii'])),
+  somark_table_format: z.optional(z.enum(['html', 'markdown', 'image'])),
+  somark_cs_format: z.optional(z.literal('image')),
+  somark_enable_text_cross_page: z.optional(z.boolean()),
+  somark_enable_table_cross_page: z.optional(z.boolean()),
+  somark_enable_title_level_recognition: z.optional(z.boolean()),
+  somark_enable_inline_image: z.optional(z.boolean()),
+  somark_enable_table_image: z.optional(z.boolean()),
+  somark_enable_image_understanding: z.optional(z.boolean()),
+  somark_keep_header_footer: z.optional(z.boolean()),
+}
+export const soMarkOptionsSchema = z.object(soMarkFields)
 export const tenantModelSchema = z.looseObject({
   id: modelIdSchema,
   tenant_id: z.optional(text),
@@ -160,6 +176,9 @@ export const tenantModelSchema = z.looseObject({
   effective_status: modelStatusSchema,
   extra: z.optional(
     z.object({
+      ...soMarkFields,
+      is_tools: z.optional(z.boolean()),
+      thinking: z.optional(z.boolean()),
       verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
     }),
   ),
@@ -224,6 +243,7 @@ export interface InstanceUpdate {
   clear_api_key?: boolean
 }
 export interface InstanceModelInput {
+  extra?: z.infer<typeof soMarkOptionsSchema>
   model_name: string
   model_types: ModelType[]
   max_tokens: number

@@ -372,7 +372,7 @@ test('Vertex keeps the private envelope identical for verification and saving', 
   }
 })
 
-test('SoMark validates a hosted endpoint and uses one OCR envelope for verify and save', () => {
+test('SoMark validates hosted access and keeps model options out of the shared key', () => {
   const draft = createProviderDraft('SoMark')
   draft.modelName = ' scanner '
   assert.equal(draft.baseUrl, 'https://somark.cn/api/v1')
@@ -391,10 +391,8 @@ test('SoMark validates a hosted endpoint and uses one OCR envelope for verify an
   draft.baseUrl = 'http://private.invalid/parse'
   const local = collect()
   assert.ok(local.ok)
-  assert.equal(
-    Object.hasOwn(local.fields.api_key as object, 'somark_api_key'),
-    false,
-  )
+  assert.equal(local.apiKey, '')
+  assert.equal(Object.hasOwn(local.fields, 'api_key'), false)
   draft.baseUrl = 'https://somark.cn/api/v1'
   draft.apiKey = ' synthetic '
   draft.somark.somark_enable_table_cross_page = true
@@ -420,14 +418,25 @@ test('SoMark validates a hosted endpoint and uses one OCR envelope for verify an
   assert.deepEqual(instance, { instance_name: 'office', ...request })
   assert.deepEqual(request.custom_model, {
     model_name: 'scanner',
+    extra: { ...draft.somark, somark_cs_format: 'image' },
     model_types: ['ocr'],
     max_tokens: 0,
     is_tools: false,
   })
   assert.equal(request.base_url, draft.baseUrl)
-  assert.deepEqual(JSON.parse(request.api_key), {
-    somark_api_key: 'synthetic',
-    somark_base_url: draft.baseUrl,
+  assert.equal(request.api_key, 'synthetic')
+  assert.throws(
+    () =>
+      buildConnectionCandidate(
+        'SoMark',
+        '{"somark_api_key":"old"}',
+        baseUrl,
+        fields,
+        '',
+      ),
+    /raw-credential-required/,
+  )
+  assert.deepEqual(request.custom_model?.extra, {
     somark_image_format: 'url',
     somark_formula_format: 'latex',
     somark_table_format: 'markdown',

@@ -92,9 +92,11 @@ export const LocalModelFields = (props: LocalModelFieldsProps) => {
           value={props.baseUrl}
           onChange={(event) => props.onBaseUrlChange(event.target.value)}
           placeholder={
-            props.providerName === 'Ollama'
-              ? 'http://localhost:11434'
-              : 'http://localhost:8000'
+            props.providerName === 'FunASR'
+              ? undefined
+              : props.providerName === 'Ollama'
+                ? 'http://localhost:11434'
+                : 'http://localhost:8000'
           }
         />
       </div>

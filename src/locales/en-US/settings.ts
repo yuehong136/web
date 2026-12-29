@@ -53,6 +53,8 @@ export default {
           'Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.',
         advanced: 'Output and page layout',
         noImages: 'No images',
+        scope: 'Applies only to this OCR model.',
+        somark_cs_format: 'Chemical structures',
         somark_image_format: 'Images',
         somark_formula_format: 'Equations',
         somark_table_format: 'Tables',

@@ -207,8 +207,20 @@ async function owner(): Promise<OwnerReadback> {
     assert.equal(
       instances.find((row) => row.instance_name === input.instanceName)
         ?.has_api_key,
-      true,
+      Boolean(candidate.api_key),
     )
+    if (input.provider === 'SoMark') {
+      assert.equal(candidate.api_key, '')
+      assert.deepEqual(candidate.custom_model.extra, {
+        ...draft.somark,
+        somark_cs_format: 'image',
+      })
+      assert.deepEqual(model.extra, {
+        ...candidate.custom_model.extra,
+        verify: 'success',
+        is_tools: false,
+      })
+    }
     forms.push({
       provider: input.provider,
       instanceName: input.instanceName,
@@ -243,7 +255,7 @@ async function owner(): Promise<OwnerReadback> {
     const instance = (await api.instances(form.provider)).find(
       (row) => row.instance_name === form.instanceName,
     )!
-    assert.equal(instance.has_api_key, true)
+    assert.equal(instance.has_api_key, form.provider !== 'SoMark')
     assert.equal(instance.base_url, form.candidate.base_url)
   }
   for (const item of defaults)

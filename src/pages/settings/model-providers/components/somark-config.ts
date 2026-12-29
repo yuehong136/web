@@ -1,3 +1,4 @@
+import { soMarkOptionsSchema } from '@/api/llm-provider-types'
 import type { ProviderDraft } from './provider-form-schema'
 import type { ProviderFormResult } from './provider-form-candidate'
 
@@ -43,6 +44,11 @@ export const SOMARK_DEFAULTS: SoMarkOptions = {
   ...switches,
 }
 
+export function soMarkOptions(extra: unknown): SoMarkOptions {
+  const parsed = soMarkOptionsSchema.parse(extra ?? {})
+  return { ...SOMARK_DEFAULTS, ...parsed }
+}
+
 export function buildSoMarkCandidate({
   apiKey,
   baseUrl,
@@ -70,17 +76,15 @@ export function buildSoMarkCandidate({
     return { ok: false, error: 'settings.models.somark.cloudKeyRequired' }
   return {
     ok: true,
-    apiKey: '',
+    apiKey: key,
     baseUrl: endpoint,
     fields: {
       llm_factory: 'SoMark',
       llm_name: modelName.trim(),
       mdl_type: 'ocr',
       max_tokens: 0,
-      api_key: {
-        somark_base_url: endpoint,
-        ...(key ? { somark_api_key: key } : {}),
-        ...somark,
+      extra: {
+        ...soMarkOptions(somark),
         somark_cs_format: 'image',
       },
     },

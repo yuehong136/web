@@ -55,7 +55,16 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
   ) => {
     actions.invalidate()
     if (name === 'isTools') setToolsChanged(true)
-    setDraft((current) => changeProviderDraft(current, name, value))
+    setDraft((current) => {
+      const next = changeProviderDraft(current, name, value)
+      if (
+        provider === 'SoMark' &&
+        name === 'baseUrl' &&
+        value !== current.baseUrl
+      )
+        next.apiKey = ''
+      return next
+    })
   }
   const { docs } = providerLinks(provider)
   const paddle = provider === 'PaddleOCR'
