@@ -239,7 +239,7 @@ export function GroupForm({
                     : item.display_name?.trim() ||
                       item.name?.trim() ||
                       (item.kind === 'knowledge_graph'
-                        ? t('knowledge.search.badges.knowledgeGraph')
+                        ? t('knowledge.nav.graph')
                         : item.kind.replaceAll('_', ' '))
               const chosen = selected.find((value) => value.id === item.id)
               const disabled = selected.some(

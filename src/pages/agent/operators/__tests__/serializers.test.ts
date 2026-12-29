@@ -1674,11 +1674,15 @@ test('retrieval controls retire from the graph and executable tools without chan
   const restored = deserializeDslToGraph(draft).graph
   const saved = serializeGraphToDsl({ graph: restored })
   for (const dsl of [draft, saved]) {
-    const params = dsl.components[retrieval.id].obj.params
+    const retrievalNode = dsl.components[retrieval.id]
+    const agentNode = dsl.components[agent.id]
+    assert.ok(retrievalNode)
+    assert.ok(agentNode)
+    const params = retrievalNode.obj.params
     assert.equal(params.top_n, 5)
     assert.deepEqual(params.cross_languages, ['Dutch'])
     assert.deepEqual(params.dataset_ids, ['kb'])
-    assert.deepEqual(dsl.components[agent.id].obj.params.tools, [
+    assert.deepEqual(agentNode.obj.params.tools, [
       { ...tools[0], params: current },
       other,
     ])
