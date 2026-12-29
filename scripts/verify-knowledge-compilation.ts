@@ -15,6 +15,21 @@ knowledgeRestConfig.baseURL = base + '/api'
 apiClient.setAuthToken(token)
 const { compilationAPI: api } = await import('../src/api/knowledge-compilation')
 
+const groupIds = JSON.parse(
+  process.env.COMPILATION_ACCEPTANCE_GROUPS ?? '[]',
+) as string[]
+assert.ok(groupIds.length > 100)
+const listed = await api.groups()
+const expected = new Set(groupIds)
+assert.equal(listed.groups.length, listed.total)
+assert.deepEqual(
+  listed.groups
+    .filter(({ id }) => expected.has(id))
+    .map(({ id }) => id)
+    .sort(),
+  groupIds.sort(),
+)
+
 const builtins = await api.templates()
 const wiki = builtins.find((item) => item.id === 'wiki')
 assert.ok(wiki)

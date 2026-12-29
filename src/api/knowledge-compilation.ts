@@ -1,4 +1,5 @@
 import { APIError, apiClient } from './client'
+import { collectListWindow } from './list-pagination'
 import { knowledgeRestConfig } from './knowledge-config'
 
 export type SourceKind = 'wiki' | 'graph' | 'mindmap' | 'timeline' | 'tree'
@@ -255,10 +256,16 @@ export const compilationAPI = {
       '/v1/compilation_templates/builtins',
       config,
     ),
-  groups: () =>
-    apiClient.get<{ groups: CompilationGroup[]; total: number }>(
-      groupsPath,
-      config,
+  groups: ({ signal }: { signal?: AbortSignal } = {}) =>
+    collectListWindow(
+      null,
+      (params) =>
+        apiClient.get<{ groups: CompilationGroup[]; total: number }>(
+          groupsPath,
+          { ...config, params, signal },
+        ),
+      'groups',
+      signal,
     ),
   group: async (id: string, signal?: AbortSignal) => {
     const group = await apiClient.get<CompilationGroup>(
