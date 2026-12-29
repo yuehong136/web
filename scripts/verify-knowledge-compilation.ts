@@ -191,10 +191,16 @@ if (topic) {
   const topics = await api.artifactTopics(dataset, { page: 1, page_size: 100 })
   assert.deepEqual(topics, {
     total: 1,
-    items: [{ topic, title: 'Apple', slug: 'apple', page_count: 2 }],
+    items: [{ topic, title: 'Apple', slug: 'apple', page_count: 3 }],
   })
   const scoped = await api.articles(dataset, 1, topic)
   assert.equal(scoped.total, 3)
+  assert.equal(topics.items[0]?.page_count, scoped.total)
+  assert.deepEqual(scoped.items.map((item) => item.page_type).sort(), [
+    'concept',
+    'entity',
+    'topic',
+  ])
   assert.ok(scoped.items.some((item) => item.slug === first.slug))
   assert.ok(scoped.items.every((item) => item.topic === topic))
   assert.equal(page.topic, topic)
