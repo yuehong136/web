@@ -17,7 +17,7 @@ const models = Array.from({ length: 7 }, (_, n): TenantModel => ({
   provider_name: 'OpenAI',
   instance_id: 'connection-' + n,
   instance_name: n === 5 ? 'elsewhere' : 'target-' + n,
-  model_types: ['chat'],
+  model_types: n === 5 ? ['embedding'] : ['chat'],
   effective_status: n === 6 ? 'inactive' : 'active',
   status: 'active',
   is_tools: false,
@@ -115,9 +115,12 @@ it('checks only filtered active rows, shows per-row results, and retries only th
     await act(async () => button!.click())
     const dialog = document.querySelector('[role=alertdialog]')!
     expect(dialog.textContent).toContain('may charge')
-    await act(async () =>
-      dialog.querySelector<HTMLButtonElement>('button:last-child')!.click(),
-    )
+    const confirm =
+      dialog.querySelector<HTMLButtonElement>('button:last-child')!
+    await act(async () => {
+      confirm.click()
+      confirm.click()
+    })
     await flush()
     await flush()
   }
@@ -136,13 +139,17 @@ it('checks only filtered active rows, shows per-row results, and retries only th
     )
     const search =
       container.querySelector<HTMLInputElement>('input[type=search]')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        'value',
-      )!.set!.call(search, 'target')
-      search.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    const filter = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(search, value)
+        search.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    await filter('no matches')
+    expect(container.textContent).not.toContain('Test models')
+    await filter('target')
     await run('Test models (5)')
     expect(verify.mock.calls.map(([, connection]) => connection)).toEqual(
       models.slice(0, 5).map((model) => model.instance_id),
@@ -156,6 +163,17 @@ it('checks only filtered active rows, shows per-row results, and retries only th
     expect(verify).toHaveBeenCalledTimes(6)
     expect(verify.mock.calls[5][2]?.id).toBe(models[0].id)
     expect(container.textContent).toContain('5 passed · 0 failed')
+    await filter('')
+    expect(container.textContent).not.toContain('5 passed')
+    expect(container.textContent).toContain('Test models (6)')
+    const embedding = Array.from(
+      container.querySelectorAll('fieldset button'),
+    ).find((button) => button.textContent?.includes('Embedding'))
+    expect(embedding).toBeDefined()
+    await act(async () => (embedding as HTMLButtonElement).click())
+    await run('Test models (1)')
+    expect(verify).toHaveBeenCalledTimes(7)
+    expect(verify.mock.calls[6][2]?.id).toBe(models[5].id)
   } finally {
     await act(async () => root.unmount())
     native.restore()
