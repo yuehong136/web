@@ -40,8 +40,8 @@ const getAuthToken = () =>
     ? null
     : localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)
 
-async function requestAgentCompletion(
-  payload: RunAgentPayload,
+function postCompletion(
+  body: Record<string, unknown>,
   options?: { signal?: AbortSignal },
 ) {
   const token = getAuthToken()
@@ -51,12 +51,19 @@ async function requestAgentCompletion(
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({
-      agent_id: payload.id,
-      ...buildAgentRunBody(payload),
-    }),
+    body: JSON.stringify(body),
     signal: options?.signal,
   })
+}
+
+function requestAgentCompletion(
+  payload: RunAgentPayload,
+  options?: { signal?: AbortSignal },
+) {
+  return postCompletion(
+    { agent_id: payload.id, ...buildAgentRunBody(payload) },
+    options,
+  )
 }
 
 export const agentAPI = {
@@ -131,6 +138,9 @@ export const agentAPI = {
 
   deleteAgent: async (id: string) =>
     apiClient.delete(`/agents/${encodeURIComponent(id)}`, restBase),
+
+  runPipeline: (agentId: string, files: unknown[], signal: AbortSignal) =>
+    postCompletion({ agent_id: agentId, files, stream: false }, { signal }),
 
   runAgent: requestAgentCompletion,
   runAgentSession: requestAgentCompletion,

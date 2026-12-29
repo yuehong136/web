@@ -197,6 +197,42 @@ test('runAgent uses the RESTful agent completion endpoint', async () => {
   assert.equal(calls[0]?.body.session_id, 'session-1')
 })
 
+test('runPipeline queues the saved graph and uploads once without Agent session fields', async () => {
+  const originalFetch = globalThis.fetch
+  const controller = new AbortController()
+  const files = [{ id: 'upload' }]
+  const receipt = Response.json({
+    retcode: 0,
+    retmsg: 'success',
+    data: { message_id: 'queued' },
+  })
+  let requests = 0
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    requests++
+    assert.equal(
+      String(url),
+      'http://localhost:8000/api/v1/agents/chat/completions',
+    )
+    assert.equal(init?.method, 'POST')
+    assert.equal(init?.signal, controller.signal)
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      agent_id: 'graph',
+      stream: false,
+      files,
+    })
+    return receipt
+  }) as typeof fetch
+  try {
+    assert.equal(
+      await agentAPI.runPipeline('graph', files, controller.signal),
+      receipt,
+    )
+    assert.equal(requests, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('runAgentSession uses the consolidated RESTful completion endpoint', async () => {
   const originalFetch = globalThis.fetch
   const calls: Array<{ url: string; body: Record<string, unknown> }> = []

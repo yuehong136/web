@@ -126,24 +126,9 @@ export function buildPipelineSummary(params: {
   }
 }
 
-export {
-  extractMessageIdFromPayload,
-  resolvePipelineRunMessageId,
-} from './pipeline-response'
+export { resolvePipelineRunMessageId } from './pipeline-response'
 
 type PipelineInputItem = Record<string, unknown> & { key?: string }
-
-export function buildPipelineInputObject(values: readonly PipelineInputItem[]) {
-  return values.reduce<Record<string, unknown>>((result, item) => {
-    if (!item?.key) {
-      return result
-    }
-
-    const { key, ...rest } = item
-    result[key] = rest
-    return result
-  }, {})
-}
 
 export function normalizePipelineRunFile(
   file: unknown,

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { APIError } from '@/api/client-types'
 import { agentAPI } from '@/api/agent'
 import { useCancelDataflow, useFetchAgent } from '@/hooks/use-agent-request'
 import { agentQueryKeys } from '@/hooks/use-agent-query'
@@ -26,7 +25,6 @@ import {
 } from '../types'
 import {
   buildPipelineResultPath,
-  buildPipelineInputObject,
   buildPipelineSummary,
   downloadJsonFile,
   findFirstPipelineRunFile,
@@ -71,7 +69,6 @@ export function usePipelineWorkbench({
   const [status, setStatus] = useState<PipelineRuntimeStatus>(
     PipelineRuntimeStatus.IDLE,
   )
-  const [messageId, setMessageId] = useState<string>('')
   const [watchSince, setWatchSince] = useState(0)
   const [lastRunAt, setLastRunAt] = useState<number>()
   const [lastError, setLastError] = useState<string>()
@@ -80,17 +77,17 @@ export function usePipelineWorkbench({
     useState<PipelineRuntimeController['uploadedFile']>()
   const owner = useTaskRunOwner(canvasId)
 
-  // The first ID is usable immediately. Only a clean acknowledgement
-  // (or a manual log refresh after interruption) can confirm the result.
-  const traceId = lastTaskId || ''
+  const messageId = lastTaskId || ''
   const traceQuery = useQuery<AgentTraceItem[]>({
-    queryKey: agentQueryKeys.pipelineTrace(canvasId, traceId),
+    queryKey: agentQueryKeys.pipelineTrace(canvasId, messageId),
     enabled: Boolean(
-      canvasId && traceId && status === PipelineRuntimeStatus.RUNNING,
+      canvasId && messageId && status === PipelineRuntimeStatus.RUNNING,
     ),
     retry: false,
     queryFn: async () =>
-      adaptAgentTraceItems(await agentAPI.fetchTrace(canvasId || '', traceId)),
+      adaptAgentTraceItems(
+        await agentAPI.fetchTrace(canvasId || '', messageId),
+      ),
     refetchInterval: () =>
       status === PipelineRuntimeStatus.RUNNING
         ? PIPELINE_TRACE_INTERVAL
@@ -149,7 +146,7 @@ export function usePipelineWorkbench({
     const attempt = owner.current.current
     if (!attempt?.taskId || !owner.owns(attempt) || traceQuery.isFetching)
       return
-    if (traceId) {
+    if (messageId) {
       const result = await traceQuery.refetch()
       if (
         !owner.owns(attempt) ||
@@ -159,7 +156,6 @@ export function usePipelineWorkbench({
         return
     }
     setWatchSince(Date.now())
-    setMessageId(attempt.taskId)
     setLastError(undefined)
     setStatus(PipelineRuntimeStatus.RUNNING)
   }
@@ -195,7 +191,6 @@ export function usePipelineWorkbench({
 
   const clearPipelineState = useCallback(() => {
     owner.reset()
-    setMessageId('')
     setLastTaskId(undefined)
     setLastError(undefined)
     setUploadedFile(undefined)
@@ -243,9 +238,6 @@ export function usePipelineWorkbench({
         return
       }
 
-      const runtimeInputs = buildPipelineInputObject(
-        values as unknown as Array<Record<string, unknown> & { key?: string }>,
-      )
       const primaryFile = findFirstPipelineRunFile(
         values as unknown as Array<Record<string, unknown> & { key?: string }>,
       )
@@ -260,64 +252,29 @@ export function usePipelineWorkbench({
       const abortController = attempt.controller
 
       try {
-        const response = await agentAPI.runAgent(
-          {
-            id: canvasId,
-            query: '',
-            session_id: null,
-            files: filesPayload,
-            inputs: runtimeInputs,
-          },
-          {
-            signal: abortController.signal,
-          },
+        const response = await agentAPI.runPipeline(
+          canvasId,
+          filesPayload,
+          abortController.signal,
         )
-
-        if (!isActive()) {
-          await response.body?.cancel()
-          return
-        }
-        const resolvedMessageId = await resolvePipelineRunMessageId(response, {
-          signal: abortController.signal,
-          onMessageId: (id) => {
-            if (!isActive()) return
-            // Preserve the queued task for Stop even while the SSE tail is pending.
-            attempt.taskId = id
-            setLastTaskId(id)
-            onViewChange(PipelineWorkbenchView.LOG)
-          },
-        })
+        const id = await resolvePipelineRunMessageId(
+          response,
+          abortController.signal,
+        )
         if (!isActive()) return
-        if (!resolvedMessageId)
-          throw new APIError(
-            response.status,
-            'MISSING_ID',
-            'Missing message_id',
-          )
+        attempt.taskId = id
         setWatchSince(Date.now())
-        setMessageId(resolvedMessageId)
+        setLastTaskId(id)
+        onViewChange(PipelineWorkbenchView.LOG)
       } catch (error) {
         if (!isActive()) return
         const isAbort =
           error instanceof DOMException && error.name === 'AbortError'
-        if (
-          !isAbort &&
-          attempt.taskId &&
-          (!(error instanceof APIError) ||
-            error.code === 'INCOMPLETE_STREAM' ||
-            error.code === 'INVALID_STREAM')
-        ) {
-          setStatus(PipelineRuntimeStatus.INTERRUPTED)
-          setLastError(unconfirmed)
-          return
-        }
         owner.finish(attempt)
         const errorMessage = t(
           isAbort
             ? 'agent.runtime.pipelineRunStopped'
-            : attempt.taskId
-              ? 'agent.runtime.runFailed'
-              : 'agent.runtime.pipelineStartFailed',
+            : 'agent.runtime.pipelineStartFailed',
         )
         setLastError(errorMessage)
         setStatus(
@@ -339,7 +296,6 @@ export function usePipelineWorkbench({
       owner,
       saveCurrentGraph,
       t,
-      unconfirmed,
       updateNodeForm,
     ],
   )
@@ -426,7 +382,6 @@ export function usePipelineWorkbench({
   const [previousCanvasId, setPreviousCanvasId] = useState(canvasId)
   if (previousCanvasId !== canvasId) {
     setPreviousCanvasId(canvasId)
-    setMessageId('')
     setLastTaskId(undefined)
     setLastError(undefined)
     setUploadedFile(undefined)
