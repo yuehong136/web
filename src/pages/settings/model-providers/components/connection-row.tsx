@@ -1,4 +1,5 @@
 import { probeTimedOut } from '@/api/provider-verification'
+import { stepFunEndpointError } from './instance-payload'
 import { invalidInstanceName } from './connection-batch'
 import type { ConnectionBatch } from './use-connection-batch'
 import { useEffect, useRef, useState } from 'react'
@@ -125,6 +126,10 @@ export function ConnectionRow({
       (((mistral || stepFun || (soMark && instance.has_api_key && !clear)) &&
         changedEndpoint) ||
         (stepFun && region !== instance.region)))
+  const targetError =
+    stepFun &&
+    (changedEndpoint || region !== instance.region) &&
+    stepFunEndpointError(baseUrl.trim(), region)
   const google = instance.provider_name === 'Google Cloud'
   const regional =
     stepFun ||
@@ -140,7 +145,7 @@ export function ConnectionRow({
     onEditingChange(!editing)
   }
   const submit = (stage: boolean) => {
-    if (mutation.isPending || needsKey) return
+    if (mutation.isPending || needsKey || targetError) return
     const nextName = draftName.trim()
     if (invalidInstanceName(nextName)) {
       setNameError('invalidName')
@@ -470,6 +475,7 @@ export function ConnectionRow({
             <div className="flex flex-col gap-space-xs">
               <ProviderRegionField
                 urls={urls}
+                baseUrl={baseUrl}
                 id={`region-${instance.id}`}
                 provider={instance.provider_name}
                 value={region}
@@ -523,7 +529,7 @@ export function ConnectionRow({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={mutation.isPending || needsKey}
+                disabled={mutation.isPending || needsKey || !!targetError}
                 onClick={() => submit(true)}
               >
                 {t('settings.models.batch.stage')}
@@ -532,7 +538,7 @@ export function ConnectionRow({
             <Button
               type="submit"
               size="sm"
-              disabled={needsKey}
+              disabled={needsKey || !!targetError}
               loading={mutation.isPending}
             >
               {t(

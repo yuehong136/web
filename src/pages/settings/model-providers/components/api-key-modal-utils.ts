@@ -16,7 +16,8 @@ export interface ApiKeyModalProps {
     baseUrl?: string,
     fields?: Record<string, unknown>,
   ) => void
-  children?: ReactNode | ((invalidate: () => void) => ReactNode)
+  children?:
+    ReactNode | ((invalidateTarget: () => void, baseUrl: string) => ReactNode)
   isOpen: boolean
   onClose: () => void
   providerName: string

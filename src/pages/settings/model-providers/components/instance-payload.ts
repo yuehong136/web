@@ -43,32 +43,51 @@ export function discoveredModelRegistration(
   }
 }
 
-/** Only exact official hosts imply a region; custom endpoints require an explicit choice. */
+export const stepFunEndpoints: Readonly<Record<string, string>> = {
+  china: 'https://api.stepfun.com/v1',
+  default: 'https://api.stepfun.ai/v1',
+  plan: 'https://api.stepfun.com/step_plan/v1',
+}
+
+// China and the subscription share a host. A private gateway may have its own path.
+export function stepFunEndpointError(baseUrl: string, region: string) {
+  const selected = region || 'china'
+  if (!Object.hasOwn(stepFunEndpoints, selected)) return 'invalid-region'
+  if (!baseUrl) return
+  let url: URL
+  try {
+    url = new URL(baseUrl)
+  } catch {
+    return 'invalid-base-url'
+  }
+  if (
+    !['https:', 'http:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    baseUrl.includes('?') ||
+    baseUrl.includes('#')
+  )
+    return 'invalid-base-url'
+  const host = url.hostname.replace(/\.$/, '')
+  if (
+    Object.values(stepFunEndpoints).some(
+      (target) => new URL(target).hostname === host,
+    ) &&
+    url.href.replace(/\/+$/, '') !== stepFunEndpoints[selected]
+  )
+    return 'region-url-conflict'
+}
+
+/** Only exact official endpoints imply a target. Custom endpoints keep the explicit choice. */
 export function resolveInstanceRegion(
   provider: string,
   baseUrl: string,
   region: string,
 ): string {
   if (provider === 'StepFun') {
-    if (region && region !== 'china' && region !== 'default')
-      throw Error('invalid-region')
-    // The production Python client uses China when no region was selected.
-    const selected = region || 'china'
-    if (baseUrl) {
-      const url = new URL(baseUrl)
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password
-      )
-        throw Error('invalid-base-url')
-      if (
-        (url.hostname === 'api.stepfun.com' && selected !== 'china') ||
-        (url.hostname === 'api.stepfun.ai' && selected !== 'default')
-      )
-        throw Error('region-url-conflict')
-    }
-    return selected
+    const error = stepFunEndpointError(baseUrl, region)
+    if (error) throw Error(error)
+    return region || 'china'
   }
   if (provider === 'Tongyi-Qianwen') {
     if (!['', 'default', 'cn', 'intl'].includes(region))

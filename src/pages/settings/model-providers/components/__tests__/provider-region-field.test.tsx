@@ -2,7 +2,10 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import '@/locales/i18n'
-import { buildConnectionCandidate } from '../instance-payload'
+import {
+  buildConnectionCandidate,
+  buildInstancePayload,
+} from '../instance-payload'
 import { buildProviderFormCandidate } from '../provider-form-candidate'
 import { createProviderDraft, getProviderFields } from '../provider-form-schema'
 import { ProviderRegionField } from '../provider-region-field'
@@ -106,13 +109,14 @@ it('leaves the Hunyuan endpoint regional by default and accepts an explicit priv
   }
 })
 
-it('maps StepFun China and international choices to the same region used for verification and save', async () => {
+it('maps StepFun regions and subscriptions to the same region used for verification and save', async () => {
   const host = document.createElement('section')
   document.body.append(host)
   const root = createRoot(host)
   const urls = {
     china: 'https://api.stepfun.com/v1',
     default: 'https://api.stepfun.ai/v1',
+    plan: 'https://api.stepfun.com/step_plan/v1',
   }
   const draft = createProviderDraft('StepFun', undefined, urls.default)
   expect(draft.baseUrl).toBe('')
@@ -120,7 +124,7 @@ it('maps StepFun China and international choices to the same region used for ver
     expect.objectContaining({ name: 'baseUrl', required: false }),
   )
   try {
-    for (const value of ['', 'default', 'china'] as const) {
+    for (const value of ['', 'default', 'china', 'plan'] as const) {
       const selected = value || 'china'
       await act(async () =>
         root.render(
@@ -143,19 +147,54 @@ it('maps StepFun China and international choices to the same region used for ver
         urls[selected],
         'https://private.invalid/proxy/v1',
       ]) {
-        expect(
-          buildConnectionCandidate('StepFun', 'local', endpoint, {}, value),
-        ).toMatchObject({ region: selected, base_url: endpoint })
-      }
-      expect(() =>
-        buildConnectionCandidate(
+        const candidate = buildConnectionCandidate(
           'StepFun',
           'local',
-          urls[selected === 'china' ? 'default' : 'china'],
+          endpoint,
           {},
           value,
-        ),
-      ).toThrow('region-url-conflict')
+        )
+        expect(candidate).toEqual({
+          api_key: 'local',
+          region: selected,
+          base_url: endpoint,
+        })
+        expect(
+          buildInstancePayload('StepFun', 'lab', 'local', endpoint, {}, value)
+            .instance,
+        ).toEqual({ instance_name: 'lab', ...candidate })
+      }
+      for (const [other, endpoint] of Object.entries(urls)) {
+        if (other === selected) continue
+        expect(() =>
+          buildConnectionCandidate('StepFun', 'local', endpoint, {}, value),
+        ).toThrow('region-url-conflict')
+      }
+    }
+    await act(async () =>
+      root.render(
+        <ProviderRegionField
+          provider="StepFun"
+          value="plan"
+          baseUrl={urls.china}
+          onChange={vi.fn()}
+        />,
+      ),
+    )
+    expect(host.querySelector('[role=combobox]')?.textContent).toContain(
+      'Step Plan',
+    )
+    expect(host.querySelector('[role=alert]')?.textContent).toBeTruthy()
+    for (const endpoint of [
+      urls.plan + '0',
+      'http://api.stepfun.com/step_plan/v1',
+      'https://api.stepfun.com.:443/v1',
+      'https://api.stepfun.com:8443/step_plan/v1',
+      urls.plan + '?k=v',
+    ]) {
+      expect(() =>
+        buildConnectionCandidate('StepFun', 'local', endpoint, {}, 'plan'),
+      ).toThrow()
     }
     expect(() =>
       buildConnectionCandidate('StepFun', 'local', '', {}, 'invalid'),

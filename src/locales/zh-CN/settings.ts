@@ -94,6 +94,11 @@ export default {
       filterCapabilitiesHint: '可多选，仅显示同时支持所有已选能力的提供商。',
 
       regions: {
+        stepTarget: '区域或订阅',
+        stepPlan: 'Step Plan 订阅',
+        stepPlanHint:
+          '请使用 Step Plan 专用密钥。服务地址留空时使用下方订阅端点。',
+        stepConflict: '请检查所选目标与服务地址，或清空地址以使用官方端点。',
         newKey: '切换区域或地址后，请输入目标服务的 API 密钥。',
         cn: '中国',
         intl: '国际',
