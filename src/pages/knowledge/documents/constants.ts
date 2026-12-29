@@ -76,6 +76,10 @@ export const runStatusOptions = [
   { value: '2', labelKey: 'knowledge.documents.taskStatus.cancel' },
   { value: '3', labelKey: 'knowledge.documents.taskStatus.done' },
   { value: '4', labelKey: 'knowledge.documents.taskStatus.fail' },
+  {
+    value: TaskStatus.SCHEDULE,
+    labelKey: 'knowledge.documents.taskStatus.scheduled',
+  },
 ]
 
 // 特殊筛选字段：无元数据
