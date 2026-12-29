@@ -116,7 +116,8 @@ describe('table pipeline resolution', () => {
 
 type Props = Parameters<typeof DocumentPageModals>[0]
 function Harness({ base }: { base: KnowledgeBase }) {
-  const listState = {} as Props['listState']
+  const selectedDocuments: Props['listState']['selectedDocuments'] = []
+  const listState = { selectedDocuments } as Props['listState']
   const pageModals = useDocumentPageModals({
     datasetId: base.id,
     currentKnowledgeBase: base,
