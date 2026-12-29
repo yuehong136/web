@@ -21,6 +21,7 @@ import { countCharacters } from '../utils'
 import { ChunkEditContentField } from './chunk-edit-content-field'
 import { ChunkEditImageSection } from './chunk-edit-image-section'
 import { ChunkEditTagSection } from './chunk-edit-tag-section'
+import { ChunkQuestionReminder } from './chunk-question-reminder'
 
 interface ChunkEditOverlayProps {
   selectedChunk: ChunkData
@@ -85,6 +86,7 @@ export const ChunkEditOverlay = ({
   const bodyRef = useRef<HTMLDivElement>(null)
   const movesRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
+  const questionsRef = useRef<HTMLFieldSetElement>(null)
   const [goesOn, setGoesOn] = useState(false)
   const displayChunkId =
     selectedChunk.chunk_id.length > 16
@@ -261,23 +263,41 @@ export const ChunkEditOverlay = ({
             variant="info"
           />
 
-          <ChunkEditTagSection
-            icon={
-              <MessageCircleQuestion className="size-icon-sm text-fg-muted" />
-            }
-            label={t('knowledge.chunks.edit.questionLabel')}
-            tooltip={t('knowledge.chunks.edit.questionTooltip')}
-            value={editingQuestionKwd}
-            onChange={onEditingQuestionKwdChange}
-            placeholder={t('knowledge.chunks.edit.questionPlaceholder')}
-            splitCommas={false}
-            variant="warning"
-          />
+          <fieldset
+            ref={questionsRef}
+            aria-label={t('knowledge.chunks.edit.questionLabel')}
+            tabIndex={-1}
+            className="min-w-0 rounded-radius-lg border-0 p-0 outline-hidden focus-visible:ring-2 focus-visible:ring-line-focus"
+          >
+            <ChunkEditTagSection
+              icon={
+                <MessageCircleQuestion className="size-icon-sm text-fg-muted" />
+              }
+              label={t('knowledge.chunks.edit.questionLabel')}
+              tooltip={t('knowledge.chunks.edit.questionTooltip')}
+              value={editingQuestionKwd}
+              onChange={onEditingQuestionKwdChange}
+              placeholder={t('knowledge.chunks.edit.questionPlaceholder')}
+              splitCommas={false}
+              variant="warning"
+            />
+          </fieldset>
           <TagWeights {...weightFields} />
         </fieldset>
       </div>
 
       <div className="shrink-0 border-t border-line bg-surface px-space-lg py-space-base">
+        <ChunkQuestionReminder
+          savedContent={selectedChunk.content_with_weight}
+          content={editingChunkContent}
+          savedQuestions={selectedChunk.question_kwd ?? []}
+          questions={editingQuestionKwd}
+          onQuestionsChange={onEditingQuestionKwdChange}
+          onShowQuestions={() => {
+            questionsRef.current?.scrollIntoView({ block: 'center' })
+            questionsRef.current?.focus({ preventScroll: true })
+          }}
+        />
         <div className="flex flex-wrap items-center justify-end gap-space-sm">
           <div className="flex min-w-0 flex-1 basis-40 items-center gap-space-base text-xs text-fg-subtle">
             <span className="whitespace-nowrap tabular-nums">

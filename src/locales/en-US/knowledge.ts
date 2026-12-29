@@ -1748,6 +1748,13 @@ export default {
           'Add questions this chunk can answer to improve Q&A matching.',
         questionPlaceholder: 'Enter questions and press Enter...',
         cancel: 'Cancel',
+        questionsUnchanged:
+          'The text changed but the questions did not. Semantic search matches by the questions, so check that they still fit.',
+        questionsCleared:
+          'Questions cleared. Once you save, semantic search matches by the text.',
+        showQuestions: 'Show questions',
+        clearQuestions: 'Clear questions',
+        restoreQuestions: 'Restore questions',
         close: 'Close editor',
         save: 'Save',
         saveNext: 'Save and next',
