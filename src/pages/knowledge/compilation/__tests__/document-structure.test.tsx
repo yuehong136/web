@@ -43,9 +43,20 @@ it('resolves edges by ID and refuses foreign sources and cross-document drill-do
     Response.json({
       code: 0,
       data: {
-        doc: { id: 'doc', dataset_id: 'kb' },
+        doc: {
+          id: 'doc',
+          dataset_id: 'kb',
+          chunk_method: 'naive',
+          chunk_count: 1,
+          token_count: 2,
+        },
         chunks: [
-          { id: 'source', document_id: 'other', content: 'foreign text' },
+          {
+            id: 'source',
+            document_id: 'other',
+            content: 'foreign text',
+            available: true,
+          },
         ],
         total: 1,
       },
