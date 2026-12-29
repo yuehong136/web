@@ -57,7 +57,7 @@ let container: HTMLDivElement
 let client: QueryClient
 let modals: ReturnType<typeof useDocumentPageModals>
 let stored: Document
-let refetch: ReturnType<typeof vi.fn>
+let refetch: Props['listState']['refetch']
 let puts: Array<Record<string, unknown>>
 let patches: Array<Record<string, unknown>>
 
@@ -93,7 +93,8 @@ function canonicalSnapshot() {
   }
 }
 function Harness() {
-  const listState = { refetch } as unknown as Props['listState']
+  const selectedDocuments: Props['listState']['selectedDocuments'] = []
+  const listState = { refetch, selectedDocuments } as Props['listState']
   const pageModals = useDocumentPageModals({
     datasetId: 'kb-1',
     currentKnowledgeBase: null,

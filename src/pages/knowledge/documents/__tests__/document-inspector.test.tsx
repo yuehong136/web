@@ -482,42 +482,48 @@ it('status shortcuts filter on the server and never expose a previous selection 
   expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
 })
 
-it('preserves missing metadata and unfamiliar server status filters when toggling a parse status', async () => {
-  mocks.getFilter.mockResolvedValue({
-    filter: {
-      run_status: { '5': 1, '4': 2 },
-      metadata: { empty_metadata: { true: 3 } },
-    },
-  })
-  await render()
-  const summary = container.querySelector(
-    '[data-slot="document-status-summary"]',
-  )!
-  const options = summary.querySelectorAll('button')
-  expect(options).toHaveLength(3)
-  expect(options[1].textContent).toContain('Status 5')
-  for (const option of [options[1], options[2], options[0]]) {
-    await act(async () => option.click())
-  }
-  expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
-    run_status: ['5', '4'],
-    return_empty_metadata: true,
-  })
-  await act(async () => options[0].click())
-  expect(
-    [...options].map((button) => button.getAttribute('aria-pressed')),
-  ).toEqual(['false', 'true', 'true'])
-  // Returning to this combination is a cache hit. Refresh the active query.
-  await act(async () => {
-    await client.invalidateQueries({
-      queryKey: documentKeys.datasetLists('kb'),
+it.each([
+  ['5', 'Queued'],
+  ['9', 'Status 9'],
+])(
+  'preserves missing metadata and status %s (%s) when toggling a parse status',
+  async (status, label) => {
+    mocks.getFilter.mockResolvedValue({
+      filter: {
+        run_status: { [status]: 1, '4': 2 },
+        metadata: { empty_metadata: { true: 3 } },
+      },
     })
-  })
-  expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
-    run_status: ['5'],
-    return_empty_metadata: true,
-  })
-})
+    await render()
+    const summary = container.querySelector(
+      '[data-slot="document-status-summary"]',
+    )!
+    const options = summary.querySelectorAll('button')
+    expect(options).toHaveLength(3)
+    expect(options[1].textContent).toContain(label)
+    for (const option of [options[1], options[2], options[0]]) {
+      await act(async () => option.click())
+    }
+    expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
+      run_status: [status, '4'],
+      return_empty_metadata: true,
+    })
+    await act(async () => options[0].click())
+    expect(
+      [...options].map((button) => button.getAttribute('aria-pressed')),
+    ).toEqual(['false', 'true', 'true'])
+    // Returning to this combination is a cache hit. Refresh the active query.
+    await act(async () => {
+      await client.invalidateQueries({
+        queryKey: documentKeys.datasetLists('kb'),
+      })
+    })
+    expect(mocks.list.mock.lastCall?.[0].filter_params).toMatchObject({
+      run_status: [status],
+      return_empty_metadata: true,
+    })
+  },
+)
 
 it('shows only observed percentages and refreshes facets when a parse finishes', async () => {
   mocks.list.mockResolvedValue({
