@@ -342,6 +342,52 @@ it('offers a keyboard-focusable content action and expands the active chunk inde
   ).toBe('false')
 })
 
+it('names keywords and questions outside their values, apart from the chunk text', async () => {
+  const render = (terms: Partial<ChunkData>) =>
+    act(async () =>
+      root.render(
+        <ChunkListRow
+          chunk={{ ...chunk, ...terms }}
+          sliceNo={1}
+          isActive={false}
+          isSelected={false}
+          textMode="full"
+          onSelectChunk={() => {}}
+          onEditChunk={() => {}}
+          onToggleChunkStatus={() => {}}
+          onDeleteChunk={() => {}}
+          onCheckboxChange={() => {}}
+          onPreviewImage={() => {}}
+        />,
+      ),
+    )
+  const question = 'What does this paragraph say, and who is it for?'
+  await render({ important_kwd: ['<p>', 'align'], question_kwd: [question] })
+
+  const terms = container.querySelector('dl')!
+  expect(terms.getAttribute('aria-label')).toBe('Keywords and questions')
+  expect([...terms.querySelectorAll('dt')].map((n) => n.textContent)).toEqual([
+    'Keywords',
+    'Questions',
+  ])
+  expect(
+    [...terms.querySelectorAll('dd')].map((n) =>
+      [...n.querySelectorAll('li')].map((item) => item.textContent),
+    ),
+  ).toEqual([['<p>', 'align'], [question]])
+  const text = container.querySelector('button[aria-label="Inspect chunk #1"]')
+  expect(text?.textContent).not.toContain('align')
+  expect(text?.contains(terms)).toBe(false)
+
+  await render({ important_kwd: [], question_kwd: [question] })
+  expect(
+    [...container.querySelectorAll('dt')].map((n) => n.textContent),
+  ).toEqual(['Questions'])
+
+  await render({ important_kwd: [], question_kwd: [] })
+  expect(container.querySelector('dl')).toBeNull()
+})
+
 function PaginationSurface() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)

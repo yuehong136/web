@@ -67,7 +67,8 @@ function ActionButton({
 /**
  * One chunk as a card: select, number and position, actions and the
  * retrieval switch; the content (click to inspect and locate it in the
- * source, double-click to edit), its image, keywords and questions.
+ * source, double-click to edit) with its image; and, ruled off below, the
+ * keywords and questions search matches it by.
  */
 export const ChunkListRow = ({
   chunk,
@@ -250,46 +251,76 @@ export const ChunkListRow = ({
         </button>
       </div>
 
-      {chunk.important_kwd?.length || chunk.question_kwd?.length ? (
-        <ul
-          aria-label={t('knowledge.chunks.list.keywordsAndQuestions')}
-          className="flex flex-wrap gap-space-xs"
-        >
-          {(chunk.important_kwd ?? []).map((value, index) => (
-            <KeywordChip
-              key={`k-${index}-${value}`}
-              label={index === 0 ? t('knowledge.chunks.list.keywords') : null}
-              value={value}
-            />
-          ))}
-          {(chunk.question_kwd ?? []).map((value, index) => (
-            <KeywordChip
-              key={`q-${index}-${value}`}
-              label={index === 0 ? t('knowledge.chunks.list.questions') : null}
-              value={value}
-            />
-          ))}
-        </ul>
-      ) : null}
+      <SearchTerms
+        keywords={chunk.important_kwd ?? []}
+        questions={chunk.question_kwd ?? []}
+      />
     </article>
   )
 }
 
-/** A keyword or question; the first of each kind carries the kind's name. */
-const KeywordChip = ({
-  label,
-  value,
+/**
+ * What search matches this chunk by, ruled off from the chunk's own text.
+ * Each kind has its name in front, outside the values: keywords are short
+ * terms and stay chips, questions are sentences and read as lines.
+ */
+const SearchTerms = ({
+  keywords,
+  questions,
 }: {
-  label: string | null
-  value: string
-}) => (
-  <li className="inline-flex h-5.5 max-w-full min-w-0 items-center gap-space-xs rounded-radius-full border border-line-subtle bg-sunken px-space-sm text-xs text-fg-muted">
-    {label ? <span className="shrink-0 text-fg-subtle">{label}</span> : null}
-    <span className="truncate" title={value}>
-      {value}
-    </span>
-  </li>
-)
+  keywords: string[]
+  questions: string[]
+}) => {
+  const { t } = useTranslation()
+  if (!keywords.length && !questions.length) return null
+  return (
+    <dl
+      aria-label={t('knowledge.chunks.list.keywordsAndQuestions')}
+      className="grid grid-cols-[minmax(3.5rem,auto)_minmax(0,1fr)] gap-x-space-sm gap-y-space-xs border-t border-line-subtle pt-space-sm text-xs leading-5.5"
+    >
+      {keywords.length ? (
+        <>
+          <dt className="text-fg-subtle">
+            {t('knowledge.chunks.list.keywords')}
+          </dt>
+          <dd>
+            <ul className="flex flex-wrap gap-space-xs">
+              {keywords.map((value, index) => (
+                <li
+                  key={`${index}-${value}`}
+                  className="inline-flex h-5.5 max-w-full min-w-0 items-center rounded-radius-full border border-line-subtle bg-sunken px-space-sm text-fg-muted"
+                >
+                  <span className="truncate" title={value}>
+                    {value}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      ) : null}
+      {questions.length ? (
+        <>
+          <dt className="text-fg-subtle">
+            {t('knowledge.chunks.list.questions')}
+          </dt>
+          <dd>
+            <ul>
+              {questions.map((value, index) => (
+                <li
+                  key={`${index}-${value}`}
+                  className="break-words text-fg-muted"
+                >
+                  {value}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  )
+}
 
 const normalizeChunkType = (type?: string) => {
   const normalized = type?.toLowerCase()
