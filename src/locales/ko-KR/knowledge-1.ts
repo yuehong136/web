@@ -72,6 +72,8 @@ export const translations = {
   'knowledge.create.actions.back': '뒤로',
   'knowledge.create.actions.create': '만들기',
   'knowledge.create.fields.description': '설명',
+  'knowledge.create.fields.descriptionAfterCreate':
+    '지식 베이스를 만든 후 설정에서 설명을 추가할 수 있습니다.',
   'knowledge.create.fields.language': '언어',
   'knowledge.create.fields.languagePlaceholder': '언어 선택',
   'knowledge.create.fields.missingBothDefaults':
