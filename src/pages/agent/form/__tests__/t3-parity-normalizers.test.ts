@@ -282,6 +282,33 @@ test('token chunker token-size mode clears delimiter-only backend fields', () =>
   assert.equal(serialized.image_context_size, 10)
 })
 
+test('token overlap rounds DSL fractions and clamps percentages on each round trip', () => {
+  for (const [raw, expected] of [
+    [0.29, 29],
+    ['0.57', 57],
+    [0.125, 13],
+    [0.285, 28],
+    [0.93, 90],
+    [1, 1],
+    [33.5, 34],
+    [95, 90],
+    [-1, 0],
+    ['wrong', 0],
+  ] as const) {
+    const form = normalizeTokenChunkerFormForStore({
+      delimiter_mode: 'token_size',
+      overlapped_percent: raw,
+    })
+    assert.equal(form.overlapped_percent, expected)
+    const dsl = serializeTokenChunkerFormForDsl(form)
+    assert.equal(dsl.overlapped_percent, expected / 100)
+    assert.equal(
+      normalizeTokenChunkerFormForStore(dsl).overlapped_percent,
+      expected,
+    )
+  }
+})
+
 test('token chunker one mode disables overlap and child delimiters', () => {
   const serialized = serializeTokenChunkerFormForDsl({
     delimiter_mode: 'one',

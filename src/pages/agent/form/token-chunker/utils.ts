@@ -59,10 +59,8 @@ function toNumber(value: unknown, fallback = 0) {
 
 function normalizeOverlapPercent(value: unknown) {
   const nextValue = toNumber(value, 0)
-  if (nextValue > 0 && nextValue < 1) {
-    return Math.round(nextValue * 100)
-  }
-  return nextValue
+  const percent = nextValue > 0 && nextValue < 1 ? nextValue * 100 : nextValue
+  return Math.min(90, Math.max(0, Math.round(percent)))
 }
 
 function resolveContextWindow(form: Record<string, unknown>) {

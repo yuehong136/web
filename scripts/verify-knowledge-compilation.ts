@@ -89,13 +89,24 @@ try {
   }
   const tree = builtins.find((item) => item.kind === 'tree')
   assert.ok(tree)
+  assert.equal((tree.config.raptor as Record<string, unknown>).tree_order, 4)
   const timeline = read.templates[0]
   const treeName = 'Summary-' + randomUUID()
   const timelineName = 'History-' + randomUUID()
   const saved = await api.saveGroup({
     ...read,
     templates: [
-      { kind: tree.kind, config: tree.config, name: treeName },
+      {
+        kind: tree.kind,
+        config: {
+          ...tree.config,
+          raptor: {
+            ...(tree.config.raptor as Record<string, unknown>),
+            tree_order: 7,
+          },
+        },
+        name: treeName,
+      },
       { ...timeline, display_name: timelineName },
     ],
   })
@@ -107,6 +118,7 @@ try {
   const added = after.templates.find((item) => item.kind === 'tree')
   assert.ok(added?.id)
   assert.equal(added.name, treeName)
+  assert.equal((added.config.raptor as Record<string, unknown>).tree_order, 7)
   assert.notEqual(added.id, tree.id)
   assert.ok(!read.templates.some((item) => item.id === added.id))
   assert.deepEqual(after.templates, saved.templates)
