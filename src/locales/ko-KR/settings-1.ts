@@ -1,4 +1,5 @@
 export const translations = {
+  'settings.models.sync.edited': '수정됨',
   'settings.models.form.clearOptions': '저장된 파서 설정과 인증 정보 삭제',
   'settings.models.form.apiKeyPlaceholder': 'API 키 입력',
   'settings.models.form.fishReferenceHint':

@@ -84,6 +84,10 @@ export const translations = {
   'searchPage.workspace.summary': 'AI 요약',
   'searchPage.workspace.mindmap': '마인드맵',
   'searchPage.workspace.reset': '초기화',
+  'searchPage.settings.defaults': '검색 기본값',
+  'searchPage.settings.defaultModel': '기본 모델 사용',
+  'searchPage.settings.generationHint':
+    '요약과 후속 질문에 이 설정을 함께 사용합니다. 옵션을 끄면 기본값을 사용하고 다시 켜면 이전 값이 복원됩니다.',
   'searchPage.settings.title': '검색 설정',
   'searchPage.settings.avatar': '아바타',
   'searchPage.settings.name': '이름',

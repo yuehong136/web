@@ -44,8 +44,8 @@ export const koreanTranslationStatus = {
     englishFallback: 787,
   },
   knowledge: {
-    translated: 841,
-    englishFallback: 975,
+    translated: 840,
+    englishFallback: 964,
   },
   'document-create': {
     translated: 0,
@@ -60,7 +60,7 @@ export const koreanTranslationStatus = {
     englishFallback: 63,
   },
   search: {
-    translated: 131,
+    translated: 134,
     englishFallback: 118,
   },
   memory: {
@@ -76,7 +76,7 @@ export const koreanTranslationStatus = {
     englishFallback: 166,
   },
   settings: {
-    translated: 435,
+    translated: 436,
     englishFallback: 1296,
   },
   sandbox: {
