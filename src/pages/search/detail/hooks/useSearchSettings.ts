@@ -6,38 +6,39 @@ import { DEFAULT_SEARCH_CONFIG } from '../../constants'
 import type { SearchApp, SearchConfig } from '@/types/search'
 import { normalizeSummarySettings } from '../components/search-summary-presets'
 
-const normalizeModelConfig = (raw: Partial<SearchConfig>): SearchConfig => ({
-  // Project the editable fields only. The server merges them into the saved scope.
-  similarity_threshold:
-    raw.similarity_threshold ?? DEFAULT_SEARCH_CONFIG.similarity_threshold,
-  vector_similarity_weight:
-    raw.vector_similarity_weight ??
-    DEFAULT_SEARCH_CONFIG.vector_similarity_weight,
-  top_k: raw.top_k ?? DEFAULT_SEARCH_CONFIG.top_k,
-  summary: raw.summary ?? DEFAULT_SEARCH_CONFIG.summary,
-  related_search: raw.related_search ?? DEFAULT_SEARCH_CONFIG.related_search,
-  use_rerank: raw.use_rerank ?? DEFAULT_SEARCH_CONFIG.use_rerank,
-  use_kg: raw.use_kg ?? DEFAULT_SEARCH_CONFIG.use_kg,
-  reference_metadata: raw.reference_metadata,
-  // A partial or malformed scope must not silently broaden a search.
-  kb_ids:
-    Array.isArray(raw.kb_ids) &&
-    raw.kb_ids.every((id) => typeof id === 'string' && id.trim())
-      ? raw.kb_ids
-      : [],
-  llm_setting: normalizeSummarySettings(raw.llm_setting),
-  chat_id: raw.chat_id ?? '',
-  rerank_id: raw.rerank_id || '',
-  web_search: raw.web_search || false,
-  query_mindmap: raw.query_mindmap || false,
-  cross_languages: raw.cross_languages || [],
-  meta_data_filter: raw.meta_data_filter || {
-    method: 'disabled',
-    logic: 'and',
-    semi_auto: [],
-    manual: [],
-  },
-})
+const normalizeModelConfig = (raw: Partial<SearchConfig>) =>
+  ({
+    // Project the editable fields only. The server merges them into the saved scope.
+    similarity_threshold:
+      raw.similarity_threshold ?? DEFAULT_SEARCH_CONFIG.similarity_threshold,
+    vector_similarity_weight:
+      raw.vector_similarity_weight ??
+      DEFAULT_SEARCH_CONFIG.vector_similarity_weight,
+    top_k: raw.top_k ?? DEFAULT_SEARCH_CONFIG.top_k,
+    summary: raw.summary ?? DEFAULT_SEARCH_CONFIG.summary,
+    related_search: raw.related_search ?? DEFAULT_SEARCH_CONFIG.related_search,
+    use_rerank: raw.use_rerank ?? DEFAULT_SEARCH_CONFIG.use_rerank,
+    use_kg: raw.use_kg ?? DEFAULT_SEARCH_CONFIG.use_kg,
+    reference_metadata: raw.reference_metadata,
+    // A partial or malformed scope must not silently broaden a search.
+    kb_ids:
+      Array.isArray(raw.kb_ids) &&
+      raw.kb_ids.every((id) => typeof id === 'string' && id.trim())
+        ? raw.kb_ids
+        : [],
+    llm_setting: normalizeSummarySettings(raw.llm_setting),
+    chat_id: raw.chat_id ?? '',
+    rerank_id: raw.rerank_id || '',
+    web_search: raw.web_search || false,
+    query_mindmap: raw.query_mindmap || false,
+    cross_languages: raw.cross_languages || [],
+    meta_data_filter: raw.meta_data_filter || {
+      method: 'disabled',
+      logic: 'and',
+      semi_auto: [],
+      manual: [],
+    },
+  }) satisfies SearchConfig
 
 type BasicInfo = Pick<SearchApp, 'name' | 'description' | 'avatar'>
 interface SettingsSnapshot {
