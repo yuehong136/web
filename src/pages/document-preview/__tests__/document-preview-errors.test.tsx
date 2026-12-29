@@ -41,10 +41,12 @@ const json = (body: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   })
 
-/** 本地 MultiRAG 的实际失败响应；后端原文绝不能出现在界面上 */
+/** 文件端点返回的错误原文不应出现在界面上。 */
 const failures = {
-  notFound: () => json({ code: 101, message: 'Document not found!' }),
-  forbidden: () => json({ retcode: 109, retmsg: 'No authorization.' }),
+  notFound: () =>
+    json({ code: 102, message: 'document not found', data: null }, 404),
+  forbidden: () =>
+    json({ code: 109, message: 'Unauthorized', data: null }, 403),
   sessionExpired: () =>
     json({ code: 401, message: 'Invalid credentials' }, 401),
   empty: () =>
@@ -52,8 +54,8 @@ const failures = {
   network: () => Promise.reject(new TypeError('Failed to fetch')),
 }
 const BACKEND_TEXT = [
-  'Document not found!',
-  'No authorization.',
+  'document not found',
+  'Unauthorized',
   'Invalid credentials',
   'No download permission',
   'Failed to fetch',
@@ -170,7 +172,7 @@ describe('document download failures', () => {
       () =>
         json(
           {
-            code: 403,
+            code: 109,
             message:
               'No download permission. Please contact your administrator.',
           },
@@ -180,7 +182,7 @@ describe('document download failures', () => {
     ],
     [
       'a missing document',
-      () => json({ code: 404, message: 'Document not found!' }, 404),
+      () => json({ code: 102, message: 'document not found', data: null }, 404),
       '文档不存在或已被删除，无法下载。',
     ],
     [

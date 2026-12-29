@@ -83,9 +83,8 @@ export class PreviewResourceErrorResult extends Error {
     public readonly reason:
       'http-error' | 'json-error' | 'html-response' | 'empty-resource',
     public readonly status?: number,
-    public readonly code?: number,
   ) {
-    // 后端返回的 message/retmsg/detail 不进入错误对象
+    // 不将响应正文带入错误对象
     super(`Preview resource failed: ${reason} (${category})`)
     this.name = 'PreviewResourceErrorResult'
   }
@@ -153,50 +152,25 @@ export const fetchPreviewResource = async (
   return fetch(target.href, { signal, headers, redirect })
 }
 
-/** 只读信封里的业务码（旧格式 retcode、新格式 code），不读任何文本字段 */
-const readResponseCode = async (
-  response: Response,
-): Promise<number | undefined> => {
-  const data: unknown = await response
-    .clone()
-    .json()
-    .catch(() => null)
-
-  if (!data || typeof data !== 'object') return undefined
-
-  const { retcode, code } = data as { retcode?: unknown; code?: unknown }
-  const value = retcode ?? code
-  return typeof value === 'number' ? value : undefined
-}
-
-const createResponseError = async (
-  response: Response,
-  reason: 'http-error' | 'json-error',
-): Promise<PreviewResourceErrorResult> => {
-  const contentType = response.headers.get('content-type') || ''
-  const code = contentType.includes('application/json')
-    ? await readResponseCode(response)
-    : undefined
-
-  return new PreviewResourceErrorResult(
-    categorizePreviewFailure({ status: response.status, code }),
-    reason,
-    response.status,
-    code,
-  )
-}
-
 export const assertPreviewResponse = async (
   response: Response,
 ): Promise<void> => {
   const contentType = response.headers.get('content-type') || ''
 
   if (!response.ok) {
-    throw await createResponseError(response, 'http-error')
+    throw new PreviewResourceErrorResult(
+      categorizePreviewFailure(response.status),
+      'http-error',
+      response.status,
+    )
   }
 
   if (contentType.includes('application/json')) {
-    throw await createResponseError(response, 'json-error')
+    throw new PreviewResourceErrorResult(
+      'unavailable',
+      'json-error',
+      response.status,
+    )
   }
 
   // 可预览的文件都不是 HTML，拿到 HTML 说明登录页顶替了文件
@@ -222,8 +196,7 @@ export const getPreviewErrorCategory = (
   error: unknown,
 ): PreviewErrorCategory => {
   if (error instanceof PreviewResourceErrorResult) return error.category
-  if (error instanceof APIError)
-    return categorizePreviewFailure({ status: error.status })
+  if (error instanceof APIError) return categorizePreviewFailure(error.status)
   return 'unavailable'
 }
 

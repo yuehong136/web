@@ -154,10 +154,13 @@ test('blob parsers cover text, arrayBuffer, empty and zip-like boundaries', asyn
 })
 
 test('preview response errors normalize JSON, HTML and HTTP failures', async () => {
-  const jsonError = new Response(JSON.stringify({ retmsg: 'bad token' }), {
-    status: 401,
-    headers: { 'content-type': 'application/json' },
-  })
+  const jsonError = new Response(
+    JSON.stringify({ code: 401, message: 'bad token' }),
+    {
+      status: 401,
+      headers: { 'content-type': 'application/json' },
+    },
+  )
   await assert.rejects(
     () => assertPreviewResponse(jsonError),
     (error) =>

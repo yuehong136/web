@@ -35,35 +35,40 @@ afterEach(() => {
 })
 
 describe('preview failure categories', () => {
-  // 前四项是本地 MultiRAG `GET /v1/document/get/{doc_id}` 的实际响应形状
   it.each<[string, Response, PreviewErrorCategory, string]>([
     [
-      'a missing document',
-      json({ code: 101, message: 'Document not found!', data: false }),
+      'a missing or inaccessible document',
+      json({ code: 102, message: 'document not found', data: null }, 404),
       'not-found',
-      'Document not found!',
-    ],
-    [
-      'a document the user cannot access',
-      json({ retcode: 109, retmsg: 'No authorization.', data: false }),
-      'forbidden',
-      'No authorization.',
+      'document not found',
     ],
     [
       'a download without permission',
-      json({
-        retcode: 108,
-        retmsg: 'No download permission. Please contact your administrator.',
-        data: false,
-      }),
+      json(
+        {
+          code: 109,
+          message: 'No download permission. Please contact your administrator.',
+          data: null,
+        },
+        403,
+      ),
       'forbidden',
       'No download permission',
     ],
     [
-      'an expired token',
-      json({ code: 401, message: 'Invalid credentials', data: null }, 401),
+      'an expired session',
+      json({ code: 401, message: 'Unauthorized', data: null }, 401),
       'session-expired',
-      'Invalid credentials',
+      'Unauthorized',
+    ],
+    [
+      'an invalid request',
+      json(
+        { code: 101, message: 'Invalid document request.', data: null },
+        422,
+      ),
+      'unavailable',
+      'Invalid document request',
     ],
     [
       'a login page served instead of the file',
@@ -78,16 +83,19 @@ describe('preview failure categories', () => {
       'Blocked by gateway policy',
     ],
     [
-      'an unknown route',
-      json({ code: 404, message: 'Not Found: /v1/document/get/x' }, 404),
-      'not-found',
-      'Not Found: /v1',
+      'a storage failure',
+      json(
+        { code: 500, message: 'Document could not be read.', data: null },
+        500,
+      ),
+      'unavailable',
+      'Document could not be read',
     ],
     [
-      'a storage failure',
-      json({ code: 100, message: 'File not found in storage' }),
+      'a retired success envelope',
+      json({ retcode: 109, retmsg: 'Retired error' }),
       'unavailable',
-      'File not found in storage',
+      'Retired error',
     ],
     [
       'a gateway error page',
@@ -107,21 +115,14 @@ describe('preview failure categories', () => {
     },
   )
 
-  it('ranks an expired session before permission and existence', () => {
-    expect(categorizePreviewFailure({ status: 401, code: 109 })).toBe(
-      'session-expired',
-    )
-    expect(categorizePreviewFailure({ status: 404, code: 109 })).toBe(
-      'forbidden',
-    )
-    expect(categorizePreviewFailure({ status: 200, code: 403 })).toBe(
-      'forbidden',
-    )
-    expect(categorizePreviewFailure({ status: 200, code: 404 })).toBe(
-      'not-found',
-    )
-    expect(categorizePreviewFailure({ status: 500 })).toBe('unavailable')
-    expect(categorizePreviewFailure({})).toBe('unavailable')
+  it('uses HTTP status without parsing conflicting response fields', async () => {
+    const response = json({ code: 109, retcode: 401 }, 404)
+    const error = await caught(() => assertPreviewResponse(response))
+
+    expect(getPreviewErrorCategory(error)).toBe('not-found')
+    expect(response.bodyUsed).toBe(false)
+    expect(categorizePreviewFailure(500)).toBe('unavailable')
+    expect(categorizePreviewFailure()).toBe('unavailable')
   })
 
   it('treats an empty file as unsupported', async () => {
