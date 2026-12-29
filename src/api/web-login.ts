@@ -172,6 +172,7 @@ const toLoginOptions = (value: unknown): LoginOptions => {
     isRecord(value) &&
     isRecord(value.password) &&
     typeof value.password.enabled === 'boolean' &&
+    typeof value.password.registration === 'boolean' &&
     isRecord(value.feishu) &&
     typeof value.feishu.enabled === 'boolean'
   )
