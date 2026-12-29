@@ -77,7 +77,7 @@ it('says once that publishing failed', async () => {
 })
 
 it('says once that it is out, with the token of the link to hand on', async () => {
-  setAgent.mockImplementation(async (sent) => sent)
+  setAgent.mockResolvedValue({ update_time: 1234 })
   const token = await publish(async () => 'public')
   expect(setAgent.mock.calls[0][0].release).toBe(true)
   expect(toast.success).toHaveBeenCalledExactlyOnceWith(
@@ -87,7 +87,7 @@ it('says once that it is out, with the token of the link to hand on', async () =
 })
 
 it('has no token where no link may be handed on', async () => {
-  setAgent.mockImplementation(async (sent) => sent)
+  setAgent.mockResolvedValue({ update_time: 1234 })
   expect(await publish()).toBe('')
   expect(toast.success).toHaveBeenCalledOnce()
 })

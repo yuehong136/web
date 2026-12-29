@@ -50,8 +50,7 @@ export function useWidgetSettings(agentId: string, title: string) {
         },
       })
     })
-    // PUT returns a success boolean. Restore settings from the canonical GET,
-    // rather than treating the mutation result as a complete Agent document.
+    // Read the normalized widget options after the timestamp-only receipt.
     await queryClient.refetchQueries(
       {
         queryKey: agentQueryKeys.detail(agentId),

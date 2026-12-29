@@ -2,6 +2,7 @@ import { API_BASE_URL, STORAGE_KEYS } from '@/constants'
 import { resolveCanvasCategory } from '@/lib/agent-kind'
 import { AgentCanvasType } from '@/types/agent'
 import { apiClient } from './client'
+import { updateAgent } from './agent-save'
 import { createAgentCopy } from './agent-copy'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 import { requestTaskCancellation } from './agent-cancellation'
@@ -174,11 +175,7 @@ export const agentAPI = {
 
     if (payload.id) {
       delete nextPayload.id
-      return apiClient.put<AgentFlow>(
-        `/agents/${encodeURIComponent(payload.id)}`,
-        nextPayload,
-        restBase,
-      )
+      return updateAgent(payload.id, nextPayload)
     }
 
     return apiClient.post<AgentFlow>('/agents', nextPayload, restBase)
@@ -257,16 +254,12 @@ export const agentAPI = {
     apiClient.get<Record<string, string>>('/agents/prompts', restBase),
 
   updateSetting: async (payload: UpdateAgentSettingsPayload) =>
-    apiClient.put(
-      `/agents/${encodeURIComponent(payload.id)}`,
-      {
-        title: payload.title,
-        description: payload.description,
-        avatar: payload.avatar,
-        permission: payload.permission,
-      },
-      restBase,
-    ),
+    updateAgent(payload.id, {
+      title: payload.title,
+      description: payload.description,
+      avatar: payload.avatar,
+      permission: payload.permission,
+    }),
 
   testDbConnect: async (payload: Record<string, unknown>) =>
     apiClient.post('/agents/test_db_connection', payload, restBase),

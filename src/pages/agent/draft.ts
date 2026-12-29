@@ -1,6 +1,7 @@
 import isEqual from 'lodash/isEqual.js'
 import type { RefObject } from 'react'
 import { create } from 'zustand'
+import { validSaveTime, type AgentSaveReceipt } from '@/api/agent-save'
 import type { AgentDsl } from '@/types/agent'
 import useGraphStore from './store'
 import type { IGraph } from './types'
@@ -50,7 +51,10 @@ export function holdSaves(read: () => Promise<void>) {
   catchUp = attempt
 }
 
+let draftGeneration = 0
+
 export function resetDraft() {
+  draftGeneration++
   catchUp = undefined
   savedGraph.current = null
   useAgentDraft.setState(useAgentDraft.getInitialState(), true)
@@ -145,13 +149,15 @@ export function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
 
 /** Resolves to null when nothing was saved, because the request failed or the
  * store no longer holds this canvas. */
-export function saveDraft<Result>(
+export function saveDraft<Result extends AgentSaveReceipt>(
   id: string,
   /** Called when it is this save's turn, so it sends the graph of then. */
   build: () => { title: string; dsl: AgentDsl },
   send: (built: { title: string; dsl: AgentDsl }) => Promise<Result>,
 ): Promise<Result | null> {
-  const isOpen = () => savedGraph.current?.id === id
+  const generation = draftGeneration
+  const isOpen = () =>
+    generation === draftGeneration && savedGraph.current?.id === id
   const begin = () =>
     useAgentDraft.setState({ phase: 'saving', unchanged: !isDraftDirty() })
   // No other save shows that this one is waiting.
@@ -168,7 +174,7 @@ export function saveDraft<Result>(
     const result = await sending().catch(() => null)
     // The canvas may have been closed in the meantime.
     if (!isOpen()) return result
-    if (!result || !built) {
+    if (!result || !validSaveTime(result.update_time) || !built) {
       setPhase('failed')
       return null
     }
@@ -176,7 +182,7 @@ export function saveDraft<Result>(
     savedGraph.current = { id, nodes, edges, dsl }
     useAgentDraft.setState({
       phase: 'saved',
-      savedAt: Date.now(),
+      savedAt: result.update_time,
       savedTitle: title,
       // A name left blank is not one to keep: the saved name comes back.
       ...([title, '', undefined].includes(draftTitle())

@@ -100,7 +100,7 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   vi.useFakeTimers()
   setAgent.mockReset()
-  setAgent.mockImplementation(async (sent) => ({ ...flow, ...sent }))
+  setAgent.mockResolvedValue({ update_time: flow.update_time + 2000 })
   // Read back whatever was saved last, as the server does.
   fetchAgent.mockImplementation(async () => ({
     ...flow,
@@ -153,7 +153,7 @@ it('says what is saved, and saves 20 s after the last change', async () => {
   expect(status().dataset.saveState).toBe('saving')
   // Typed while the save is on its way: that part is not saved.
   await edit('three')
-  await act(async () => answer({ ...flow, id: 'a1' }))
+  await act(async () => answer({ update_time: flow.update_time + 300 }))
   await wait()
   expect(status().dataset.saveState).toBe('unsaved')
   await wait(20_000)
@@ -282,11 +282,11 @@ it('sends saves one at a time, so the newest graph is written last', async () =>
   await edit('two')
   await click('Save now')
   expect(setAgent).toHaveBeenCalledOnce()
-  await act(async () => answers[0](flow))
+  await act(async () => answers[0]({ update_time: flow.update_time + 500 }))
   await wait()
   expect(setAgent).toHaveBeenCalledTimes(2)
   expect(sentText(1)).toBe('two')
-  await act(async () => answers[1](flow))
+  await act(async () => answers[1]({ update_time: flow.update_time + 1000 }))
   await wait()
   expect(status().dataset.saveState).toBe('saved')
 })
@@ -307,7 +307,9 @@ it('keeps a new name when the next save is faster than the read-back', async () 
 it('stays open and keeps saving when only the read-back fails', async () => {
   fetchAgent.mockRejectedValue(new APIError(502, 'BAD_GATEWAY', 'offline'))
   await edit('one')
-  await wait(20_000)
+  fetchAgent.mockClear()
+  await click('Save now')
+  await wait()
   expect(fetchAgent).toHaveBeenCalled()
   expect(status().dataset.saveState).toBe('saved')
   await edit('two')
@@ -322,7 +324,7 @@ it('keeps an undo that was made while the save was on its way', async () => {
   setAgent.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
   await wait(20_000)
   await edit('saved')
-  await act(async () => answer(flow))
+  await act(async () => answer({ update_time: flow.update_time + 500 }))
   await wait()
   expect(status().dataset.saveState).toBe('unsaved')
   await wait(20_000)
@@ -337,9 +339,9 @@ it('keeps what was selected while the save was on its way', async () => {
   await wait(20_000)
   await act(async () => useGraphStore.getState().selectNodeIds(['Message:m']))
   fetchAgent.mockClear()
-  await act(async () => answer(flow))
+  await act(async () => answer({ update_time: flow.update_time + 500 }))
   await wait()
-  expect(fetchAgent).toHaveBeenCalled()
+  expect(fetchAgent).not.toHaveBeenCalled()
   expect(status().dataset.saveState).toBe('saved')
   expect(selected()).toBe(true)
 })
@@ -503,4 +505,35 @@ describe('when another tab put a different canvas in place', () => {
     await act(async () => expect(undo()).toBe(true))
     stop()
   })
+})
+
+it('saves the changed draft once with server time and no new detail request', async () => {
+  const updatedAt = Date.UTC(2026, 3, 18, 13, 14)
+  setAgent.mockResolvedValueOnce({ update_time: updatedAt })
+  fetchAgent.mockClear()
+  await edit('changed once')
+  await wait(20_000)
+  expect(useAgentDraft.getState()).toMatchObject({
+    phase: 'saved',
+    savedAt: updatedAt,
+  })
+  expect(setAgent).toHaveBeenCalledTimes(1)
+  expect(setAgent.mock.calls[0][0]).not.toHaveProperty('autosave')
+  expect(client.getQueryData(agentQueryKeys.detail('a1'))).toMatchObject({
+    id: 'a1',
+    update_time: updatedAt,
+    dsl: setAgent.mock.calls[0][0].dsl,
+  })
+  await wait(60_000)
+  expect(fetchAgent).not.toHaveBeenCalled()
+  expect(setAgent).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the draft dirty if the save has no timestamp', async () => {
+  setAgent.mockResolvedValueOnce({})
+  await edit('still local')
+  await wait(20_000)
+  expect(status().dataset.saveState).toBe('failed')
+  expect(useAgentDraft.getState().savedAt).toBeUndefined()
+  expect(canUnload()).toBe(false)
 })

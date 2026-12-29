@@ -21,6 +21,7 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
       title: string,
       options?: {
         release?: boolean
+        autosave?: boolean
       } & BuildDslDataOptions,
     ) => {
       if (!agentId) {
@@ -39,6 +40,7 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
           setAgent({
             id: agentId,
             ...built,
+            ...(options?.autosave ? { autosave: true } : {}),
             ...(options?.release !== undefined
               ? { release: options.release }
               : {}),

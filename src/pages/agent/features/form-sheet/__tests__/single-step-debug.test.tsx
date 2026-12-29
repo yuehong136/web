@@ -82,7 +82,7 @@ beforeEach(async () => {
   api.setAgent.mockReset().mockImplementation(async (sent) => {
     server = sent.dsl.graph.nodes[0].data.form.content[0]
     calls.push(`save ${server}`)
-    return { ...flow, ...sent }
+    return { update_time: 1234 }
   })
   api.inputForm.mockReset().mockImplementation(async () => {
     calls.push(`inputs of ${server}`)
@@ -214,10 +214,10 @@ it('does not run, or blame the next node, once the panel moved on while saving',
     await fill('hello')
     await edit(outcome)
     let finish!: () => void
-    api.setAgent.mockImplementationOnce(async (sent) => {
+    api.setAgent.mockImplementationOnce(async () => {
       await new Promise<void>((resolve) => (finish = resolve))
       if (outcome === 'failed') throw new Error('offline')
-      return { ...flow, ...sent }
+      return { update_time: 1234 }
     })
     await run()
     await show(true, 'Message:n')
