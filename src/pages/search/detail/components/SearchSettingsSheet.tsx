@@ -1,3 +1,4 @@
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import { searchLanguageOptions } from '@/constants/retrieval-languages'
 import {
   getMetadataMode,
@@ -66,6 +67,7 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
   onConfigChange,
 }) => {
   const { t } = useTranslation()
+  const languageOptions = useLanguageOptions(searchLanguageOptions)
   const id = useId()
   const {
     chatModelProviders,
@@ -515,7 +517,7 @@ const SearchSettingsFields: FC<SearchSettingsFieldsProps> = ({
           </Label>
           <MultiSelectWithSearch
             aria-label={t('searchPage.settings.crossLanguage')}
-            options={searchLanguageOptions}
+            options={languageOptions}
             value={config.cross_languages || []}
             onChange={(languages) =>
               onConfigChange({ cross_languages: languages })

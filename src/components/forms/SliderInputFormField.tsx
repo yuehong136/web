@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/form'
 
 /** `stacked` is a field of a settings column, with its help below. */
-export type FormLayoutType = 'horizontal' | 'vertical' | 'stacked'
+export type FormLayoutType = 'horizontal' | 'vertical' | 'stacked' | 'compact'
 
 interface SliderInputFormFieldProps {
   name: string
@@ -88,7 +88,8 @@ function SliderInputControl({
   if (documentScope && name === 'parser_config.auto_keywords') max = 32
   if (dualOverlap) max = 0.9
   const isHorizontal = layout === 'horizontal'
-  const isStacked = layout === 'stacked'
+  const compact = layout === 'compact'
+  const isStacked = layout === 'stacked' || compact
 
   // 百分比模式下的转换系数
   const multiplier = percentage ? 100 : 1
@@ -225,7 +226,9 @@ function SliderInputControl({
     <FormItem
       className={cn(
         isHorizontal && 'flex items-start gap-3 space-y-0',
-        isStacked && 'space-y-space-xs',
+        compact &&
+          'flex min-w-0 flex-wrap items-center space-y-0 gap-x-space-base gap-y-space-xs',
+        layout === 'stacked' && 'space-y-space-xs',
         className,
       )}
     >
@@ -234,7 +237,10 @@ function SliderInputControl({
         tooltip={tooltip}
         className={
           isStacked
-            ? stackedLabelClass
+            ? cn(
+                stackedLabelClass,
+                compact && 'min-w-0 flex-[1_1_12rem] wrap-anywhere',
+              )
             : cn(
                 'pt-1.5 text-sm text-fg-muted',
                 isHorizontal && 'w-[140px] shrink-0',
@@ -254,7 +260,11 @@ function SliderInputControl({
       <div
         className={cn(
           'flex items-center gap-4',
-          isHorizontal ? 'min-w-0 flex-1' : 'w-full',
+          compact
+            ? 'min-w-0 flex-[2_1_14rem]'
+            : isHorizontal
+              ? 'min-w-0 flex-1'
+              : 'w-full',
         )}
       >
         <Slider
@@ -303,8 +313,12 @@ function SliderInputControl({
           )}
         </div>
       </div>
-      {help}
-      <FormMessage />
+      {compact && help ? (
+        <div className="min-w-0 basis-full">{help}</div>
+      ) : (
+        help
+      )}
+      <FormMessage className={compact ? 'basis-full' : undefined} />
     </FormItem>
   )
 }

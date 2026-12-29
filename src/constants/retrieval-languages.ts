@@ -11,15 +11,11 @@ export const retrievalLanguages = [
   'Dutch',
 ] as const
 
-function languageOption(value: string) {
-  return { label: value, value }
-}
-
 export const searchLanguageOptions = [
   ...retrievalLanguages,
   'Arabic',
   'Turkish',
-].map(languageOption)
+].map((value) => ({ value }))
 export const agentLanguageOptions = [
   'Chinese',
   'English',
@@ -29,4 +25,4 @@ export const agentLanguageOptions = [
   'German',
   'Spanish',
   'Dutch',
-].map(languageOption)
+].map((value) => ({ value }))

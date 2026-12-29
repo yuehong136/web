@@ -228,3 +228,31 @@ it('scrubs the value by dragging the label, and still focuses on a press', async
   await pointer('pointerup', 100)
   expect(await pointer('click', 100)).toBe(true)
 })
+
+it.each([
+  ['auto_keywords', 30, 32],
+  ['auto_questions', 10, 10],
+] as const)(
+  'preserves the document-specific %s range in the compact layout',
+  async (field, datasetMax, documentMax) => {
+    await act(async () =>
+      root.render(
+        <ParserFieldScope.Provider value="document">
+          <Harness
+            name={`parser_config.${field}`}
+            value={0}
+            max={datasetMax}
+            layout="compact"
+          />
+        </ParserFieldScope.Provider>,
+      ),
+    )
+    expect(input().max).toBe(String(documentMax))
+    await type('999')
+    await leave()
+    expect(stored.at(-1)).toBe(documentMax)
+    await type('0')
+    await leave()
+    expect(stored.at(-1)).toBe(0)
+  },
+)

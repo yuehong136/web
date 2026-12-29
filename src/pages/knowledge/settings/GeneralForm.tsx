@@ -98,7 +98,11 @@ export function GeneralForm({
         name="name"
         render={({ field }) => (
           <StackedField required label={text('name')}>
-            <Input {...field} placeholder={text('namePlaceholder')} />
+            <Input
+              {...field}
+              aria-required
+              placeholder={text('namePlaceholder')}
+            />
           </StackedField>
         )}
       />

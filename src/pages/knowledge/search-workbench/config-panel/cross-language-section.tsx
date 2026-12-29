@@ -1,3 +1,4 @@
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -17,6 +18,7 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
   onChange,
 }) => {
   const { t } = useTranslation()
+  const languageOptions = useLanguageOptions(searchLanguageOptions)
   const id = React.useId()
   const helpId = React.useId()
 
@@ -38,7 +40,7 @@ export const CrossLanguageSection: React.FC<CrossLanguageSectionProps> = ({
       <MultiSelectWithSearch
         id={id}
         aria-describedby={helpId}
-        options={searchLanguageOptions}
+        options={languageOptions}
         value={selectedLanguages}
         onChange={onChange}
         placeholder={t('knowledge.search.config.languagePlaceholder')}

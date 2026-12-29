@@ -522,6 +522,11 @@ it('previews the current delimiters without changing stored escapes, order or re
   const input = labelled('Text segmentation delimiter')
     .control as HTMLInputElement
   expect(input.value).toBe('\\n`##`;`##`')
+  for (const field of [input, labelled('Child delimiter').control]) {
+    expect(field?.getAttribute('aria-required')).toBe('true')
+    await act(async () => (field as HTMLInputElement).focus())
+    expect(document.activeElement).toBe(field)
+  }
   await act(async () => form.setValue('parser_config.delimiter', ''))
   expect(document.body.textContent).toContain('No delimiters entered.')
   await act(async () => form.setValue('parser_config.delimiter', delimiter))
@@ -534,4 +539,26 @@ it('previews the current delimiters without changing stored escapes, order or re
   })
   await act(async () => form.setValue('parser_config.enable_children', false))
   expect(previews()).toEqual([['↵', '##', ';']])
+})
+
+it('keeps the extraction ranges and labelled controls when help opens', async () => {
+  await render(<ChunkMethodForm />)
+  await click(row())
+  for (const [name, max] of [
+    ['Auto keyword extraction', '30'],
+    ['Auto question extraction', '10'],
+  ] as const) {
+    const label = labelled(name)
+    const field = numberOf(name)
+    expect(label.control).toBe(field)
+    expect(field.min).toBe('0')
+    expect(field.max).toBe(max)
+    const help = label.parentElement!.querySelector<HTMLButtonElement>(
+      'button[aria-expanded]',
+    )!
+    await click(help)
+    expect(help.getAttribute('aria-expanded')).toBe('true')
+    expect(numberOf(name)).toBe(field)
+    expect(field.value).toBe('0')
+  }
 })

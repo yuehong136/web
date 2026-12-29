@@ -1,8 +1,5 @@
 import type { TFunction } from 'i18next'
-import {
-  MineruLanguageOptions,
-  MineruParseMethodOptions,
-} from '@/lib/knowledge/parser-options'
+import { MineruParseMethodOptions } from '@/lib/knowledge/parser-options'
 import {
   ParserEmailField,
   type ParserSetupValue,
@@ -83,11 +80,6 @@ export const parserAddableFileTypeOptions = [
   ParserFileType.Html,
   ...parserFileTypeOrder.filter((type) => type !== ParserFileType.Html),
 ]
-
-export const parserLanguageOptions = MineruLanguageOptions.map((item) => ({
-  label: item.label,
-  value: item.value,
-}))
 
 export const parserMineruParseMethodOptions = MineruParseMethodOptions.map(
   (item) => ({
