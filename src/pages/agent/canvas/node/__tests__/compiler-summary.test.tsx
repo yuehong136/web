@@ -23,7 +23,7 @@ const groups = {
       id: 'a',
       name: 'Architecture',
       scope: 'file' as const,
-      templates: [{ id: 't', kind: 'tree', config: {} }],
+      templates: [{ id: 't', name: 'Building map', kind: 'tree', config: {} }],
     },
     {
       id: 'b',
@@ -40,6 +40,9 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   client = new QueryClient()
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue(groups)
+  vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
+    { id: 'tree', kind: 'tree', name: 'Summary tree', config: {} },
+  ])
 })
 afterEach(async () => {
   await cleanup()
@@ -48,13 +51,17 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-function canvas(label: string, ids: unknown, owner?: string) {
+function canvas(
+  label: string,
+  source: Record<string, unknown>,
+  owner?: string,
+) {
   const props: ComponentProps<typeof ExtractorNode> = {
     id: 'node',
     data: {
       label,
       name: label,
-      form: { llm_id: 'model', compilation_template_group_ids: ids },
+      form: { llm_id: 'model', ...source },
     },
     isConnectable: true,
     selected: false,
@@ -76,38 +83,50 @@ function canvas(label: string, ids: unknown, owner?: string) {
   )
 }
 
-const labels = () =>
-  [...document.querySelectorAll('li')].map((item) => item.textContent)
-
-it('shows the model and saved groups in DSL order, using IDs for unavailable groups', async () => {
-  const ids = Object.freeze(['removed', 'a', 'b'])
-  await canvas(Operator.Compiler, ids)
+it('shows each kind of selection without leaking missing IDs', async () => {
+  await canvas(Operator.Compiler, { compilation_template_group_id: 'a' })
   await vi.waitFor(async () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    expect(labels()).toEqual(['removed', 'Architecture', 'b'])
+    expect(document.body.textContent).toContain('Architecture')
   })
   expect(document.body.textContent).toContain('model')
   expect(compilationAPI.groups).toHaveBeenCalledOnce()
   expect(client.getQueryData(compilationKeys.groups())).toEqual(groups)
-  await canvas(Operator.Compiler, ['a'])
-  expect(labels()).toEqual(['Architecture'])
+  await canvas(Operator.Compiler, { compilation_template_id: 't' })
+  expect(document.body.textContent).toContain('Building map')
+  expect(document.body.textContent).toContain('Architecture')
+  await canvas(Operator.Compiler, { builtin_compiler_id: 'tree' })
+  expect(document.body.textContent).toContain('Summary tree')
+  await canvas(Operator.Compiler, {
+    compilation_template_id: 'missing-private',
+  })
+  expect(document.body.textContent).toContain('unavailable')
+  expect(document.body.textContent).not.toContain('missing-private')
 })
-
 it('does not fetch or borrow reader-owned names for shared pipelines', async () => {
   client.setQueryData(compilationKeys.groups(), groups)
-  await canvas(Operator.Compiler, ['a'], 'pipeline-owner')
-  expect(labels()).toEqual(['a'])
+  await canvas(
+    Operator.Compiler,
+    { compilation_template_group_id: 'a' },
+    'pipeline-owner',
+  )
+  expect(document.body.textContent).toContain('Only the pipeline owner')
+  expect(document.body.textContent).not.toContain('Architecture')
   expect(compilationAPI.groups).not.toHaveBeenCalled()
+  expect(compilationAPI.templates).not.toHaveBeenCalled()
 })
-
-it('keeps Extractor and empty or malformed Compiler nodes independent of the template catalogue', async () => {
-  await canvas(Operator.Extractor, ['a'])
-  expect(labels()).toEqual([])
-  for (const value of [null, [], [null, '', 1]]) {
-    await canvas(Operator.Compiler, value)
-    expect(labels()).toEqual([])
+it('does not resolve retired lists or empty drafts', async () => {
+  await canvas(Operator.Extractor, { compilation_template_group_id: 'a' })
+  await canvas(Operator.Compiler, {})
+  for (const source of [
+    { compilation_template_group_ids: ['a', 'b'] },
+    { compilation_template_group_id: ['a'] },
+  ]) {
+    await canvas(Operator.Compiler, source)
+    expect(document.body.textContent).toContain('needs review')
   }
   expect(compilationAPI.groups).not.toHaveBeenCalled()
+  expect(compilationAPI.templates).not.toHaveBeenCalled()
 })

@@ -16,6 +16,7 @@ import lodashSet from 'lodash/set.js'
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 import { NodeHandleId, Operator, SwitchElseTo } from './constant'
+import { isCompilerDraft } from './constant/compiler'
 import {
   clampIterationChildPosition,
   getFixedIterationStartPosition,
@@ -420,7 +421,10 @@ const useGraphStore = create<RFState>()(
         if (node.id === nodeId) {
           let nextForm: Record<string, unknown> = { ...node.data.form }
           if (path.length === 0) {
-            nextForm = Object.assign(nextForm, values)
+            nextForm =
+              node.data.label === Operator.Compiler && isCompilerDraft(values)
+                ? { ...values }
+                : Object.assign(nextForm, values)
           } else {
             // The saved graph and the undo steps still hold the old objects.
             nextForm = lodashSet(cloneDeep(nextForm), path, values)

@@ -1,27 +1,42 @@
 import { useTranslation } from 'react-i18next'
+import { compilerSelection } from '../../constant/compiler'
 import { useCompilerGroups } from '../../hooks/use-compiler-groups'
 import { LabelCard } from './card'
 
 export function CompilerSummary({ value }: { value: unknown }) {
   const { t } = useTranslation()
-  const ids = Array.isArray(value)
-    ? value.filter((id): id is string => typeof id === 'string' && !!id.trim())
-    : []
-  const { options } = useCompilerGroups(ids.length > 0)
-  if (!ids.length) return null
+  const choice = compilerSelection(value)
+  const { shared, sections, pending, failed } = useCompilerGroups(
+    !!choice && choice !== 'invalid',
+  )
+  if (!choice) return null
+  const matches = (entry: { field: string; id: string }) =>
+    choice !== 'invalid' &&
+    entry.field === choice.field &&
+    entry.id === choice.id
+  const section = sections.find((row) => row.options.some(matches))
+  const item = section?.options.find(matches)
+  const name = shared
+    ? t('flow.compilerOwner')
+    : choice === 'invalid'
+      ? t('flow.compilerReselect')
+      : (item?.label ??
+        (pending
+          ? t('common.loading')
+          : failed
+            ? t('flow.compilerLoadError')
+            : t('flow.compilerMissing')))
   return (
     <LabelCard className="mt-space-xs">
-      {t('flow.compilerGroups')}
-      <ul className="text-fg">
-        {ids.map((id, index) => {
-          const name = options.find((option) => option.id === id)?.name || id
-          return (
-            <li key={index} className="truncate" title={name}>
-              {name}
-            </li>
-          )
-        })}
-      </ul>
+      {section?.label ?? t('flow.compilerSource')}
+      <div className="truncate text-fg" title={name}>
+        {name}
+      </div>
+      {item?.field === 'compilation_template_id' && (
+        <div className="truncate text-fg-muted" title={item.description}>
+          {item.description}
+        </div>
+      )}
     </LabelCard>
   )
 }

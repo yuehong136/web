@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AgentCanvasType } from '@/types/agent'
 import { initialTavilyValues, Operator } from '../../constant'
-import { compilerConfigured, pipelineGroups } from '../../constant/compiler'
+import {
+  compilerCanSave,
+  compilerConfigured,
+  compilerSelection,
+  pipelineGroups,
+  selectCompiler,
+  initialCompilerValues,
+} from '../../constant/compiler'
 import { exportDsl, importDsl } from '../../utils/dsl-bridge'
 import {
   buildGraphNode,
@@ -33,12 +40,19 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
   )
   const form = {
     llm_id: 'a'.repeat(32),
-    compilation_template_group_ids: ['one', 'two'],
+    compilation_template_group_id: 'one',
   }
   for (const invalid of [
     undefined,
     {},
     { ...form, llm_id: ' ' },
+    { compilation_template_group_ids: ['one'] },
+    { compilation_template_group_id: ['one'] },
+    { compilation_template_id: null },
+    { builtin_compiler_id: ' ' },
+    { ...form, variant: 'tree' },
+    { ...form, compilation_template_id: 'other' },
+    { ...form, builtin_compiler_id: 'tree' },
     { ...form, llm_id: 42 },
     { ...form, llm_id: null },
     { ...form, compilation_template_group_ids: 'one' },
@@ -47,7 +61,9 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
   ])
     assert.equal(compilerConfigured(invalid), false)
   for (const optional of [
-    { compilation_template_group_ids: ['one'] },
+    { compilation_template_group_id: 'one' },
+    { compilation_template_id: 'only' },
+    { builtin_compiler_id: 'tree' },
     { ...form, llm_id: '' },
   ]) {
     assert.ok(compilerConfigured(optional))
@@ -59,10 +75,9 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
     const restored = importDsl(exportDsl(graph)).dsl.components[node.id]!.obj
       .params
     assert.ok(compilerConfigured(restored))
-    assert.deepEqual(
-      restored.compilation_template_group_ids,
-      optional.compilation_template_group_ids,
-    )
+    assert.deepEqual(compilerSelection(restored), compilerSelection(optional))
+    assert.ok(compilerCanSave(graph, true))
+    assert.ok(!('compilation_template_group_ids' in restored))
     assert.ok(!restored.llm_id)
   }
   const compiler = buildGraphNode(Operator.Compiler, { id: 'Compiler:1', form })
@@ -71,13 +86,32 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
   assert.equal(kind, AgentCanvasType.PIPELINE)
   const params = restored.components[compiler.id]!.obj.params
   assert.ok(compilerConfigured(params))
-  assert.deepEqual(params.compilation_template_group_ids, ['one', 'two'])
+  assert.equal(params.compilation_template_group_id, 'one')
   assert.equal(params.llm_id, form.llm_id)
   assert.deepEqual(params.outputs, {
     chunks: { type: 'Array<Object>', value: [] },
   })
   const { graph } = deserializeDslToGraph(restored)
   assert.deepEqual(graph.nodes[0]?.data.form, params)
+})
+
+void test('Compiler blocks invalid autosave and only writes an explicit replacement', () => {
+  const node = buildGraphNode(Operator.Compiler, {
+    id: 'Compiler:legacy',
+    form: { compilation_template_group_ids: ['a', 'b'] },
+  })
+  const dsl = serializeGraphToDsl({ graph: { nodes: [node], edges: [] } })
+  assert.equal(compilerCanSave(dsl), false)
+  const params = dsl.components[node.id]!.obj
+  params.params = selectCompiler(
+    { ...initialCompilerValues, ...params.params },
+    { field: 'builtin_compiler_id', id: 'knowledge_graph' },
+  )
+  assert.ok(compilerCanSave(dsl, true))
+  assert.ok(!('compilation_template_group_ids' in params.params))
+  params.params = { ...initialCompilerValues }
+  assert.equal(compilerCanSave(dsl), true)
+  assert.equal(compilerCanSave(dsl, true), false)
 })
 
 test('Tavily search disables raw pages and images and preserves the answer choice', () => {
