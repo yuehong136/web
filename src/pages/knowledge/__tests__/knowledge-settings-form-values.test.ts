@@ -101,8 +101,9 @@ for (const scope of ['file', 'dataset'] as const) {
       reloaded.parser_config?.raptor?.future,
       config.raptor.future,
     )
-    assert.equal(reloaded.parser_config?.raptor?.clustering_method, 'gmm')
-    assert.equal(reloaded.parser_config?.raptor?.tree_builder, 'raptor')
+    assert.equal(reloaded.parser_config?.raptor?.clustering_threshold, 0.3)
+    assert.equal(reloaded.parser_config?.raptor?.clustering_ratio, 0.5)
+    assert.equal(reloaded.parser_config?.raptor?.max_token, 512)
     assert.equal(reloaded.parser_config?.raptor?.future_option, 7)
     assert.equal(
       reloaded.parser_config?.raptor?.auto_disable_for_structured_data,
@@ -299,23 +300,16 @@ test('settings validate only the parser required by the selected mode', () => {
 
 test('RAPTOR fields stay at their own level across save and reload', () => {
   const raptor = {
-    tree_builder: 'psi',
-    clustering_method: 'ahc',
-    psi_bucket_size: 64,
+    clustering_threshold: 0,
+    clustering_ratio: 1,
+    max_token: 2048,
     future: false,
   }
   const values = buildKnowledgeSettingsFormValues(
     createKnowledgeBase({
       ext: { ignored: 5 },
       graphrag: { ext: { ignored: 6 } },
-      raptor: {
-        ...raptor,
-        ext: {
-          tree_builder: 'raptor',
-          clustering_method: 'gmm',
-          psi_bucket_size: 200,
-        },
-      },
+      raptor,
     }),
     (key) => key,
   )
@@ -340,22 +334,28 @@ test('RAPTOR fields stay at their own level across save and reload', () => {
   }
 })
 
-test('retired wrappers cannot change the RAPTOR defaults', () => {
-  const { parser_config } = buildKnowledgeSettingsFormValues(
-    createKnowledgeBase({
-      raptor: {
-        ext: {
-          tree_builder: 'psi',
-          clustering_method: 'ahc',
-          psi_bucket_size: 64,
-        },
-      },
-    }),
-    (key) => key,
-  )
-  assert.equal(parser_config?.raptor?.clustering_method, 'gmm')
-  assert.equal(parser_config?.raptor?.tree_builder, 'raptor')
-  assert.equal(parser_config?.raptor?.psi_bucket_size, undefined)
+test('retired settings and malformed summary controls are rejected before hydration', () => {
+  for (const raptor of [
+    { ext: { tree_builder: 'psi' } },
+    { threshold: 0 },
+    { tree_builder: 'psi' },
+    { clustering_method: 'gmm' },
+    { max_cluster: 64 },
+    { random_seed: 1 },
+    { psi_bucket_size: 2 },
+    { tree_order: 4 },
+    { clustering_threshold: '0.5' },
+    { clustering_ratio: true },
+    { max_token: 256 },
+  ]) {
+    assert.throws(() =>
+      buildKnowledgeSettingsFormValues(
+        createKnowledgeBase({ raptor }),
+        (key) => key,
+      ),
+    )
+    assert.equal(parserConfigSchema.safeParse({ raptor }).success, false)
+  }
 })
 
 for (const budget of [512, 2048, 4096, 8196]) {
@@ -415,10 +415,10 @@ test('RAPTOR prompts use the one placeholder the service fills in', () => {
     const values = buildKnowledgeSettingsFormValues(stored, (value) => value)
     return values.parser_config?.raptor?.prompt
   }
-  // Saved with the former default, which made every run fail.
+  // Only the service substitutes cluster_content. User instructions stay intact.
   assert.equal(
     promptOf('Summarise:\n{content}\nEnd'),
-    'Summarise:\n{cluster_content}\nEnd',
+    'Summarise:\n{content}\nEnd',
   )
   assert.equal(
     promptOf('{cluster_content} and {content}'),

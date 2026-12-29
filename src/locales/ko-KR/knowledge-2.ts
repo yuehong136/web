@@ -116,7 +116,6 @@ export const translations = {
   'knowledge.chunks.info.enabled': '활성화됨',
   'knowledge.chunks.info.singleFile': '단일 파일',
   'knowledge.chunks.info.maxToken': '최대 토큰',
-  'knowledge.chunks.info.randomSeed': '랜덤 시드',
   'knowledge.chunks.info.prompt': '프롬프트',
   'knowledge.chunks.info.method': '방법',
   'knowledge.chunks.info.entityResolution': '엔티티 해석',

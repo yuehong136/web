@@ -128,7 +128,11 @@ try {
   }
   const tree = builtins.find((item) => item.kind === 'tree')
   assert.ok(tree)
-  assert.equal((tree.config.raptor as Record<string, unknown>).tree_order, 4)
+  const defaults = tree.config.raptor as Record<string, unknown>
+  assert.equal(defaults.clustering_threshold, 0.3)
+  assert.equal(defaults.clustering_ratio, 0.5)
+  assert.equal(defaults.max_token, 512)
+  assert.equal(Object.hasOwn(defaults, 'tree_order'), false)
   const timeline = read.templates[0]
   const treeName = 'Summary-' + randomUUID()
   const timelineName = 'History-' + randomUUID()
@@ -141,7 +145,9 @@ try {
           ...tree.config,
           raptor: {
             ...(tree.config.raptor as Record<string, unknown>),
-            tree_order: 7,
+            clustering_threshold: 0,
+            clustering_ratio: 1,
+            max_token: 1024,
           },
         },
         name: treeName,
@@ -166,7 +172,11 @@ try {
   const added = after.templates.find((item) => item.kind === 'tree')
   assert.ok(added?.id)
   assert.equal(added.name, treeName)
-  assert.equal((added.config.raptor as Record<string, unknown>).tree_order, 7)
+  const options = added.config.raptor as Record<string, unknown>
+  assert.equal(options.clustering_threshold, 0)
+  assert.equal(options.clustering_ratio, 1)
+  assert.equal(options.max_token, 1024)
+  assert.equal(Object.hasOwn(options, 'tree_order'), false)
   assert.notEqual(added.id, tree.id)
   assert.ok(!read.templates.some((item) => item.id === added.id))
   assert.deepEqual(after.templates, saved.templates)

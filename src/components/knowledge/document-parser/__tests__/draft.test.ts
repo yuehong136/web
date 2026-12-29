@@ -493,3 +493,31 @@ test('a document sends changed leaves for the selected graph and discards stale 
     )
   }
 })
+
+test('partial document clustering edits preserve zero and do not submit stored siblings', () => {
+  const initial = hydrateParserDraft(
+    document({
+      parser_config: {
+        raptor: {
+          use_raptor: true,
+          clustering_threshold: 0.3,
+          clustering_ratio: 0.5,
+          max_token: 512,
+          extension: true,
+        },
+      },
+    }),
+  )
+  const change = (value: unknown) => {
+    const next = structuredClone(initial)
+    next.parser_config.raptor!.clustering_ratio = value
+    return serializeParserDraft(initial, next, {
+      parser_config: { raptor: { clustering_ratio: true } },
+    })
+  }
+  assert.deepEqual(change(0), {
+    parser_config: { raptor: { clustering_ratio: 0 } },
+  })
+  for (const invalid of [false, '0.2', -1, 1.1, null])
+    assert.throws(() => change(invalid))
+})

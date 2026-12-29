@@ -34,7 +34,7 @@ it('preserves saved child identities when adding a built-in to a group', async (
     id: 'builtin',
     name: 'New tree',
     kind: 'tree',
-    config: { raptor: { threshold: 0.1 } },
+    config: { raptor: { clustering_threshold: 0.3, clustering_ratio: 0.5 } },
   }
   const payloads: unknown[] = []
   const fetch = vi
@@ -104,15 +104,29 @@ it('preserves saved child identities when adding a built-in to a group', async (
         )!
         .click(),
     )
-    const order = container.querySelector<HTMLInputElement>(
-      'input[id$="-order"]',
+    const threshold = container.querySelector<HTMLInputElement>(
+      'input[id$="-clustering_threshold"]',
     )!
-    expect(order.value).toBe('4')
-    const buttons = container.querySelectorAll<HTMLButtonElement>(
-      'button[aria-controls="' + order.id + '"]',
-    )
-    await act(async () => buttons[1].click())
-    expect(order.value).toBe('5')
+    const ratio = container.querySelector<HTMLInputElement>(
+      'input[id$="-clustering_ratio"]',
+    )!
+    expect(threshold.value).toBe('0.3')
+    expect(ratio.value).toBe('0.5')
+    const change = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(ratio, value)
+        ratio.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    await change('1.2')
+    expect(ratio.getAttribute('aria-invalid')).toBe('true')
+    await act(async () => submit())
+    expect(payloads).toHaveLength(0)
+    expect(ratio.validity.rangeOverflow).toBe(true)
+    await change('0')
+    expect(ratio.value).toBe('0')
     await act(async () => submit())
     expect(payloads).toEqual([
       {
@@ -123,7 +137,15 @@ it('preserves saved child identities when adding a built-in to a group', async (
           {
             name: 'New tree',
             kind: 'tree',
-            config: { raptor: { tree_order: 5 } },
+            config: {
+              raptor: {
+                clustering_threshold: 0.3,
+                clustering_ratio: 0,
+                max_token: 512,
+                rechunk: false,
+                max_errors: 3,
+              },
+            },
             description: '',
           },
         ],

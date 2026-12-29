@@ -1,4 +1,4 @@
-import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
+import { raptorPatch } from '@/lib/knowledge/raptor-config'
 import { APIError } from '@/api/client'
 import type { DocumentParserPatch } from '@/api/knowledge-document-parser'
 import type { PipelineEdits } from '@/pages/knowledge/settings/pipeline-parameters'
@@ -39,8 +39,6 @@ export function hydrateParserDraft(document: Document): ParserFormValues {
   const config = isRecord(document.parser_config)
     ? structuredClone(document.parser_config)
     : {}
-  if (isRecord(config.raptor))
-    config.raptor = normalizeRaptorConfig(config.raptor)
   const children = config.parent_child
   if (isRecord(children)) {
     if (Object.hasOwn(children, 'use_parent_child'))
@@ -191,11 +189,7 @@ export function validateParserConfigPatch(
         return invalidDraft()
     } else if (objectFields.has(key)) {
       if (!isRecord(value)) return invalidDraft()
-      if (
-        key === 'raptor' &&
-        Object.hasOwn(value, 'do_raptor') &&
-        typeof value.do_raptor !== 'boolean'
-      )
+      if (key === 'raptor' && !raptorPatch.safeParse(value).success)
         return invalidDraft()
     } else if (key === 'metadata') {
       if (!isRecord(value) && !Array.isArray(value)) return invalidDraft()

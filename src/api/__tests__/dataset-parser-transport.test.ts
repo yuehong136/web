@@ -95,10 +95,10 @@ test('direct dataset fields and opaque pipeline parameters survive both runtimes
   }
   const config = {
     raptor: {
-      tree_builder: 'psi',
-      clustering_method: 'ahc',
-      threshold: 0.7,
-      psi_bucket_size: 64,
+      clustering_threshold: 0,
+      clustering_ratio: 1,
+      max_token: 1024,
+      custom: false,
     },
     graphrag: { use_graphrag: false },
     Parser: { pdf: { ext: { private: true } } },
@@ -106,7 +106,6 @@ test('direct dataset fields and opaque pipeline parameters survive both runtimes
   const stale = {
     ...config,
     ext: { future: true },
-    raptor: { ...config.raptor, ext: { tree_builder: 'raptor' } },
     graphrag: { ...config.graphrag, ext: { use_graphrag: true } },
   }
   const data = {
@@ -133,7 +132,26 @@ test('direct dataset fields and opaque pipeline parameters survive both runtimes
       parser_config: config,
     })
   }
-  assert.deepEqual(stale.raptor.ext, { tree_builder: 'raptor' })
+  assert.deepEqual(stale.raptor, config.raptor)
+  for (const runtime of ['go', 'python'] as const) {
+    for (const raptor of [
+      { threshold: 0.5 },
+      { tree_builder: 'psi' },
+      { clustering_method: 'ahc' },
+      { ext: {} },
+      { max_token: '1024' },
+      { clustering_ratio: -1 },
+      { clustering_threshold: 1.1 },
+    ]) {
+      await assert.rejects(async () =>
+        api.update(
+          { ...data, kb_id: 'kb', parser_config: { raptor } },
+          runtime,
+        ),
+      )
+    }
+  }
+  assert.equal(bodies.length, 2)
 })
 
 test('a rejected write is never retried with an older dataset payload', async (t) => {

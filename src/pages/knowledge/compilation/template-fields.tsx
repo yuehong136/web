@@ -1,5 +1,10 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Slider } from '@/components/ui/slider'
+import {
+  DefaultRaptorPrompt,
+  summaryDefaults,
+  treeSettings,
+} from '@/lib/knowledge/raptor-config'
 import { useTranslation } from 'react-i18next'
 import { ModelSelect } from '@/components/models/model-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -112,7 +117,8 @@ function SynthesisFields({
 }
 
 export function hasInvalidFields(template: CompilationTemplate) {
-  if (template.kind === 'tree') return false
+  if (template.kind === 'tree')
+    return !treeSettings.optional().safeParse(template.config.raptor).success
   if (invalidExample(synthesisFor(template))) return true
   return sections.some((section) => {
     const block = template.config[section] as Block | undefined
@@ -318,17 +324,31 @@ function TreeFields({
   const id = useId()
   const tree = config.raptor as
     | {
-        tree_order?: number | ''
-        max_token?: number
+        clustering_threshold?: number | ''
+        clustering_ratio?: number | ''
+        max_token?: number | ''
         prompt?: string
         rechunk?: boolean
       }
     | undefined
   const change = (patch: Record<string, unknown>) =>
     update({ raptor: { ...tree, ...patch } })
-  const order = tree?.tree_order ?? 4
-  const current =
-    order === '' ? 4 : Math.max(2, Math.min(16, Math.round(order)))
+  const result = treeSettings.safeParse(tree ?? {})
+  const invalid = (key: string) =>
+    !result.success &&
+    result.error.issues.some((issue) => issue.path[0] === key)
+  const controls = [
+    {
+      key: 'clustering_threshold',
+      label: t('knowledge.settings.raptor.clusteringThreshold'),
+      hint: t('knowledge.settings.raptor.clusteringThresholdHint'),
+    },
+    {
+      key: 'clustering_ratio',
+      label: t('knowledge.settings.raptor.clusteringRatio'),
+      hint: t('knowledge.settings.raptor.clusteringRatioHint'),
+    },
+  ] as const
   return (
     <>
       <Label htmlFor={id + '-summaryPrompt'} className="grid gap-space-xs">
@@ -337,7 +357,9 @@ function TreeFields({
           id={id + '-summaryPrompt'}
           rows={5}
           className="resize-y"
-          value={tree?.prompt ?? ''}
+          value={tree?.prompt ?? DefaultRaptorPrompt}
+          aria-invalid={invalid('prompt')}
+          required
           onChange={(e) => change({ prompt: e.target.value })}
         />
       </Label>
@@ -346,65 +368,70 @@ function TreeFields({
         <Input
           id={id + '-tokens'}
           type="number"
-          min={1}
+          min={512}
+          max={2048}
+          step={1}
           required
-          value={tree?.max_token ?? 512}
+          aria-invalid={invalid('max_token')}
+          value={tree?.max_token ?? summaryDefaults.max_token}
           onChange={(e) =>
             change({ max_token: e.target.value ? Number(e.target.value) : '' })
           }
         />
       </Label>
-      <div className="grid gap-space-xs">
-        <div className="flex flex-wrap items-center justify-between gap-space-sm">
-          <Label htmlFor={id + '-order'}>
-            {t('knowledge.compilation.treeOrder')}
-          </Label>
-          <div className="flex items-center gap-space-xs">
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-controls={id + '-order'}
-              aria-label={t('knowledge.compilation.finer')}
-              disabled={order !== '' && order <= 2}
-              onClick={() => change({ tree_order: Math.max(2, current - 1) })}
-            >
-              <Minus aria-hidden />
-            </Button>
-            <Input
-              id={id + '-order'}
-              aria-describedby={id + '-orderHint'}
-              className="w-16 text-center tabular-nums"
-              type="number"
-              inputMode="numeric"
-              min={2}
-              max={16}
-              step={1}
-              required
-              value={order}
-              onChange={(e) =>
-                change({
-                  tree_order:
-                    e.target.value === '' ? '' : e.target.valueAsNumber,
-                })
-              }
-            />
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-controls={id + '-order'}
-              aria-label={t('knowledge.compilation.coarser')}
-              disabled={order !== '' && order >= 16}
-              onClick={() => change({ tree_order: Math.min(16, current + 1) })}
-            >
-              <Plus aria-hidden />
-            </Button>
-          </div>
-        </div>
-        <p id={id + '-orderHint'} className="text-xs text-fg-muted">
-          {t('knowledge.compilation.treeOrderHint')}
-        </p>
+      <div className="grid gap-space-md border-y border-line-subtle py-space-md">
+        {controls.map(({ key, label, hint }) => {
+          const value = tree?.[key] ?? summaryDefaults[key]
+          const field = id + '-' + key
+          return (
+            <div key={key} className="grid min-w-0 gap-space-xs">
+              <Label htmlFor={field}>{label}</Label>
+              <div className="flex min-w-0 items-center gap-space-md">
+                <Slider
+                  aria-label={label}
+                  aria-describedby={field + '-hint'}
+                  className="min-w-0 flex-1"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={[
+                    value === ''
+                      ? summaryDefaults[key]
+                      : Math.min(1, Math.max(0, value)),
+                  ]}
+                  onValueChange={([next]) => change({ [key]: next })}
+                />
+                <Input
+                  id={field}
+                  aria-describedby={field + '-hint'}
+                  aria-invalid={invalid(key)}
+                  className="w-24 text-end tabular-nums"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={1}
+                  step="any"
+                  required
+                  value={value}
+                  onChange={(event) =>
+                    change({
+                      [key]:
+                        event.target.value === ''
+                          ? ''
+                          : event.target.valueAsNumber,
+                    })
+                  }
+                />
+              </div>
+              <p
+                id={field + '-hint'}
+                className="text-xs leading-relaxed text-fg-muted"
+              >
+                {hint}
+              </p>
+            </div>
+          )
+        })}
       </div>
       <Label className="flex gap-space-sm">
         <Checkbox
@@ -496,7 +523,9 @@ export function TemplateFields({
       )}
       {invalid && (
         <p role="alert" className="text-danger-fg">
-          {t('knowledge.compilation.invalidFields')}
+          {template.kind === 'tree'
+            ? t('knowledge.compilation.invalidTree')
+            : t('knowledge.compilation.invalidFields')}
         </p>
       )}
       {synthesis && (

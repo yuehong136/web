@@ -679,3 +679,38 @@ test('file versions encode the workspace file ID once and never retry a retired 
   await assert.rejects(compilationAPI.versions('a b?#'), APIError)
   assert.deepEqual(calls, ['/api/v1/workspace-files/a%20b%3F%23/versions'])
 })
+
+test('tree writes reject obsolete, invalid or lossy grouping controls before transport', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('unexpected network')
+  })
+  for (const raptor of [
+    { tree_order: 4 },
+    { threshold: 0.5 },
+    { clustering_method: 'gmm' },
+    { tree_builder: 'psi' },
+    { ext: {} },
+    { max_token: 511 },
+    { max_token: 2049 },
+    { max_token: 512.5 },
+    { max_token: '512' },
+    { max_errors: 0 },
+    { clustering_threshold: false },
+    { clustering_threshold: -0.1 },
+    { clustering_ratio: 1.01 },
+    { clustering_ratio: NaN },
+    { clustering_ratio: null },
+    { prompt: '  ' },
+    { rechunk: 'true' },
+    null,
+  ]) {
+    await assert.rejects(
+      compilationAPI.saveGroup({
+        name: 'Review',
+        templates: [{ kind: 'tree', name: 'Summary', config: { raptor } }],
+      }),
+      APIError,
+    )
+  }
+  assert.equal(fetch.mock.callCount(), 0)
+})

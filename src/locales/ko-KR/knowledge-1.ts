@@ -136,11 +136,19 @@ export const translations = {
   'knowledge.settings.graphrag.entityTypes': '엔티티 유형',
   'knowledge.settings.graphrag.method': '방법',
   'knowledge.settings.graphrag.resolution': '엔티티 해석',
-  'knowledge.settings.raptor.clusteringMethod': '클러스터링 방법',
+  'knowledge.settings.raptor.clusteringThreshold': '분할 백분위수',
+  'knowledge.settings.raptor.clusteringThresholdHint':
+    '서로 가장 다른 인접 청크부터 나눕니다. 값이 클수록 더 많은 지점에서 나눌 수 있습니다.',
+  'knowledge.settings.raptor.clusteringRatio': '그룹 비율 상한',
+  'knowledge.settings.raptor.clusteringRatioHint':
+    '각 단계의 그룹 수를 제한합니다. 청크가 10개일 때 0.5는 최대 5개 그룹, 0은 한 그룹을 만듭니다.',
+  'knowledge.settings.raptor.defaultPrompt':
+    '첫 줄에는 짧은 제목만 쓰고 그 아래에 요약을 작성하세요. 원문의 언어, 사실, 숫자를 유지하세요.\n\n{cluster_content}',
+  'knowledge.settings.raptor.maxToken': '최대 요약 토큰 수',
+  'knowledge.settings.raptor.maxTokenHint':
+    '요약마다 토큰을 512~2048개로 지정하세요.',
   'knowledge.settings.raptor.scope': '생성 범위',
   'knowledge.settings.raptor.prompt': '프롬프트',
-  'knowledge.settings.raptor.maxToken': '최대 토큰',
-  'knowledge.settings.raptor.randomSeed': '랜덤 시드',
   'knowledge.settings.configuration.table.mode': '컬럼 모드',
   'knowledge.settings.configuration.table.auto': '자동',
   'knowledge.settings.configuration.table.roles': '컬럼 역할',
@@ -436,8 +444,6 @@ export const translations = {
   'knowledge.settings.graphrag.methodTooltipGeneral':
     '그래프 기반의 모듈형 검색 증강 생성 시스템인 Microsoft GraphRAG의 개체 및 관계 추출 프롬프트를 사용합니다.',
   'knowledge.settings.graphrag.community': '커뮤니티 보고서 생성',
-  'knowledge.settings.raptor.clusteringMethodTooltip':
-    'GMM은 가우시안 혼합 군집화를, AHC는 계층적 군집화를 사용합니다. 다음 RAPTOR 실행부터 변경 사항이 적용됩니다.',
   'knowledge.settings.raptor.afterParsing': '이 문서 분석 후 RAPTOR 자동 실행',
   'knowledge.settings.raptor.enable': 'RAPTOR 검색 강화 사용',
   'knowledge.settings.raptor.enableTooltip':
