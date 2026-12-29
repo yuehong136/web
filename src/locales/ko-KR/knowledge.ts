@@ -144,6 +144,11 @@ const compilation = {
   methodRetry: '다시 불러오기',
   methodWithdrawn: '철회되었습니다. 이전 버전을 선택할 수 없습니다.',
   methodEmpty: '규칙을 작성하고 테스트한 후 버전을 검토하세요.',
+  treeOrder: '그룹당 목표 청크 수',
+  treeOrderHint:
+    '2~16개 중에서 선택하세요. 청크 수가 적을수록 더 세밀하게 요약하고, 많을수록 더 넓은 맥락을 반영합니다. 기본값은 4개입니다.',
+  finer: '그룹당 청크 수 줄이기',
+  coarser: '그룹당 청크 수 늘리기',
   datasetTree: '지식 베이스 RAPTOR 트리',
   navigationTab: '목차 및 페이지 색인',
   navigationTitle: '목차 및 페이지 색인({{n}}개)',
