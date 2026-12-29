@@ -286,6 +286,7 @@ export default {
         cancelled: '已取消',
       },
       sync: {
+        edited: '已调整',
         refresh: '刷新模型',
         title: '同步模型',
         count: '可添加 {{total}}',

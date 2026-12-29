@@ -311,6 +311,7 @@ export default {
         cancelled: 'Cancelled',
       },
       sync: {
+        edited: 'Edited',
         refresh: 'Refresh models',
         title: 'Sync models',
         count: '{{total}} available',

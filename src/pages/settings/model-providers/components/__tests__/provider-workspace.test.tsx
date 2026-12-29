@@ -877,7 +877,12 @@ it('compares per connection, preserves filters on cancel, retries atomic additio
       {
         version: snapshot.version,
         remote: false,
-        model_names: ['Example A', 'Example B'],
+        models: ['Example A', 'Example B'].map((model_name) => ({
+          model_name,
+          model_types: ['chat'],
+          max_tokens: 0,
+          is_tools: false,
+        })),
       },
     ]),
   )
@@ -952,7 +957,14 @@ it('fetches live inventory only on demand, exposes differences and refuses to su
   expect(mocks.importModels).toHaveBeenCalledWith('OpenAI', 'instance-a', {
     version: live.version,
     remote: true,
-    model_names: ['Live'],
+    models: [
+      {
+        model_name: 'Live',
+        model_types: ['chat'],
+        max_tokens: 0,
+        is_tools: false,
+      },
+    ],
   })
   expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
     'catalog changed',
@@ -1043,4 +1055,88 @@ it('requires a fresh StepFun key after moving a saved connection', async () => {
     base_url: 'https://private.invalid/step',
     api_key: 'after',
   })
+})
+
+it('edits an unselected candidate locally, preserves it across refresh, and submits only the selected declarations', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([presets[0]])
+  mocks.instanceCatalog.mockResolvedValue(snapshot)
+  mocks.importModels.mockResolvedValue({ added: [presets[1]], skipped: [] })
+  await render()
+  await clickCatalog('Manage models')
+  expect(
+    document.querySelector('dialog button[aria-label="Edit Existing"]'),
+  ).toBeNull()
+  const edit = async () => {
+    const button = document.querySelector<HTMLButtonElement>(
+      'dialog button[aria-label="Edit Example A"]',
+    )!
+    await act(async () => button.click())
+    await flush()
+    return document.querySelector<HTMLFormElement>('dialog form')!
+  }
+  let form = await edit()
+  expect(
+    form.querySelector<HTMLInputElement>('input[id$="-name"]')?.disabled,
+  ).toBe(true)
+  const tokens = form.querySelector<HTMLInputElement>('input[type=number]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(tokens, '16384')
+    tokens.dispatchEvent(new Event('input', { bubbles: true }))
+    form.querySelector<HTMLButtonElement>('[id$="-tools"]')!.click()
+    form.querySelector<HTMLButtonElement>('[id$="-image2text"]')!.click()
+  })
+  await act(async () =>
+    form.querySelector<HTMLButtonElement>('button[type=submit]')!.click(),
+  )
+  await flush()
+  expect(document.querySelector('dialog')?.textContent).toContain('Edited')
+  expect(
+    document
+      .querySelector('[aria-label="Example A"]')
+      ?.getAttribute('aria-checked'),
+  ).toBe('false')
+  expect(mocks.importModels).not.toHaveBeenCalled()
+  mocks.instanceCatalog.mockResolvedValue({
+    ...snapshot,
+    version: 'c'.repeat(64),
+  })
+  await clickCatalog('Check presets')
+  form = await edit()
+  expect(
+    form.querySelector<HTMLInputElement>('input[type=number]')?.value,
+  ).toBe('16384')
+  await act(async () =>
+    form.querySelector<HTMLButtonElement>('[id$="-tools"]')!.click(),
+  )
+  await act(async () =>
+    form
+      .querySelector<HTMLButtonElement>('button[type=button]:not([role])')!
+      .click(),
+  )
+  await flush()
+  await selectCatalogModel('Example A')
+  await clickCatalog('Add selected (1)')
+  await confirm()
+  expect(mocks.importModels).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'instance-a',
+    {
+      remote: false,
+      version: 'c'.repeat(64),
+      models: [
+        {
+          model_name: 'Example A',
+          model_types: ['chat', 'image2text'],
+          max_tokens: 16384,
+          is_tools: true,
+        },
+      ],
+    },
+  )
+  expect(mocks.editModel).not.toHaveBeenCalled()
+  expect(mocks.addModel).not.toHaveBeenCalled()
 })

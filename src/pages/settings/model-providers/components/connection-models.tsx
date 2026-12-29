@@ -31,7 +31,13 @@ import {
   useTenantModels,
 } from '@/hooks/use-model-provider-request'
 import { getCurrentLanguage } from '@/locales/i18n'
-import { compareConnectionModels, type ModelRow } from './connection-catalog'
+import {
+  compareConnectionModels,
+  useCatalogDrafts,
+  type ModelRow,
+} from './connection-catalog'
+import { EditCandidate } from './discovered-model-picker'
+import { discoveredModelRegistration } from './instance-payload'
 import { ModelMutationError } from './model-mutation-error'
 
 type Props = {
@@ -44,13 +50,20 @@ type Feedback = { added: number; skipped: number } | 'removed'
 type Group = keyof ReturnType<typeof compareConnectionModels>
 const groups: Group[] = ['available', 'registered', 'changed', 'outside']
 
-export function ConnectionModels({
-  instance,
-  gatewayDefault,
-  disabled,
-}: Props) {
+export function ConnectionModels(props: Props) {
+  const { id, provider_name, base_url, region } = props.instance
+  return (
+    <ConnectionInventory
+      key={JSON.stringify([id, provider_name, base_url, region])}
+      {...props}
+    />
+  )
+}
+
+function ConnectionInventory({ instance, gatewayDefault, disabled }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const drafts = useCatalogDrafts()
   const [live, setLive] = useState(false)
   const mutation = useModelProviderMutation<Feedback>()
   const presets = useInstanceCatalog(instance)
@@ -71,6 +84,7 @@ export function ConnectionModels({
   }, [presets.data, owned, presets.isError, registered.isError])
 
   const refresh = (fromProvider: boolean) => {
+    if (fromProvider !== live) drafts.reset()
     setLive(fromProvider)
     mutation.reset()
     void registered.refetch()
@@ -84,6 +98,7 @@ export function ConnectionModels({
       onOpenChange={(next) => {
         if (mutation.isPending) return
         if (!next) {
+          drafts.reset()
           setLive(false)
           mutation.reset()
         }
@@ -194,6 +209,7 @@ export function ConnectionModels({
           ) : (
             <CatalogSelection
               key={catalog.data.version}
+              drafts={drafts}
               instance={instance}
               catalog={catalog.data}
               owned={owned}
@@ -208,12 +224,14 @@ export function ConnectionModels({
 }
 
 function CatalogSelection({
+  drafts,
   catalog,
   instance,
   owned,
   mutation,
   gatewayDefault,
 }: Props & {
+  drafts: ReturnType<typeof useCatalogDrafts>
   catalog: InstanceCatalog
   owned: TenantModel[]
   mutation: ReturnType<typeof useModelProviderMutation<Feedback>>
@@ -223,12 +241,12 @@ function CatalogSelection({
   const [term, setTerm] = useState('')
   const [type, setType] = useState<ModelType>()
   const [group, setGroup] = useState<Group>('available')
-  const [selected, setSelected] = useState(new Set<string>())
+  const { selected, setSelected, edits } = drafts
   const [action, setAction] = useState<Action>()
   const [limit, setLimit] = useState(60)
   const rows = useMemo(
-    () => compareConnectionModels(catalog.items, owned),
-    [catalog, owned],
+    () => compareConnectionModels(catalog.items, owned, edits),
+    [catalog, owned, edits],
   )
   const adding = group === 'available'
   const query = term.trim().toLowerCase()
@@ -261,13 +279,20 @@ function CatalogSelection({
     mutation.mutate(
       async () => {
         if (action.kind === 'add') {
+          const additions = new Set(action.names)
           const result = await modelProvidersAPI.importModels(
             instance.provider_name,
             instance.id,
             {
               version: catalog.version,
               remote: catalog.remote,
-              model_names: action.names,
+              models: catalog.items
+                .filter((item) => additions.has(item.model_name))
+                .map((item) =>
+                  discoveredModelRegistration(
+                    edits.get(item.model_name) ?? item,
+                  ),
+                ),
             },
           )
           return { added: result.added.length, skipped: result.skipped.length }
@@ -281,7 +306,7 @@ function CatalogSelection({
       },
       {
         onSuccess: () => {
-          setSelected(new Set())
+          if (action.kind === 'add') drafts.reset(action.names)
           setAction(undefined)
         },
       },
@@ -410,7 +435,25 @@ function CatalogSelection({
                   onCheckedChange={(value) => setItems([row], value)}
                 />
               )}
-              <CatalogItem row={row} compare={group === 'changed'} />
+              <CatalogItem
+                row={row}
+                compare={group === 'changed'}
+                edited={adding && edits.has(row.name)}
+              />
+              {adding &&
+                row.candidate &&
+                instance.provider_name !== 'Kling' && (
+                  <EditCandidate
+                    provider={instance.provider_name}
+                    model={row.candidate}
+                    edit={(draft) => {
+                      mutation.reset()
+                      if (type && !draft.model_types.includes(type))
+                        setType(undefined)
+                      drafts.update(draft)
+                    }}
+                  />
+                )}
             </li>
           ))}
         </ul>

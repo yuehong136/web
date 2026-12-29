@@ -372,7 +372,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       )
       const parsed = modelImportResultSchema(
         instance,
-        input.model_names,
+        input.models.map((model) => model.model_name),
       ).safeParse(response)
       if (!parsed.success) invalid()
       return parsed.data

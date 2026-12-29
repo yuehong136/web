@@ -403,6 +403,8 @@ it('enables only providers with an implemented discovery contract', () => {
   for (const provider of [
     'Ollama',
     'Fish Audio',
+    'Jina',
+    'Tongyi-Qianwen',
     'NVIDIA',
     'MinerU',
     'OpenRouter',
@@ -1119,3 +1121,73 @@ it('discovers one deployed HuggingFace model at the service root without inferri
     custom_models: [item],
   })
 })
+
+it.each(['Jina', 'Tongyi-Qianwen'])(
+  'retains unselected %s edits only for the current source and carries them to verification',
+  async (provider) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog provider={provider} close={close} />
+        </QueryClientProvider>,
+      ),
+    )
+    expect(button('Find models').disabled).toBe(provider === 'Tongyi-Qianwen')
+    expect(document.querySelector('#discovery-region') !== null).toBe(
+      provider === 'Tongyi-Qianwen',
+    )
+    await change('discovery-instance-name', 'Catalog')
+    await change('discovery-key', 'source-credential')
+    await click(button('Find models'))
+    await choose('First model')
+    await choose('Second model')
+    await click(
+      document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Edit stable-a"]',
+      )!,
+    )
+    const editor = document.querySelector('form')!
+    const tools = editor.querySelector<HTMLButtonElement>('[id$="-tools"]')!
+    expect(tools.getAttribute('aria-checked')).toBe('true')
+    await click(tools)
+    await change(
+      editor.querySelector<HTMLInputElement>('input[type=number]')!.id,
+      '32768',
+    )
+    await click(editor.querySelector('button[type=submit]')!)
+    await click(button('Find models'))
+    expect(
+      document
+        .querySelector('[aria-label="First model"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    await choose('First model')
+    await click(button('Test connection'))
+    expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([
+      {
+        model_name: 'stable-a',
+        model_types: ['chat', 'image2text'],
+        max_tokens: 32768,
+        is_tools: false,
+      },
+    ])
+    await change('discovery-url', 'https://other.invalid/v1')
+    expect(
+      document.querySelector<HTMLInputElement>('#discovery-key')!.value,
+    ).toBe('')
+    expect(document.querySelector('[aria-label="First model"]')).toBeNull()
+    await change('discovery-key', 'other-credential')
+    await click(button('Find models'))
+    await choose('Second model')
+    await click(button('Test connection'))
+    expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([
+      {
+        model_name: 'stable-a',
+        model_types: ['chat', 'image2text'],
+        max_tokens: 0,
+        is_tools: true,
+      },
+    ])
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)

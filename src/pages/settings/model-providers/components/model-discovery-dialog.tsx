@@ -103,6 +103,7 @@ function ModelDiscoveryForm({
     gateway ||
     hostedNvidia ||
     aimlapi ||
+    provider === 'Tongyi-Qianwen' ||
     provider === 'GreenPT' ||
     provider === 'RAGcon' ||
     provider === 'VolcEngine'
@@ -175,7 +176,14 @@ function ModelDiscoveryForm({
     controller.current?.abort()
     if (aimlapi) setConnected(false)
     // Re-enter credentials when switching between hosted and private endpoints.
-    if (setter === setUrl && (aimlapi || provider === 'NVIDIA')) setKey('')
+    const discoveryProvider =
+      provider === 'Jina' || provider === 'Tongyi-Qianwen'
+    if (
+      (setter === setUrl &&
+        (aimlapi || provider === 'NVIDIA' || discoveryProvider)) ||
+      (setter === setRegion && provider === 'Tongyi-Qianwen' && !url.trim())
+    )
+      setKey('')
     setter(value)
     setPhase('idle')
     setPage(undefined)
