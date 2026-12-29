@@ -20,6 +20,7 @@ export function useExploreRequestOwner(
     return Boolean(
       pending &&
       pending.selection === selected.current &&
+      next.actor === pending.selection.actor &&
       next.canvasId === pending.selection.canvasId &&
       next.revision === pending.selection.revision &&
       !next.isNew &&

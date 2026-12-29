@@ -270,6 +270,17 @@ it('documents one bounded window for all published lists and dataset filters', (
       expect(fields.owner_ids).toBeDefined()
       expect(fields.include_parsing_status?.default).toBe(false)
     }
+    if (path === '/agents/{canvas_id}/sessions') {
+      expect(fields).toHaveProperty('id')
+      expect(fields).toHaveProperty('user_id')
+      expect(fields).not.toHaveProperty('exp_user_id')
+      expect(fields.keywords?.description).toContain('ID')
+      const read = JSON.parse(readFileSync('public/openapi.json', 'utf8'))
+        .paths['/api/v1' + path].get
+      expect(
+        read.responses['200'].content['application/json'].schema.properties,
+      ).toMatchObject({ total: { type: 'integer' }, data: { type: 'array' } })
+    }
     if (path === '/agents') {
       expect(fields.keywords).toBeDefined()
       expect(fields.title).toBeUndefined()

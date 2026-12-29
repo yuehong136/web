@@ -13,6 +13,7 @@ export const AGENT_LOG_STATUS_LABELS: Record<AgentLogStatus, string> = {
 
 export const AGENT_LOG_CSV_COLUMNS = [
   'id',
+  'session_title',
   'canvas_id',
   'agent_title',
   'user_id',

@@ -83,7 +83,6 @@ it('exports the exact user from full sessions instead of the explorer name-only 
   expect(agentAPI.fetchSessions).toHaveBeenCalledWith(
     'canvas',
     expect.objectContaining({
-      exp_user_id: '',
       from_date: '2026-03-03',
       to_date: '2026-03-08',
       keywords: 'invoice',

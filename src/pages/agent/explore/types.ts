@@ -33,6 +33,7 @@ export interface ExploreSendRequest {
 }
 
 export interface ExploreSelection {
+  actor?: string
   canvasId: string
   sessionId: string
   isNew: boolean

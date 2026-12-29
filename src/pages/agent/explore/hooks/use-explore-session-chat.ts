@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useAuthStore } from '@/stores/auth'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -90,19 +91,21 @@ export function useExploreSessionChat({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const actor = useAuthStore((state) => state.user?.id)
   const agentQuery = useFetchAgent(canvasId)
   const sessionQuery = useFetchAgentSession(canvasId, isNew ? '' : sessionId)
   const { createAgentSession } = useCreateAgentSession(canvasId)
   const { cancelConversation } = useCancelConversation()
   const selection = useMemo(
     () => ({
+      actor,
       canvasId,
       sessionId,
       isNew,
       revision: selectionRevision,
       mode: newSessionMode,
     }),
-    [canvasId, sessionId, isNew, selectionRevision, newSessionMode],
+    [actor, canvasId, sessionId, isNew, selectionRevision, newSessionMode],
   )
   const [view, setView] = useState(() => initialView(selection))
   const onSelectionChange = useCallback(

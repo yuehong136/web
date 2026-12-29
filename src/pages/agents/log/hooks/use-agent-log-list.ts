@@ -1,10 +1,12 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
+import { useAuthStore } from '@/stores/auth'
+import { useFetchAgent } from '@/hooks/use-agent-query'
+import { isOwnAgent } from '../../agent-identity'
 import { agentAPI } from '@/api/agent'
 import { agentQueryKeys } from '@/hooks/agent-query-keys'
 import {
-  adaptAgentSession,
   adaptAgentSessionList,
   extractSessionStatus,
 } from '@/pages/agent/adapters'
@@ -57,8 +59,6 @@ export function buildAgentSessionServerParams(
     keywords: params.keywords || '',
     from_date: params.from || '',
     to_date: params.to || '',
-    // exp_user_id selects the Explorer name-only view. Logs need full rows.
-    exp_user_id: '',
     orderby: 'update_time',
     desc: true,
   }
@@ -86,7 +86,7 @@ export function buildNextAgentLogSearchParams(
     next.set(key, String(value))
   })
 
-  if (patch.canvas !== undefined) {
+  if (patch.canvas !== undefined || shouldResetPage) {
     next.delete('sessionId')
   }
   if (shouldResetPage && patch.page === undefined) {
@@ -150,13 +150,13 @@ export async function fetchMatchingAgentLogs(
     buildAgentSessionServerParams(params),
     { allPages: true },
   )
-  const rows = response.sessions.filter(
-    (row) => !params.user || row.exp_user_id === params.user,
-  )
-  if (rows.some((row) => !Array.isArray(row.messages))) {
+  if (response.sessions.some((row) => !Array.isArray(row.messages))) {
     throw new Error('Missing session messages')
   }
-  return filterAgentLogSessions(rows.map(adaptAgentSession), params)
+  const rows = adaptAgentSessionList(response).sessions.filter(
+    (row) => !params.user || row.exp_user_id === params.user,
+  )
+  return filterAgentLogSessions(rows, params)
 }
 
 export function pageAgentLogs(
@@ -170,19 +170,43 @@ export function pageAgentLogs(
   }
 }
 
+export function hasLocalLogFilters(params: AgentLogParams) {
+  return Boolean(
+    params.user ||
+    params.status !== AgentLogStatus.ALL ||
+    (params.source && params.source !== 'all'),
+  )
+}
+
 export function useAgentLogList() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const params = useMemo(() => readAgentLogParams(searchParams), [searchParams])
+  const actor = useAuthStore((state) => state.user?.id)
+  const agentQuery = useFetchAgent(searchParams.get('canvas') || undefined)
+  const owner = agentQuery.agent && isOwnAgent(agentQuery.agent, actor)
+  const params = useMemo(() => {
+    const requested = readAgentLogParams(searchParams)
+    return owner
+      ? requested
+      : {
+          ...requested,
+          user: undefined,
+          status: AgentLogStatus.ALL,
+          source: undefined,
+        }
+  }, [searchParams, owner])
+  const local = hasLocalLogFilters(params)
   const serverParams = useMemo(
     () => buildAgentSessionServerParams(params),
     [params],
   )
   const canvasId = params.canvas ?? ''
   const query = useQuery({
-    queryKey: params.user
+    queryKey: local
       ? [
           ...agentQueryKeys.sessionsByCanvas(canvasId),
-          'log-user',
+          'log-matches',
+          actor,
+          owner,
           params.user,
           params.keywords,
           params.from,
@@ -190,10 +214,10 @@ export function useAgentLogList() {
           params.status,
           params.source,
         ]
-      : agentQueryKeys.sessions(canvasId, serverParams),
-    enabled: Boolean(canvasId),
+      : [...agentQueryKeys.sessions(canvasId, serverParams), actor, owner],
+    enabled: Boolean(canvasId && actor && owner !== undefined),
     queryFn: async () => {
-      if (params.user) {
+      if (local) {
         const sessions = await fetchMatchingAgentLogs(canvasId, params)
         return { sessions, total: sessions.length }
       }
@@ -203,14 +227,11 @@ export function useAgentLogList() {
     },
   })
   const page = useMemo(() => {
-    if (!query.data || query.isError) return { sessions: [], total: 0 }
-    return params.user ? pageAgentLogs(query.data.sessions, params) : query.data
-  }, [params, query.data, query.isError])
+    if (owner === undefined || !query.data || query.isError)
+      return { sessions: [], total: 0 }
+    return local ? pageAgentLogs(query.data.sessions, params) : query.data
+  }, [params, query.data, query.isError, local, owner])
   const sessions = page.sessions
-  const filteredSessions = useMemo(
-    () => (params.user ? sessions : filterAgentLogSessions(sessions, params)),
-    [params, sessions],
-  )
 
   const setParams = useCallback(
     (patch: AgentLogParamPatch) => {
@@ -222,20 +243,20 @@ export function useAgentLogList() {
   )
 
   return {
+    canExport: owner === true,
+    agentQuery,
+    actor,
     params,
     setParams,
     query: {
-      isLoading: query.isFetching,
-      isError: query.isError,
+      isLoading: query.isFetching || agentQuery.isLoading,
+      isError: query.isError || agentQuery.isError,
       error: query.error,
       refetch: query.refetch,
     },
     serverParams,
     sessions,
-    filteredSessions,
     total: page.total,
-    filteredTotal: filteredSessions.length,
-    isStatusFiltered:
-      params.status !== AgentLogStatus.ALL || Boolean(params.source),
+    isStatusFiltered: local,
   }
 }

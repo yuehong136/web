@@ -114,7 +114,6 @@ export function createDefaultExploreSessionParams(): ExploreSessionListParams {
     keywords: '',
     from_date: '',
     to_date: '',
-    exp_user_id: '',
   }
 }
 

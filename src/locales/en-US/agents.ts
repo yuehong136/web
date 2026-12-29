@@ -153,7 +153,7 @@ export default {
       noAgents: 'No matching agents',
       noRecentAgents:
         'No agents yet. Create and run one to see its records here.',
-      searchPlaceholder: 'Search session ID, query or user',
+      searchPlaceholder: 'Search by session ID or title',
       status: 'Status',
       source: 'Source',
       statuses: {
@@ -162,12 +162,6 @@ export default {
         run: 'Running',
         warn: 'Warning',
       },
-      sources: {
-        explore: 'Trial run',
-        share: 'Share',
-        webhook: 'Webhook',
-        editor: 'Editor',
-      },
       openExplore: 'Open in trial run',
       sessions: 'Sessions',
       sessionCount: 'Sessions: {{count}}',
@@ -175,7 +169,7 @@ export default {
       kind: 'Type',
       pageSummary:
         'This page: {{ok}} succeeded · {{err}} failed · {{run}} running',
-      pageScope: 'Status filters apply to this page.',
+      pageScope: 'Filters apply to all matching sessions.',
       loadingTitle: 'Loading sessions',
       loadingDescription: "Reading this agent's run records.",
       loadFailedTitle: 'Could not load sessions',

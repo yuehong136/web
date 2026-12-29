@@ -172,7 +172,9 @@ export interface AgentSessionListParams {
   to_date?: string
   orderby?: string
   desc?: boolean
-  exp_user_id?: string
+  id?: string
+  user_id?: string
+  dsl?: boolean
 }
 
 export interface CompilationGroupSummary extends Pick<

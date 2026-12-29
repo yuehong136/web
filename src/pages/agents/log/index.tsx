@@ -11,7 +11,6 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable'
-import { useFetchAgent } from '@/hooks/use-agent-request'
 import { isPipelineFlow } from '@/lib/agent'
 import { useAgentLogExport } from './hooks/use-agent-log-export'
 import { useAgentLogList } from './hooks/use-agent-log-list'
@@ -26,7 +25,7 @@ export default function AgentLogsPage() {
   const navigate = useNavigate()
   const logList = useAgentLogList()
   const canvasPicker = useCanvasPicker()
-  const agentQuery = useFetchAgent(logList.params.canvas)
+  const { agentQuery, canExport } = logList
   const exportState = useAgentLogExport()
   const canvasId = logList.params.canvas
   const agent = agentQuery.agent
@@ -36,7 +35,7 @@ export default function AgentLogsPage() {
     : '/agents'
 
   const handleExport = () => {
-    if (!canvasId) return
+    if (!canvasId || !canExport) return
     void exportState.handleExport({
       canvasId,
       agent,
@@ -73,7 +72,7 @@ export default function AgentLogsPage() {
     <SessionListPane
       params={logList.params}
       pageSessions={logList.sessions}
-      sessions={logList.filteredSessions}
+      sessions={logList.sessions}
       total={logList.total}
       isLoading={logList.query.isLoading}
       isError={logList.query.isError}
@@ -87,7 +86,8 @@ export default function AgentLogsPage() {
   )
   const detail = (
     <SessionDetailPane
-      canvasId={canvasId}
+      key={logList.actor}
+      canvasId={logList.actor && agent ? canvasId : undefined}
       sessionId={logList.params.sessionId}
     />
   )
@@ -117,14 +117,18 @@ export default function AgentLogsPage() {
                   void agentQuery.refetch()
                 },
               },
-              {
-                key: 'export',
-                label: t('common.export'),
-                icon: <Download aria-hidden="true" />,
-                variant: 'ghost',
-                pending: exportState.isExporting,
-                onSelect: handleExport,
-              },
+              ...(canExport
+                ? [
+                    {
+                      key: 'export',
+                      label: t('common.export'),
+                      icon: <Download aria-hidden="true" />,
+                      variant: 'ghost' as const,
+                      pending: exportState.isExporting,
+                      onSelect: handleExport,
+                    },
+                  ]
+                : []),
               {
                 key: 'explore',
                 label: t('agents.runLogs.openExplore'),
@@ -138,6 +142,7 @@ export default function AgentLogsPage() {
       }
       toolbar={
         <LogToolbar
+          showFilters={canExport}
           agent={agent}
           params={logList.params}
           onChange={logList.setParams}

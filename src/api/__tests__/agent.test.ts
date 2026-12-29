@@ -567,15 +567,17 @@ test('fetchSessions exports all matching pages within the REST limit', async (t)
         page_size: number
         keywords: string
       }
+      assert.equal(config?.withEnvelope, true)
       assert.equal(query.page_size, 100)
       const total = query.keywords === 'empty' ? 0 : 201
       const offset = (query.page - 1) * 100
       return {
         total,
-        sessions: Array.from(
+        data: Array.from(
           { length: Math.max(0, Math.min(100, total - offset)) },
           (_, index) => ({
             id: String(offset + index + 1),
+            name: 'Session',
           }),
         ),
       }
@@ -793,9 +795,14 @@ test('Agent pages distinguish empty collections from retired or incomplete repli
   }
   for (const data of [
     [],
-    { sessions: [] },
-    { sessions: [{ id: 'a', message: [] }], total: 1 },
-    { sessions: [{ id: 'a', messages: false }], total: 1 },
+    null,
+    { sessions: [], total: 0 },
+    { data: { sessions: [], total: 0 }, total: 0 },
+    { data: [] },
+    { data: [{ id: 'a' }], total: 1 },
+    { data: [{ id: 'a', name: 'n', user_id: 'u' }], total: 1 },
+    { data: [{ id: 'a', message: [] }], total: 1 },
+    { data: [{ id: 'a', messages: false }], total: 1 },
   ]) {
     payload = data
     await assert.rejects(agentAPI.fetchSessions('demo'), {
@@ -804,12 +811,22 @@ test('Agent pages distinguish empty collections from retired or incomplete repli
   }
   payload = { canvas: [], total: 0 }
   assert.deepEqual(await agentAPI.listAgents(), payload)
-  payload = { sessions: [], total: 0 }
-  assert.deepEqual(await agentAPI.fetchSessions('demo'), payload)
-  payload = { sessions: [{ id: 'external', name: 'Short summary' }], total: 1 }
-  assert.deepEqual(
-    await agentAPI.fetchSessions('demo', { exp_user_id: 'reader' }),
-    payload,
-  )
-  assert.equal(get.mock.calls.length, 12)
+  payload = { data: [], total: 7 }
+  assert.deepEqual(await agentAPI.fetchSessions('demo'), {
+    sessions: [],
+    total: 7,
+  })
+  const sessions = [{ id: 'external', name: 'Short summary' }]
+  payload = { data: sessions, total: 1 }
+  const params = { id: 'external', user_id: 'reader', dsl: false }
+  assert.deepEqual(await agentAPI.fetchSessions('demo', params), {
+    sessions,
+    total: 1,
+  })
+  const config = (
+    get.mock.calls.at(-1)?.arguments as unknown[]
+  )[1] as RequestConfig
+  assert.equal(config.withEnvelope, true)
+  assert.deepEqual(config.params, params)
+  assert.equal(get.mock.calls.length, 17)
 })
