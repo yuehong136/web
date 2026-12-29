@@ -8,7 +8,11 @@ const FIXTURE =
 describe('Word page renderer', () => {
   it('renders real OOXML completely and isolates document styles and unsafe content', async () => {
     const input = Uint8Array.from(Buffer.from(FIXTURE, 'base64')).buffer
+    const original = input.slice(0)
     const html = await renderDocxDocument(input)
+    expect(input).toEqual(original)
+    expect(html).toContain(':where(.docx-wrapper p) { line-height: 1.3; }')
+    expect(html).not.toContain('.docx-wrapper p { line-height: normal; }')
     const doc = new DOMParser().parseFromString(html, 'text/html')
     expect(doc.querySelectorAll('.docx-wrapper > section')).toHaveLength(2)
     expect(doc.body.textContent).toContain('Wide table right')
@@ -29,6 +33,9 @@ describe('Word page renderer', () => {
   })
   it('rejects legacy Word and empty inputs', async () => {
     await expect(renderDocxDocument(new ArrayBuffer(0))).rejects.toThrow()
+    await expect(
+      renderDocxDocument(Uint8Array.from([0x50, 0x4b, 0, 1, 2]).buffer),
+    ).rejects.toThrow()
     await expect(
       renderDocxDocument(Uint8Array.from([0xd0, 0xcf]).buffer),
     ).rejects.toThrow()

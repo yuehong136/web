@@ -1,4 +1,5 @@
-import { act } from 'react'
+import { act, useState } from 'react'
+import type { FilterValue } from '../types'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { changeLanguage } from '@/locales/i18n'
@@ -15,12 +16,16 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
   const field = 'International project'
   const click = (button: HTMLElement) => act(async () => button.click())
   try {
-    await act(async () =>
-      root.render(
+    function Panel() {
+      const [value, setValue] = useState<FilterValue>({ metadata: {} })
+      return (
         <FilterPopover
           label="Metadata"
-          value={{ metadata: {} }}
-          onChange={onChange}
+          value={value}
+          onChange={(next) => {
+            setValue(next)
+            onChange(next)
+          }}
           filters={[
             {
               field: 'metadata',
@@ -38,9 +43,10 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
           ]}
         >
           <button type="button">Metadata</button>
-        </FilterPopover>,
-      ),
-    )
+        </FilterPopover>
+      )
+    }
+    await act(async () => root.render(<Panel />))
     await click(container.querySelector('button')!)
     expect(
       document.querySelector('[role=dialog]')?.getAttribute('aria-label'),
@@ -71,6 +77,19 @@ it('a field-name search keeps nested values and sends metadata grouped by field'
       )!,
     )
     expect(onChange).toHaveBeenCalledWith({ metadata: { [field]: ['Ada'] } })
+    await click(container.querySelector('button')!)
+    const fieldButton = document.querySelector<HTMLButtonElement>(
+      '[role=dialog] button[aria-expanded]',
+    )!
+    if (fieldButton.getAttribute('aria-expanded') === 'false')
+      await click(fieldButton)
+    await click(document.querySelector('label')!)
+    await click(
+      Array.from(document.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Confirm',
+      )!,
+    )
+    expect(onChange).toHaveBeenLastCalledWith({ metadata: {} })
   } finally {
     await act(async () => root.unmount())
     container.remove()

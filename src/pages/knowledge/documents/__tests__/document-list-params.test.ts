@@ -80,3 +80,24 @@ describe('documents list address', () => {
       expect(readMetadataFilter(damaged)).toEqual({})
   })
 })
+
+it('keeps only complete metadata selections when a restored field is missing', () => {
+  const stored = {
+    documentMetadata: {
+      author: ['Ada', 'Grace'],
+      year: [],
+      country: undefined,
+      category: null,
+      region: ['East', null],
+      topic: ['Search'],
+    },
+    from: 'workspace',
+  }
+  const valid = { author: ['Ada', 'Grace'], topic: ['Search'] }
+  expect(readMetadataFilter(stored)).toEqual(valid)
+  expect(writeMetadataFilter(stored, valid)).toEqual({
+    documentMetadata: valid,
+    from: 'workspace',
+  })
+  expect(writeMetadataFilter(stored, {})).toEqual({ from: 'workspace' })
+})
