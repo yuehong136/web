@@ -197,6 +197,42 @@ test('runAgent uses the RESTful agent completion endpoint', async () => {
   assert.equal(calls[0]?.body.session_id, 'session-1')
 })
 
+test('runPipeline queues the saved graph and uploads once without Agent session fields', async () => {
+  const originalFetch = globalThis.fetch
+  const controller = new AbortController()
+  const files = [{ id: 'upload' }]
+  const receipt = Response.json({
+    retcode: 0,
+    retmsg: 'success',
+    data: { message_id: 'queued' },
+  })
+  let requests = 0
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    requests++
+    assert.equal(
+      String(url),
+      'http://localhost:8000/api/v1/agents/chat/completions',
+    )
+    assert.equal(init?.method, 'POST')
+    assert.equal(init?.signal, controller.signal)
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      agent_id: 'graph',
+      stream: false,
+      files,
+    })
+    return receipt
+  }) as typeof fetch
+  try {
+    assert.equal(
+      await agentAPI.runPipeline('graph', files, controller.signal),
+      receipt,
+    )
+    assert.equal(requests, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('runAgentSession uses the consolidated RESTful completion endpoint', async () => {
   const originalFetch = globalThis.fetch
   const calls: Array<{ url: string; body: Record<string, unknown> }> = []
@@ -306,7 +342,7 @@ test('agent tag APIs preserve tokens and REST envelopes through the domain clien
   const calls: unknown[] = []
   apiClient.get = (async (endpoint: string, config: unknown) => {
     calls.push({ endpoint, config })
-    return []
+    return endpoint === '/agents' ? { canvas: [], total: 0 } : []
   }) as typeof apiClient.get
   apiClient.put = (async (endpoint: string, body: unknown) => {
     calls.push({ endpoint, body })
@@ -694,4 +730,42 @@ test('save receipts require a valid server timestamp and never synthesize a canv
   } finally {
     apiClient.put = original
   }
+})
+
+test('Agent pages distinguish empty collections from retired or incomplete replies', async (t) => {
+  let payload: unknown
+  const get = t.mock.method(apiClient, 'get', async () => payload)
+  for (const data of [
+    null,
+    [],
+    { canvas: [] },
+    { canvas: [{ id: 'a' }], total: 0 },
+    { canvas: [], total: '0' },
+  ]) {
+    payload = data
+    await assert.rejects(agentAPI.listAgents(), {
+      code: 'INVALID_LIST_RESPONSE',
+    })
+  }
+  for (const data of [
+    [],
+    { sessions: [] },
+    { sessions: [{ id: 'a', message: [] }], total: 1 },
+    { sessions: [{ id: 'a', messages: false }], total: 1 },
+  ]) {
+    payload = data
+    await assert.rejects(agentAPI.fetchSessions('demo'), {
+      code: 'INVALID_LIST_RESPONSE',
+    })
+  }
+  payload = { canvas: [], total: 0 }
+  assert.deepEqual(await agentAPI.listAgents(), payload)
+  payload = { sessions: [], total: 0 }
+  assert.deepEqual(await agentAPI.fetchSessions('demo'), payload)
+  payload = { sessions: [{ id: 'external', name: 'Short summary' }], total: 1 }
+  assert.deepEqual(
+    await agentAPI.fetchSessions('demo', { exp_user_id: 'reader' }),
+    payload,
+  )
+  assert.equal(get.mock.calls.length, 12)
 })

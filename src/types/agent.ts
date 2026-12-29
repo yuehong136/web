@@ -158,7 +158,6 @@ export interface AgentListParams {
   orderby?: string
   desc?: boolean
   keywords?: string
-  name?: string
   canvas_type?: AgentCanvasType | string
   canvas_category?: string
   owner_ids?: string[]

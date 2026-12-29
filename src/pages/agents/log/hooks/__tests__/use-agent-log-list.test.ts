@@ -116,3 +116,17 @@ test('log user filtering keeps full sessions and paginates matching rows only', 
     total: 2,
   })
 })
+
+test('user log filtering requires the messages field on full sessions', async (t) => {
+  const params = readAgentLogParams(
+    new URLSearchParams('canvas=demo&user=alice'),
+  )
+  t.mock.method(agentAPI, 'fetchSessions', async () => ({
+    sessions: [{ id: 'first', exp_user_id: 'alice', message: [] }],
+    total: 1,
+  }))
+  await assert.rejects(
+    fetchMatchingAgentLogs('demo', params),
+    /Missing session messages/,
+  )
+})

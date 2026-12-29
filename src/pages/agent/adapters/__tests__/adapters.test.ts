@@ -5,7 +5,7 @@ import {
   AgentCanvasType,
   type AgentDsl,
 } from '@/types/agent'
-import { buildAgentSessionListQuery } from '@/api/agent'
+import { buildAgentSessionListQuery } from '@/api/agent-lists'
 import { Operator } from '../../constant'
 import {
   buildAgentEmbedCode,
@@ -103,12 +103,15 @@ test('adaptAgentFlow treats dataflow_canvas as pipeline even without canvas_type
 })
 
 test('session and trace adapters normalize consumable structures', () => {
-  const sessions = adaptAgentSessionList([
-    {
-      id: 's1',
-      messages: [{ role: 'user', content: 'hi' }],
-    },
-  ])
+  const sessions = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 's1',
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+    ],
+    total: 1,
+  })
   const traces = adaptAgentTraceItems([
     {
       component_id: 'END',
@@ -123,16 +126,19 @@ test('session and trace adapters normalize consumable structures', () => {
   assert.equal(Array.isArray(traces[0]?.trace), true)
 })
 
-test('session adapter accepts ragflow message alias and preserves real assistant message ids', () => {
-  const sessions = adaptAgentSessionList([
-    {
-      id: 's1',
-      message: [
-        { role: 'user', content: 'hi' },
-        { id: 'message-real-1', role: 'assistant', content: 'hello' },
-      ],
-    },
-  ])
+test('session adapter preserves real assistant message ids from the messages field', () => {
+  const sessions = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 's1',
+        messages: [
+          { role: 'user', content: 'hi' },
+          { id: 'message-real-1', role: 'assistant', content: 'hello' },
+        ],
+      },
+    ],
+    total: 1,
+  })
 
   assert.equal(sessions.sessions[0]?.messages?.length, 2)
   assert.equal(
@@ -142,42 +148,45 @@ test('session adapter accepts ragflow message alias and preserves real assistant
 })
 
 test('session adapter derives runtime events from persisted canvas dsl outputs', () => {
-  const sessions = adaptAgentSessionList([
-    {
-      id: 's1',
-      message: [
-        { role: 'user', content: 'hi', id: 'pair-1' },
-        { role: 'assistant', content: 'hello', id: 'pair-1' },
-      ],
-      dsl: JSON.stringify({
-        path: ['begin', 'agent'],
-        components: {
-          begin: {
-            obj: {
-              component_name: Operator.Begin,
-              params: {
-                outputs: {
-                  query: { value: 'hi' },
-                  _elapsed_time: { value: 0.01 },
+  const sessions = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 's1',
+        messages: [
+          { role: 'user', content: 'hi', id: 'pair-1' },
+          { role: 'assistant', content: 'hello', id: 'pair-1' },
+        ],
+        dsl: JSON.stringify({
+          path: ['begin', 'agent'],
+          components: {
+            begin: {
+              obj: {
+                component_name: Operator.Begin,
+                params: {
+                  outputs: {
+                    query: { value: 'hi' },
+                    _elapsed_time: { value: 0.01 },
+                  },
+                },
+              },
+            },
+            agent: {
+              obj: {
+                component_name: Operator.Agent,
+                params: {
+                  outputs: {
+                    content: { value: 'hello' },
+                    _elapsed_time: { value: 1.2 },
+                  },
                 },
               },
             },
           },
-          agent: {
-            obj: {
-              component_name: Operator.Agent,
-              params: {
-                outputs: {
-                  content: { value: 'hello' },
-                  _elapsed_time: { value: 1.2 },
-                },
-              },
-            },
-          },
-        },
-      }),
-    },
-  ])
+        }),
+      },
+    ],
+    total: 1,
+  })
 
   const events = extractSessionRuntimeEvents(sessions.sessions[0])
   const viewModel = buildTraceRunViewModel({
@@ -202,41 +211,44 @@ test('session adapter derives runtime events from persisted canvas dsl outputs',
 })
 
 test('session adapter does not treat design-time dsl components as executed path', () => {
-  const sessions = adaptAgentSessionList([
-    {
-      id: 's1',
-      message: [
-        { role: 'user', content: 'hi', id: 'pair-1' },
-        { role: 'assistant', content: 'hello', id: 'pair-1' },
-      ],
-      dsl: {
-        path: [],
-        components: {
-          begin: {
-            obj: {
-              component_name: Operator.Begin,
-              params: {
-                outputs: {
-                  query: { type: 'string', value: '' },
+  const sessions = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 's1',
+        messages: [
+          { role: 'user', content: 'hi', id: 'pair-1' },
+          { role: 'assistant', content: 'hello', id: 'pair-1' },
+        ],
+        dsl: {
+          path: [],
+          components: {
+            begin: {
+              obj: {
+                component_name: Operator.Begin,
+                params: {
+                  outputs: {
+                    query: { type: 'string', value: '' },
+                  },
                 },
               },
             },
-          },
-          agent: {
-            obj: {
-              component_name: Operator.Agent,
-              params: {
-                outputs: {
-                  content: { type: 'string', value: '' },
-                  structured: { type: 'object', properties: {} },
+            agent: {
+              obj: {
+                component_name: Operator.Agent,
+                params: {
+                  outputs: {
+                    content: { type: 'string', value: '' },
+                    structured: { type: 'object', properties: {} },
+                  },
                 },
               },
             },
           },
         },
       },
-    },
-  ])
+    ],
+    total: 1,
+  })
 
   const events = extractSessionRuntimeEvents(sessions.sessions[0])
 
@@ -244,41 +256,44 @@ test('session adapter does not treat design-time dsl components as executed path
 })
 
 test('session adapter keeps executed path but drops design-time output defaults', () => {
-  const sessions = adaptAgentSessionList([
-    {
-      id: 's1',
-      message: [
-        { role: 'user', content: 'hi', id: 'pair-1' },
-        { role: 'assistant', content: 'hello', id: 'pair-1' },
-      ],
-      dsl: {
-        path: ['begin', 'agent'],
-        components: {
-          begin: {
-            obj: {
-              component_name: Operator.Begin,
-              params: {
-                outputs: {
-                  query: { type: 'string', value: '' },
+  const sessions = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 's1',
+        messages: [
+          { role: 'user', content: 'hi', id: 'pair-1' },
+          { role: 'assistant', content: 'hello', id: 'pair-1' },
+        ],
+        dsl: {
+          path: ['begin', 'agent'],
+          components: {
+            begin: {
+              obj: {
+                component_name: Operator.Begin,
+                params: {
+                  outputs: {
+                    query: { type: 'string', value: '' },
+                  },
                 },
               },
             },
-          },
-          agent: {
-            obj: {
-              component_name: Operator.Agent,
-              params: {
-                outputs: {
-                  content: { type: 'string', value: '' },
-                  structured: { type: 'object', properties: {} },
+            agent: {
+              obj: {
+                component_name: Operator.Agent,
+                params: {
+                  outputs: {
+                    content: { type: 'string', value: '' },
+                    structured: { type: 'object', properties: {} },
+                  },
                 },
               },
             },
           },
         },
       },
-    },
-  ])
+    ],
+    total: 1,
+  })
 
   const events = extractSessionRuntimeEvents(sessions.sessions[0])
 
@@ -868,28 +883,36 @@ test('webhook trace adapter exposes status, input, output and errors', () => {
 })
 
 test('session extractors expose status, latest output and real message ids', () => {
-  const empty = adaptAgentSessionList([{ id: 'empty', messages: [] }])
-    .sessions[0]
-  const errored = adaptAgentSessionList([
-    {
-      id: 'error-session',
-      errors: 'model failed',
-      outputs: { _answer: { ok: false } },
-      messages: [
-        { role: 'user', content: 'hi' },
-        { role: 'assistant', content: '', id: 'assistant-123' },
-      ],
-    },
-  ]).sessions[0]
-  const completed = adaptAgentSessionList([
-    {
-      id: 'done-session',
-      messages: [
-        { role: 'user', content: 'hi', id: 'user-1' },
-        { role: 'assistant', content: 'answer', id: 'message-real-1' },
-      ],
-    },
-  ]).sessions[0]
+  const empty = adaptAgentSessionList({
+    sessions: [{ id: 'empty', messages: [] }],
+    total: 1,
+  }).sessions[0]
+  const errored = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 'error-session',
+        errors: 'model failed',
+        outputs: { _answer: { ok: false } },
+        messages: [
+          { role: 'user', content: 'hi' },
+          { role: 'assistant', content: '', id: 'assistant-123' },
+        ],
+      },
+    ],
+    total: 1,
+  }).sessions[0]
+  const completed = adaptAgentSessionList({
+    sessions: [
+      {
+        id: 'done-session',
+        messages: [
+          { role: 'user', content: 'hi', id: 'user-1' },
+          { role: 'assistant', content: 'answer', id: 'message-real-1' },
+        ],
+      },
+    ],
+    total: 1,
+  }).sessions[0]
 
   assert.equal(extractSessionStatus(empty), 'unknown')
   assert.equal(extractSessionStatus(errored), 'error')

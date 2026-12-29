@@ -14,6 +14,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   runAgent: vi.fn(),
+  runPipeline: vi.fn(),
   cancelTask: vi.fn(),
   cancelDataflow: vi.fn(),
   fetchTrace: vi.fn(),
@@ -254,17 +255,39 @@ it('completed runtime wins over stop, while pipeline stop before the response on
   expect(mocks.cancelTask).not.toHaveBeenCalled()
   const pipeline = await mountWorkbench(true)
   const response = deferred<Response>()
-  mocks.runAgent.mockReturnValueOnce(response.promise)
+  mocks.runPipeline.mockReturnValueOnce(response.promise)
   const queued = await pipeline.start()
   await act(async () => pipeline.pipeline.handleCancel())
   expect(pipeline.pipeline.status).toBe(PipelineRuntimeStatus.STOPPED)
   expect(mocks.cancelDataflow).not.toHaveBeenCalled()
   await act(async () => {
-    response.resolve(Response.json({ data: { message_id: 'late-queue-task' } }))
+    response.resolve(
+      Response.json({
+        retcode: 0,
+        retmsg: 'success',
+        data: { message_id: 'late-queue-task' },
+      }),
+    )
     await queued.pending
   })
   expect(pipeline.pipeline.lastTaskId).toBeUndefined()
   expect(pipeline.pipeline.status).toBe(PipelineRuntimeStatus.STOPPED)
+})
+
+it('does not poll or cancel an unconfirmed task after an invalid pipeline acknowledgement', async () => {
+  const hook = await mountWorkbench(true)
+  mocks.runPipeline.mockResolvedValueOnce(
+    Response.json({ code: 0, data: { message_id: 'untrusted' } }),
+  )
+  const run = await hook.start()
+  await act(async () => run.pending)
+  expect(hook.pipeline.status).toBe(PipelineRuntimeStatus.ERROR)
+  expect(hook.pipeline.lastTaskId).toBeUndefined()
+  expect(mocks.runPipeline).toHaveBeenCalledTimes(1)
+  expect(mocks.runAgent).not.toHaveBeenCalled()
+  expect(mocks.fetchTrace).not.toHaveBeenCalled()
+  await act(async () => hook.pipeline.handleCancel())
+  expect(mocks.cancelDataflow).not.toHaveBeenCalled()
 })
 
 it.each(['runtime', 'pipeline'] as const)(
@@ -273,9 +296,13 @@ it.each(['runtime', 'pipeline'] as const)(
     const pipeline = kind === 'pipeline'
     const hook = await mountWorkbench(pipeline)
     const body = stream()
-    mocks.runAgent.mockResolvedValueOnce(
+    ;(pipeline ? mocks.runPipeline : mocks.runAgent).mockResolvedValueOnce(
       pipeline
-        ? Response.json({ data: { message_id: 'queue-task' } })
+        ? Response.json({
+            retcode: 0,
+            retmsg: 'success',
+            data: { message_id: 'queue-task' },
+          })
         : body.response,
     )
     const run = await hook.start()
@@ -329,9 +356,13 @@ it.each(['runtime', 'pipeline'] as const)(
         const pipeline = kind === 'pipeline'
         const hook = await mountWorkbench(pipeline)
         const old = stream()
-        mocks.runAgent.mockResolvedValueOnce(
+        ;(pipeline ? mocks.runPipeline : mocks.runAgent).mockResolvedValueOnce(
           pipeline
-            ? Response.json({ data: { message_id: 'old-task' } })
+            ? Response.json({
+                retcode: 0,
+                retmsg: 'success',
+                data: { message_id: 'old-task' },
+              })
             : old.response,
         )
         const run = await hook.start()
@@ -359,9 +390,16 @@ it.each(['runtime', 'pipeline'] as const)(
         let next: Awaited<ReturnType<typeof hook.start>> | undefined
         const current = stream()
         if (change === 'new') {
-          mocks.runAgent.mockResolvedValueOnce(
+          ;(pipeline
+            ? mocks.runPipeline
+            : mocks.runAgent
+          ).mockResolvedValueOnce(
             pipeline
-              ? Response.json({ data: { message_id: 'new-task' } })
+              ? Response.json({
+                  retcode: 0,
+                  retmsg: 'success',
+                  data: { message_id: 'new-task' },
+                })
               : current.response,
           )
           next = await hook.start()

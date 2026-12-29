@@ -4,7 +4,7 @@ import { AgentCanvasType } from '@/types/agent'
 import { apiClient } from './client'
 import { updateAgent } from './agent-save'
 import { createAgentCopy } from './agent-copy'
-import { collectListWindow, isLargeListWindow } from './list-pagination'
+import { listAgents, fetchSessions } from './agent-lists'
 import { requestTaskCancellation } from './agent-cancellation'
 import { buildAgentRunBody } from './agent-execution'
 import type {
@@ -14,12 +14,8 @@ import type {
   AgentDsl,
   AgentFlow,
   AgentInputFormSchema,
-  AgentListParams,
-  AgentListResponse,
   AgentTagCount,
-  AgentSessionListParams,
   AgentSession,
-  AgentSessionListResponse,
   AgentTemplate,
   AgentTraceItem,
   AgentVersionSummary,
@@ -44,8 +40,8 @@ const getAuthToken = () =>
     ? null
     : localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)
 
-async function requestAgentCompletion(
-  payload: RunAgentPayload,
+function postCompletion(
+  body: Record<string, unknown>,
   options?: { signal?: AbortSignal },
 ) {
   const token = getAuthToken()
@@ -55,33 +51,19 @@ async function requestAgentCompletion(
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({
-      agent_id: payload.id,
-      ...buildAgentRunBody(payload),
-    }),
+    body: JSON.stringify(body),
     signal: options?.signal,
   })
 }
 
-export function buildAgentSessionListQuery(
-  params: AgentSessionListParams = {},
+function requestAgentCompletion(
+  payload: RunAgentPayload,
+  options?: { signal?: AbortSignal },
 ) {
-  const query: Record<string, string | number | boolean> = {}
-
-  if (params.page !== undefined) query.page = params.page
-  if (params.page_size !== undefined) query.page_size = params.page_size
-  if (params.keywords) query.keywords = params.keywords
-  // The session table shows server-local dates. Keep calendar days free of UTC conversion.
-  const calendarDay = /^\d{4}-\d{2}-\d{2}$/
-  if (params.from_date)
-    query.from_date = params.from_date.replace(calendarDay, '$& 00:00:00')
-  if (params.to_date)
-    query.to_date = params.to_date.replace(calendarDay, '$& 23:59:59')
-  if (params.orderby) query.orderby = params.orderby
-  if (params.desc !== undefined) query.desc = params.desc
-  if (params.exp_user_id) query.exp_user_id = params.exp_user_id
-
-  return query
+  return postCompletion(
+    { agent_id: payload.id, ...buildAgentRunBody(payload) },
+    options,
+  )
 }
 
 export const agentAPI = {
@@ -96,34 +78,7 @@ export const agentAPI = {
     baseURL: EXTERNAL_API_BASE_URL,
   },
 
-  listAgents: async (
-    params: AgentListParams = {},
-  ): Promise<AgentListResponse> => {
-    if (isLargeListWindow(params))
-      return collectListWindow(
-        params,
-        (page) => agentAPI.listAgents({ ...params, ...page }),
-        'canvas',
-      )
-    const query: Record<string, string | number | boolean> = {}
-
-    if (params.page !== undefined) query.page = params.page
-    if (params.page_size !== undefined) query.page_size = params.page_size
-    if (params.orderby) query.orderby = params.orderby
-    if (params.desc !== undefined) query.desc = params.desc
-    if (params.keywords || params.name)
-      query.keywords = params.keywords || params.name || ''
-    if (params.canvas_category) query.canvas_category = params.canvas_category
-    if (params.canvas_type) query.canvas_type = params.canvas_type
-
-    if (params.owner_ids?.length) query.owner_ids = params.owner_ids.join(',')
-    if (params.tags?.length) query.tags = params.tags.join(',')
-
-    return apiClient.get<AgentListResponse>('/agents', {
-      ...restBase,
-      params: query,
-    })
-  },
+  listAgents,
 
   listAgentTags: async (canvasCategory?: string) =>
     apiClient.get<AgentTagCount[]>('/agents/tags', {
@@ -183,6 +138,9 @@ export const agentAPI = {
 
   deleteAgent: async (id: string) =>
     apiClient.delete(`/agents/${encodeURIComponent(id)}`, restBase),
+
+  runPipeline: (agentId: string, files: unknown[], signal: AbortSignal) =>
+    postCompletion({ agent_id: agentId, files, stream: false }, { signal }),
 
   runAgent: requestAgentCompletion,
   runAgentSession: requestAgentCompletion,
@@ -320,33 +278,7 @@ export const agentAPI = {
       restBase,
     ),
 
-  /** Lists persisted sessions for a canvas. */
-  fetchSessions: async (
-    canvasId: string,
-    params: AgentSessionListParams = {},
-    options?: { allPages?: boolean },
-  ): Promise<AgentSessionListResponse | AgentSession[]> => {
-    if (options?.allPages || isLargeListWindow(params))
-      return collectListWindow(
-        options?.allPages ? null : params,
-        (page) =>
-          apiClient.get<AgentSessionListResponse>(
-            `/agents/${encodeURIComponent(canvasId)}/sessions`,
-            {
-              ...restBase,
-              params: buildAgentSessionListQuery({ ...params, ...page }),
-            },
-          ),
-        'sessions',
-      )
-    return apiClient.get<AgentSessionListResponse | AgentSession[]>(
-      `/agents/${encodeURIComponent(canvasId)}/sessions`,
-      {
-        ...restBase,
-        params: buildAgentSessionListQuery(params),
-      },
-    )
-  },
+  fetchSessions,
 
   fetchSession: async (canvasId: string, sessionId: string) =>
     apiClient.get<AgentSession>(

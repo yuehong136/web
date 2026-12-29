@@ -77,7 +77,7 @@ export const agentListQueryOptions = (params: AgentListParams = {}) => {
     page_size: params.page_size ?? 12,
     orderby: params.orderby ?? 'update_time',
     desc: params.desc ?? true,
-    keywords: params.keywords || params.name || '',
+    keywords: params.keywords || '',
     canvas_type: params.canvas_type,
     canvas_category: params.canvas_category,
     owner_ids: params.owner_ids,
