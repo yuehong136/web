@@ -3,6 +3,8 @@ import { resolveCanvasCategory } from '@/lib/agent-kind'
 import { AgentCanvasType } from '@/types/agent'
 import { apiClient } from './client'
 import { updateAgent } from './agent-save'
+import { executionTrace, sharedToolNames } from './agent-trace'
+import type { ApiEnvelope } from './client-types'
 import { createAgentCopy } from './agent-copy'
 import { listAgents, fetchSessions } from './agent-lists'
 import { requestTaskCancellation } from './agent-cancellation'
@@ -17,7 +19,6 @@ import type {
   AgentTagCount,
   AgentSession,
   AgentTemplate,
-  AgentTraceItem,
   AgentVersionSummary,
   AgentWebhookTestRequest,
   AgentWebhookTraceRequest,
@@ -185,14 +186,18 @@ export const agentAPI = {
     token: string,
     signal?: AbortSignal,
   ) =>
-    apiClient.get<unknown>(
-      `/agentbots/${encodeURIComponent(agent)}/logs/${encodeURIComponent(message)}`,
-      {
-        ...agentAPI.externalApiBase,
-        skipAuth: true,
-        headers: { Authorization: `Bearer ${token}` },
-        signal,
-      },
+    sharedToolNames(
+      await apiClient.get<ApiEnvelope<unknown>>(
+        `/agentbots/${encodeURIComponent(agent)}/logs/${encodeURIComponent(message)}`,
+        {
+          ...agentAPI.externalApiBase,
+          skipAuth: true,
+          responseContract: 'rest200',
+          withEnvelope: true,
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        },
+      ),
     ),
 
   fetchTrace: async (
@@ -200,9 +205,11 @@ export const agentAPI = {
     messageId: string,
     signal?: AbortSignal,
   ) =>
-    apiClient.get<AgentTraceItem[]>(
-      `/agents/${encodeURIComponent(canvasId)}/logs/${encodeURIComponent(messageId)}`,
-      { ...restBase, signal },
+    executionTrace(
+      await apiClient.get<ApiEnvelope<unknown>>(
+        `/agents/${encodeURIComponent(canvasId)}/logs/${encodeURIComponent(messageId)}`,
+        { ...restBase, signal, withEnvelope: true },
+      ),
     ),
 
   fetchTemplates: async () =>

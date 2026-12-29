@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { agentAPI } from '@/api/agent'
+import { apiClient } from '@/api/client'
+import { APIError } from '@/api/client-types'
 import { SharedToolTrace } from '../../../share/shared-tool-trace'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -279,18 +280,18 @@ it('names the running Querit search and keeps the status of its own call', async
 it('labels public Querit traces without exposing arguments or changing unrelated tools', async () => {
   vi.useRealTimers()
   const client = new QueryClient()
-  const trace = vi.spyOn(agentAPI, 'fetchSharedTrace').mockResolvedValue([
-    {
-      trace: [
-        {
-          tool_name: 'querit_search_2',
-          arguments: { api_key: 'never-show' },
-        },
-        { tool_name: 'custom_function_2' },
-        { tool_name: 'querit', tool_type: 'MCP' },
-      ],
-    },
-  ])
+  const trace = vi.spyOn(apiClient, 'get').mockResolvedValue({
+    retcode: 0,
+    data: [
+      {
+        component_id: 'Agent:one',
+        trace: [
+          { tool_name: 'querit_search_2', path: 'Agent', elapsed_time: 0.1 },
+          { tool_name: 'custom_function_2', path: 'Agent', elapsed_time: null },
+        ],
+      },
+    ],
+  })
   try {
     await act(async () =>
       root.render(
@@ -307,10 +308,75 @@ it('labels public Querit traces without exposing arguments or changing unrelated
     expect(trace).toHaveBeenCalledTimes(1)
     expect(
       Array.from(host.querySelectorAll('li'), (li) => li.textContent),
-    ).toEqual(['Querit search', 'custom_function_2', 'querit'])
+    ).toEqual(['Querit search', 'custom_function_2'])
     expect(host.textContent).not.toContain('never-show')
   } finally {
     trace.mockRestore()
     client.clear()
   }
 })
+
+it.each(['denied', 'expired', 'private'] as const)(
+  'shared tools distinguish %s without a fallback request',
+  async (kind) => {
+    vi.useRealTimers()
+    const client = new QueryClient()
+    const read = vi.spyOn(apiClient, 'get')
+    if (kind === 'denied')
+      read.mockRejectedValue(new APIError(200, '102', 'private diagnostic'))
+    else
+      read.mockResolvedValue({
+        retcode: 0,
+        data:
+          kind === 'expired'
+            ? {}
+            : [
+                {
+                  component_id: 'agent',
+                  trace: [
+                    {
+                      path: 'Agent',
+                      tool_name: 'lookup',
+                      elapsed_time: 0.1,
+                      arguments: { secret: 'never-show' },
+                    },
+                  ],
+                },
+              ],
+      })
+    try {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <SharedToolTrace agent="a" message="m" token="private-token" />
+          </QueryClientProvider>,
+        ),
+      )
+      await act(async () => {
+        host.querySelector('summary')?.click()
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      })
+      expect(host.textContent).toContain(
+        kind === 'denied'
+          ? 'You cannot view tool steps'
+          : kind === 'expired'
+            ? 'No tool steps available'
+            : 'Could not load tool steps',
+      )
+      expect(host.textContent).not.toMatch(/private|never-show|lookup/)
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(read.mock.calls[0]?.[0]).toBe('/agentbots/a/logs/m')
+      expect(
+        JSON.stringify(
+          client
+            .getQueryCache()
+            .getAll()
+            .map((q) => q.queryKey),
+        ),
+      ).not.toContain('private-token')
+    } finally {
+      read.mockRestore()
+      client.clear()
+    }
+  },
+)

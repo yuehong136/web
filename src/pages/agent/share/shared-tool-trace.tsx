@@ -9,40 +9,6 @@ import { agentQueryKeys } from '@/hooks/agent-query-keys'
 
 type TraceProps = { agent: string; message: string; token: string }
 
-function toolNames(payload: unknown): Array<{ name: string; querit: boolean }> {
-  if (!Array.isArray(payload)) {
-    if (
-      payload &&
-      typeof payload === 'object' &&
-      Object.keys(payload).length === 0
-    )
-      return []
-    throw new APIError(502, 'INVALID_TRACE', 'Invalid trace')
-  }
-  return payload.flatMap((item) => {
-    if (!Array.isArray(item?.trace)) return []
-    return item.trace.flatMap((step: unknown) => {
-      if (
-        !step ||
-        typeof step !== 'object' ||
-        !('tool_name' in step) ||
-        typeof step.tool_name !== 'string' ||
-        !step.tool_name.trim()
-      )
-        return []
-      return [
-        {
-          name: step.tool_name,
-          querit: isQueritSearch(
-            step.tool_name,
-            'tool_type' in step ? step.tool_type : undefined,
-          ),
-        },
-      ]
-    })
-  })
-}
-
 export function SharedToolTrace({ agent, message, token }: TraceProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -51,8 +17,8 @@ export function SharedToolTrace({ agent, message, token }: TraceProps) {
   const visit = useId()
   const query = useQuery({
     queryKey: agentQueryKeys.sharedTrace(agent, message, visit),
-    queryFn: async ({ signal }) =>
-      toolNames(await agentAPI.fetchSharedTrace(agent, message, token, signal)),
+    queryFn: ({ signal }) =>
+      agentAPI.fetchSharedTrace(agent, message, token, signal),
     enabled: open && !!token,
     retry: false,
     gcTime: 0,
@@ -60,7 +26,8 @@ export function SharedToolTrace({ agent, message, token }: TraceProps) {
     refetchOnWindowFocus: false,
   })
   const forbidden =
-    query.error instanceof APIError && [401, 403].includes(query.error.status)
+    query.error instanceof APIError &&
+    ([401, 403].includes(query.error.status) || query.error.code === '102')
   return (
     <details
       className="text-sm text-fg-muted"
@@ -92,7 +59,7 @@ export function SharedToolTrace({ agent, message, token }: TraceProps) {
           <ol className="list-inside list-decimal break-words">
             {query.data.map((tool, i) => (
               <li key={i}>
-                {tool.querit ? t('flow.queritSearch') : tool.name}
+                {isQueritSearch(tool) ? t('flow.queritSearch') : tool}
               </li>
             ))}
           </ol>

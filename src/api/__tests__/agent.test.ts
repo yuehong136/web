@@ -623,11 +623,55 @@ test('shared tool traces use the beta header and never the signed-in trace route
       assert.equal(options.signal, controller.signal)
       assert.deepEqual(options.headers, { Authorization: 'Bearer shared' })
       assert.equal(options.baseURL, agentAPI.externalApiBase.baseURL)
-      return []
+      assert.equal(options.responseContract, 'rest200')
+      assert.equal(options.withEnvelope, true)
+      return { retcode: 0, data: {} }
     },
   )
   await agentAPI.fetchSharedTrace('a/b', 'm/1', 'shared', controller.signal)
   assert.equal(get.mock.callCount(), 1)
+})
+
+test('a log reader distinguishes expiry from malformed data and never follows old trace envelopes', async (t) => {
+  const call = { tool_name: 'lookup', path: 'Agent', elapsed_time: 0.5 }
+  const step = { component_id: 'agent', trace: [call] }
+  let data: unknown = {}
+  const get = t.mock.method(apiClient, 'get', async () => ({
+    retcode: 0,
+    data,
+  }))
+  const read = () => agentAPI.fetchTrace('agent', 'message')
+  const shared = () => agentAPI.fetchSharedTrace('agent', 'message', 'beta')
+  assert.deepEqual(await read(), [])
+  assert.deepEqual(await shared(), [])
+  data = [step]
+  assert.deepEqual(await read(), data)
+  assert.deepEqual(await shared(), ['lookup'])
+  for (const malformed of [
+    null,
+    [],
+    { trace: [step] },
+    { data: [step] },
+    { traces: [step] },
+    [{ trace: [] }],
+    [{ ...step, trace: [null] }],
+  ]) {
+    data = malformed
+    const before = get.mock.callCount()
+    await assert.rejects(read(), { code: 'INVALID_TRACE' })
+    await assert.rejects(shared(), { code: 'INVALID_TRACE' })
+    assert.equal(get.mock.callCount(), before + 2)
+  }
+  for (const illegal of [
+    { ...call, arguments: { secret: 'private' } },
+    { ...call, result: 'private' },
+    { tool_name: 'alone' },
+    { ...call, tool_name: '' },
+    { ...call, elapsed_time: -1 },
+  ]) {
+    data = [{ ...step, trace: [illegal] }]
+    await assert.rejects(shared(), { code: 'INVALID_TRACE' })
+  }
 })
 
 test('a shared agent is asked for the version its link names', async (t) => {
