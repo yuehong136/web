@@ -152,7 +152,7 @@ export function createProviderDraft(
     googleProjectId: '',
     googleRegion: '',
     googleServiceAccountKey: '',
-    azureApiVersion: '2024-02-01',
+    azureApiVersion: '2024-10-21',
     endpointId: '',
     bedrockAuthMode: 'access_key_secret',
     bedrockAk: '',
