@@ -88,6 +88,7 @@ export interface ExploreComposerProps {
   isStreaming: boolean
   disabled: boolean
   canSubmit: boolean
+  filesNeedApp?: boolean
   uploads: {
     files: UploadFile[]
     uploading: boolean
@@ -159,6 +160,7 @@ export function ExploreComposer({
   isStreaming,
   disabled,
   canSubmit,
+  filesNeedApp,
   uploads,
   attachmentsOpen,
   onAttachmentsOpenChange,
@@ -344,6 +346,8 @@ export function ExploreComposer({
                 <Spinner size="sm" />
                 {t('explore.sender.uploading')}
               </span>
+            ) : filesNeedApp ? (
+              <span>{t('explore.sidebar.selectAppFirst')}</span>
             ) : uploads.readyCount > 0 && !uploads.hasError ? (
               <span className="truncate">
                 {t('explore.sender.attachmentsReady', {

@@ -84,6 +84,8 @@ export function useExploreSend({
       const pendingFiles = question
         ? (question.files ?? [])
         : uploadedAttachments
+      // The direct model endpoint cannot resolve uploaded file IDs.
+      if (!selectedApp && pendingFiles.length) return false
       const normalized = message.trim()
       const content =
         normalized ||
@@ -122,7 +124,13 @@ export function useExploreSend({
         ...updated,
         {
           role: 'assistant',
-          modelIdentity: {},
+          modelIdentity: selectedApp
+            ? {
+                reference: appModelReference,
+                label: appLabel,
+                provider: appProvider,
+              }
+            : { reference, label, provider },
           content: '',
           id: assistantId,
           runPhase: 'running',
@@ -141,25 +149,23 @@ export function useExploreSend({
       const answer = async () => {
         try {
           if (!conversationId && selectedApp) {
-            try {
-              const created = await conversationAPI.createConversation(
-                selectedApp,
-                name,
-              )
-              if (!run.isCurrent()) return
-              if (typeof created?.id === 'string' && created.id) {
-                conversationId = created.id
-                conversation.setActiveConversationKey(created.id)
-                conversation.setSelectedConversationDetail({
-                  id: created.id,
-                  name,
-                  update_time: created.update_time,
-                })
-                void refetchConversations()
-              }
-            } catch {
-              // The existing direct-chat fallback remains available if creation fails.
+            const created = await conversationAPI.createConversation(
+              selectedApp,
+              name,
+            )
+            if (!run.isCurrent()) return
+            if (typeof created?.id !== 'string' || !created.id.trim()) {
+              run.update({ runPhase: 'failed' })
+              return
             }
+            conversationId = created.id
+            conversation.setActiveConversationKey(created.id)
+            conversation.setSelectedConversationDetail({
+              id: created.id,
+              name,
+              update_time: created.update_time,
+            })
+            void refetchConversations()
           } else if (
             // Its first question names a conversation; asked again, it keeps
             // the name it has, which may be the reader's own.
@@ -186,15 +192,12 @@ export function useExploreSend({
           if (!run.isCurrent()) return
           const signal = run.controller.signal
           let response: Response
-          if (conversationId && selectedApp) {
-            run.update({
-              turn: { id: questionId },
-              modelIdentity: {
-                reference: appModelReference,
-                label: appLabel,
-                provider: appProvider,
-              },
-            })
+          if (selectedApp) {
+            if (!conversationId) {
+              run.update({ runPhase: 'failed' })
+              return
+            }
+            run.update({ turn: { id: questionId } })
             const history = run.replacesHistory
               ? withoutUnanswered(updated, isUnfinished)
               : updated
@@ -230,14 +233,6 @@ export function useExploreSend({
             }
             response = await conversationAPI.completion(params, { signal })
           } else {
-            // Direct chat searches nothing, so it can honour neither a depth
-            // nor a choice of documents. Leave a failed turn available for
-            // retry if session creation failed.
-            if (depth !== undefined || scope) {
-              run.update({ runPhase: 'failed' })
-              return
-            }
-            run.update({ modelIdentity: { reference, label, provider } })
             const request: ChatServiceRequest = {
               prompt: '',
               messages: updated.map((item) => ({
