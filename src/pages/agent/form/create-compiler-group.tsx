@@ -29,8 +29,6 @@ export function CreateCompilerGroup({
   onDone,
 }: CreateCompilerGroupProps) {
   const { t } = useTranslation()
-  // The compiler already observes the owner's group list. Load built-in
-  // templates only while this editor is open.
   const editor = useTemplateGroups(true, false)
   return (
     <ModalRoot

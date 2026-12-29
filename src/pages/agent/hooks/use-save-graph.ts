@@ -3,6 +3,8 @@ import { useBuildDslData, type BuildDslDataOptions } from './use-build-dsl'
 import { toast } from '@/lib/toast'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { useSetAgent } from '@/hooks/use-agent-mutation'
+import i18n from '@/locales/i18n'
+import { compilerCanSave } from '../constant/compiler'
 import { saveDraft } from '../draft'
 
 export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
@@ -35,7 +37,15 @@ export const useSaveGraph = (agentId?: string, showMessage: boolean = true) => {
       setSaves((count) => count + 1)
       return saveDraft(
         agentId,
-        () => ({ title: name(), dsl: buildDslData(options) }),
+        () => {
+          const dsl = buildDslData(options)
+          if (!compilerCanSave(dsl, options?.release)) {
+            const message = i18n.t('flow.compilerRequired')
+            if (!options?.autosave) toast.error(message)
+            throw new Error(message)
+          }
+          return { title: name(), dsl }
+        },
         (built) =>
           setAgent({
             id: agentId,

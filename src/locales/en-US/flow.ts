@@ -581,14 +581,12 @@ export default {
     timeout: 'Timeout',
     toEmail: 'Recipient email',
     tocDataSource: 'TOC Data Source',
-    tocEnhance: 'TOC Enhance',
     topK: 'Top K',
     topN: 'Top N Results',
     topic: 'Topic',
     type: 'Type',
     url: 'URL',
     urls: 'URLs',
-    useKnowledgeGraph: 'Use Knowledge Graph',
     userId: 'User ID',
     userPrompt: 'User prompt',
     username: 'Username',
@@ -678,22 +676,29 @@ export default {
       'Separate URLs with commas or new lines, or enter a variable such as {sys.query}. Leave blank to use the query.',
     compilerModelFallback: 'Use the template or default model',
     compilerRequired:
-      'Select a file template group for each knowledge compiler.',
+      'Choose one template or group for each knowledge compiler.',
+    compilerSource: 'Compilation source',
+    compilerPlaceholder: 'Choose a template or group',
+    compilerGroups: 'Template groups',
+    compilerTemplates: 'Saved templates',
+    compilerBuiltins: 'Built-in templates',
+    compilerCount: 'Templates · {{total}}',
+    compilerReselect:
+      'This selection needs review. Choose one group or template to replace it.',
+    compilerMissing:
+      'This selection is unavailable. Choose another template or group.',
+    compilerLoadError: 'Some options could not be loaded.',
+    compilerEmpty: 'No file templates available.',
+    compilerOwner: 'Only the pipeline owner can select a compilation source.',
     compiler: 'Knowledge compiler',
     compilerDescription:
       'Use knowledge compilation templates to extract structured information from document chunks. Pass the original chunks to the next step.',
-    compilerGroups: 'File template group',
-    compilerSavedGroups:
-      'This node uses {{total}} groups. Selecting a group replaces all saved selections.',
-    compilerEmpty: 'No file template groups yet.',
     compilerSelectCreated:
       'Choose templates to apply to each file. The new group will be selected for this node.',
     compilerKeepSelection:
       'The new group will appear in the list. This node will keep its current selection.',
     compilerTree:
       'Builds a summary tree from the current chunks. The pipeline keeps the original chunks.',
-    compilerMissing: 'Remove unavailable groups ({{count}})',
-    compilerOwner: 'Only the pipeline owner can select template groups.',
     extractorDescription:
       'Use an LLM to extract structured insights from document chunks—such as summaries, classifications, etc.',
     fileDescription: 'File node',

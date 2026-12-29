@@ -5,10 +5,7 @@ import {
   compilationAPI,
   type CompilationGroup,
 } from '@/api/knowledge-compilation'
-import {
-  installFloatingDom,
-  findOption,
-} from '@/components/ui/__tests__/helpers/floating-dom'
+import { installFloatingDom } from '@/components/ui/__tests__/helpers/floating-dom'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
 import { setProductLanguage } from '@/locales/i18n'
 import {
@@ -42,7 +39,7 @@ const group = (
   id: name.toLowerCase(),
   name,
   scope,
-  templates: [{ id: name, kind, config: {} }],
+  templates: [{ id: name, name: name + ' entry', kind, config: {} }],
 })
 const groups = [
   group('Atlas', 'tree'),
@@ -51,7 +48,7 @@ const groups = [
   group('Dataset', 'tree', 'dataset'),
 ]
 const list = { groups, total: groups.length }
-const renderForm = async (ids: string[]) => {
+const renderForm = async (source: Record<string, unknown> = {}) => {
   let draft: OperatorDraft | null
   const registerDraft = (value: OperatorDraft | null) => {
     draft = value
@@ -62,14 +59,15 @@ const renderForm = async (ids: string[]) => {
         value={{
           nodeId: 'compiler',
           registerDraft,
-          formData: { llm_id: 'chat', compilation_template_group_ids: ids },
+          formData: { llm_id: 'chat', ...source },
         }}
       >
         <CompilerForm />
       </FormBindingContext.Provider>
     </QueryClientProvider>,
   )
-  return Object.assign(() => draft?.read().compilation_template_group_ids, {
+  return Object.assign(() => draft?.read(), {
+    validate: () => draft?.validate(),
     model: () => draft?.read().llm_id,
   })
 }
@@ -80,6 +78,14 @@ const until = (check: () => void) =>
     })
     check()
   })
+const findOption = (text: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (entry) =>
+      !entry.closest('[hidden],[inert]') &&
+      [...entry.querySelectorAll('span')].some(
+        (part) => part.textContent?.trim() === text,
+      ),
+  )
 const picker = () =>
   document.querySelector<HTMLButtonElement>('fieldset button[role="combobox"]')
 const button = (text: string) =>
@@ -102,6 +108,9 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue(list)
+  vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
+    { id: 'tree', kind: 'tree', display_name: 'Summary tree', config: {} },
+  ])
 })
 afterEach(async () => {
   await cleanup()
@@ -111,69 +120,93 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('preserves saved lists until the owner chooses one file group and writes a list', async () => {
-  const read = await renderForm(['atlas', 'guide'])
+it('requires explicit reselection for legacy lists and writes exactly one source', async () => {
+  const read = await renderForm({
+    compilation_template_group_ids: ['atlas', 'guide'],
+  })
   await until(() => expect(picker()).toBeTruthy())
-  expect(read()).toEqual(['atlas', 'guide'])
-  expect(document.body.textContent).toContain('uses 2 groups')
-  expect(
-    [...document.querySelectorAll('li')].map((li) => li.textContent),
-  ).toEqual(['Atlas', 'Guide'])
+  expect(document.body.textContent).toContain('needs review')
+  expect(read()?.compilation_template_group_ids).toEqual(['atlas', 'guide'])
+  await act(async () => {
+    expect(await read.validate()).toBe(false)
+  })
   await act(async () => picker()!.click())
   await until(() => expect(findOption('Guide')).toBeTruthy())
   expect(findOption('Wiki')).toBeUndefined()
   expect(findOption('Dataset')).toBeUndefined()
-  expect(document.body.textContent).toContain('summary tree')
+  for (const text of [
+    'Template groups',
+    'Saved templates',
+    'Built-in templates',
+    'summary tree',
+  ])
+    expect(document.body.textContent).toContain(text)
   await act(async () => findOption('Guide')!.click())
-  expect(read()).toEqual(['guide'])
+  expect(read()?.compilation_template_group_id).toBe('guide')
+  expect(read()).not.toHaveProperty('compilation_template_group_ids')
   expect(picker()?.textContent).toBe('Guide')
-  expect(document.body.textContent).not.toContain('uses 2 groups')
+  await act(async () => picker()!.click())
+  await until(() => expect(findOption('Guide entry')).toBeTruthy())
+  await act(async () => findOption('Guide entry')!.click())
+  expect(read()?.compilation_template_id).toBe('Guide')
+  expect(read()).not.toHaveProperty('compilation_template_group_id')
+  await act(async () => picker()!.click())
+  await until(() => expect(findOption('Summary tree')).toBeTruthy())
+  await act(async () => findOption('Summary tree')!.click())
+  expect(read()?.builtin_compiler_id).toBe('tree')
+  expect(read()).not.toHaveProperty('compilation_template_id')
   await act(async () =>
     document
       .querySelector<HTMLButtonElement>('fieldset button[aria-label^="Clear"]')!
       .click(),
   )
-  expect(read()).toEqual([])
+  expect(read()).not.toHaveProperty('builtin_compiler_id')
+  expect(read.model()).toBe('chat')
 })
-it('keeps missing selections through a failed catalogue request until explicitly removed', async () => {
+it('keeps a missing selection through failed requests until the owner chooses another', async () => {
   vi.mocked(compilationAPI.groups).mockRejectedValueOnce(
     new Error('unavailable'),
   )
-  const read = await renderForm(['gone', 'atlas'])
+  const read = await renderForm({ compilation_template_group_id: 'gone' })
   await until(() => expect(button('Retry')).toBeTruthy())
-  expect(picker()).toBeNull()
-  expect(read()).toEqual(['gone', 'atlas'])
+  expect(read()?.compilation_template_group_id).toBe('gone')
   await act(async () => button('Retry')!.click())
-  await until(() => expect(button('Remove unavailable')).toBeTruthy())
-  expect(read()).toEqual(['gone', 'atlas'])
-  await act(async () => button('Remove unavailable')!.click())
-  expect(read()).toEqual(['atlas'])
-  expect(picker()?.textContent).toBe('Atlas')
+  await until(() =>
+    expect(document.body.textContent).toContain('selection is unavailable'),
+  )
+  expect(read()?.compilation_template_group_id).toBe('gone')
+  await act(async () => picker()!.click())
+  await until(() => expect(findOption('Atlas')).toBeTruthy())
+  await act(async () => findOption('Atlas')!.click())
+  expect(read()?.compilation_template_group_id).toBe('atlas')
 })
 it('does not load the personal catalogue or expose selections in a shared pipeline', async () => {
   owner.mockReturnValue('another-owner')
-  const read = await renderForm(['secret-old', 'atlas'])
+  const read = await renderForm({ compilation_template_group_id: 'secret-old' })
   expect(compilationAPI.groups).not.toHaveBeenCalled()
   expect(button('New template group')).toBeUndefined()
   expect(picker()).toBeNull()
   expect(document.body.textContent).not.toContain('secret-old')
   expect(document.body.textContent).toContain('Only the pipeline owner')
-  expect(read()).toEqual(['secret-old', 'atlas'])
+  expect(read()?.compilation_template_group_id).toBe('secret-old')
+  expect(compilationAPI.templates).not.toHaveBeenCalled()
 })
 
 it('lets the owner clear the model without changing saved file groups', async () => {
-  const read = await renderForm(['atlas'])
+  const read = await renderForm({ compilation_template_group_id: 'atlas' })
   await until(() => expect(picker()?.textContent).toContain('Atlas'))
   expect(read.model()).toBe('chat')
-  const clear = document.querySelector<HTMLButtonElement>(
-    'button[aria-label^="Clear"]',
-  )!
+  const clear = [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label^="Clear"]',
+    ),
+  ].find((button) => !button.closest('fieldset'))!
   await act(async () => clear.click())
   expect(read.model()).toBe('')
   expect(document.body.textContent).toContain(
     'Use the template or default model',
   )
-  expect(read()).toEqual(['atlas'])
+  expect(read()?.compilation_template_group_id).toBe('atlas')
 })
 
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
@@ -213,8 +246,15 @@ const startGroup = async () => {
 }
 
 it.each(
-  [[], ['atlas'], ['atlas', 'guide'], ['missing']].map((ids) => ({ ids })),
-)('creates a file group in place while preserving $ids', async ({ ids }) => {
+  [
+    {},
+    { compilation_template_group_id: 'atlas' },
+    { compilation_template_id: 'Atlas' },
+    { builtin_compiler_id: 'tree' },
+    { compilation_template_group_ids: ['atlas', 'guide'] },
+    { compilation_template_group_id: 'missing' },
+  ].map((source) => ({ source })),
+)('creates a file group in place preserving $source', async ({ source }) => {
   const created = group('Map', 'list')
   const available = [...groups, created]
   vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
@@ -222,9 +262,9 @@ it.each(
     { id: 'wiki', kind: 'wiki', name: 'Wiki', config: {} },
   ])
   const save = vi.spyOn(compilationAPI, 'saveGroup').mockResolvedValue(created)
-  const read = await renderForm(ids)
+  const read = await renderForm(source)
   await startGroup()
-  expect(read()).toEqual(ids)
+  expect(read()).toMatchObject(source)
   vi.mocked(compilationAPI.groups).mockResolvedValue({
     groups: available,
     total: available.length,
@@ -237,9 +277,14 @@ it.each(
     templates: [{ kind: 'list' }],
   })
   expect(compilationAPI.groups).toHaveBeenCalledTimes(2)
-  expect(read()).toEqual(ids.length ? ids : ['map'])
+  expect(read()).toMatchObject(
+    Object.keys(source).length
+      ? source
+      : { compilation_template_group_id: 'map' },
+  )
   expect(read.model()).toBe('chat')
-  if (!ids.length) expect(picker()?.textContent).toContain('Map')
+  if (!Object.keys(source).length)
+    expect(picker()?.textContent).toContain('Map')
 })
 
 it('keeps the draft when a save fails and cancel never applies a group', async () => {
@@ -249,18 +294,18 @@ it('keeps the draft when a save fails and cancel never applies a group', async (
   const save = vi
     .spyOn(compilationAPI, 'saveGroup')
     .mockRejectedValueOnce(new Error('unavailable'))
-  const read = await renderForm([])
+  const read = await renderForm()
   await startGroup()
   await submitGroup()
   await until(() =>
     expect(dialog()?.querySelector('[role=alert]')).toBeTruthy(),
   )
-  expect(read()).toEqual([])
+  expect(read()).not.toHaveProperty('compilation_template_group_id')
   expect(
     dialog()!.querySelector('[role=checkbox]')?.getAttribute('aria-checked'),
   ).toBe('true')
   await act(async () => button('Cancel')!.click())
   await until(() => expect(dialog()).toBeNull())
   expect(save).toHaveBeenCalledOnce()
-  expect(read()).toEqual([])
+  expect(read()).not.toHaveProperty('compilation_template_group_id')
 })
