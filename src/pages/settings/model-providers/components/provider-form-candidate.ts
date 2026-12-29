@@ -10,6 +10,7 @@ import { buildPaddleOCRParams } from './paddleocr-config'
 import {
   getProviderFields,
   offersImageOnlyConnection,
+  SPARK_CHAT_MODEL,
   type ProviderDraft,
 } from './provider-form-schema'
 
@@ -85,9 +86,20 @@ export function buildProviderFormCandidate(
       break
     case 'XunFei Spark':
       model()
-      fields.spark_api_password = d.sparkApiPassword.trim()
+      if (d.apiKey.trim().startsWith('{') || d.apiKey.trim().startsWith('['))
+        return {
+          ok: false,
+          error: 'settings.models.form.apiKeyPlaceholder',
+          field: 'apiKey',
+        }
+      if (
+        d.modelName.trim() === SPARK_CHAT_MODEL &&
+        d.modelType.split(',').includes('chat')
+      )
+        fields.is_tools = true
       if (d.modelType.split(',').includes('tts'))
         Object.assign(fields, {
+          spark_api_password: d.apiKey.trim(),
           spark_app_id: d.sparkAppId.trim(),
           spark_api_secret: d.sparkApiSecret.trim(),
           spark_api_key: d.sparkApiKey.trim(),
@@ -228,7 +240,10 @@ export function buildProviderFormCandidate(
     fields.provider_order = d.providerOrder.trim()
   return {
     ok: true,
-    apiKey: d.apiKey.trim(),
+    apiKey:
+      provider === 'XunFei Spark' && d.modelType.split(',').includes('tts')
+        ? ''
+        : d.apiKey.trim(),
     baseUrl: d.baseUrl.trim() || undefined,
     fields,
   }
