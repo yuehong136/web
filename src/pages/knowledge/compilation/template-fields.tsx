@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ModelSelect } from '@/components/models/model-select'
@@ -21,7 +21,7 @@ const fields = {
   entity: ['type', 'description', 'rule'],
   relation: ['type', 'description', 'rule'],
   claim: ['statement', 'subject'],
-  concept: ['term', 'definition_excerpt'],
+  concept: ['definition_excerpt', 'term'],
 } as const
 type Section = keyof typeof fields
 type Block = { description?: string; fields?: Record<string, string>[] }
@@ -152,12 +152,37 @@ function TemplateSection({
   }
   const rows = block.fields ?? []
   const types = rows.map((row) => row.type?.trim())
+  const [primary, secondary] = fields[section]
+  const [keys, setKeys] = useState(() => rows.map((_, index) => index))
   const examples =
     builtin?.fields?.filter(
-      (row) => row.type?.trim() && !types.includes(row.type.trim()),
+      (row) =>
+        row[primary]?.trim() &&
+        !rows.some(
+          (item) =>
+            item[primary]?.trim() === row[primary].trim() &&
+            (primary === 'type' || item[secondary] === row[secondary]),
+        ),
     ) ?? []
   const update = (next: Record<string, string>[]) =>
     change({ ...block, fields: next })
+  const focus = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (focus.current !== null) {
+      document.getElementById(id + focus.current + primary)?.focus()
+      focus.current = null
+    }
+  }, [keys, id, primary])
+  function append(row: Record<string, string>) {
+    setKeys([...keys, (keys.at(-1) ?? -1) + 1])
+    update([...rows, row])
+    focus.current = rows.length
+  }
+  function remove(index: number) {
+    setKeys(keys.filter((_, n) => n !== index))
+    update(rows.filter((_, n) => n !== index))
+    focus.current = Math.min(index, rows.length - 2)
+  }
   return (
     <details className="min-w-0 rounded-radius-md border border-line px-space-sm">
       <summary className="cursor-pointer py-space-sm font-medium focus-ring">
@@ -175,10 +200,27 @@ function TemplateSection({
       </Label>
       {rows.map((row, index) => (
         <fieldset
-          key={index}
-          className="mt-space-sm grid min-w-0 gap-space-sm border-t border-line py-space-sm"
+          key={keys[index]}
+          className="mt-space-md grid min-w-0 gap-space-sm rounded-radius-md border border-line bg-surface p-space-sm focus-within:border-line-focus"
         >
-          <legend className="text-xs text-fg-muted">{index + 1}</legend>
+          <legend className="max-w-full px-space-xs text-sm font-medium">
+            <span className="flex min-w-0 items-baseline gap-space-sm">
+              <span className="text-xs text-fg-muted tabular-nums">
+                {index + 1}
+              </span>
+              <span className="truncate" title={row[primary]}>
+                {row[primary]?.trim() || labels[primary]}
+              </span>
+            </span>
+          </legend>
+          {row[secondary]?.trim() && (
+            <p
+              className="line-clamp-2 text-xs wrap-anywhere text-fg-muted"
+              title={row[secondary]}
+            >
+              {row[secondary]}
+            </p>
+          )}
           {fields[section].map((key) => (
             <Label
               key={key}
@@ -215,7 +257,7 @@ function TemplateSection({
             variant="ghost"
             size="sm"
             disabled={rows.length === 1}
-            onClick={() => update(rows.filter((_, n) => n !== index))}
+            onClick={() => remove(index)}
           >
             {t('knowledge.compilation.removeField')}
           </Button>
@@ -225,8 +267,8 @@ function TemplateSection({
         <Select
           value=""
           onValueChange={(value) => {
-            const example = examples.find((row) => row.type === value)
-            if (example) update([...rows, { ...example }])
+            const example = examples[Number(value)]
+            if (value && example) append({ ...example })
           }}
         >
           <SelectTrigger
@@ -236,9 +278,14 @@ function TemplateSection({
             <SelectValue placeholder={t('agents.groupExample')} />
           </SelectTrigger>
           <SelectContent>
-            {examples.map((example) => (
-              <SelectItem key={example.type} value={example.type}>
-                {example.type}
+            {examples.map((example, index) => (
+              <SelectItem key={index} value={String(index)}>
+                <span
+                  className="line-clamp-2 wrap-anywhere"
+                  title={example[primary]}
+                >
+                  {example[primary]}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -250,10 +297,7 @@ function TemplateSection({
         variant="outline"
         size="sm"
         onClick={() =>
-          update([
-            ...rows,
-            Object.fromEntries(fields[section].map((key) => [key, ''])),
-          ])
+          append(Object.fromEntries(fields[section].map((key) => [key, ''])))
         }
       >
         {t('knowledge.compilation.addField')}
