@@ -315,6 +315,7 @@ export const useCreateAppPage = () => {
     }))
     setVariableForm(DEFAULT_VARIABLE_FORM)
     setShowVariableModal(false)
+    return undefined
   }, [config.prompt_config.parameters, variableForm, setConfig])
 
   const handleRemoveVariable = useCallback(
