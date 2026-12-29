@@ -257,9 +257,14 @@ await assert.rejects(
   (error: unknown) =>
     error instanceof APIError && [403, 404].includes(error.status),
 )
-const key = (await api.skills(dataset))?.skill_with_weight[0]?.skill_kwd
+const key = (await api.skills(dataset))?.tree[0]?.kwd
 assert.ok(key)
-assert.ok((await api.skill(dataset, key))?.md_with_weight)
+assert.ok((await api.skill(dataset, key))?.content_md)
+assert.deepEqual(
+  (await api.skills(dataset, undefined, key)).tree.map((node) => node.kwd),
+  [key],
+)
+assert.equal((await api.skills(dataset, undefined, key + '-absent')).total, 0)
 await assert.rejects(
   api.search(foreign, 'apple'),
   (error: unknown) =>

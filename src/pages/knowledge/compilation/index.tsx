@@ -45,7 +45,7 @@ function Compilation({ id }: { id: string }) {
     id,
     kind,
     kind === 'skill'
-      ? skills.isSuccess && !skills.data?.skill_with_weight.length
+      ? skills.isSuccess && !skills.data?.tree.length
       : articles.data?.length === 0,
   )
   // Once opened it stays, and with it a template that is still being written.

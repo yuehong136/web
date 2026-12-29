@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { compilationAPI, type SkillNode } from '@/api/knowledge-compilation'
 import { PageLoadingState } from '@/components/patterns/page-states'
+import { APIError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
@@ -53,21 +54,21 @@ interface SkillEntry {
 
 const NONE: ReadonlySet<string> = new Set()
 const flatten = (nodes: SkillNode[], closed = NONE, depth = 0): SkillEntry[] =>
-  nodes.flatMap(({ skill_kwd: name, children_kwd = [] }) => {
-    if (!children_kwd.length) return [{ name, depth }]
+  nodes.flatMap(({ kwd: name, children = [] }) => {
+    if (!children.length) return [{ name, depth }]
     const open = !closed.has(name)
     return [
       { name, depth, open },
-      ...(open ? flatten(children_kwd, closed, depth + 1) : []),
+      ...(open ? flatten(children, closed, depth + 1) : []),
     ]
   })
 
 /** Skills with a matching name, with all that is under them and the way there. */
 function matching(nodes: SkillNode[], query: string): SkillNode[] {
   return nodes.flatMap((node) => {
-    if (node.skill_kwd.toLowerCase().includes(query)) return [node]
-    const children_kwd = matching(node.children_kwd ?? [], query)
-    return children_kwd.length ? [{ ...node, children_kwd }] : []
+    if (node.kwd.toLowerCase().includes(query)) return [node]
+    const children = matching(node.children ?? [], query)
+    return children.length ? [{ ...node, children }] : []
   })
 }
 
@@ -106,7 +107,7 @@ export function SkillsView({
       client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
   })
   const query = search.text.trim().toLowerCase()
-  const nodes = skills.data?.skill_with_weight
+  const nodes = skills.data?.tree
   const entries = useMemo(
     () =>
       query
@@ -114,7 +115,7 @@ export function SkillsView({
         : flatten(nodes ?? [], closed),
     [closed, nodes, query],
   )
-  const current = address.skill ?? nodes?.[0]?.skill_kwd ?? ''
+  const current = address.skill ?? nodes?.[0]?.kwd ?? ''
   const panel = useReadingPanel(id, current)
   if (skills.isPending) return <PageLoadingState />
   if (skills.isError)
@@ -261,19 +262,19 @@ function SkillReader({
   })
   const sources = numberSources(id, skill.data?.source_doc_ids)
   if (skill.isPending) return <ReadingPending />
+  if (skill.error instanceof APIError && skill.error.status === 404)
+    return (
+      <p className="p-space-lg text-sm text-fg-muted">
+        {t('knowledge.compilation.skillGone')}
+      </p>
+    )
   if (skill.isError)
     return (
       <div className="wiki-notice">
         <Feedback error={skill.error} retry={() => void skill.refetch()} />
       </div>
     )
-  if (!skill.data)
-    return (
-      <p className="p-space-lg text-sm text-fg-muted">
-        {t('knowledge.compilation.skillGone')}
-      </p>
-    )
-  const text = skill.data.md_with_weight
+  const text = skill.data.content_md
   const openSource = (source: NumberedSource) =>
     open({ kind: 'source', source })
   return (
