@@ -847,7 +847,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
   const tokenChunkerNode = buildGraphNode(Operator.TokenChunker, {
     id: 'TokenChunker:token-1',
     form: {
-      delimiter_mode: 'delimiter',
+      delimiter_mode: 'token_size',
       delimiters: [{ value: '\n' }, { value: 'a|' }, { value: '`END`' }],
       enable_children: true,
       children_delimiters: [{ value: '##' }],
@@ -991,6 +991,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
   )
   const tokenChunkerParamsFull = (dsl.components['TokenChunker:token-1']?.obj
     .params || {}) as Record<string, unknown>
+  assert.equal(tokenChunkerParamsFull.delimiter_mode, 'token_size')
   assert.equal('image_table_context_window' in tokenChunkerParamsFull, false)
   assert.equal(tokenChunkerParamsFull.table_context_size, 3)
   assert.equal(tokenChunkerParamsFull.image_context_size, 3)

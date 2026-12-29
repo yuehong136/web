@@ -36,7 +36,7 @@ function normalizeDelimiterItems(
       })
       .filter((item): item is DelimiterItem => item !== null)
 
-    return nextValues.length ? nextValues : fallback
+    return nextValues
   }
 
   return fallback
@@ -89,11 +89,6 @@ function resolveDelimiterMode(form: Record<string, unknown>) {
     return form.delimiter_mode
   }
 
-  const delimiters = normalizeDelimiterItems(form.delimiters, [])
-  if (delimiters.some((item) => item.value)) {
-    return TokenChunkerDelimiterMode.Delimiter
-  }
-
   return TokenChunkerDelimiterMode.TokenSize
 }
 
@@ -139,14 +134,12 @@ export function serializeTokenChunkerFormForDsl(
     0,
   )
   const delimiterMode = nextForm.delimiter_mode
-  const useDelimiterMode = delimiterMode === TokenChunkerDelimiterMode.Delimiter
   const useLength = delimiterMode === TokenChunkerDelimiterMode.Length
   const useOneMode = delimiterMode === TokenChunkerDelimiterMode.One
-  const delimiters = useDelimiterMode
-    ? normalizeDelimiterItems(nextForm.delimiters, [])
-        .map((item) => item.value || '')
-        .filter(Boolean)
-    : []
+  const delimiters =
+    useLength || useOneMode
+      ? []
+      : nextForm.delimiters.map((item) => item.value).filter(Boolean)
   const childrenDelimiters =
     !useOneMode && nextForm.enable_children
       ? normalizeDelimiterItems(nextForm.children_delimiters, [])

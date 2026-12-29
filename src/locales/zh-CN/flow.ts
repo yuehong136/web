@@ -176,6 +176,12 @@ export default {
     linebreak: '换行符',
     tab: '制表符',
     space: '空格',
+    sentenceBoundaries: '优先断句位置',
+    sentenceBoundariesHint:
+      '在令牌上限内尽量保留完整句子。用 \\n 表示换行，\\s 表示空格。',
+    defaultSentenceBoundaries: '按内置规则在换行和句末标点处断句。',
+    addDelimiter: '添加到{{label}}',
+    removeDelimiter: '移除{{label}} {{index}}',
     delimiters: '分隔符',
     merge: '合并',
     split: '拆分',

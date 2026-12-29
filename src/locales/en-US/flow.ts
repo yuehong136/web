@@ -390,6 +390,13 @@ export default {
     debugComingSoon: 'Single-node debugging is under development',
     delayAfterError: 'Delay after error',
     delete: 'Delete',
+    sentenceBoundaries: 'Preferred breaks',
+    sentenceBoundariesHint:
+      'Keep sentences together when they fit. Use \\n for a line break and \\s for a space.',
+    defaultSentenceBoundaries:
+      'Using built-in breaks at new lines and sentence punctuation.',
+    addDelimiter: 'Add to {{label}}',
+    removeDelimiter: 'Remove {{label}} {{index}}',
     delimiters: 'Delimiters',
     description: 'Description',
     dialog: 'Dialogue',

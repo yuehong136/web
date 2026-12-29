@@ -15,10 +15,7 @@ import { useMemo } from 'react'
 import { type Control, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import {
-  TokenChunkerDelimiterMode,
-  initialTokenChunkerValues,
-} from '../chunker-constants'
+import { TokenChunkerDelimiterMode } from '../chunker-constants'
 import { useFormValues } from '../../hooks/use-form-values'
 import { useWatchFormChange } from '../../hooks/use-watch-form-change'
 import type { INextOperatorForm } from '../../types'
@@ -52,13 +49,28 @@ const tokenChunkerSchema = z.object({
 
 export type TokenChunkerFormValues = z.input<typeof tokenChunkerSchema>
 
+// The normalizer supplies defaults. A deep merge would turn a saved [] back into LF.
+const emptyForm = {}
+const escapes: Record<string, string> = {
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  s: ' ',
+  '\\': '\\',
+}
+const displayCharacters = Object.fromEntries(
+  Object.entries(escapes).map(([key, value]) => [value, '\\' + key]),
+)
+
 type DelimiterListProps = {
+  soft?: boolean
   name: 'delimiters' | 'children_delimiters'
   label: string
   control: Control<TokenChunkerFormValues>
 }
 
-function DelimiterList({ name, label, control }: DelimiterListProps) {
+function DelimiterList({ name, label, control, soft }: DelimiterListProps) {
+  const { t } = useTranslation()
   const fieldArray = useFieldArray({
     control,
     name,
@@ -71,24 +83,47 @@ function DelimiterList({ name, label, control }: DelimiterListProps) {
         <Button
           type="button"
           variant="ghost"
-          onClick={() => fieldArray.append({ value: '\n' })}
+          aria-label={t('flow.addDelimiter', { label })}
+          onClick={() => fieldArray.append({ value: '' })}
         >
           <Plus className="size-4" />
         </Button>
       </div>
 
+      {soft && (
+        <p className="text-xs text-fg-muted">
+          {t(
+            fieldArray.fields.length
+              ? 'flow.sentenceBoundariesHint'
+              : 'flow.defaultSentenceBoundaries',
+          )}
+        </p>
+      )}
       <div className="space-y-space-sm">
         {fieldArray.fields.map((field, index) => (
           <div key={field.id} className="flex items-center gap-space-sm">
             <FormField
               control={control}
               name={`${name}.${index}.value`}
-              render={({ field }) => (
-                <FormItem className="flex-1">
+              render={({ field: { value, onChange, ...field } }) => (
+                <FormItem className="min-w-0 flex-1">
                   <FormControl>
                     <Input
                       {...field}
-                      value={field.value ?? ''}
+                      aria-label={label + ' ' + (index + 1)}
+                      className="font-mono"
+                      defaultValue={(value ?? '').replace(
+                        /[\\\n\r\t ]/g,
+                        (char) => displayCharacters[char],
+                      )}
+                      onChange={(event) =>
+                        onChange(
+                          event.target.value.replace(
+                            /\\([nrts\\])/g,
+                            (_, key) => escapes[key],
+                          ),
+                        )
+                      }
                       placeholder={'\\n / --- / ###'}
                     />
                   </FormControl>
@@ -98,6 +133,10 @@ function DelimiterList({ name, label, control }: DelimiterListProps) {
             <Button
               type="button"
               variant="ghost"
+              aria-label={t('flow.removeDelimiter', {
+                label,
+                index: index + 1,
+              })}
               onClick={() => fieldArray.remove(index)}
             >
               <Trash2 className="size-4" />
@@ -112,7 +151,7 @@ function DelimiterList({ name, label, control }: DelimiterListProps) {
 export function TokenChunkerForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
   const values = normalizeTokenChunkerFormForStore(
-    useFormValues(initialTokenChunkerValues, node),
+    useFormValues(emptyForm, node),
   )
 
   const form = useForm<
@@ -320,10 +359,16 @@ export function TokenChunkerForm({ node }: INextOperatorForm) {
           </>
         )}
 
-        {delimiterMode === TokenChunkerDelimiterMode.Delimiter && (
+        {(delimiterMode === TokenChunkerDelimiterMode.Delimiter ||
+          delimiterMode === TokenChunkerDelimiterMode.TokenSize) && (
           <DelimiterList
             name="delimiters"
-            label={t('flow.delimiters', 'Delimiters')}
+            soft={delimiterMode === TokenChunkerDelimiterMode.TokenSize}
+            label={t(
+              delimiterMode === TokenChunkerDelimiterMode.TokenSize
+                ? 'flow.sentenceBoundaries'
+                : 'flow.delimiters',
+            )}
             control={form.control}
           />
         )}
