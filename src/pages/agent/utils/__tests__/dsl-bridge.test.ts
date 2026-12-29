@@ -514,3 +514,27 @@ test('reopens the originally downloaded splitter IDs without retaining competing
   file.dsl.components.begin.downstream = []
   assert.throws(() => importDsl(file), /links/)
 })
+
+test('round-trips explicitly empty files without accepting missing or conflicting payloads', () => {
+  const graph = { nodes: [], edges: [] }
+  const { dsl } = importDsl({ graph })
+  assert.deepEqual(dsl.graph, graph)
+  assert.deepEqual(dsl.components, {})
+  assert.deepEqual(importDsl(exportDsl(dsl)).dsl.graph, graph)
+  assert.deepEqual(
+    importDsl({ schemaVersion: '1.0', dsl: { graph, components: {} } }).dsl
+      .graph,
+    graph,
+  )
+  assert.equal(readSnapshot(dsl), null)
+  for (const bad of [
+    { graph: { nodes: [] } },
+    { graph: { edges: [] } },
+    { graph, components: [] },
+    { graph, components: buildInitialDsl(AgentCanvasType.AGENT).components },
+    { graph, globals: [] },
+    { graph, variables: [{ name: 'unknown' }] },
+    { graph: { nodes: [], edges: [edge('begin', 'missing')] } },
+  ])
+    assert.throws(() => importDsl(bad))
+})

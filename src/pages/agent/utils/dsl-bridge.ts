@@ -7,6 +7,7 @@ import {
   snapshotKind,
   buildPortableDsl,
   readSnapshot,
+  snapshotFields,
   record,
   hasValidComponents,
 } from '../version-dialog/snapshot'
@@ -27,7 +28,11 @@ function filePayload(file: Record<string, unknown>): Partial<AgentDsl> {
   }
   if ('nodes' in file || 'edges' in file) {
     const { nodes, edges = [], ...fields } = file
-    if ('graph' in fields || 'components' in fields)
+    if (
+      'graph' in fields ||
+      'components' in fields ||
+      (Array.isArray(nodes) && !nodes.length && !('edges' in file))
+    )
       throw new Error('Conflicting canvas layouts')
     return { ...fields, graph: { nodes, edges } as AgentGraph }
   }
@@ -71,13 +76,31 @@ function verifiedComponents(
   return components
 }
 
+// An explicit empty file represents a draft with no steps. Never pass
+// it through the editor initializer, which would manufacture a Begin node.
+// History still requires a real checkpoint before copy or restore.
+function fileSnapshot(input: Partial<AgentDsl>) {
+  const { graph, components } = input
+  if (
+    graph &&
+    Array.isArray(graph.nodes) &&
+    graph.nodes.length === 0 &&
+    Array.isArray(graph.edges) &&
+    graph.edges.length === 0 &&
+    (components === undefined ||
+      (record(components) && !Object.keys(components).length))
+  )
+    return snapshotFields(input, graph)
+  return readSnapshot(input)
+}
+
 export function importDsl(file: unknown): {
   kind: AgentCanvasType
   dsl: AgentDsl
 } {
   if (!record(file)) throw new Error('Invalid canvas JSON')
   const input = stripDeepLKeys(filePayload(file))
-  const snapshot = readSnapshot(input)
+  const snapshot = fileSnapshot(input)
   if (!snapshot) throw new Error('Invalid canvas graph or components')
   const { graph } = snapshot
   const kind = snapshotKind(snapshot)
@@ -102,7 +125,7 @@ export function importDsl(file: unknown): {
 }
 
 export function exportDsl(dsl: AgentDsl): AgentDsl {
-  const snapshot = readSnapshot(dsl)
+  const snapshot = fileSnapshot(dsl)
   if (!snapshot) throw new Error('Invalid canvas graph or components')
   return buildPortableDsl(snapshot)
 }
