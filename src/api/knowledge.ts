@@ -214,6 +214,8 @@ async function owners(signal?: AbortSignal) {
   return rows
 }
 
+export type DatasetListOrder = 'create_time' | 'update_time'
+
 const idBatchSize = 100
 
 async function byIds(
@@ -275,7 +277,7 @@ export const knowledgeAPI = {
     list: async (params?: {
       page?: number
       page_size?: number
-      orderby?: string
+      orderby?: DatasetListOrder
       desc?: boolean
       keywords?: string
       ids?: readonly string[]
@@ -306,7 +308,7 @@ export const knowledgeAPI = {
       }
       query.set('page', String(params?.page ?? 1))
       query.set('page_size', String(params?.page_size ?? 12))
-      query.set('orderby', params?.orderby || 'update_time')
+      query.set('orderby', params?.orderby ?? 'update_time')
       query.set('desc', String(params?.desc ?? true))
       if (params?.keywords) query.set('keywords', params.keywords)
       if (params?.parser_id) query.set('parser_id', params.parser_id)

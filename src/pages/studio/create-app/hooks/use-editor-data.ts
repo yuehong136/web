@@ -40,7 +40,7 @@ export function useEditorData(
     keywords: search,
     page,
     page_size: KNOWLEDGE_PAGE_SIZE,
-    orderby: 'create_time',
+    orderby: 'create_time' as const,
     desc: true,
   }
   const knowledge = useQuery({
