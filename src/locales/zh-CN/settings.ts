@@ -1971,6 +1971,7 @@ export default {
       disconnectTitle: '断开 Langfuse 连接？',
       disconnectHint:
         '将删除此工作区已保存的密钥。Langfuse 中已有的追踪记录会保留。',
+      alreadyDisconnected: '此工作区已无 Langfuse 连接，无需再次断开。',
       disconnectFailed: '无法断开 Langfuse 连接，请重试。',
     },
     apiKeys: {

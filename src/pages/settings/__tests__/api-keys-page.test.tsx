@@ -11,6 +11,7 @@ import {
   type MockInstance,
 } from 'vitest'
 import { APIError } from '@/api/client-types'
+import { useAuthStore } from '@/stores/auth'
 import { langfuseAPI } from '@/api/langfuse'
 import { createQueryClient } from '@/lib/query-client'
 import { setProductLanguage } from '@/locales/i18n'
@@ -433,4 +434,83 @@ it('checks Langfuse explicitly, retains failed form edits, then reads the verifi
   expect(field('secret_key').value).toBe('')
   expect(field('public_key').value).toBe('')
   expect(field('host').value).toBe('https://example.test')
+})
+
+async function openDisconnect() {
+  await toEnglish()
+  const get = vi
+    .spyOn(langfuseAPI, 'get')
+    .mockResolvedValueOnce({
+      status: 'connected',
+      tenant_id: 't',
+      project_id: 'project',
+      host: 'https://example.test',
+      project_name: 'Previous traces',
+    })
+    .mockResolvedValue({ status: 'empty' })
+  await click(textButton('Check connection'))
+  await click(await waitFor(() => textButton('Disconnect')))
+  const confirm = () =>
+    Array.from(alertDialog()!.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Disconnect',
+    )!
+  return { get, confirm }
+}
+
+it.each([true, false])(
+  'refreshes after DELETE returned %s and distinguishes an existing disconnect',
+  async (deleted) => {
+    const remove = vi
+      .spyOn(langfuseAPI, 'remove')
+      .mockRejectedValueOnce(serverError())
+      .mockResolvedValue(deleted)
+    const { get, confirm } = await openDisconnect()
+    await click(confirm())
+    expect(alertDialog()?.textContent).toContain('Could not disconnect')
+    expect(get).toHaveBeenCalledOnce()
+    await act(async () => {
+      const button = confirm()
+      button.click()
+      button.click()
+    })
+    await waitFor(() => textButton('Connect Langfuse'))
+    expect(alertDialog()).toBeNull()
+    expect(textButton('Disconnect')).toBeUndefined()
+    expect(container.textContent).toContain(
+      deleted ? 'No Langfuse connection' : 'Langfuse was already disconnected',
+    )
+    expect(container.textContent).not.toContain('Previous traces')
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(remove).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('drops an old project and refuses a late disconnect result after a tenant switch', async () => {
+  const original = useAuthStore.getState().user
+  let finish!: (result: boolean) => void
+  vi.spyOn(langfuseAPI, 'remove').mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  const { get, confirm } = await openDisconnect()
+  try {
+    await click(confirm())
+    await act(async () =>
+      useAuthStore.setState({
+        user: { ...original, id: 'owner', tenant_id: 'other' } as NonNullable<
+          typeof original
+        >,
+      }),
+    )
+    expect(alertDialog()).toBeNull()
+    await act(async () => finish(false))
+    expect(get).toHaveBeenCalledOnce()
+    expect(container.textContent).not.toContain('Previous traces')
+    expect(container.textContent).not.toContain('already disconnected')
+    expect(textButton('Check connection')).toBeTruthy()
+  } finally {
+    await act(async () => useAuthStore.setState({ user: original }))
+  }
 })

@@ -1,7 +1,8 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 import { langfuseAPI } from '@/api/langfuse'
 import { SettingRow, SettingSection } from '@/components/patterns/setting-row'
 import { Button } from '@/components/ui/button'
@@ -21,7 +22,17 @@ import { SETTINGS_CARD } from '../components/settings-card'
 
 type Action = 'connect' | 'replace' | 'disconnect'
 
+const ownerKey = (state: ReturnType<typeof useAuthStore.getState>) =>
+  JSON.stringify([state.user?.id, state.user?.tenant_id])
+
 export function LangfuseSection() {
+  const owner = useAuthStore(ownerKey)
+  return <LangfuseProject key={owner} owner={owner} />
+}
+
+function LangfuseProject({ owner }: { owner: string }) {
+  const [alreadyDisconnected, setAlreadyDisconnected] = useState(false)
+  const inflight = useRef(false)
   const { t } = useTranslation()
   const [action, setAction] = useState<Action | null>(null)
   const [pending, setPending] = useState(false)
@@ -29,7 +40,7 @@ export function LangfuseSection() {
   const formId = useId()
   // Reading the project contacts the external host. Only do it on request.
   const project = useQuery({
-    queryKey: ['settings', 'langfuse'],
+    queryKey: ['settings', 'langfuse', owner],
     queryFn: ({ signal }) => langfuseAPI.get(signal),
     enabled: false,
     retry: false,
@@ -40,9 +51,11 @@ export function LangfuseSection() {
   const configured = state && state.status !== 'empty'
   const label = project.isError
     ? t('settings.langfuse.loadFailed')
-    : state
-      ? t(`settings.langfuse.${state.status}`)
-      : t('settings.langfuse.checkHint')
+    : state?.status === 'empty' && alreadyDisconnected
+      ? t('settings.langfuse.alreadyDisconnected')
+      : state
+        ? t(`settings.langfuse.${state.status}`)
+        : t('settings.langfuse.checkHint')
   const edit = (next: Action | null) => {
     if (!pending) {
       setAction(next)
@@ -50,18 +63,23 @@ export function LangfuseSection() {
     }
   }
   async function perform(request: () => Promise<unknown>) {
-    if (pending) return
-    const current = apiClient.captureOwner()
+    if (inflight.current) return
+    inflight.current = true
+    const session = apiClient.captureOwner()
+    const current = () =>
+      session() && ownerKey(useAuthStore.getState()) === owner
     setPending(true)
     setFailed(false)
     try {
-      await request()
+      const result = await request()
       if (!current()) return
+      setAlreadyDisconnected(result === false)
       setAction(null)
       await project.refetch()
     } catch (error) {
       if (current() && getMutationErrorNotice(error)) setFailed(true)
     } finally {
+      inflight.current = false
       setPending(false)
     }
   }
@@ -110,7 +128,10 @@ export function LangfuseSection() {
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => void project.refetch()}
+            onClick={() => {
+              setAlreadyDisconnected(false)
+              void project.refetch()
+            }}
           >
             {t(
               project.isError

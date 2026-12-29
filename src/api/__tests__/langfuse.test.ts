@@ -76,8 +76,38 @@ test('absence, bad credentials and unreachable projects are distinct from failed
     get.mock.mockImplementationOnce(async <T>() => response as T)
     await assert.rejects(api.get())
   }
-  t.mock.method(apiClient, 'delete', async () => ({ retcode: 0, data: false }))
-  await assert.rejects(api.remove())
+})
+
+test('a missing Langfuse row is a boolean result, never a permission or protocol error', async (t) => {
+  const remove = t.mock.method(apiClient, 'delete')
+  for (const data of [false, true]) {
+    remove.mock.mockImplementationOnce(
+      async <T>() => ({ retcode: 0, data }) as T,
+    )
+    assert.equal(await api.remove(), data)
+  }
+  for (const response of [
+    { retcode: 0 },
+    { retcode: 0, data: null },
+    { retcode: 0, data: 0 },
+    { retcode: 0, data: 'false' },
+    { retcode: 500, data: false },
+  ]) {
+    remove.mock.mockImplementationOnce(async <T>() => response as T)
+    await assert.rejects(api.remove(), APIError)
+  }
+  for (const status of [401, 403, 500]) {
+    remove.mock.mockImplementationOnce(async () => {
+      throw new APIError(status, 'error', 'private-fixture')
+    })
+    await assert.rejects(
+      api.remove(),
+      (e: unknown) =>
+        e instanceof APIError &&
+        e.status === status &&
+        !e.message.includes('private-fixture'),
+    )
+  }
 })
 
 test('bad URL credentials and empty secrets fail before transport', async (t) => {
