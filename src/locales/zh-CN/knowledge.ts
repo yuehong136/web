@@ -1648,6 +1648,12 @@ export default {
         questionTooltip: '添加该分块可以回答的问题，用于提升问答匹配精度',
         questionPlaceholder: '输入问题后按回车...',
         cancel: '取消',
+        questionsUnchanged:
+          '正文改了，问题还是原来的。语义检索按问题匹配，请看看它们是否还合适。',
+        questionsCleared: '问题已清空，保存后语义检索会按正文匹配。',
+        showQuestions: '查看问题',
+        clearQuestions: '清空问题',
+        restoreQuestions: '恢复问题',
         close: '关闭编辑',
         save: '保存',
         saveNext: '保存并下一条',

@@ -143,6 +143,13 @@ export const translations = {
     '이 청크로 답할 수 있는 질문을 추가해 질의응답 일치도를 높이세요.',
   'knowledge.chunks.edit.questionPlaceholder':
     '질문을 입력하고 Enter를 누르세요…',
+  'knowledge.chunks.edit.questionsUnchanged':
+    '본문은 바뀌었지만 질문은 그대로입니다. 의미 검색은 질문을 기준으로 하므로 여전히 맞는지 확인하세요.',
+  'knowledge.chunks.edit.questionsCleared':
+    '질문을 지웠습니다. 저장하면 의미 검색이 본문을 기준으로 합니다.',
+  'knowledge.chunks.edit.showQuestions': '질문 보기',
+  'knowledge.chunks.edit.clearQuestions': '질문 지우기',
+  'knowledge.chunks.edit.restoreQuestions': '질문 복원',
   'knowledge.chunks.edit.close': '편집기 닫기',
   'knowledge.chunks.modal.imageUploaderDescription':
     'PNG, JPG 또는 WebP 파일. 최대 10MB. 이미지는 청크와 함께 저장됩니다.',
