@@ -40,12 +40,12 @@ export const koreanTranslationStatus = {
     englishFallback: 115,
   },
   flow: {
-    translated: 648,
-    englishFallback: 792,
+    translated: 658,
+    englishFallback: 784,
   },
   knowledge: {
-    translated: 815,
-    englishFallback: 987,
+    translated: 840,
+    englishFallback: 969,
   },
   'document-create': {
     translated: 0,

@@ -32,6 +32,21 @@ export const translations = {
   'flow.ListOperationsOptions.dropDuplicates': '중복 제거',
   'flow.strictMode': '엄격 모드',
   'flow.compilerRequired': '각 지식 컴파일러의 파일 템플릿 그룹을 선택하세요.',
+  'flow.compiler': '지식 컴파일러',
+  'flow.compilerDescription':
+    '지식 컴파일 템플릿으로 문서 청크에서 구조화된 정보를 추출합니다. 원본 청크는 다음 단계로 전달합니다.',
+  'flow.compilerGroups': '파일 템플릿 그룹',
+  'flow.compilerSavedGroups':
+    '이 노드는 그룹 {{total}}개를 사용하고 있습니다. 그룹을 선택하면 기존 선택 항목이 모두 바뀝니다.',
+  'flow.compilerEmpty': '아직 파일 템플릿 그룹이 없습니다.',
+  'flow.compilerSelectCreated':
+    '각 파일에 적용할 템플릿을 선택하세요. 새 그룹이 이 노드에 자동으로 선택됩니다.',
+  'flow.compilerKeepSelection':
+    '새 그룹이 목록에 추가됩니다. 이 노드의 현재 선택 항목은 그대로 유지됩니다.',
+  'flow.compilerTree':
+    '현재 청크로 요약 트리를 만듭니다. 파이프라인은 원본 청크를 유지합니다.',
+  'flow.compilerMissing': '사용할 수 없는 그룹 삭제({{count}}개)',
+  'flow.compilerOwner': '파이프라인 소유자만 템플릿 그룹을 선택할 수 있습니다.',
   'flow.compilerModelFallback': '템플릿에 지정된 모델 또는 기본 모델 사용',
   'flow.model': '모델',
   'flow.modelSettings': '모델 설정',
