@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MCPServerForm } from '@/components/mcp/MCPServerForm'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -36,7 +37,11 @@ export function MCPServerDialogs({
   const formOpen = state?.mode === 'create' || state?.mode === 'edit'
   const deleting = state?.mode === 'delete' ? state.server : null
 
+  const saving = useRef<ServerDialogState>(null)
   const form = {
+    onSavingChange: (pending: boolean) => {
+      saving.current = pending ? state : null
+    },
     onSuccess: () => {
       onClose()
       onSaved()
@@ -61,7 +66,7 @@ export function MCPServerDialogs({
         open={formOpen}
         disablePointerDismissal
         onOpenChange={(open) => {
-          if (!open) onClose()
+          if (!open && saving.current !== state) onClose()
         }}
       >
         <ModalContent returnFocus={returnFocus} aria-describedby={undefined}>
@@ -75,7 +80,9 @@ export function MCPServerDialogs({
           {formOpen ? (
             state.mode === 'edit' ? (
               <MCPServerRecord id={state.server.id} onClose={onClose}>
-                {(server) => <MCPServerForm server={server} {...form} />}
+                {(server) => (
+                  <MCPServerForm key={server.id} server={server} {...form} />
+                )}
               </MCPServerRecord>
             ) : (
               <MCPServerForm {...form} />
