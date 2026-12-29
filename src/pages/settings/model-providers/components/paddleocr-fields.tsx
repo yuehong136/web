@@ -57,7 +57,9 @@ export function PaddleOCRFields(props: PaddleOCRFieldsProps) {
             id={`${id}-algorithm`}
             aria-describedby={`${id}-deployment`}
           >
-            <SelectValue />
+            <SelectValue
+              placeholder={t('settings.models.form.pickAlgorithm')}
+            />
           </SelectTrigger>
           <SelectContent>
             {PADDLEOCR_ALGORITHMS.map((algorithm) => (
@@ -76,7 +78,7 @@ export function PaddleOCRFields(props: PaddleOCRFieldsProps) {
         <Input
           id={`${id}-url`}
           type="url"
-          autoComplete="off"
+          autoComplete="new-password"
           value={props.apiUrl}
           onChange={(event) => props.onApiUrlChange(event.target.value)}
           placeholder={DEFAULT_PADDLEOCR_BASE_URL}
@@ -96,7 +98,7 @@ export function PaddleOCRFields(props: PaddleOCRFieldsProps) {
         <Input
           id={`${id}-token`}
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           aria-required={isJob}
           value={props.accessToken}
           onChange={(event) => props.onAccessTokenChange(event.target.value)}

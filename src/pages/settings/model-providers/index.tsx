@@ -468,6 +468,7 @@ function ModelProviderWorkspace({
               </Label>
               <Input
                 id="model-instance-name"
+                autoComplete="new-password"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required

@@ -37,6 +37,7 @@ export function DiscoveryEndpointFields({
       </Label>
       <Input
         id="discovery-url"
+        autoComplete="new-password"
         className="bg-sunken"
         required={requiresUrl}
         aria-describedby={

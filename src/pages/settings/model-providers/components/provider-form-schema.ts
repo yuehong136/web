@@ -83,6 +83,7 @@ interface FieldBase {
   label: string
   required?: boolean
   placeholder?: string
+  autoComplete?: 'new-password' | 'off'
   id?: string
 }
 export type ProviderField = FieldBase &
@@ -179,6 +180,20 @@ const text = (
   label,
   required,
   kind: secret ? 'secret' : 'text',
+  autoComplete:
+    secret ||
+    [
+      'baseUrl',
+      'groupId',
+      'mineruApiServer',
+      'mineruServerUrl',
+      'tencentCloudSid',
+    ].includes(name)
+      ? 'new-password'
+      : 'off',
+  ...(label === 'apiKey' && {
+    placeholder: 'settings.models.form.apiKeyPlaceholder',
+  }),
 })
 const tokens: ProviderField = {
   name: 'maxTokens',
@@ -253,7 +268,10 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
   'Fish Audio': () => [
     modelName,
     text('fishAudioAk', 'apiKey', true, true),
-    text('fishAudioRefId', 'referenceId'),
+    {
+      ...text('fishAudioRefId', 'referenceId', false),
+      placeholder: 'settings.models.form.fishReferenceHint',
+    },
     tokens,
   ],
   'Google Cloud': () => [

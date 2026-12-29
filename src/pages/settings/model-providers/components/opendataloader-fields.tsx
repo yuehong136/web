@@ -65,6 +65,7 @@ export const OpenDataLoaderFields = ({
         </label>
         <Input
           id="opendataloader-api-server"
+          autoComplete="new-password"
           value={apiServer}
           onChange={(event) => onApiServerChange(event.target.value)}
           placeholder={t('settings.models.form.apiServerExample')}
@@ -84,6 +85,7 @@ export const OpenDataLoaderFields = ({
         <Input
           id="opendataloader-api-key"
           type="password"
+          autoComplete="new-password"
           value={apiKey}
           onChange={(event) => onApiKeyChange(event.target.value)}
           placeholder={t('settings.models.form.credentialExample')}

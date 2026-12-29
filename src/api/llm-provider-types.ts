@@ -48,6 +48,9 @@ export const instanceSchema = z.looseObject({
   provider_name: text,
   instance_name: text,
   has_api_key: z.boolean(),
+  provider_settings: z.optional(
+    z.record(z.string(), z.union([z.boolean(), z.string()])),
+  ),
   supports_balance: z.optional(z.boolean()),
   base_url: z.string(),
   region: z.string(),

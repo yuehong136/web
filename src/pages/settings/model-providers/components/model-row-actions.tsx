@@ -1,9 +1,12 @@
+import type { ProbeStatus } from './use-model-verification'
 import { probeTimedOut } from '@/api/provider-verification'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CheckCircle2,
   CircleAlert,
+  LoaderCircle,
+  Clock3,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -20,6 +23,41 @@ import {
 import { InstanceModelForm } from './instance-model-form'
 import { Switch } from '@/components/ui/switch'
 
+/** Put the probe beside its model so progress remains visible on narrow screens. */
+export function ModelProbeStatus({
+  status,
+}: {
+  status?: ProbeStatus | 'unknown'
+}) {
+  const { t } = useTranslation()
+  if (!status || status === 'unknown') return null
+  const [Icon, label, tone] = (
+    {
+      queued: [Clock3, t('settings.models.batchTest.queued'), 'text-fg-subtle'],
+      checking: [
+        LoaderCircle,
+        t('settings.models.batchTest.checking'),
+        'text-fg motion-safe:animate-spin',
+      ],
+      success: [
+        CheckCircle2,
+        t('settings.models.instances.probePassed'),
+        'text-success-fg',
+      ],
+      fail: [
+        CircleAlert,
+        t('settings.models.instances.probeFailed'),
+        'text-danger-fg',
+      ],
+    } as const
+  )[status]
+  return (
+    <span className="shrink-0" title={label}>
+      <Icon role="img" aria-label={label} className={`size-icon-sm ${tone}`} />
+    </span>
+  )
+}
+
 /**
  * The controls at the end of a model row: its switch, type editor and menu with the
  * model's opaque ID and the delete action.
@@ -27,11 +65,13 @@ import { Switch } from '@/components/ui/switch'
 export function ModelRowActions({
   model,
   pending,
+  onChecking,
   onToggle,
   onRemove,
 }: {
   model: TenantModel
   pending: boolean
+  onChecking?: (checking: boolean) => void
   onToggle: (active: boolean) => void
   onRemove: () => void
 }) {
@@ -39,22 +79,9 @@ export function ModelRowActions({
   const [open, setOpen] = useState(false)
   const check = useModelProviderMutation()
   const disabled = pending || check.isPending
-  const verification = model.extra?.verify
   const actions = t('common.modelPicker.actions', { name: model.name })
   return (
     <span className="flex items-center justify-end gap-space-xs">
-      {verification === 'success' && (
-        <CheckCircle2
-          aria-label={t('settings.models.instances.probePassed')}
-          className="size-icon-sm text-success-fg"
-        />
-      )}
-      {verification === 'fail' && (
-        <CircleAlert
-          aria-label={t('settings.models.instances.probeFailed')}
-          className="size-icon-sm text-danger-fg"
-        />
-      )}
       <Switch
         aria-label={t('settings.models.instances.enabled', {
           name: model.name,
@@ -130,15 +157,20 @@ export function ModelRowActions({
             className="w-full justify-start"
             loading={check.isPending}
             disabled={disabled || model.effective_status !== 'active'}
-            onClick={() =>
-              check.mutate(() =>
-                modelProvidersAPI.verifyInstance(
-                  model.provider_name,
-                  model.instance_id,
-                  model,
-                ),
-              )
-            }
+            onClick={() => {
+              onChecking?.(true)
+              check.mutate(async () => {
+                try {
+                  return await modelProvidersAPI.verifyInstance(
+                    model.provider_name,
+                    model.instance_id,
+                    model,
+                  )
+                } finally {
+                  onChecking?.(false)
+                }
+              })
+            }}
           >
             {t('settings.models.instances.testModel')}
           </Button>
