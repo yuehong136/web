@@ -28,7 +28,11 @@ import { ProviderTasks } from './provider-tasks'
 import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
-import { createSettingsEdit, settingsChange } from './instance-settings'
+import {
+  createSettingsEdit,
+  refreshSettingsEdit,
+  settingsChange,
+} from './instance-settings'
 import {
   CredentialField,
   InstanceSettingsFields,
@@ -79,9 +83,10 @@ export function ConnectionRow({
   )
   const staged =
     editing && queued?.kind === 'update' ? queued.changes : undefined
-  const [draftName, setDraftName] = useState(
-    staged?.instance_name ?? instance.instance_name,
-  )
+  // Keep overrides separate so a background refresh cannot turn an untouched
+  // server value into a write, even when reopening a staged update.
+  const [nameOverride, setDraftName] = useState(staged?.instance_name)
+  const draftName = nameOverride ?? instance.instance_name
   const [nameError, setNameError] = useState<
     'nameTaken' | 'invalidName' | null
   >(null)
@@ -89,17 +94,32 @@ export function ConnectionRow({
     useModelProviderMutation<
       Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
     >()
+  const [previous, setPrevious] = useState(
+    editing && queued?.kind === 'update' ? queued.original : instance,
+  )
   const [edit, setEdit] = useState(() =>
-    createSettingsEdit(instance, staged?.api_key),
+    createSettingsEdit(previous, staged?.api_key),
   )
   const [key, setKey] = useState(
     edit.fields.length ? '' : (staged?.api_key ?? ''),
   )
   const [voiceId, setVoiceId] = useState('')
-  const [baseUrl, setBaseUrl] = useState(staged?.base_url ?? instance.base_url)
-  const [region, setRegion] = useState(staged?.region ?? instance.region)
+  const [urlOverride, setBaseUrl] = useState(staged?.base_url)
+  const [regionOverride, setRegion] = useState(staged?.region)
+  const baseUrl = urlOverride ?? instance.base_url
+  const region = regionOverride ?? instance.region
   const [activate, setActivate] = useState(staged?.status === 'active')
   const [clear, setClear] = useState(!!staged?.clear_api_key)
+  if (previous !== instance) {
+    setPrevious(instance)
+    const refreshed = refreshSettingsEdit(previous, instance, edit)
+    setEdit(refreshed.edit)
+    if (refreshed.targetChanged) {
+      setKey('')
+      setVoiceId('')
+      setClear(false)
+    }
+  }
   const [failure, setFailure] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
   const mutation = useModelProviderMutation()
@@ -161,11 +181,15 @@ export function ConnectionRow({
           : key
     const changes = {
       ...(!active && activate && { status: 'active' as const }),
-      ...(nextName !== instance.instance_name && {
-        instance_name: nextName,
-      }),
-      ...(!google && baseUrl !== instance.base_url && { base_url: baseUrl }),
-      ...(nextRegion !== instance.region && { region: nextRegion }),
+      ...(nameOverride !== undefined &&
+        nextName !== instance.instance_name && {
+          instance_name: nextName,
+        }),
+      ...(!google &&
+        urlOverride !== undefined &&
+        urlOverride !== instance.base_url && { base_url: urlOverride }),
+      ...(regionOverride !== undefined &&
+        nextRegion !== instance.region && { region: nextRegion }),
       ...(key.trim() && { api_key: nextKey }),
       ...(settings.credential && { api_key: settings.credential }),
       ...(settings.resetBaseUrl && { base_url: '' }),

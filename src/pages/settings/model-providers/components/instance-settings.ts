@@ -161,6 +161,31 @@ export function createSettingsEdit(
   return { fields, values }
 }
 
+/** Retain typed fields while accepting fresh provider settings and credential layouts. */
+export function refreshSettingsEdit(
+  previous: ModelInstance,
+  current: ModelInstance,
+  edit: SettingsEdit,
+) {
+  const initial = createSettingsEdit(previous)
+  const next = createSettingsEdit(current)
+  const targetChanged =
+    previous.base_url !== current.base_url ||
+    previous.region !== current.region ||
+    initial.fields.length !== next.fields.length ||
+    next.fields.some(
+      ({ name, kind }) =>
+        !(name in initial.values) ||
+        (kind === 'url' && initial.values[name] !== next.values[name]),
+    )
+  for (const { name, kind } of next.fields) {
+    if (targetChanged && kind === 'secret') continue
+    if (name in edit.values && edit.values[name] !== initial.values[name])
+      next.values[name] = edit.values[name]
+  }
+  return { edit: next, targetChanged }
+}
+
 function safeEndpoint(value: string) {
   try {
     const endpoint = new URL(value)
