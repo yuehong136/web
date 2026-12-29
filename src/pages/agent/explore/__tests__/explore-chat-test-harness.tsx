@@ -18,6 +18,7 @@ const mockAPI = vi.hoisted(() => ({
   createSession: vi.fn(),
   deleteSession: vi.fn(),
   runAgentSession: vi.fn(),
+  // A tripwire for any task-cancellation call after a local stream stop.
   cancelTask: vi.fn(),
   fetchSessions: vi.fn(),
 }))

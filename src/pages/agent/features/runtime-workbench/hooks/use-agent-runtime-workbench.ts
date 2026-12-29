@@ -18,7 +18,6 @@ import {
 } from '../../../hooks/use-get-begin-query'
 import { useNodeLoading } from '../../../hooks/use-node-loading'
 import { useSaveGraph } from '../../../hooks/use-save-graph'
-import { useStopMessage } from '../../../hooks/use-stop-message'
 import { withoutHistory } from '../../../history/graph-history'
 import useGraphStore from '../../../store'
 import { buildBeginQueryWithObject } from '../../../utils'
@@ -44,7 +43,6 @@ import {
   useRuntimeTranscript,
 } from '../runtime-transcript'
 import { createLocalRuntimeMessageId } from '../runtime-stream'
-import { stopRuntimeRun } from '../runtime-lifecycle'
 import {
   buildA2UIActionInput,
   type AgentXCardActionPayload,
@@ -71,7 +69,6 @@ export function useAgentRuntimeWorkbench({
   const { createAgentSession, isLoading: creatingSession } =
     useCreateAgentSession(canvasId || '')
   const { saveGraph, loading: saving } = useSaveGraph(canvasId, false)
-  const { stopMessage } = useStopMessage()
   const {
     addEventList,
     clearEventList,
@@ -376,17 +373,8 @@ export function useAgentRuntimeWorkbench({
           : message,
       ),
     )
-    try {
-      await stopRuntimeRun(attempt.controller, attempt.taskId, stopMessage)
-      if (attempt.taskId && owner.owns(attempt))
-        setLastError(t('agent.runtime.cancelRequested'))
-    } catch {
-      if (!owner.owns(attempt)) return
-      const message = t('agent.runtime.cancelRequestFailed')
-      setLastError(message)
-      toast.error(message)
-    }
-  }, [owner, stopMessage, t, transcript])
+    attempt.controller.abort()
+  }, [owner, t, transcript])
 
   const handleReset = useCallback(() => {
     clearRuntimeState(sessionId)

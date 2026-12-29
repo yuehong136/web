@@ -281,20 +281,6 @@ export const useDebugSingle = () => {
   }
 }
 
-export const useCancelConversation = () => {
-  const mutation = useMutation({
-    meta: { errorFeedback: MutationErrorFeedback.Local },
-    mutationFn: async (taskId: string) => agentAPI.cancelTask(taskId),
-  })
-
-  return {
-    cancelConversation: mutation.mutateAsync,
-    isLoading: mutation.isPending,
-    isError: mutation.isError,
-    error: mutation.error,
-  }
-}
-
 export const useCancelDataflow = () => {
   const mutation = useMutation({
     meta: { errorFeedback: MutationErrorFeedback.Local },
