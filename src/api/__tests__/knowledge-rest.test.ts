@@ -888,6 +888,7 @@ test('document keyword windows carry the canonical weighted text, image and posi
           document_id: 'doc',
           content: '**weighted**',
           image_id: 'kb/image',
+          doc_type_kwd: 'image',
           positions,
           available: true,
         },
@@ -906,6 +907,7 @@ test('document keyword windows carry the canonical weighted text, image and posi
     assert.equal(result.total, 15)
     assert.equal(result.chunks[0]?.content_with_weight, '**weighted**')
     assert.equal(result.chunks[0]?.img_id, 'kb/image')
+    assert.equal(result.chunks[0]?.doc_type_kwd, 'image')
     assert.deepEqual(result.chunks[0]?.positions, positions)
   } finally {
     apiClient.get = original
