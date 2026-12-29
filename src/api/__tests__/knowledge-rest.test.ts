@@ -143,8 +143,64 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     keywords: undefined,
     available: false,
   })
-  assert.deepEqual(calls[3]?.data, { chunk_ids: ['chunk-1'], available_int: 0 })
+  assert.deepEqual(calls[3]?.data, { chunk_ids: ['chunk-1'], available: false })
   assert.deepEqual(calls[4]?.config?.data, { chunk_ids: ['chunk-1'] })
+})
+
+test('chunk lists only read the public document and chunk projection', async () => {
+  const original = apiClient.get
+  const scope = { kb_id: 'kb', doc_id: 'doc' }
+  const legacy = {
+    chunk_id: 'wrong',
+    doc_id: 'wrong',
+    content_with_weight: 'wrong',
+    important_kwd: ['wrong'],
+    question_kwd: ['wrong'],
+    img_id: 'wrong',
+    position_int: [[1, 2, 3, 4, 5]],
+    available_int: 1,
+  }
+  const doc = { id: 'doc', dataset_id: 'kb', parser_id: 'wrong' }
+  const current = {
+    ...doc,
+    chunk_method: 'naive',
+    token_count: 0,
+    chunk_count: 1,
+  }
+  const item = {
+    ...legacy,
+    id: 'chunk',
+    document_id: 'doc',
+    content: '',
+    available: false,
+  }
+  const respond = (document: object, row: object) => {
+    apiClient.get = (async () => ({
+      doc: document,
+      total: 1,
+      chunks: [row],
+    })) as typeof apiClient.get
+  }
+  try {
+    respond(current, item)
+    const list = await knowledgeDocumentAPI.listChunks(scope)
+    assert.equal(list.doc.parser_id, 'naive')
+    const first = list.chunks[0]!
+    assert.equal(first.chunk_id, 'chunk')
+    assert.equal(first.doc_id, 'doc')
+    assert.equal(first.content_with_weight, '')
+    assert.equal(first.available_int, 0)
+    assert.equal(first.img_id, '')
+    assert.deepEqual(first.positions, [])
+    assert.deepEqual(first.important_kwd, [])
+    assert.deepEqual(first.question_kwd, [])
+    respond(doc, item)
+    await assert.rejects(knowledgeDocumentAPI.listChunks(scope), APIError)
+    respond(current, legacy)
+    await assert.rejects(knowledgeDocumentAPI.listChunks(scope), APIError)
+  } finally {
+    apiClient.get = original
+  }
 })
 
 test('chunk status requires confirmation even on a successful HTTP response', async () => {
@@ -825,7 +881,7 @@ test('document keyword windows carry the canonical weighted text, image and posi
     })
     return {
       total: 15,
-      doc: { id: 'doc', dataset_id: 'kb' },
+      doc: { id: 'doc', dataset_id: 'kb', chunk_method: 'naive' },
       chunks: [
         {
           id: 'last',

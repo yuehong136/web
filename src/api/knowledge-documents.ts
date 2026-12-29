@@ -17,36 +17,36 @@ import {
   uploadDatasetDocument,
 } from './knowledge-rest'
 
-interface CanonicalChunk {
-  id?: string
-  chunk_id?: string
-  content?: string
-  content_with_weight?: string
-  document_id?: string
-  doc_id?: string
+interface ChunkDTO {
+  id: string
+  content: string
+  document_id: string
   docnm_kwd?: string
   important_keywords?: string[]
-  important_kwd?: string[]
   questions?: string[]
-  question_kwd?: string[]
   tag_feas?: Record<string, number>
   tag_kwd?: string[]
   image_id?: string
-  img_id?: string
-  available?: boolean
-  available_int?: number
+  available: boolean
   positions?: number[][]
-  position_int?: number[][]
   doc_type_kwd?: string
 }
 
-interface CanonicalChunkList {
+interface ChunkListDTO {
   total: number
-  chunks: CanonicalChunk[]
-  doc: Record<string, unknown>
+  chunks: ChunkDTO[]
+  doc: Omit<
+    ChunkList['doc'],
+    'kb_id' | 'parser_id' | 'token_num' | 'chunk_num'
+  > & {
+    dataset_id: string
+    chunk_method: string
+    token_count: number
+    chunk_count: number
+  }
 }
 
-interface LegacyChunk {
+interface EditorChunk {
   chunk_id: string
   content_with_weight: string
   doc_id: string
@@ -61,9 +61,9 @@ interface LegacyChunk {
   doc_type_kwd?: string
 }
 
-interface LegacyChunkList {
+interface ChunkList {
   total: number
-  chunks: LegacyChunk[]
+  chunks: EditorChunk[]
   doc: {
     id: string
     thumbnail: string
@@ -94,33 +94,43 @@ interface LegacyChunkList {
   }
 }
 
-const normalizeChunk = (chunk: CanonicalChunk) => ({
-  chunk_id: chunk.id ?? chunk.chunk_id ?? '',
-  content_with_weight: chunk.content ?? chunk.content_with_weight ?? '',
-  doc_id: chunk.document_id ?? chunk.doc_id ?? '',
-  docnm_kwd: chunk.docnm_kwd ?? '',
-  important_kwd: chunk.important_keywords ?? chunk.important_kwd ?? [],
-  question_kwd: chunk.questions ?? chunk.question_kwd ?? [],
-  tag_kwd: chunk.tag_kwd,
-  tag_feas: chunk.tag_feas,
-  img_id: chunk.image_id ?? chunk.img_id ?? '',
-  available_int:
-    chunk.available === undefined
-      ? (chunk.available_int ?? 1)
-      : Number(chunk.available),
-  positions: chunk.positions ?? chunk.position_int ?? [],
-  doc_type_kwd: chunk.doc_type_kwd,
-})
+const normalizeChunk = (chunk: ChunkDTO): EditorChunk => {
+  if (
+    typeof chunk.id !== 'string' ||
+    !chunk.id ||
+    typeof chunk.document_id !== 'string' ||
+    !chunk.document_id ||
+    typeof chunk.content !== 'string' ||
+    typeof chunk.available !== 'boolean'
+  )
+    throw new APIError(200, 'INVALID_CHUNK', 'Invalid document chunk')
+  return {
+    chunk_id: chunk.id,
+    content_with_weight: chunk.content,
+    doc_id: chunk.document_id,
+    docnm_kwd: chunk.docnm_kwd ?? '',
+    important_kwd: chunk.important_keywords ?? [],
+    question_kwd: chunk.questions ?? [],
+    tag_kwd: chunk.tag_kwd,
+    tag_feas: chunk.tag_feas,
+    img_id: chunk.image_id ?? '',
+    available_int: Number(chunk.available),
+    positions: chunk.positions ?? [],
+    doc_type_kwd: chunk.doc_type_kwd,
+  }
+}
 
-const normalizeChunkList = (response: CanonicalChunkList) => {
+const normalizeChunkList = (response: ChunkListDTO): ChunkList => {
   const doc = response.doc
+  if (typeof doc.chunk_method !== 'string' || !doc.dataset_id)
+    throw new APIError(200, 'INVALID_CHUNK_DOCUMENT', 'Invalid chunk document')
   return {
     total: response.total,
     chunks: response.chunks.map(normalizeChunk),
     doc: {
       ...doc,
       kb_id: doc.dataset_id,
-      parser_id: doc.parser_id ?? doc.chunk_method,
+      parser_id: doc.chunk_method,
       token_num: doc.token_count,
       chunk_num: doc.chunk_count,
     },
@@ -147,7 +157,7 @@ export const knowledgeDocumentAPI = {
       page_size: ids.length,
       filter_params: {},
     })
-    // A server that does not know the filter answers with any documents.
+    // Keep the returned selection scoped to the requested IDs.
     const wanted = new Set(ids)
     return docs.filter(({ id }) => wanted.has(id))
   },
@@ -177,9 +187,9 @@ export const knowledgeDocumentAPI = {
     /** Only these chunks of the document; ids of other documents are ignored. */
     chunk_ids?: readonly string[]
     available_int?: number
-  }): Promise<LegacyChunkList> =>
+  }): Promise<ChunkList> =>
     apiClient
-      .get<CanonicalChunkList>(
+      .get<ChunkListDTO>(
         `/datasets/${params.kb_id}/documents/${params.doc_id}/chunks`,
         {
           ...sdkBase,
@@ -198,7 +208,7 @@ export const knowledgeDocumentAPI = {
           },
         },
       )
-      .then(normalizeChunkList) as Promise<LegacyChunkList>,
+      .then(normalizeChunkList),
 
   createChunk: async (params: {
     kb_id: string
@@ -276,7 +286,7 @@ export const knowledgeDocumentAPI = {
         `/datasets/${params.kb_id}/documents/${params.doc_id}/chunks`,
         {
           chunk_ids: params.chunk_ids,
-          available_int: params.available_int,
+          available: Boolean(params.available_int),
         },
         sdkBase,
       )
