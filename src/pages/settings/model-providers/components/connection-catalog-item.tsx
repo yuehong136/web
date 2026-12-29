@@ -7,9 +7,11 @@ import type { ModelRow } from './connection-catalog'
 export function CatalogItem({
   row,
   compare,
+  edited,
 }: {
   row: ModelRow
   compare: boolean
+  edited?: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -18,6 +20,11 @@ export function CatalogItem({
         <span className="min-w-0 flex-1 basis-44 font-medium break-all">
           {row.name}
         </span>
+        {edited && (
+          <span className="rounded-radius-md bg-accent-soft px-space-xs text-xs text-accent-fg">
+            {t('settings.models.sync.edited')}
+          </span>
+        )}
         {row.candidate && (
           <span className="text-xs text-fg-muted">
             {t(`settings.models.sync.${row.candidate.source}`)}

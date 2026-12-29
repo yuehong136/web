@@ -317,7 +317,7 @@ export const instanceCatalogSchema = (instance: string, remote: boolean) =>
     ),
   )
 export type ModelImport = Pick<InstanceCatalog, 'remote' | 'version'> & {
-  model_names: string[]
+  models: InstanceModelInput[]
 }
 export const modelImportResultSchema = (
   instance: string,

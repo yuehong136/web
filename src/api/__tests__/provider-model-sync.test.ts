@@ -26,7 +26,14 @@ test('saved connection catalog refuses partial, duplicate or mixed inventories a
   const selection = {
     remote: true,
     version: catalog.version,
-    model_names: ['voice'],
+    models: [
+      {
+        model_name: 'voice',
+        model_types: ['tts' as const],
+        max_tokens: 1024,
+        is_tools: false,
+      },
+    ],
   }
   t.mock.method(
     globalThis,
