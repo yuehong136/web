@@ -72,8 +72,10 @@ export function ExploreTopics({
     if (!deleting) return
     const { key, label } = deleting.item
     const index = items.findIndex((item) => item.key === key)
-    const neighbour = (items[index + 1] ?? items[index - 1])?.key
-    onDelete(key, label, neighbour)
+    // A refetch can remove the target while the confirmation is open.
+    const neighbour =
+      index < 0 ? activeKey : (items[index + 1] ?? items[index - 1])?.key
+    if (index >= 0) onDelete(key, label, neighbour)
     // The row leaves with the menu button that asked. Its neighbour, or the
     // new-conversation button above the list, takes the keyboard.
     requestAnimationFrame(() => {

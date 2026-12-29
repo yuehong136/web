@@ -17,6 +17,7 @@ import { conversationAPI, type ConversationSession } from '@/api/conversation'
 import { AppShell } from '@/components/layout/app-shell'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { toast } from '@/lib/toast'
+import { chatKeys } from '@/hooks/use-chat-request'
 import { useUIStore } from '@/stores'
 import type { DialogApp } from '@/types/api'
 
@@ -119,6 +120,7 @@ const history = (id: string): ConversationSession => ({
   reference: [],
 })
 
+let client: QueryClient
 let host: HTMLDivElement
 let root: Root
 const settle = () =>
@@ -241,13 +243,10 @@ beforeEach(async () => {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () =>
     root.render(
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/explore']}>
           <AppShell>
             <ExplorePage />
@@ -503,6 +502,33 @@ describe('the queue', () => {
 })
 
 describe('the topic list', () => {
+  it('keeps the active conversation when a refresh removes the pending deletion', async () => {
+    const remove = vi
+      .spyOn(conversationAPI, 'removeConversations')
+      .mockRejectedValue(new Error('unexpected request'))
+    await open('Birds')
+    await choose('Tides', 'Delete')
+    vi.mocked(conversationAPI.getConversationPage).mockResolvedValue({
+      sessions: [
+        { id: 'c-1', name: 'Rocks', update_time: 300 },
+        { id: 'c-3', name: 'Birds', update_time: 100 },
+      ],
+      hasMore: false,
+    })
+    await act(async () =>
+      client.refetchQueries({
+        queryKey: chatKeys.dialogConversations('app-1'),
+      }),
+    )
+    await settle()
+    expect(rows()).toEqual(['Rocks', 'Birds'])
+    await click(named('Delete', dialog()!)[0])
+    expect(remove).not.toHaveBeenCalled()
+    expect(current()).toBe('Birds')
+    expect(document.activeElement).toBe(row('Birds'))
+    expect(dialog()).toBeNull()
+  })
+
   it('deletes after a question, at once, and opens the next conversation', async () => {
     let finish!: () => void
     const removal = vi
