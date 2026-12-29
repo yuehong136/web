@@ -54,7 +54,6 @@ test('explore defaults wire pagination and ordering into session query params', 
     keywords: '',
     from_date: '',
     to_date: '',
-    exp_user_id: '',
   })
 })
 

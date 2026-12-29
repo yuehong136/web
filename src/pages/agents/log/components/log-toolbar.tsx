@@ -9,6 +9,7 @@ import {
 import { CanvasSelector } from './canvas-selector'
 
 interface LogToolbarProps {
+  showFilters: boolean
   agent?: AgentFlow
   params: AgentLogParams
   onChange: (patch: AgentLogParamPatch) => void
@@ -20,11 +21,13 @@ const STATUSES = [
   AgentLogStatus.RUN,
   AgentLogStatus.WARN,
 ]
-/** Session origins the backend records in `session.source`. */
-const SOURCES = ['explore', 'share', 'webhook', 'editor']
-
 /** Agent picker, then the session search and status chip once one is chosen. */
-export function LogToolbar({ agent, params, onChange }: LogToolbarProps) {
+export function LogToolbar({
+  agent,
+  params,
+  onChange,
+  showFilters,
+}: LogToolbarProps) {
   const { t } = useTranslation()
   const chosen = Boolean(params.canvas)
   return (
@@ -46,7 +49,7 @@ export function LogToolbar({ agent, params, onChange }: LogToolbarProps) {
           : undefined
       }
       filters={
-        !chosen
+        !chosen || !showFilters
           ? []
           : [
               {
@@ -60,28 +63,13 @@ export function LogToolbar({ agent, params, onChange }: LogToolbarProps) {
                   label: t(`agents.runLogs.statuses.${status}`),
                 })),
               },
-              {
-                key: 'source',
-                label: t('agents.runLogs.source'),
-                selection: 'single',
-                value: params.source ? [params.source] : [],
-                options: SOURCES.map((value) => ({
-                  value,
-                  label: t(`agents.runLogs.sources.${value}`),
-                })),
-              },
             ]
       }
-      onFilterChange={(key, value) =>
-        onChange(
-          key === 'status'
-            ? {
-                status:
-                  (value[0] as AgentLogStatus | undefined) ??
-                  AgentLogStatus.ALL,
-              }
-            : { source: value[0] },
-        )
+      onFilterChange={(_key, value) =>
+        onChange({
+          status:
+            (value[0] as AgentLogStatus | undefined) ?? AgentLogStatus.ALL,
+        })
       }
       onClearFilters={() =>
         onChange({

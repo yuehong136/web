@@ -2,11 +2,12 @@ import { API_BASE_URL } from '@/constants'
 import type {
   AgentListParams,
   AgentListResponse,
+  AgentSession,
   AgentSessionListParams,
   AgentSessionListResponse,
 } from '@/types/agent'
 import { apiClient } from './client'
-import { APIError } from './client-types'
+import { APIError, type ApiEnvelope } from './client-types'
 import { collectListWindow, isLargeListWindow } from './list-pagination'
 
 const restBase = { baseURL: `${API_BASE_URL}/api` }
@@ -24,7 +25,15 @@ function checkedPage<T extends { total: number }>(result: T, key: keyof T): T {
         !row.id.trim() ||
         (key === 'sessions' &&
           ('message' in row ||
-            ('messages' in row && !Array.isArray(row.messages)))),
+            (row.name !== undefined &&
+              row.name !== null &&
+              typeof row.name !== 'string') ||
+            ('messages' in row
+              ? !Array.isArray(row.messages)
+              : !('name' in row) ||
+                Object.keys(row).some(
+                  (key) => key !== 'id' && key !== 'name',
+                )))),
     )
   ) {
     throw new APIError(
@@ -81,7 +90,9 @@ export function buildAgentSessionListQuery(
     query.to_date = params.to_date.replace(calendarDay, '$& 23:59:59')
   if (params.orderby) query.orderby = params.orderby
   if (params.desc !== undefined) query.desc = params.desc
-  if (params.exp_user_id) query.exp_user_id = params.exp_user_id
+  if (params.id) query.id = params.id
+  if (params.user_id) query.user_id = params.user_id
+  if (params.dsl !== undefined) query.dsl = params.dsl
 
   return query
 }
@@ -92,14 +103,24 @@ export async function fetchSessions(
   options?: { allPages?: boolean },
 ): Promise<AgentSessionListResponse> {
   const load = async (page: AgentSessionListParams) => {
-    const result = await apiClient.get<AgentSessionListResponse>(
+    const result = await apiClient.get<ApiEnvelope<AgentSession[]>>(
       `/agents/${encodeURIComponent(canvasId)}/sessions`,
       {
         ...restBase,
+        withEnvelope: true,
         params: buildAgentSessionListQuery({ ...params, ...page }),
       },
     )
-    return checkedPage(result, 'sessions')
+    if (typeof result?.total !== 'number')
+      throw new APIError(
+        502,
+        'INVALID_LIST_RESPONSE',
+        'Invalid Agent session total',
+      )
+    return checkedPage(
+      { sessions: result.data, total: result.total },
+      'sessions',
+    )
   }
   if (options?.allPages || isLargeListWindow(params)) {
     return collectListWindow(

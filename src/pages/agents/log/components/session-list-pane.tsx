@@ -105,10 +105,15 @@ export function SessionListPane({
         )}
       </div>
       <div className="flex shrink-0 flex-col gap-space-2xs border-t border-line-subtle py-space-xs pr-space-sm pl-space-md text-xs text-fg-subtle">
-        <p className="tabular-nums">
-          {t('agents.runLogs.pageSummary', summarizeSessionPage(pageSessions))}
-          {isFiltered ? ` · ${t('agents.runLogs.pageScope')}` : null}
-        </p>
+        {pageSessions.some((session) => session.messages) && (
+          <p className="tabular-nums">
+            {t(
+              'agents.runLogs.pageSummary',
+              summarizeSessionPage(pageSessions),
+            )}
+            {isFiltered ? ` · ${t('agents.runLogs.pageScope')}` : null}
+          </p>
+        )}
         <Pager
           className="self-end"
           page={params.page}

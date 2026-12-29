@@ -313,7 +313,9 @@ test('agent session list query keeps supported backend filters explicit', () => 
       to_date: '2026-04-27',
       orderby: 'update_time',
       desc: false,
-      exp_user_id: 'external-user',
+      id: 'selected',
+      user_id: 'reader',
+      dsl: false,
     }),
     {
       page: 2,
@@ -323,7 +325,9 @@ test('agent session list query keeps supported backend filters explicit', () => 
       to_date: '2026-04-27 23:59:59',
       orderby: 'update_time',
       desc: false,
-      exp_user_id: 'external-user',
+      id: 'selected',
+      user_id: 'reader',
+      dsl: false,
     },
   )
 })
@@ -1031,4 +1035,11 @@ void test('saved Querit tool spans accept historic aliases without changing iden
     traceItems: items,
   })
   assert.doesNotMatch(JSON.stringify(buildTraceDebugBundle(run)), /never-show/)
+})
+
+test('member session summaries stay separate from a complete, empty conversation', () => {
+  const sessions = [{ id: 's', name: 'Saved title' }]
+  const page = adaptAgentSessionList({ sessions, total: 15 })
+  assert.deepEqual(page, { sessions, total: 15 })
+  assert.equal('messages' in page.sessions[0]!, false)
 })

@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/auth'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { downloadCsvFile } from '@/lib/download'
@@ -8,7 +9,6 @@ import {
   adaptAgentSession,
   buildSessionErrorSummary,
   extractLatestSessionOutput,
-  extractSessionTitle,
 } from '@/pages/agent/adapters'
 import { extractThinkContent } from '@/utils/think-utils'
 import type { AgentFlow, AgentSession } from '@/types/agent'
@@ -117,9 +117,7 @@ export function extractLatestSessionQuery(session: AgentSession): string {
   const firstUserMessage = (session.messages || []).find(
     (message) => message.role === 'user',
   )
-  return firstUserMessage
-    ? messageText(firstUserMessage.content)
-    : extractSessionTitle(session, '')
+  return firstUserMessage ? messageText(firstUserMessage.content) : ''
 }
 
 export function summarizeLatestSessionOutput(session: AgentSession): string {
@@ -141,6 +139,7 @@ export function buildAgentLogCsv({
     const status = extractAgentLogStatus(session)
     const row = {
       id: session.id,
+      session_title: session.name?.trim() ?? '',
       canvas_id: session.canvas_id || canvasId,
       agent_title: agentTitle,
       user_id: session.user_id || session.exp_user_id || '',
@@ -182,9 +181,11 @@ export function useAgentLogExport() {
   const [isExporting, setIsExporting] = useState(false)
 
   const handleExport = async ({ canvasId, agent, params }: ExportOptions) => {
+    const actor = useAuthStore.getState().user?.id
     setIsExporting(true)
     try {
       const sessions = await fetchMatchingAgentLogs(canvasId, params)
+      if (actor !== useAuthStore.getState().user?.id) return
       if (!sessions.length) {
         toast.warning(t('agents.runLogs.emptyDescription'))
         return

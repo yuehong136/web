@@ -711,7 +711,7 @@
             "description": "用户ID筛选"
           },
           {
-            "name": "exp_user_id",
+            "name": "id",
             "in": "query",
             "required": false,
             "schema": {
@@ -723,10 +723,10 @@
                   "type": "null"
                 }
               ],
-              "description": "实验用户ID筛选",
-              "title": "Exp User Id"
+              "description": "会话 ID 精确筛选",
+              "title": "Session Id"
             },
-            "description": "实验用户ID筛选"
+            "description": "会话 ID 精确筛选"
           },
           {
             "name": "page",
@@ -792,10 +792,10 @@
                   "type": "null"
                 }
               ],
-              "description": "搜索关键词",
+              "description": "匹配会话 ID 或已保存的标题",
               "title": "Keywords"
             },
-            "description": "搜索关键词"
+            "description": "匹配会话 ID 或已保存的标题"
           },
           {
             "name": "from_date",
@@ -851,7 +851,52 @@
             "description": "成功获取会话列表",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "required": ["code", "message", "total", "data"],
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "符合筛选和权限的会话总数，空页保留总数"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "messages": {
+                            "type": "array",
+                            "description": "仅所有者可查看",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -866,7 +911,7 @@
             }
           }
         },
-        "description": "用登录令牌查询指定智能体的会话。可以按用户、关键词或日期筛选。",
+        "description": "用登录令牌查询会话。按会话 ID、用户 ID、关键词或日期筛选。所有者可以查看详细日志，成员仅能查看本人会话的 ID 和名称。",
         "security": [
           {
             "SessionBearer": []

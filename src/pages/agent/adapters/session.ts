@@ -257,7 +257,11 @@ export function adaptAgentSessionList(
   payload: AgentSessionListResponse,
 ): AgentSessionListResponse {
   return {
-    sessions: payload.sessions.map(adaptAgentSession),
+    sessions: payload.sessions.map((session) =>
+      session.messages
+        ? { ...adaptAgentSession(session), name: session.name }
+        : session,
+    ),
     total: payload.total,
   }
 }
