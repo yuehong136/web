@@ -377,7 +377,7 @@ function ModelDiscoveryForm({
               placeholder={
                 provider === 'FunASR'
                   ? t('settings.models.localModel.keyHint')
-                  : undefined
+                  : t('settings.models.form.apiKeyPlaceholder')
               }
               autoComplete="new-password"
               value={key}
@@ -413,6 +413,7 @@ function ModelDiscoveryForm({
             </Label>
             <Input
               id="discovery-instance-name"
+              autoComplete="new-password"
               className="bg-sunken"
               required={!stageOnly}
               value={name}

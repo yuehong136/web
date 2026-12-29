@@ -139,7 +139,34 @@ export default {
         manual: 'Configure manually',
       },
 
+      batchTest: {
+        check: 'Test models ({{count}})',
+        retry: 'Retry failed ({{count}})',
+        progress: 'Testing {{done}} of {{total}}',
+        result: '{{passed}} passed · {{failed}} failed',
+        stop: 'Stop',
+        stopped: 'Stopped. ',
+        checking: 'Testing connection',
+        queued: 'Waiting to test',
+        detail:
+          'Each enabled model in the current results will receive a test request. Your provider may charge for these calls, including image or video generation.',
+        retryDetail:
+          'Only failed models will receive another request. Your provider may charge for these calls.',
+      },
       form: {
+        clearOptions: 'Remove saved parser settings and credentials',
+        apiKeyPlaceholder: 'Enter an API key',
+        fishReferenceHint:
+          'Leave blank to use the selected model or its default voice.',
+        pickAlgorithm: 'Select an algorithm',
+        privateProject: 'Project ID saved',
+        savedCredential: 'Saved. Leave blank to keep it.',
+        replaceCredential:
+          'To change these settings, enter the complete replacement credential.',
+        endpointError:
+          'Enter an HTTP or HTTPS URL without credentials, query parameters or a fragment.',
+        invalidOptions: 'Check the required fields and the request timeout.',
+        accessId: 'Access key ID',
         vertexKeyHint:
           'Paste the full service account JSON or its Base64 encoding.',
         vertexRegionHint:

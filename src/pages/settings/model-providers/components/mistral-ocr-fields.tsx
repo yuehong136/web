@@ -32,7 +32,7 @@ export function MistralOcrFields({
         <Input
           id={id + 'key'}
           type="password"
-          autoComplete="off"
+          autoComplete="new-password"
           spellCheck={false}
           required
           value={draft.apiKey}
@@ -46,7 +46,7 @@ export function MistralOcrFields({
         <Input
           id={id + 'endpoint'}
           type="url"
-          autoComplete="off"
+          autoComplete="new-password"
           spellCheck={false}
           required
           value={draft.baseUrl}

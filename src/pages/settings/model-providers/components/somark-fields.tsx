@@ -43,7 +43,12 @@ export function SoMarkFields({ draft, change }: SoMarkFieldsProps) {
                   ? 'url'
                   : 'text'
             }
-            autoComplete="off"
+            autoComplete={name === 'modelName' ? 'off' : 'new-password'}
+            placeholder={
+              name === 'apiKey'
+                ? t('settings.models.form.apiKeyPlaceholder')
+                : undefined
+            }
             value={draft[name]}
             required={name !== 'apiKey'}
             aria-describedby={name === 'apiKey' ? id + 'hint' : undefined}

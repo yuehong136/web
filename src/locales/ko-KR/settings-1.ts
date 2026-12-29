@@ -1,4 +1,30 @@
 export const translations = {
+  'settings.models.form.clearOptions': '저장된 파서 설정과 인증 정보 삭제',
+  'settings.models.form.apiKeyPlaceholder': 'API 키 입력',
+  'settings.models.form.fishReferenceHint':
+    '비워 두면 선택한 모델이나 기본 음성을 사용합니다.',
+  'settings.models.form.pickAlgorithm': '알고리즘 선택',
+  'settings.models.form.privateProject': '프로젝트 ID 저장됨',
+  'settings.models.form.savedCredential': '저장됨. 그대로 두려면 비워 두세요.',
+  'settings.models.form.replaceCredential':
+    '설정을 변경하려면 새 인증 정보를 모두 입력하세요.',
+  'settings.models.form.endpointError':
+    '인증 정보, 쿼리 매개변수, 프래그먼트가 없는 HTTP 또는 HTTPS 주소를 입력하세요.',
+  'settings.models.form.invalidOptions':
+    '필수 항목과 요청 제한 시간을 확인하세요.',
+  'settings.models.form.accessId': '액세스 키 ID',
+  'settings.models.batchTest.check': '모델 테스트 ({{count}})',
+  'settings.models.batchTest.retry': '실패한 모델 재시도 ({{count}})',
+  'settings.models.batchTest.progress': '테스트 중 {{done}} / {{total}}',
+  'settings.models.batchTest.result': '성공 {{passed}} · 실패 {{failed}}',
+  'settings.models.batchTest.stop': '중지',
+  'settings.models.batchTest.stopped': '중지됨. ',
+  'settings.models.batchTest.checking': '연결 테스트 중',
+  'settings.models.batchTest.queued': '테스트 대기 중',
+  'settings.models.batchTest.detail':
+    '현재 결과에서 활성화된 모델에 테스트 요청을 보냅니다. 이미지 및 동영상 생성을 포함한 호출에 요금이 부과될 수 있습니다.',
+  'settings.models.batchTest.retryDetail':
+    '실패한 모델에만 다시 요청을 보냅니다. 호출에 요금이 부과될 수 있습니다.',
   'settings.models.discovery.inferenceHint':
     'TEI 또는 TGI 서비스의 기본 주소를 /v1 없이 입력하세요. /info에서 배포된 모델을 확인합니다.',
   'settings.models.form.mistralVoiceId': '음성 ID (음성 합성 시 필수)',

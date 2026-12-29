@@ -200,7 +200,7 @@ export function ProviderFormFields({
               <Input
                 id={id}
                 type={field.kind === 'secret' ? 'password' : 'text'}
-                autoComplete="off"
+                autoComplete={field.autoComplete}
                 aria-describedby={hint ? `${id}-hint` : undefined}
                 required={field.required}
                 value={d[field.name]}

@@ -452,10 +452,12 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       provider: string,
       instance: string,
       model?: Pick<TenantModel, 'id' | 'name' | 'model_types'>,
+      signal?: AbortSignal,
     ) => {
       const result = verifiedModel(
         await apiClient.get(`${instancePath(provider, instance)}/connection`, {
           ...rest,
+          signal,
           ...(model && { params: { model_id: modelIdSchema.parse(model.id) } }),
           cache: 'no-store',
         }),
