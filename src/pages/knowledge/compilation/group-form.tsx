@@ -45,12 +45,14 @@ export function GroupForm({
   group,
   initialName = '',
   editor,
+  pipelineOnly = false,
   done,
 }: {
   group?: CompilationGroup
   initialName?: string
   editor: ReturnType<typeof useTemplateGroups>
-  done: () => void
+  pipelineOnly?: boolean
+  done: (group?: CompilationGroup) => void
 }) {
   const { t } = useTranslation()
   const prefix = useId()
@@ -71,6 +73,7 @@ export function GroupForm({
     ...(group?.templates ?? []),
     ...(templates.data ?? []).filter(
       (item) =>
+        (!pipelineOnly || item.kind !== 'wiki') &&
         !['empty', 'session_graph', 'session_essence'].includes(item.kind) &&
         !group?.templates.some((current) => current.kind === item.kind),
     ),
@@ -130,6 +133,7 @@ export function GroupForm({
       }}
       onSubmit={(event) => {
         event.preventDefault()
+        if (pipelineOnly) event.stopPropagation()
         if (save.isPending) return
         if (!canSubmit) {
           const invalid = event.currentTarget.querySelector<HTMLElement>(
@@ -215,7 +219,11 @@ export function GroupForm({
         {step === 1 && (
           <>
             <p className="text-fg-muted">
-              {t('knowledge.compilation.groupNote')}
+              {t(
+                pipelineOnly
+                  ? 'knowledge.compilation.templates'
+                  : 'knowledge.compilation.groupNote',
+              )}
             </p>
             {templates.isPending && t('knowledge.common.loading')}
             <Feedback
@@ -333,7 +341,13 @@ export function GroupForm({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-space-xs">
+      <div
+        className={
+          pipelineOnly
+            ? 'sticky bottom-0 z-10 flex flex-wrap gap-space-xs border-t border-line bg-overlay py-space-sm'
+            : 'flex flex-wrap gap-space-xs'
+        }
+      >
         {step > 0 && (
           <Button
             type="button"
@@ -354,7 +368,7 @@ export function GroupForm({
           type="button"
           disabled={save.isPending}
           variant="ghost"
-          onClick={done}
+          onClick={() => done()}
         >
           {t('knowledge.common.cancel')}
         </Button>

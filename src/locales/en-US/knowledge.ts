@@ -950,6 +950,12 @@ export default {
       confirm: 'Confirm',
       deleteTitle: 'Confirm deletion',
       deleteDescription: 'Delete this document? This action cannot be undone.',
+      bulkDeleteProcessing:
+        'All selected documents are queued or parsing. Try again when processing finishes.',
+      bulkDeletePartial_one:
+        'Delete {{count}} document? {{skipped}} queued or parsing will stay selected.',
+      bulkDeletePartial_other:
+        'Delete {{count}} documents? {{skipped}} queued or parsing will stay selected.',
       bulkDeleteConfirm_one: 'Delete {{count}} selected document?',
       bulkDeleteConfirm_other: 'Delete {{count}} selected documents?',
       time: {
@@ -1067,6 +1073,7 @@ export default {
         statusFallback: 'Status {{status}}',
       },
       taskStatus: {
+        scheduled: 'Queued',
         runningPercent: 'Parsing {{percent}}%',
         unstart: 'Not started',
         running: 'Running',

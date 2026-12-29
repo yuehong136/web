@@ -896,6 +896,11 @@ export default {
       confirm: '确定',
       deleteTitle: '确认删除',
       deleteDescription: '确定要删除这个文档吗？此操作不可逆。',
+      bulkDeleteProcessing: '所选文档均在排队或解析中，处理结束后可删除。',
+      bulkDeletePartial_one:
+        '将删除 {{count}} 个文档。已跳过 {{skipped}} 个排队或解析中的文档。',
+      bulkDeletePartial_other:
+        '将删除 {{count}} 个文档。已跳过 {{skipped}} 个排队或解析中的文档。',
       bulkDeleteConfirm_one: '确定要删除选中的 {{count}} 个文档吗？',
       bulkDeleteConfirm_other: '确定要删除选中的 {{count}} 个文档吗？',
       time: {
@@ -1007,6 +1012,7 @@ export default {
         statusFallback: '状态{{status}}',
       },
       taskStatus: {
+        scheduled: '排队中',
         runningPercent: '解析中 {{percent}}%',
         unstart: '未开始',
         running: '运行中',

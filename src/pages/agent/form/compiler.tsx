@@ -1,9 +1,11 @@
+import { lazy, Suspense, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
 import { Form, FormField } from '@/components/ui/form'
-import { initialCompilerValues } from '../constant/compiler'
+import { initialCompilerValues, pipelineGroups } from '../constant/compiler'
 import { useCompilerGroups } from '../hooks/use-compiler-groups'
 import { useFormValues } from '../hooks/use-form-values'
 import { useWatchFormChange } from '../hooks/use-watch-form-change'
@@ -11,9 +13,16 @@ import type { INextOperatorForm } from '../types'
 import { FormWrapper, Output, buildOutputList } from './components'
 import { LLMSelectField } from './components/llm-select-field'
 
+const CreateCompilerGroup = lazy(async () => {
+  const { CreateCompilerGroup } = await import('./create-compiler-group')
+  return { default: CreateCompilerGroup }
+})
+
 export function CompilerForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
   const { shared, groups, options } = useCompilerGroups()
+  const opener = useRef<HTMLButtonElement>(null)
+  const [creation, setCreation] = useState<{ canSelect: boolean } | null>(null)
   const values = useFormValues(initialCompilerValues, node)
   const form = useForm<typeof initialCompilerValues>({ defaultValues: values })
   useWatchFormChange(node?.id, form)
@@ -88,6 +97,20 @@ export function CompilerForm({ node }: INextOperatorForm) {
                         onChange={(id) => field.onChange(id ? [id] : [])}
                       />
                     )}
+                    <Button
+                      ref={opener}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-haspopup="dialog"
+                      aria-expanded={!!creation}
+                      onClick={() =>
+                        setCreation({ canSelect: !selected.length })
+                      }
+                    >
+                      <Plus aria-hidden="true" />
+                      {t('knowledge.compilation.newGroup')}
+                    </Button>
                     {!!missing.length && (
                       <Button
                         variant="outline"
@@ -109,6 +132,28 @@ export function CompilerForm({ node }: INextOperatorForm) {
         />
         <Output list={buildOutputList(initialCompilerValues.outputs)} />
       </FormWrapper>
+      {creation && !shared && (
+        <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+          <CreateCompilerGroup
+            returnFocusRef={opener}
+            canSelect={creation.canSelect}
+            onDone={(group) => {
+              if (
+                creation.canSelect &&
+                group?.id?.trim() &&
+                pipelineGroups([group]).length &&
+                !form.getValues('compilation_template_group_ids')?.length
+              ) {
+                form.setValue('compilation_template_group_ids', [group.id], {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              setCreation(null)
+            }}
+          />
+        </Suspense>
+      )}
     </Form>
   )
 }

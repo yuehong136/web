@@ -60,7 +60,15 @@ describe('document operations in actual list/actions/page-modal ownership', () =
     const [detailReady, updateDetailReady] = useState(true)
     setDetailReady = updateDetailReady
     state = useDocumentListState()
-    actions = useDocumentActions(genericSuccess, id, state.removeSelectedDocs)
+    actions = useDocumentActions(
+      (deletedIds) => {
+        if (deletedIds) state.removeSelectedDocs(deletedIds)
+        else state.clearSelection()
+        genericSuccess()
+      },
+      id,
+      state.removeSelectedDocs,
+    )
     modals = useDocumentPageModals({
       datasetId: id ?? '',
       currentKnowledgeBase: detailReady
@@ -185,6 +193,62 @@ describe('document operations in actual list/actions/page-modal ownership', () =
     expect(mocks.delete).toHaveBeenLastCalledWith(['a'], 'one')
     expect(mocks.onDeleted).toHaveBeenCalledExactlyOnceWith(['a'])
     expect(modals.deleteConfirmOpen).toBe(false)
+  })
+
+  async function refreshRows() {
+    await act(async () => {
+      await state.refetch()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(state.documents.map(({ run }) => run)).toEqual(
+      rows.map(({ run }) => run),
+    )
+  }
+  it('skips queued and running rows and never widens a confirmed selection', async () => {
+    rows[0].run = '1'
+    rows[1].run = '5'
+    await refreshRows()
+    await act(async () => modals.handleBulkDelete())
+    expect(mocks.warning).not.toHaveBeenCalled()
+    await select('a', 'b')
+    await act(async () => modals.handleBulkDelete())
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify({ key: 'knowledge.documents.bulkDeleteProcessing' }),
+    )
+    expect(modals.bulkDeleteIds).toBeNull()
+    await select('new')
+    await act(async () => modals.handleBulkDelete())
+    expect(modals.bulkDeleteIds).toEqual(['new'])
+    expect(modals.bulkDeleteSkipped).toBe(2)
+    await act(async () => modals.cancelBulkDelete())
+    expect(mocks.delete).not.toHaveBeenCalled()
+    await act(async () => modals.handleBulkDelete())
+    rows[0].run = '3'
+    await refreshRows()
+    await act(async () => {
+      await Promise.all([
+        modals.confirmBulkDelete(),
+        modals.confirmBulkDelete(),
+      ])
+    })
+    expect(mocks.delete).toHaveBeenCalledExactlyOnceWith(['new'], 'one')
+    expect([...state.selectedDocs]).toEqual(['a', 'b'])
+  })
+
+  it('asks again if a poll removes a row and stops when all rows are busy', async () => {
+    await select('a', 'b')
+    await act(async () => modals.handleBulkDelete())
+    rows[0].run = '1'
+    await refreshRows()
+    await act(async () => modals.confirmBulkDelete())
+    expect(modals.bulkDeleteIds).toEqual(['b'])
+    rows[1].run = '5'
+    await refreshRows()
+    await act(async () => modals.confirmBulkDelete())
+    expect(modals.bulkDeleteIds).toBeNull()
+    expect(mocks.delete).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledOnce()
+    expect([...state.selectedDocs]).toEqual(['a', 'b'])
   })
 
   it('keeps a failed bulk selection for retry until the server confirms deletion', async () => {

@@ -685,7 +685,11 @@ export default {
     compilerGroups: 'File template group',
     compilerSavedGroups:
       'This node uses {{total}} groups. Selecting a group replaces all saved selections.',
-    compilerEmpty: 'Create a file template group in Knowledge compilation.',
+    compilerEmpty: 'No file template groups yet.',
+    compilerSelectCreated:
+      'Choose templates to apply to each file. The new group will be selected for this node.',
+    compilerKeepSelection:
+      'The new group will appear in the list. This node will keep its current selection.',
     compilerTree:
       'Builds a summary tree from the current chunks. The pipeline keeps the original chunks.',
     compilerMissing: 'Remove unavailable groups ({{count}})',

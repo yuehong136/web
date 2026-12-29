@@ -154,6 +154,7 @@ it('does not load the personal catalogue or expose selections in a shared pipeli
   owner.mockReturnValue('another-owner')
   const read = await renderForm(['secret-old', 'atlas'])
   expect(compilationAPI.groups).not.toHaveBeenCalled()
+  expect(button('New template group')).toBeUndefined()
   expect(picker()).toBeNull()
   expect(document.body.textContent).not.toContain('secret-old')
   expect(document.body.textContent).toContain('Only the pipeline owner')
@@ -173,4 +174,93 @@ it('lets the owner clear the model without changing saved file groups', async ()
     'Use the template or default model',
   )
   expect(read()).toEqual(['atlas'])
+})
+
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
+const submitGroup = async () =>
+  act(async () =>
+    dialog()!
+      .querySelector<HTMLButtonElement>('form button[type=submit]')!
+      .click(),
+  )
+const startGroup = async () => {
+  await until(() => expect(button('New template group')).toBeTruthy())
+  await act(async () => {
+    button('New template group')!.click()
+    await import('../create-compiler-group')
+  })
+  await until(() =>
+    expect(dialog()?.querySelector('input[id$="-groupName"]')).toBeTruthy(),
+  )
+  const field = dialog()!.querySelector<HTMLInputElement>(
+    'input[id$="-groupName"]',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(field, 'Map')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await submitGroup()
+  await until(() =>
+    expect(dialog()?.querySelector('[role=checkbox]')).toBeTruthy(),
+  )
+  expect(dialog()!.textContent).not.toContain('Wiki')
+  await act(async () =>
+    dialog()!.querySelector<HTMLButtonElement>('[role=checkbox]')!.click(),
+  )
+}
+
+it.each(
+  [[], ['atlas'], ['atlas', 'guide'], ['missing']].map((ids) => ({ ids })),
+)('creates a file group in place while preserving $ids', async ({ ids }) => {
+  const created = group('Map', 'list')
+  const available = [...groups, created]
+  vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
+    { id: 'list', kind: 'list', name: 'Topics', config: {} },
+    { id: 'wiki', kind: 'wiki', name: 'Wiki', config: {} },
+  ])
+  const save = vi.spyOn(compilationAPI, 'saveGroup').mockResolvedValue(created)
+  const read = await renderForm(ids)
+  await startGroup()
+  expect(read()).toEqual(ids)
+  vi.mocked(compilationAPI.groups).mockResolvedValue({
+    groups: available,
+    total: available.length,
+  })
+  await submitGroup()
+  await until(() => expect(dialog()).toBeNull())
+  expect(save).toHaveBeenCalledOnce()
+  expect(save.mock.calls[0][0]).toMatchObject({
+    name: 'Map',
+    templates: [{ kind: 'list' }],
+  })
+  expect(compilationAPI.groups).toHaveBeenCalledTimes(2)
+  expect(read()).toEqual(ids.length ? ids : ['map'])
+  expect(read.model()).toBe('chat')
+  if (!ids.length) expect(picker()?.textContent).toContain('Map')
+})
+
+it('keeps the draft when a save fails and cancel never applies a group', async () => {
+  vi.spyOn(compilationAPI, 'templates').mockResolvedValue([
+    { id: 'list', kind: 'list', name: 'Topics', config: {} },
+  ])
+  const save = vi
+    .spyOn(compilationAPI, 'saveGroup')
+    .mockRejectedValueOnce(new Error('unavailable'))
+  const read = await renderForm([])
+  await startGroup()
+  await submitGroup()
+  await until(() =>
+    expect(dialog()?.querySelector('[role=alert]')).toBeTruthy(),
+  )
+  expect(read()).toEqual([])
+  expect(
+    dialog()!.querySelector('[role=checkbox]')?.getAttribute('aria-checked'),
+  ).toBe('true')
+  await act(async () => button('Cancel')!.click())
+  await until(() => expect(dialog()).toBeNull())
+  expect(save).toHaveBeenCalledOnce()
+  expect(read()).toEqual([])
 })

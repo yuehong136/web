@@ -16,6 +16,7 @@ import './documents.css'
 /** Dot colour per status; the label always names the state too. */
 const STATUS_DOT: Record<TaskStatus, string> = {
   [TaskStatus.UNSTART]: 'bg-fg-subtle',
+  [TaskStatus.SCHEDULE]: 'bg-run-queued',
   [TaskStatus.RUNNING]: 'bg-info-fg',
   [TaskStatus.CANCEL]: 'bg-warning-fg',
   [TaskStatus.DONE]: 'bg-success-fg',
@@ -24,6 +25,7 @@ const STATUS_DOT: Record<TaskStatus, string> = {
 
 const STATUS_TEXT: Record<TaskStatus, string> = {
   [TaskStatus.UNSTART]: 'text-fg-subtle',
+  [TaskStatus.SCHEDULE]: 'text-fg-muted',
   [TaskStatus.RUNNING]: 'text-fg-muted',
   [TaskStatus.CANCEL]: 'text-fg-muted',
   [TaskStatus.DONE]: 'text-fg-muted',
