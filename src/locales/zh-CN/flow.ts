@@ -1230,7 +1230,10 @@ export default {
     compilerGroups: '文件模板组',
     compilerSavedGroups:
       '此节点已使用 {{total}} 个模板组。选择一个模板组会替换全部已选项。',
-    compilerEmpty: '请先在「知识编译」中创建文件模板组。',
+    compilerEmpty: '还没有可用的文件模板组。',
+    compilerSelectCreated:
+      '选择要逐文件运行的模板。保存后，此节点将自动选用新组。',
+    compilerKeepSelection: '新组会加入候选列表，此节点保留当前选择。',
     compilerTree: '用当前分块生成摘要树，流水线保留原分块。',
     compilerMissing: '移除不可用的组（{{count}}）',
     compilerOwner: '仅流水线所有者可选择模板组。',
