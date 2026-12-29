@@ -105,7 +105,19 @@ async function render(address = '/agents') {
   await settle()
   return router
 }
+const originalUser = useAuthStore.getState().user
+const owner = {
+  id: 'user-one',
+  tenant_id: 'user-one',
+  email: '',
+  username: 'user-one',
+  is_active: true,
+  created_at: '',
+  updated_at: '',
+}
+
 beforeEach(async () => {
+  useAuthStore.setState({ user: owner })
   nativeDialog = stubNativeDialog()
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal('matchMedia', () =>
@@ -137,6 +149,7 @@ afterEach(async () => {
   container.remove()
   vi.unstubAllGlobals()
   nativeDialog.restore()
+  useAuthStore.setState({ user: originalUser })
 })
 it('shows real totals without page-derived KPI cards and retries a true load failure', async () => {
   mock.list.mockReturnValue({
@@ -299,20 +312,13 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
 it.each([
   ['user-one', true],
   ['team-reader', false],
+  [null, false],
 ] as const)(
   'limits shared agent changes to its owner (%s)',
   async (id, mayEdit) => {
     const before = useAuthStore.getState().user
     useAuthStore.setState({
-      user: {
-        id,
-        tenant_id: id,
-        email: '',
-        username: id,
-        is_active: true,
-        created_at: '',
-        updated_at: '',
-      },
+      user: id ? { ...owner, id, tenant_id: id } : null,
     })
     try {
       mock.list.mockReturnValue({

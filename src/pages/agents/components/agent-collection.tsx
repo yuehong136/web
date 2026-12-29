@@ -158,8 +158,8 @@ export function AgentCollection({
           {...actions}
           onChat={isPipelineFlow(flow) ? undefined : actions.onChat}
           // The service refuses these for somebody else's agent.
-          onRename={own === false ? undefined : actions.onRename}
-          onDelete={own === false ? undefined : actions.onDelete}
+          onRename={own ? actions.onRename : undefined}
+          onDelete={own ? actions.onDelete : undefined}
           onDuplicate={own ? actions.onDuplicate : undefined}
           onEditTags={own ? onEditTags : undefined}
         />
