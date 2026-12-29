@@ -142,7 +142,7 @@ test('wiki layouts load by ID and preserve multiple presets per topic', async (t
     id,
     topic: 'marketing',
     instruction: 'Preserve sources',
-    page_example: '# ' + id,
+    example: '# ' + id,
   }))
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     assert.equal(
@@ -152,6 +152,23 @@ test('wiki layouts load by ID and preserve multiple presets per topic', async (t
     return Response.json({ code: 0, data: presets })
   })
   assert.deepEqual(await compilationAPI.wikiPresets(), presets)
+})
+
+test('Wiki fails closed on incomplete layouts and ambiguous preset IDs without retrying', async (t) => {
+  const row = {
+    id: 'brand',
+    topic: 'marketing',
+    instruction: 'Instructions',
+    example: 'Page',
+  }
+  const replies = [[{ ...row, example: undefined }], [row, row], [null], {}]
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ code: 0, data: replies.shift() }),
+  )
+  for (let count = 1; count <= 4; count++) {
+    await assert.rejects(compilationAPI.wikiPresets(), APIError)
+    assert.equal(fetch.mock.callCount(), count)
+  }
 })
 
 test('RAPTOR tree deletion targets only the selected scope and never accepts a missing acknowledgement', async (t) => {
@@ -545,6 +562,12 @@ test('the editor never treats a missing or mismatched detail response as a new g
     { id: 'other', templates: [] },
     { id: 'mine' },
     { id: 'mine', templates: [{ id: 'child' }] },
+    { id: 'mine', templates: [{ id: 'child', config: { rechunk: 'false' } }] },
+    {
+      id: 'mine',
+      templates: [{ id: 'child', config: { rechunk_rules: false } }],
+    },
+    { id: 'mine', templates: [{ id: 'child', config: {} }] },
   ]
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     assert.equal(
@@ -553,9 +576,30 @@ test('the editor never treats a missing or mismatched detail response as a new g
     )
     return Response.json({ code: 0, data: replies.shift() })
   })
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 6; i++)
     await assert.rejects(compilationAPI.group('mine'), APIError)
   assert.deepEqual((await compilationAPI.group('mine')).templates, [
-    { id: 'child' },
+    { id: 'child', config: {} },
   ])
+})
+
+test('invalid grouping options never reach the network or fall back to defaults', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ code: 0, data: {} }),
+  )
+  for (const config of [
+    { rechunk: 1 },
+    { rechunk: 'false' },
+    { rechunk_rules: null },
+    { rechunk_rules: ['bad'] },
+  ]) {
+    await assert.rejects(
+      compilationAPI.saveGroup({
+        name: 'Atlas',
+        templates: [{ kind: 'timeline', config }],
+      }),
+      APIError,
+    )
+  }
+  assert.equal(fetch.mock.callCount(), 0)
 })

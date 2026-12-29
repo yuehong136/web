@@ -199,6 +199,10 @@ export const compilation = {
   preset: '百科页面结构',
   useLayout: '使用此版式',
   instruction: '写作说明',
+  semanticRechunk: '按主题合并相邻片段',
+  semanticRechunkHint:
+    '模型会保留原文，按语义合并相邻片段。管道中第一个启用此选项的模板决定分块方式，其他文档模板共用这些分块。',
+  rechunkRules: '分块规则',
   synthesize: '为每个实体生成摘要',
   synthesisOutput: '摘要保存形式',
   summaryOutput: '会话摘要',

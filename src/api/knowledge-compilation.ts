@@ -1,4 +1,5 @@
 import { APIError, apiClient } from './client'
+import { collectListWindow } from './list-pagination'
 import { knowledgeRestConfig } from './knowledge-config'
 
 export type SourceKind = 'wiki' | 'graph' | 'mindmap' | 'timeline' | 'tree'
@@ -24,7 +25,7 @@ export interface WikiPreset {
   id: string
   topic: string
   instruction: string
-  page_example: string
+  example: string
 }
 export interface CompilationTemplate {
   id: string
@@ -46,6 +47,46 @@ export interface GroupDraft {
   name: string
   templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
   description?: string
+}
+
+export function supportsSemanticRechunk(kind: string) {
+  return [
+    'knowledge_graph',
+    'mind_map',
+    'page_index',
+    'timeline',
+    'hypergraph',
+    'list',
+    'set',
+  ].includes(kind)
+}
+
+function validTemplateConfigs(templates: GroupDraft['templates']) {
+  return (
+    Array.isArray(templates) &&
+    templates.every((template) => {
+      const config = template?.config
+      return (
+        config &&
+        typeof config === 'object' &&
+        !Array.isArray(config) &&
+        (config.rechunk === undefined || typeof config.rechunk === 'boolean') &&
+        (config.rechunk_rules === undefined ||
+          typeof config.rechunk_rules === 'string') &&
+        (!config.rechunk || supportsSemanticRechunk(template.kind))
+      )
+    })
+  )
+}
+
+function verifyGroup(group: CompilationGroup, id?: string) {
+  if (
+    !group?.id ||
+    (id && group.id !== id) ||
+    !validTemplateConfigs(group.templates)
+  )
+    throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
+  return group
 }
 
 export function groupPayload(group: GroupDraft) {
@@ -246,38 +287,75 @@ export const compilationAPI = {
       { ...config, params: { q, limit }, signal },
     ),
   wikiPresets: ({ signal }: { signal?: AbortSignal } = {}) =>
-    apiClient.get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
-      ...config,
-      signal,
-    }),
+    apiClient
+      .get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
+        ...config,
+        signal,
+      })
+      .then((items) => {
+        if (
+          !Array.isArray(items) ||
+          !sourceIds(items.map((item) => item?.id)) ||
+          items.some(
+            (item) =>
+              typeof item.topic !== 'string' ||
+              typeof item.instruction !== 'string' ||
+              typeof item.example !== 'string',
+          )
+        ) {
+          throw new APIError(502, 'INVALID_WIKI_PRESET', 'Invalid Wiki layout')
+        }
+        return items
+      }),
   templates: () =>
-    apiClient.get<CompilationTemplate[]>(
-      '/v1/compilation_templates/builtins',
-      config,
-    ),
-  groups: () =>
-    apiClient.get<{ groups: CompilationGroup[]; total: number }>(
-      groupsPath,
-      config,
-    ),
+    apiClient
+      .get<CompilationTemplate[]>('/v1/compilation_templates/builtins', config)
+      .then((templates) => {
+        if (!validTemplateConfigs(templates))
+          throw new APIError(
+            502,
+            'INVALID_TEMPLATES',
+            'Invalid compilation templates',
+          )
+        return templates
+      }),
+  groups: ({ signal }: { signal?: AbortSignal } = {}) =>
+    collectListWindow<{ groups: CompilationGroup[]; total: number }, 'groups'>(
+      null,
+      (params) =>
+        apiClient.get<{ groups: CompilationGroup[]; total: number }>(
+          groupsPath,
+          { ...config, params, signal },
+        ),
+      'groups',
+      signal,
+    ).then((result) => {
+      for (const group of result.groups) verifyGroup(group)
+      return result
+    }),
   group: async (id: string, signal?: AbortSignal) => {
     const group = await apiClient.get<CompilationGroup>(
       groupsPath + '/' + segment(id),
       { ...config, signal },
     )
-    if (group?.id !== id || !Array.isArray(group.templates))
-      throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
-    return group
+    return verifyGroup(group, id)
   },
-  saveGroup: (group: GroupDraft) => {
+  saveGroup: async (group: GroupDraft) => {
+    if (!validTemplateConfigs(group.templates))
+      throw new APIError(
+        400,
+        'INVALID_TEMPLATES',
+        'Invalid compilation templates',
+      )
     const payload = groupPayload(group)
-    return group.id
-      ? apiClient.put<CompilationGroup>(
+    const response = group.id
+      ? await apiClient.put<CompilationGroup>(
           groupsPath + '/' + segment(group.id),
           payload,
           config,
         )
-      : apiClient.post<CompilationGroup>(groupsPath, payload, config)
+      : await apiClient.post<CompilationGroup>(groupsPath, payload, config)
+    return verifyGroup(response, group.id)
   },
   removeGroup: (group: string) =>
     apiClient.delete(groupsPath + '/' + segment(group), config),

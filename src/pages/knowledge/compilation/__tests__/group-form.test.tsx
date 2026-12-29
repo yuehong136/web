@@ -41,7 +41,10 @@ it('preserves saved child identities when adding a built-in to a group', async (
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (_, init) => {
       payloads.push(JSON.parse(String(init?.body)))
-      return Response.json({ code: 0, data: {} })
+      return Response.json({
+        code: 0,
+        data: { id: 'group', ...JSON.parse(String(init?.body)) },
+      })
     })
   const client = new QueryClient()
   client.setQueryData(compilationKeys.templates(), [
@@ -148,7 +151,12 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
       other: 'private',
     }
     const config = wiki
-      ? { kind, example: 'Instructions\n\nPage body', global_rules: 'Keep me' }
+      ? {
+          kind,
+          instruction: 'Instructions\n\nKeep details',
+          example: 'Page body',
+          global_rules: 'Keep me',
+        }
       : { kind: 'knowledge_graph', synthesis }
     const saved = { id: 'saved', name: 'Record', kind, config }
     const client = new QueryClient({
@@ -162,7 +170,10 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (_, init) => {
         writes.push(JSON.parse(String(init?.body)))
-        return Response.json({ code: 0, data: {} })
+        return Response.json({
+          code: 0,
+          data: { id: 'group', ...JSON.parse(String(init?.body)) },
+        })
       })
     function Editor() {
       const editor = useTemplateGroups(false)
@@ -218,7 +229,7 @@ it.each(['session_graph', 'session_essence', 'wiki'])(
               ...saved,
               description: '',
               config: wiki
-                ? { ...config, example: '' }
+                ? { ...config, instruction: '', example: '' }
                 : { ...config, synthesis: { ...synthesis, enabled: false } },
             },
           ],
