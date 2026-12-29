@@ -400,6 +400,7 @@ it('uses the registered LocalAI endpoint default without sharing credentials acr
 })
 
 it('enables only providers with an implemented discovery contract', () => {
+  expect(supportsModelDiscovery('Gemini')).toBe(true)
   for (const provider of [
     'Ollama',
     'Fish Audio',
@@ -1222,4 +1223,68 @@ it('keeps a typed name and an explicitly cleared key when a late discovery respo
   expect(mocks.discover).toHaveBeenCalledOnce()
   expect(mocks.verify).not.toHaveBeenCalled()
   expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('binds Gemini verification and registration to callable IDs and the selected endpoint', async () => {
+  const choices = rows.map((row, index) => ({
+    ...row,
+    model_name: `gemini-${index}`,
+    display_name: 'Same title',
+    model_types: ['chat'],
+    source: 'remote',
+  }))
+  mocks.discover.mockResolvedValue({
+    items: choices,
+    total: 2,
+    page: 1,
+    page_size: 100,
+  })
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog provider="Gemini" close={close} />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-key', 'synthetic-first-key')
+  await change('discovery-url', 'https://private.invalid/proxy')
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-instance-name', 'Gemini')
+  await change('discovery-key', 'synthetic-second-key')
+  await click(button('Find models'))
+  expect(document.body.textContent).toContain('gemini-0')
+  expect(document.body.textContent).toContain('gemini-1')
+  const toggles = document.querySelectorAll<HTMLButtonElement>(
+    '[role=checkbox][aria-label="Same title"]',
+  )
+  expect(toggles).toHaveLength(2)
+  await click(toggles[0])
+  mocks.verify.mockResolvedValue({
+    verified: true,
+    model_name: 'gemini-1',
+    model_type: 'chat',
+  })
+  await click(button('Test connection'))
+  const candidate = {
+    api_key: 'synthetic-second-key',
+    base_url: 'https://private.invalid/proxy',
+    region: '',
+    model_ids: [],
+    custom_models: [
+      {
+        model_name: 'gemini-1',
+        model_types: ['chat'],
+        max_tokens: 0,
+        is_tools: true,
+      },
+    ],
+  }
+  expect(mocks.verify.mock.calls[0][1]).toEqual(candidate)
+  await click(button('Save'))
+  expect(mocks.create).toHaveBeenCalledWith(
+    'Gemini',
+    { instance_name: 'Gemini', ...candidate },
+    expect.any(AbortSignal),
+  )
 })
