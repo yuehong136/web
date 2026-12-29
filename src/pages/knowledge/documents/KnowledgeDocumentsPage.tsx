@@ -57,8 +57,9 @@ function DocumentsPage() {
   const { knowledgeBase: currentKnowledgeBase } = useFetchKnowledgeDetail(kbId)
   const listState = useDocumentListState()
   const actions = useDocumentActions(
-    () => {
-      listState.clearSelection()
+    (deletedIds) => {
+      if (deletedIds) listState.removeSelectedDocs(deletedIds)
+      else listState.clearSelection()
       listState.refetch()
     },
     kbId,

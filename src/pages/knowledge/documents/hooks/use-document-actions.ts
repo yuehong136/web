@@ -11,7 +11,7 @@ import { useDocumentStatusActions } from './use-document-status-actions'
 import { useDocumentIngestActions } from './use-document-ingest-actions'
 
 export function useDocumentActions(
-  onSuccess: (() => void) | undefined,
+  onSuccess: ((deletedIds?: string[]) => void) | undefined,
   datasetId: string | undefined,
   onBulkStatus?: (succeededIds: string[]) => void,
 ) {
@@ -59,7 +59,7 @@ export function useDocumentActions(
           count: new Set(docIds).size,
         }),
       )
-      onSuccess?.()
+      onSuccess?.(docIds)
       return true
     },
     [deleteDocument, onSuccess, t],

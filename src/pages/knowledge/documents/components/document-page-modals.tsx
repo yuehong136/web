@@ -124,9 +124,15 @@ export function DocumentPageModals({
         variant="destructive"
         pending={pageModals.isBulkDeleting}
         title={t('knowledge.documents.deleteTitle')}
-        description={t('knowledge.documents.bulkDeleteConfirm', {
-          count: pageModals.bulkDeleteIds?.length ?? 0,
-        })}
+        description={t(
+          pageModals.bulkDeleteSkipped
+            ? 'knowledge.documents.bulkDeletePartial'
+            : 'knowledge.documents.bulkDeleteConfirm',
+          {
+            count: pageModals.bulkDeleteIds?.length ?? 0,
+            skipped: pageModals.bulkDeleteSkipped,
+          },
+        )}
         cancelLabel={t('knowledge.common.cancel')}
         confirmLabel={t('knowledge.documents.bulkActions.delete')}
       />

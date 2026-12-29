@@ -9,6 +9,7 @@ export const TaskStatus = {
   CANCEL: '2', // 已取消
   DONE: '3', // 已完成
   FAIL: '4', // 失败
+  SCHEDULE: '5', // 排队中
 } as const
 
 export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus]
@@ -26,6 +27,13 @@ export const TaskStatusConfig: Record<
 > = {
   [TaskStatus.UNSTART]: {
     textKey: 'knowledge.documents.taskStatus.unstart',
+    bgClass: 'bg-neutral-soft',
+    borderClass: 'border-neutral-line',
+    textClass: 'text-neutral-fg',
+    dotClass: 'bg-run-queued',
+  },
+  [TaskStatus.SCHEDULE]: {
+    textKey: 'knowledge.documents.taskStatus.scheduled',
     bgClass: 'bg-neutral-soft',
     borderClass: 'border-neutral-line',
     textClass: 'text-neutral-fg',
