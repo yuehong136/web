@@ -53,7 +53,7 @@ it('shows a single newline and a whole literal while the canvas sends independen
   act(() => root.render(<DelimiterPreview value={literal + '\r\n\n'} />))
   const labels = Array.from(node.querySelectorAll('output code'), (code) => [
     code.textContent,
-    code.title,
+    code.getAttribute('title'),
   ])
   act(() => root.unmount())
   expect(labels).toEqual([
