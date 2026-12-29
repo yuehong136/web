@@ -303,3 +303,29 @@ test('a blank assistant never borrows a previous source, even at equal counts', 
     }
   }
 })
+
+test('a missing body and an explicit error do not acquire the next successful answer’s sources', () => {
+  const history = [
+    { role: 'assistant' },
+    { role: 'user', content: 'First' },
+    { role: 'assistant' },
+    { role: 'user', content: 'Failed' },
+    { role: 'assistant', content: '  **ERROR**: interrupted' },
+    ...turn(1),
+    ...turn(2),
+  ]
+  const aligned = alignHistoryReferences(history, [
+    group(),
+    group(chunk(1)),
+    group(chunk(2)),
+  ])
+  assert.equal(aligned[2], undefined)
+  assert.equal(aligned[4], undefined)
+  assert.deepEqual(aligned[6], [chunk(1)])
+  assert.deepEqual(aligned[8], [chunk(2)])
+  assert.ok(
+    alignHistoryReferences(history, [group(chunk(1)), group(chunk(2))]).every(
+      (item) => item === undefined,
+    ),
+  )
+})

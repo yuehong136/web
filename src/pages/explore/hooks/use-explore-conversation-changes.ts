@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { NavigateOptions } from 'react-router'
-import { conversationAPI } from '@/api/conversation'
+import { conversationAPI, toConversationSummary } from '@/api/conversation'
 import type { DialogConversationSummary } from '@/api/conversation'
 import { changeConversationLists } from '@/hooks/use-chat-request'
 import { toast } from '@/lib/toast'
@@ -51,19 +51,27 @@ export function useExploreConversationChanges({
   const [names, setNames] = useState<Names>({})
   const [failedNames, setFailedNames] = useState<Names>({})
   /** Created empty, from the list: that nothing is saved in one is no news. */
-  const [created, setCreated] = useState<ReadonlySet<string>>(new Set())
+  const [created, setCreated] = useState<
+    ReadonlyMap<string, { app: string; summary: DialogConversationSummary }>
+  >(new Map())
   /** Being deleted, or deleted: an id never comes back. */
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
 
-  const conversations = useMemo(
-    () =>
-      listed
-        .filter(({ id }) => !removed.has(id))
-        .map((item) =>
-          names[item.id] ? { ...item, name: names[item.id] } : item,
-        ),
-    [listed, names, removed],
-  )
+  const conversations = useMemo(() => {
+    // A successful POST owns a real ID even before the list catches up.
+    // The server's row wins once present, including a later title or timestamp.
+    const present = new Set(listed.map(({ id }) => id))
+    const pending = [...created.values()]
+      .reverse()
+      .flatMap(({ app, summary }) =>
+        app === selectedApp && !present.has(summary.id) ? [summary] : [],
+      )
+    return [...pending, ...listed]
+      .filter(({ id }) => !removed.has(id))
+      .map((item) =>
+        names[item.id] ? { ...item, name: names[item.id] } : item,
+      )
+  }, [listed, created, selectedApp, names, removed])
 
   // 新建对话
   const create = useCallback(async () => {
@@ -80,7 +88,12 @@ export function useExploreConversationChanges({
         session,
       })
       const { id } = session
-      setCreated((ids) => new Set(ids).add(id))
+      setCreated((rows) =>
+        new Map(rows).set(id, {
+          app: selectedApp,
+          summary: toConversationSummary(session),
+        }),
+      )
       if (isCurrent()) openConversation(id)
     } catch (error) {
       console.error('Failed to create conversation:', error)
@@ -127,6 +140,12 @@ export function useExploreConversationChanges({
           type: 'removed',
           id,
         })
+        setCreated((rows) => {
+          if (!rows.has(id)) return rows
+          const next = new Map(rows)
+          next.delete(id)
+          return next
+        })
         toast.success(t('explore.conversations.deleted'))
       } catch {
         setRemoved((ids) => new Set([...ids].filter((other) => other !== id)))
@@ -147,7 +166,9 @@ export function useExploreConversationChanges({
     conversations,
     /** The open conversation's name, as the list shows it. */
     title,
-    isBlank: conversationId !== undefined && created.has(conversationId),
+    isBlank:
+      conversationId !== undefined &&
+      created.get(conversationId)?.app === selectedApp,
     failedNames,
     create,
     rename,

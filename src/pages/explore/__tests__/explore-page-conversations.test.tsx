@@ -647,3 +647,31 @@ it('uses explicit sources while loading a new history and withholds unowned ones
   )
   expect(attached).toEqual(['first', 'direct', ''])
 })
+
+it('keeps a newly persisted empty conversation through a stale list and drops it after removal', async () => {
+  const created = {
+    id: 'saved-empty',
+    name: 'Research',
+    messages: [],
+    reference: [],
+    update_time: 400,
+  }
+  vi.spyOn(conversationAPI, 'createConversation').mockResolvedValue(created)
+  const remove = vi
+    .spyOn(conversationAPI, 'removeConversations')
+    .mockResolvedValue(undefined)
+  vi.mocked(conversationAPI.getConversationDetail).mockImplementation(
+    async (_app, id) => (id === created.id ? created : history(id)),
+  )
+  await click(named('New conversation')[0])
+  await vi.waitFor(() => expect(current()).toBe('Research'))
+  expect(rows().filter((name) => name === 'Research')).toHaveLength(1)
+  await open('Rocks')
+  expect(rows().filter((name) => name === 'Research')).toHaveLength(1)
+  await choose('Research', 'Delete')
+  await click(named('Delete', dialog()!)[0])
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect(remove.mock.calls[0][1]).toEqual(['saved-empty'])
+  expect(rows()).not.toContain('Research')
+  expect(current()).toBe('Rocks')
+})

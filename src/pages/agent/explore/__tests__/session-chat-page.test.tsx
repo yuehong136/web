@@ -598,3 +598,21 @@ it('cancelling the conversation deletion dialog leaves the selected draft and se
     'keep this A draft',
   )
 })
+
+it('deduplicates repeated rows and keeps a removed session out of a stale refresh', async () => {
+  api.fetchSessions.mockResolvedValue({
+    sessions: [session('A'), session('B'), session('B')],
+    total: 3,
+  })
+  page = await mountPage()
+  await waitForState(() => expect(button('B')).toBeTruthy())
+  const rows = () =>
+    [...page.container.querySelectorAll('button')].filter(
+      (row) => row.textContent?.trim() === 'B',
+    )
+  expect(rows()).toHaveLength(1)
+  await confirmDelete('B')
+  await waitForState(() => expect(rows()).toHaveLength(0))
+  expect(api.deleteSession).toHaveBeenCalledTimes(1)
+  expect(page.location).toBe('?sessionId=A')
+})
