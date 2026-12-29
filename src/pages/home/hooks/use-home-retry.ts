@@ -90,6 +90,7 @@ export function useHomeRetry({
         regenerate: true,
         questionId: messages[question].id,
         retrievalDepth: messages[question].retrievalDepth,
+        docIds: messages[question].docIds,
         // An unchanged question is only asked again.
         ...(text !== asked
           ? { edited: true }

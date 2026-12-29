@@ -58,6 +58,7 @@ export function useExploreAskAgain({
       questionId: question.id,
       files: question.files,
       retrievalDepth: question.retrievalDepth,
+      docIds: question.docIds,
       edited: changed,
       restore: !changed && (finished || !isLatest) ? messages : undefined,
     })

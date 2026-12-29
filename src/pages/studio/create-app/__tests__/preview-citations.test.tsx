@@ -238,6 +238,7 @@ describe('Studio preview citations', () => {
     expect(source.textContent).not.toContain('%')
     await act(async () => source.click())
     expect(view).toHaveBeenCalledWith(chunk, [chunk], {
+      view: 'original',
       cited: [chunk],
       messageId: undefined,
     })

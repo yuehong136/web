@@ -13,6 +13,9 @@ import {
   requestedDepth,
 } from '@/lib/chat/retrieval-depth'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
+import { useAtTrigger } from '@/components/chat/use-at-trigger'
+import { useComposerShortcut } from '@/components/chat/use-composer-shortcut'
+import { DocumentScopeContext } from '@/lib/chat/document-scope'
 import { useTranslation } from 'react-i18next'
 import { ROUTES } from '@/constants'
 import { useNewChat } from '@/hooks/use-home-conversation'
@@ -22,7 +25,6 @@ import { useFetchMyLLMs } from '@/hooks/use-llm-request'
 import { ChatInputBox } from './ChatInputBox'
 import { lazyPanel } from '@/components/ui/lazy-panel'
 import { HomeMethodsContext } from '../hooks/use-home-methods'
-import { useAtTrigger } from '../hooks/useAtTrigger'
 import { useHomeSelection } from '../hooks/use-home-selection'
 import { useStartingModel } from '../hooks/use-starting-model'
 import type { DialogApp } from '@/types/api'
@@ -62,6 +64,20 @@ const RetrievalDepthSelect = lazyPanel(
   }),
   <Skeleton className="h-[var(--control-height-sm)] w-24 rounded-radius-full" />,
 )
+const DocumentScopePicker = lazyPanel(
+  async () => ({
+    default: (await import('@/components/chat/document-scope-picker'))
+      .DocumentScopePicker,
+  }),
+  <Skeleton className="h-[var(--control-height-sm)] w-[var(--control-height-sm)] rounded-radius-full sm:w-28" />,
+)
+const HomeMentions = lazyPanel(async () => ({
+  default: (await import('./home-mentions')).HomeMentions,
+}))
+const DocumentScopeChips = lazyPanel(async () => ({
+  default: (await import('@/components/chat/document-scope-chips'))
+    .DocumentScopeChips,
+}))
 const McpRunOptions = lazyPanel(async () => ({
   default: (await import('./mcp-run-options')).McpRunOptions,
 }))
@@ -136,12 +152,19 @@ export function HomeComposer({
   const startNewChat = useNewChat()
   const locked = request.phase !== 'idle'
   const {
-    skillPanelOpen,
-    setSkillPanelOpen,
+    open: skillPanelOpen,
+    setOpen: setSkillPanelOpen,
     handleInputChange: handleAtInput,
     removeAtSymbol,
     finalFocus,
   } = useAtTrigger(sender, locked)
+  // With an app that searches datasets, an @ in the draft can also name one of
+  // its documents.
+  const documents = useContext(DocumentScopeContext)
+  const queuing = Boolean(onQueue) && request.phase === 'running'
+  const scopeLocked = !documents || (sendBlocked && !queuing)
+  const documentAt = useAtTrigger(sender, scopeLocked)
+  useComposerShortcut(sender)
   // Reopening a thread, saved or of this visit, replaces the welcome composer.
   // Its popup or card can no longer restore focus, and the docked composer may
   // only mount after a lazy import. On a phone this would bring up the keyboard.
@@ -188,7 +211,8 @@ export function HomeComposer({
   }, [appId, selectedModelId, setSelectedModelId, startingModel])
   const change = (next: string) => {
     const cursor = sender.current?.inputElement?.selectionStart ?? next.length
-    handleAtInput(next, value, cursor)
+    if (documents) documentAt.handleInputChange(next, value, cursor)
+    else handleAtInput(next, value, cursor)
     onChange(next)
   }
   const cleanAt = () => {
@@ -215,7 +239,10 @@ export function HomeComposer({
   const chooseApp = (chosen: DialogApp, thread?: string | null) => {
     if (!locked) {
       cleanAt()
-      if (hasKnowledgeSearch(chosen)) void RetrievalDepthSelect.preload()
+      if (hasKnowledgeSearch(chosen)) {
+        void RetrievalDepthSelect.preload()
+        void DocumentScopePicker.preload()
+      }
       if (thread) navigate(conversationPath(ROUTES.HOME, chosen.id, thread))
       else if (chosen.id === appId) leaveApp()
       else {
@@ -225,6 +252,13 @@ export function HomeComposer({
       setSkillPanelOpen(false)
     }
   }
+  // The list goes with the app that had the documents, and the focus with it.
+  const mention =
+    <Target,>(choose: (target: Target) => void) =>
+    (target: Target) => {
+      choose(target)
+      sender.current?.focus()
+    }
   // The queue holds text: files and tools would have to be chosen anew.
   const queueBlocked = tray?.files.length
     ? t('chat.queue.files')
@@ -257,6 +291,35 @@ export function HomeComposer({
       }
       leadingAddons={
         <>
+          {documents && (
+            <DocumentScopePicker
+              scope={documents}
+              trigger={documentAt}
+              disabled={scopeLocked}
+              side={placement === 'welcome' ? 'bottom' : 'top'}
+              onChosen={() => {
+                const next = documentAt.removeAtSymbol(value)
+                if (next !== value) onChange(next)
+              }}
+              // While an answer runs, only its follow-up can be limited.
+              mentions={
+                locked
+                  ? undefined
+                  : {
+                      label: t('home.mentions.title'),
+                      list: (list) => (
+                        <HomeMentions
+                          {...list}
+                          selectedAppId={appId}
+                          selectedSkillIds={selectedMCPIds}
+                          onSelectApp={mention(chooseApp)}
+                          onSelectSkill={mention(chooseSkill)}
+                        />
+                      ),
+                    }
+              }
+            />
+          )}
           {hasKnowledgeSearch(app) && (
             <RetrievalDepthSelect
               value={requestedDepth(
@@ -306,6 +369,8 @@ export function HomeComposer({
       hint={
         tray && trayStatus ? (
           <HomeAttachmentHint attachments={tray} />
+        ) : documents?.docIds.length ? (
+          t('chat.scope.hint', { count: documents.docIds.length })
         ) : placement === 'welcome' && !value && !locked ? (
           false
         ) : undefined
@@ -314,11 +379,20 @@ export function HomeComposer({
         quote
           ? 'chat.quote.placeholder'
           : placement === 'welcome'
-            ? 'home.input.welcomePlaceholder'
+            ? documents
+              ? 'chat.scope.placeholder'
+              : 'home.input.welcomePlaceholder'
             : queues
               ? 'chat.queue.placeholder'
-              : 'home.input.chatPlaceholder',
+              : documents
+                ? 'chat.scope.followUp'
+                : 'home.input.chatPlaceholder',
       )}
+      documents={
+        documents?.docIds.length ? (
+          <DocumentScopeChips scope={documents} disabled={scopeLocked} />
+        ) : undefined
+      }
       selectedMCPServers={selectedMCPServers}
       selectedApps={apps}
       onRemoveSkill={removeSkill}

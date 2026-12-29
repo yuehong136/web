@@ -178,6 +178,53 @@ it('has the app follow the edited branch until the service holds it too', async 
   expect(home.contents()).toContain('four')
 })
 
+it('keeps the documents of a question on retries, in the queue and in its history', async () => {
+  vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
+    id: 'thread',
+    messages: [
+      { id: 'q0', role: 'user', content: 'saved', doc_ids: ['old'] },
+      { id: 'q0', role: 'assistant', content: 're: saved' },
+    ],
+    reference: [],
+  })
+  const completion = vi.spyOn(conversationAPI, 'completion')
+  const sent = () =>
+    completion.mock.calls
+      .at(-1)![0]
+      .messages.filter(({ role }) => role === 'user')
+      .map((message) => message.doc_ids)
+  const selectedApp = {
+    id: 'app',
+    name: 'App',
+    kb_ids: ['kb'],
+    prompt_config: { system: '{knowledge}' },
+  } as DialogApp
+  await home.open({ selectedApp, selectedConversationId: 'thread' })
+  completion.mockResolvedValueOnce(sse(delta('partial')))
+  await settled(() =>
+    home.chat.sendMessage('first', [], { docIds: ['main', 'second'] }),
+  )
+  expect(sent()).toEqual([['old'], ['main', 'second']])
+  completion.mockResolvedValueOnce(sse(delta('retry'), done))
+  await askAgain('first, edited')
+  expect(sent()).toEqual([['old'], ['main', 'second']])
+  completion.mockResolvedValueOnce(sse(delta('next'), done))
+  await settled(() => {
+    home.chat.queue.add('next', { docIds: ['third'] })
+    home.chat.queue.resume()
+  })
+  expect(sent()).toEqual([['old'], ['main', 'second'], ['third']])
+  completion.mockResolvedValueOnce(sse(delta('last'), done))
+  await settled(() => home.chat.sendMessage('last', [], { docIds: [] }))
+  expect(sent().at(-1)).toBeUndefined()
+
+  // The app has no datasets any more, so nothing is limited.
+  await home.open({ selectedApp: { ...selectedApp, kb_ids: [] } })
+  completion.mockResolvedValueOnce(sse(delta('done'), done))
+  await settled(() => home.chat.sendMessage('plain', [], { docIds: ['main'] }))
+  expect(sent().at(-1)).toBeUndefined()
+})
+
 it('takes retrieval depth from the submitted question on retries and the queue', async () => {
   vi.spyOn(conversationAPI, 'getConversationDetail').mockResolvedValue({
     id: 'thread',
@@ -204,7 +251,7 @@ it('takes retrieval depth from the submitted question on retries and the queue',
   })
   completion.mockResolvedValueOnce(sse(delta('next'), done))
   await settled(() => {
-    home.chat.queue.add('next', 4)
+    home.chat.queue.add('next', { retrievalDepth: 4 })
     home.chat.queue.resume()
   })
   completion.mockResolvedValueOnce(sse(delta('last'), done))

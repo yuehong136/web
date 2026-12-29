@@ -6,6 +6,7 @@ import { SettingRow, SettingSection } from '@/components/patterns/setting-row'
 import { SETTINGS_CARD } from '@/pages/settings/components/settings-card'
 import { PaletteChoices, ReadingChoices } from './reading-choices'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Switch } from '@/components/ui/switch'
 import { supportedLocales } from '@/locales/i18n'
 import { useUIStore } from '@/stores/ui'
 import {
@@ -25,6 +26,8 @@ export function AppearancePage() {
   const appearance = useAppearance()
   const language = useUIStore((state) => state.language)
   const setLanguage = useUIStore((state) => state.setLanguage)
+  const composerShortcut = useUIStore((state) => state.composerShortcut)
+  const setComposerShortcut = useUIStore((state) => state.setComposerShortcut)
   const segmented = <T extends string>(
     label: string,
     value: T,
@@ -228,6 +231,16 @@ export function AppearancePage() {
                     })),
                     (action) => setAppearance({ action }),
                   )}
+                </SettingRow>
+                <SettingRow
+                  label={t('composerShortcut')}
+                  description={t('composerShortcutDescription')}
+                >
+                  <Switch
+                    checked={composerShortcut}
+                    onCheckedChange={setComposerShortcut}
+                    aria-label={t('composerShortcut')}
+                  />
                 </SettingRow>
               </SettingSection>
             </details>

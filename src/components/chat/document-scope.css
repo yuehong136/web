@@ -1,0 +1,76 @@
+/* The documents a question is limited to, above the draft. Two or three rows
+   stay in view; a longer choice scrolls and leaves room for the draft. */
+.document-scope {
+  display: flex;
+  width: 100%;
+  max-height: 6.25rem;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.document-scope-chip {
+  display: inline-flex;
+  min-width: 0;
+  max-width: min(100%, 18rem);
+  height: 1.75rem;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-xs) var(--space-2xs);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-fg);
+  font-size: var(--text-xs);
+  transition: opacity var(--motion-menu) var(--ease-out);
+}
+@starting-style {
+  .document-scope-chip {
+    opacity: 0;
+  }
+}
+.document-scope-chip-gone {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-fg);
+}
+.document-scope-chip > button {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--color-fg-muted);
+}
+.document-scope-chip > button:hover {
+  background: var(--color-fill-hover);
+  color: var(--color-fg);
+}
+.document-scope-chip > button:focus-visible {
+  outline: 2px solid var(--color-line-focus);
+}
+.document-scope-chip > button:disabled {
+  opacity: 0.5;
+}
+/* A finger gets the full height of the row to drop a document. One row that
+   slides sideways leaves a phone its room for the draft. */
+@media (pointer: coarse) {
+  .document-scope {
+    max-height: none;
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .document-scope-chip {
+    max-width: 14rem;
+    height: 2.75rem;
+    flex: none;
+    padding-inline-end: 0;
+  }
+  .document-scope-done {
+    min-height: 2.75rem;
+  }
+  .document-scope-chip > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

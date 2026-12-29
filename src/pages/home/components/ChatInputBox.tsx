@@ -70,6 +70,8 @@ interface ChatInputBoxProps {
   contextManifest?: ContextManifest
   /** Pills after "+" (attachments, MCP options). */
   leadingAddons?: ReactNode
+  /** The documents the question is limited to, beside the app. */
+  documents?: ReactNode
   /** The attachment tray above the draft. */
   attachments?: ReactNode
   onPasteFile?: (files: FileList) => void
@@ -115,6 +117,7 @@ export function ChatInputBox({
   variant = 'welcome',
   contextManifest,
   leadingAddons,
+  documents,
   attachments,
   onPasteFile,
   hint,
@@ -177,6 +180,7 @@ export function ChatInputBox({
                   }
                 />
               )}
+              {documents}
             </div>
           ) : undefined,
         leading: (

@@ -2,18 +2,18 @@
  * 排队：回答生成期间写下的消息，在回答正常完成后依次发出。
  * 队列属于一段对话，只留在内存里；首页和探索各自持有，规则在这里统一。
  */
-import type { RetrievalDepth } from '@/api/conversation'
 import { useMemo } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+import type { TurnOptions } from './document-scope'
 
 /** A message written while an answer runs, waiting for its turn. */
 export interface QueuedMessage {
   id: string
   text: string
-  /** Capture the single-turn override before the next draft starts. */
-  retrievalDepth?: RetrievalDepth
+  /** Captured with the message, before the next draft makes other choices. */
+  options: TurnOptions
 }
 
 export interface MessageQueueState {
@@ -25,10 +25,7 @@ export interface MessageQueueState {
 /** The conversation a queue belongs to, as its page last set it up. */
 export interface QueueTarget {
   /** Sends text the way the page would send it now; false when refused. */
-  send: (
-    text: string,
-    retrievalDepth?: RetrievalDepth,
-  ) => Promise<unknown> | false
+  send: (text: string, options: TurnOptions) => Promise<unknown> | false
   isRunning: () => boolean
   /** Stops the running answer; `advance` is called once it has ended. */
   stop: () => void
@@ -37,9 +34,9 @@ export interface QueueTarget {
 export interface MessageQueue {
   readonly state: StoreApi<MessageQueueState>
   connect: (target: QueueTarget) => void
-  add: (text: string, retrievalDepth?: RetrievalDepth) => void
-  /** Takes a message out of the queue; returns its text for the composer. */
-  take: (id: string) => string | undefined
+  add: (text: string, options?: TurnOptions) => void
+  /** Takes a message out of the queue and returns it for the composer. */
+  take: (id: string) => QueuedMessage | undefined
   clear: () => void
   /** Continues a paused queue, or lets it go on after the running answer. */
   resume: () => void
@@ -70,7 +67,7 @@ export function createMessageQueue(): MessageQueue {
   const sendFirst = () => {
     const [first] = state.getState().items
     if (!first || !target) return false
-    if (target.send(first.text, first.retrievalDepth) === false) {
+    if (target.send(first.text, first.options) === false) {
       state.setState({ paused: true })
       return false
     }
@@ -83,15 +80,15 @@ export function createMessageQueue(): MessageQueue {
     connect(next) {
       target = next
     },
-    add(text, retrievalDepth) {
+    add(text, options = {}) {
       state.setState(({ items }) => ({
-        items: [...items, { id: uuidv4(), text, retrievalDepth }],
+        items: [...items, { id: uuidv4(), text, options }],
       }))
     },
     take(id) {
       const { items } = state.getState()
       remove(id)
-      return items.find((item) => item.id === id)?.text
+      return items.find((item) => item.id === id)
     },
     clear() {
       sendsNext = false

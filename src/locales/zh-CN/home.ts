@@ -7,7 +7,7 @@ export default {
       title: '今天想从哪里开始？',
       description: '可以拖入文件，或输入 @ 选择应用和连接器。',
       suggestions: '可以这样开始',
-      appDescription: '当前由「{{name}}」回答，输入 @ 可切换应用。',
+      appDescription: '当前由「{{name}}」回答，点 + 可切换应用。',
       refinements: '给草稿补充要求',
     },
     starters: {
@@ -89,6 +89,10 @@ export default {
       web: '网页',
       podcast: '播客',
       chart: '图表',
+    },
+    mentions: {
+      title: '选择文档、应用或连接器',
+      search: '搜索文档、应用和连接器',
     },
     skillPanel: {
       loadFailed: '加载连接器列表失败',

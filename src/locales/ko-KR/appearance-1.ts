@@ -95,6 +95,9 @@ export const translations = {
   'appearance.actions.scheme': '스타일 따르기',
   'appearance.actions.ink': '먹색',
   'appearance.actions.accent': '강조색',
+  'appearance.composerShortcut': '/ 키로 메시지 입력란으로 이동',
+  'appearance.composerShortcutDescription':
+    '홈과 탐색에서 작동하며, 텍스트를 입력하는 동안에는 작동하지 않습니다.',
   'appearance.brand.title': '사용자 지정 팔레트',
   'appearance.brand.description': '이 기기에만 저장됩니다.',
   'appearance.brand.color': '브랜드 색상',

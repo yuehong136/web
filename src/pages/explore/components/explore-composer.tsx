@@ -1,4 +1,10 @@
-import { useCallback, type ReactNode, type Ref } from 'react'
+import {
+  useCallback,
+  useContext,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Globe, Paperclip } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +15,10 @@ import {
 import type { RetrievalDepth } from '@/api/conversation'
 import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
 import { ComposerQuote } from '@/components/chat/composer-quote'
+import { DocumentScopeChips } from '@/components/chat/document-scope-chips'
+import { DocumentScopePicker } from '@/components/chat/document-scope-picker'
+import { useAtTrigger } from '@/components/chat/use-at-trigger'
+import { useComposerShortcut } from '@/components/chat/use-composer-shortcut'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { ProviderLogo } from '@/components/patterns/provider-logo'
 import { PromptInputButton } from '@/components/patterns/chat/prompt-input'
@@ -17,6 +27,7 @@ import { UploadFailedHint } from '@/components/patterns/chat/upload-failed-hint'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip } from '@/components/ui/tooltip'
 import { uploadConfig, type UploadFile } from '@/config/chat'
+import { DocumentScopeContext } from '@/lib/chat/document-scope'
 import { formatBytes } from '@/lib/utils'
 import {
   useExploreDraftText,
@@ -60,7 +71,7 @@ export function ExploreAppModel({ reference }: { reference: string }) {
 }
 
 export interface ExploreComposerProps {
-  inputRef?: Ref<ChatComposerRef>
+  inputRef?: RefObject<ChatComposerRef | null>
   /** Below a thread, or in the middle of a new conversation. */
   placement: 'thread' | 'empty'
   value: string
@@ -160,14 +171,28 @@ export function ExploreComposer({
   model,
 }: ExploreComposerProps) {
   const { t } = useTranslation()
+  const ownInput = useRef<ChatComposerRef>(null)
+  const composer = inputRef ?? ownInput
+  useComposerShortcut(composer)
+  // Null in a comparison and for an app that searches nothing.
+  const documents = useContext(DocumentScopeContext)
+  const at = useAtTrigger(composer, disabled || !documents)
+  const change = (next: string) => {
+    at.handleInputChange(
+      next,
+      value,
+      composer.current?.inputElement?.selectionStart ?? next.length,
+    )
+    onChange(next)
+  }
   // The queue holds text: files would have to be chosen anew.
   const queueBlocked = uploads.files.length ? t('chat.queue.files') : undefined
   return (
     <ChatComposer
-      ref={inputRef}
+      ref={composer}
       className="tide-composer @container"
       value={value}
-      onChange={onChange}
+      onChange={change}
       placeholder={
         placeholder ??
         t(
@@ -175,7 +200,11 @@ export function ExploreComposer({
             ? 'chat.quote.placeholder'
             : isStreaming && onQueue && !queueBlocked
               ? 'chat.queue.placeholder'
-              : 'explore.sender.placeholder',
+              : documents
+                ? placement === 'empty'
+                  ? 'chat.scope.placeholder'
+                  : 'chat.scope.followUp'
+                : 'explore.sender.placeholder',
         )
       }
       disabled={disabled}
@@ -211,12 +240,17 @@ export function ExploreComposer({
             >
               {t('explore.sender.uploadErrorHint')}
             </UploadFailedHint>
+          ) : documents?.docIds.length ? (
+            t('chat.scope.hint', { count: documents.docIds.length })
           ) : placement === 'empty' ? (
             false
           ) : undefined,
         quote: onQuoteRemove && (
           <ComposerQuote quote={quote} onRemove={onQuoteRemove} />
         ),
+        context: documents?.docIds.length ? (
+          <DocumentScopeChips scope={documents} disabled={disabled} />
+        ) : undefined,
         attachments: attachmentsOpen ? (
           <PromptInputAttachments
             files={uploads.files}
@@ -257,6 +291,18 @@ export function ExploreComposer({
                 <span className="font-mono">{uploads.readyCount}</span>
               )}
             </PromptInputButton>
+            {documents && (
+              <DocumentScopePicker
+                scope={documents}
+                trigger={at}
+                disabled={disabled}
+                side={placement === 'empty' ? 'bottom' : 'top'}
+                onChosen={() => {
+                  const next = at.removeAtSymbol(value)
+                  if (next !== value) onChange(next)
+                }}
+              />
+            )}
             {onRetrievalDepthChange && (
               <RetrievalDepthSelect
                 value={retrievalDepth}

@@ -4,7 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  type KeyboardEvent,
 } from 'react'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -34,7 +34,14 @@ const EvidenceSourceReader = lazyPanel<EvidenceSourceReaderProps>(async () => {
   return { default: module.EvidenceSourceReader }
 })
 
+/** Fetch the viewer before the press that opens it. */
+export const preloadOriginal = () => void EvidenceSourceReader.preload()
+
 export type EvidenceTab = 'sources' | 'chunks' | 'artifacts'
+
+/** How the reader came to the original: straight from the answer, or from the
+ * passage in this panel. Escape goes back the same way. */
+export type OriginalView = 'answer' | 'passage'
 
 export interface EvidenceSelection {
   chunk: ReferenceChunk
@@ -48,9 +55,13 @@ export interface EvidencePanelProps {
   returnFocusTargets?: readonly HTMLElement[]
   onTabChange: (tab: EvidenceTab) => void
   reference?: EvidenceSelection
+  /** Set while the document covers the passage. */
+  original?: OriginalView
+  onOriginalChange: (view: OriginalView | undefined) => void
   artifact?: ArtifactRef
   scopeKey: string
   onSelectChunk: (chunk: ReferenceChunk) => void
+  onAskDocument?: (chunk: ReferenceChunk) => void
   onArtifactStateChange: (
     id: string,
     state: ArtifactRef['state'],
@@ -58,6 +69,12 @@ export interface EvidencePanelProps {
   ) => void
   onClose: () => void
 }
+
+const isField = (target: EventTarget) =>
+  target instanceof Element &&
+  !!target.closest(
+    'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+  )
 
 const BODY =
   'relative mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain p-space-md data-[state=inactive]:hidden'
@@ -72,9 +89,12 @@ export function EvidencePanel({
   returnFocusTargets,
   onTabChange,
   reference,
+  original,
+  onOriginalChange,
   artifact,
   scopeKey,
   onSelectChunk,
+  onAskDocument,
   onArtifactStateChange,
   onClose,
 }: EvidencePanelProps) {
@@ -83,6 +103,8 @@ export function EvidencePanel({
   const panel = useRef<HTMLDivElement>(null)
   const sources = useRef<HTMLDivElement>(null)
   const chunk = reference?.chunk
+  const reading = original !== undefined
+  const reader = useRef<HTMLElement>(null)
   // Only an explicit open supplies new targets. Loading an artifact or
   // switching tabs must never interrupt typing in the main workspace.
   useEffect(() => {
@@ -96,13 +118,12 @@ export function EvidencePanel({
         !returnFocusTargets?.some((target) => target === document.activeElement)
       )
         return
-      dock
-        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-        ?.focus({ preventScroll: true })
+      const target =
+        reader.current ??
+        dock.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      target?.focus({ preventScroll: true })
     })
   }, [returnFocusTargets])
-  const [reading, setReading] = useState(false)
-  const reader = useRef<HTMLElement>(null)
   /** Where the passage was left when its original opened over it. */
   const left = useRef(0)
   // Another chunk opens at its top, not at the scroll position of the last one.
@@ -114,7 +135,7 @@ export function EvidencePanel({
   }, [chunkId])
   const openOriginal = () => {
     left.current = sources.current?.scrollTop ?? 0
-    setReading(true)
+    onOriginalChange('passage')
   }
   const wasReading = useRef(false)
   useLayoutEffect(() => {
@@ -133,7 +154,26 @@ export function EvidencePanel({
   }, [reading])
   const count = reference?.references.length ?? 0
   const cited = reference?.cited
-  const citedCount = cited === null ? 0 : (cited?.length ?? count)
+  // J and K are plain letters: they work inside this panel only, and never in
+  // a field of it, such as the page number of a PDF.
+  const stepOnKey = (event: KeyboardEvent) => {
+    const step = { j: 1, k: -1 }[event.key.toLowerCase()]
+    if (
+      !step ||
+      !reference ||
+      tab !== 'sources' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      isField(event.target)
+    )
+      return
+    event.preventDefault()
+    const sequence = cited?.length ? cited : reference.references
+    const next = sequence[sequence.indexOf(reference.chunk) + step]
+    if (next) onSelectChunk(next)
+  }
   return (
     <Tabs
       ref={panel}
@@ -147,7 +187,7 @@ export function EvidencePanel({
         ) {
           event.preventDefault()
           onClose()
-        }
+        } else if (!event.defaultPrevented) stepOnKey(event)
       }}
       onValueChange={(value) => onTabChange(value as EvidenceTab)}
       className="flex h-full min-h-0 flex-col bg-surface"
@@ -157,14 +197,7 @@ export function EvidencePanel({
         <TabsList className="scrollbar-none min-w-0 gap-space-sm overflow-x-auto border-b-0">
           {reference && (
             <>
-              <TabsTrigger value="sources">
-                {t('sources')}
-                {citedCount > 0 && (
-                  <span className="font-mono text-xs font-normal text-fg-subtle">
-                    {citedCount}
-                  </span>
-                )}
-              </TabsTrigger>
+              <TabsTrigger value="sources">{t('original')}</TabsTrigger>
               <TabsTrigger value="chunks">
                 {t('chunks')}
                 <span className="font-mono text-xs font-normal text-fg-subtle">
@@ -204,7 +237,7 @@ export function EvidencePanel({
               cited={reference.cited}
               onSelectChunk={onSelectChunk}
               onOpenOriginal={openOriginal}
-              onOriginalIntent={() => void EvidenceSourceReader.preload()}
+              onOriginalIntent={preloadOriginal}
             />
           </div>
         )}
@@ -215,11 +248,16 @@ export function EvidencePanel({
             aria-label={translate('sources.viewDocument')}
             className="absolute inset-0 bg-surface outline-hidden"
             onKeyDown={(event) => {
-              if (event.key !== 'Escape' || event.defaultPrevented) return
+              if (
+                event.key !== 'Escape' ||
+                event.defaultPrevented ||
+                original !== 'passage'
+              )
+                return
               // Back to the passage first; the next Escape closes the panel.
               event.preventDefault()
               event.stopPropagation()
-              setReading(false)
+              onOriginalChange(undefined)
             }}
           >
             <EvidenceSourceReader
@@ -227,7 +265,17 @@ export function EvidencePanel({
               references={reference.references}
               cited={reference.cited}
               onSelectChunk={onSelectChunk}
-              onBack={() => setReading(false)}
+              onDetails={() => onOriginalChange(undefined)}
+              onAskDocument={
+                onAskDocument &&
+                ((chunk) => {
+                  // A sheet covers the composer; a dock can stay open beside
+                  // the next question.
+                  if (!panel.current?.closest('[data-workspace-detail]'))
+                    onClose()
+                  onAskDocument(chunk)
+                })
+              }
             />
           </section>
         )}

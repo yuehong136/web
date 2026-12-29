@@ -1,24 +1,31 @@
 import { useRef, useState, type RefObject } from 'react'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 
-/** A typed @ is pending only until the picker closes or commits a choice. */
+/** What stands before the @ of an address or a link. Chinese has no spaces
+ * between words, so any other character may come before one that is meant. */
+const ADDRESS = /[\w.%+/@-]/
+
+/**
+ * A picker that a typed @ opens, or its button. The @ is pending only until
+ * the picker closes or commits a choice.
+ */
 export function useAtTrigger(
   composer: RefObject<ChatComposerRef | null>,
   locked: boolean,
 ) {
-  const [open, setOpen] = useState(false)
+  const [opened, setOpened] = useState<'typed' | 'pressed' | null>(null)
   const marker = useRef<{ draft: string; position: number } | null>(null)
   const returnToDraft = useRef(false)
   const caret = useRef<number | null>(null)
-  if (locked && open) setOpen(false)
+  if (locked && opened) setOpened(null)
 
-  function setSkillPanelOpen(next: boolean) {
+  function setOpen(next: boolean) {
     marker.current = null
     if (next) {
       returnToDraft.current = false
       caret.current = null
     }
-    setOpen(next && !locked)
+    setOpened(next && !locked ? 'pressed' : null)
   }
 
   function handleInputChange(next: string, previous: string, cursor: number) {
@@ -29,7 +36,7 @@ export function useAtTrigger(
       next[position] !== '@' ||
       // Backspacing the letter after a literal @ must not open a picker.
       (next.length <= previous.length && previous[position] === '@') ||
-      (position > 0 && !/\s/.test(next[position - 1])) ||
+      (position > 0 && ADDRESS.test(next[position - 1])) ||
       // Accept inserting @ or replacing a selection, not pasting a sentence.
       !previous.startsWith(next.slice(0, position)) ||
       !previous.endsWith(next.slice(cursor)) ||
@@ -39,7 +46,7 @@ export function useAtTrigger(
     marker.current = { draft: next, position }
     returnToDraft.current = true
     caret.current = cursor
-    setOpen(true)
+    setOpened('typed')
   }
 
   function removeAtSymbol(value: string) {
@@ -60,10 +67,14 @@ export function useAtTrigger(
   }
 
   return {
-    skillPanelOpen: open && !locked,
-    setSkillPanelOpen,
+    open: opened !== null && !locked,
+    /** Opened by an @ in the draft: one choice finishes it. */
+    typed: opened === 'typed',
+    setOpen,
     handleInputChange,
     removeAtSymbol,
     finalFocus,
   }
 }
+
+export type AtTrigger = ReturnType<typeof useAtTrigger>

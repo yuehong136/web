@@ -3,7 +3,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubChatDOM } from '@/components/chat/__tests__/chat-dom'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
-import { useChatWorkspace } from '@/components/chat/chat-workspace-context'
+import {
+  CitationMarks,
+  useChatWorkspace,
+} from '@/components/chat/chat-workspace-context'
 import { setProductLanguage } from '@/locales/i18n'
 import {
   SearchExecutionMode,
@@ -106,9 +109,11 @@ function Round(props: Partial<SearchTurnItemProps>) {
 const render = (props: Partial<SearchTurnItemProps> = {}) =>
   act(async () =>
     root.render(
-      <ChatWorkspace scopeKey="search">
-        <Round {...props} />
-      </ChatWorkspace>,
+      <CitationMarks value="number">
+        <ChatWorkspace scopeKey="search">
+          <Round {...props} />
+        </ChatWorkspace>
+      </CitationMarks>,
     ),
   )
 beforeEach(async () => {
@@ -179,7 +184,6 @@ it('opens a passage the answer does not cite as just that', async () => {
   expect(cards().filter(({ open }) => open)).toMatchObject([{ name: 'x.pdf' }])
   const source = dock().querySelector('[data-evidence-source]')!
   expect(source.querySelector('header')!.textContent).toBe('PDFx.pdfNot cited')
-  expect(tab(dock(), 'Sources').textContent).toBe('Sources2')
   expect(tab(dock(), 'All chunks').textContent).toBe('All chunks6')
 
   await inspect('c.pdf')
@@ -199,7 +203,6 @@ it('keeps the panel on the passage being read, and true, when the answer arrives
   ])
   await inspect('b.pdf')
   expect(tab(dock(), 'All chunks').textContent).toBe('All chunks3')
-  expect(tab(dock(), 'Sources').textContent).toBe('Sources')
   expect(dock().textContent).not.toMatch(/Not cited|Citation/)
   await render({ turn: answered })
   const source = dock().querySelector('[data-evidence-source]')!

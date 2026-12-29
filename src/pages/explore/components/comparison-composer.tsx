@@ -1,5 +1,5 @@
 import { DepthPreference } from '@/lib/chat/retrieval-depth'
-import { useContext, useEffect, useState, type Ref } from 'react'
+import { useContext, useEffect, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Columns2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,7 @@ import { useExploreDrop } from '@/pages/explore/hooks/use-explore-drop'
 import type { ModelComparison } from '@/pages/explore/hooks/use-model-comparison'
 
 interface Props {
-  inputRef: Ref<ChatComposerRef>
+  inputRef: RefObject<ChatComposerRef | null>
   comparison: ModelComparison
   canSearch: boolean
   defaultDepth?: RetrievalDepth

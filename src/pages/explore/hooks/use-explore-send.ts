@@ -3,9 +3,10 @@ import { modelIdentityPayload } from '@/lib/model-identity'
 import { useModelIdentity } from '@/components/models/model-identity'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { conversationAPI, type RetrievalDepth } from '@/api/conversation'
+import { conversationAPI } from '@/api/conversation'
 import type { ChatServiceRequest, UploadedFileInfo } from '@/config/chat'
 import { prepareAutoRead } from '@/lib/auto-read'
+import { docIdsPayload, type TurnOptions } from '@/lib/chat/document-scope'
 import { splitQuote } from '@/lib/chat/quoted-question'
 import { savedAnswer, withoutUnanswered } from '@/lib/chat/session-turn'
 import type { ChatSettings } from '@/components/chat/ChatSettingsPanel'
@@ -17,13 +18,14 @@ import type {
 import { consumeExploreResponse } from '@/pages/explore/hooks/explore-stream'
 import { isUnfinished } from '@/pages/explore/unfinished-threads'
 
-interface ExploreSendOptions {
+interface ExploreSendOptions extends TurnOptions {
   conversation: ExploreConversation
   selectedApp: string
   selectedModel: string | null
   appModelReference?: string
   settings: ChatSettings
-  retrievalDepth?: RetrievalDepth
+  /** The app searches datasets, so a question can be limited to documents. */
+  canSearch: boolean
   enableInternet: boolean
   uploadedAttachments: UploadedFileInfo[]
   clearUploadFiles: () => void
@@ -35,14 +37,11 @@ interface ExploreSendOptions {
  * A question that does not come from the composer: asked again, edited, or
  * out of the queue. What is being written there stays.
  */
-export interface ExploreQuestion extends Pick<
-  ExploreRunOptions,
-  'restore' | 'edited'
-> {
+export interface ExploreQuestion
+  extends TurnOptions, Pick<ExploreRunOptions, 'restore' | 'edited'> {
   /** The turns before it, when it takes the place of the ones after them. */
   base?: ExploreMessage[]
   questionId?: string
-  retrievalDepth?: RetrievalDepth
   files?: UploadedFileInfo[]
 }
 
@@ -63,7 +62,9 @@ export function useExploreSend({
   selectedModel,
   appModelReference,
   settings,
+  canSearch,
   retrievalDepth,
+  docIds,
   enableInternet,
   uploadedAttachments,
   clearUploadFiles,
@@ -89,11 +90,12 @@ export function useExploreSend({
         (pendingFiles.length ? t('explore.attachmentOnlyPrompt') : '')
       if (!content) return false
       const base = question?.base
-      const depth = selectedApp
-        ? question
-          ? question.retrievalDepth
-          : retrievalDepth
-        : undefined
+      const chosen: TurnOptions = !selectedApp
+        ? {}
+        : (question ?? { retrievalDepth, docIds })
+      const depth = chosen.retrievalDepth
+      const scope =
+        canSearch && chosen.docIds?.length ? chosen.docIds : undefined
       const assistantId = messageId()
       const questionId = question?.questionId || messageId()
       const run = conversation.beginRun(assistantId, {
@@ -113,6 +115,7 @@ export function useExploreSend({
           files: pendingFiles,
           id: questionId,
           retrievalDepth: depth,
+          docIds: scope,
         },
       ]
       conversation.transcript.setMessages([
@@ -215,6 +218,7 @@ export function useExploreSend({
                     : item.modelIdentity,
                 ),
                 ...(item.files?.length ? { files: item.files } : {}),
+                ...docIdsPayload(item.docIds),
               })),
               quote: settings.quote,
               ...(depth === undefined ? {} : { reasoning: depth }),
@@ -226,9 +230,10 @@ export function useExploreSend({
             }
             response = await conversationAPI.completion(params, { signal })
           } else {
-            // Direct chat cannot honour a knowledge-search override. Leave a
-            // failed turn available for retry if session creation failed.
-            if (depth !== undefined) {
+            // Direct chat searches nothing, so it can honour neither a depth
+            // nor a choice of documents. Leave a failed turn available for
+            // retry if session creation failed.
+            if (depth !== undefined || scope) {
               run.update({ runPhase: 'failed' })
               return
             }
@@ -281,7 +286,9 @@ export function useExploreSend({
       label,
       provider,
       settings,
+      canSearch,
       retrievalDepth,
+      docIds,
       enableInternet,
       uploadedAttachments,
       clearUploadFiles,

@@ -3,7 +3,7 @@ import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
 import { useExploreAskAgain } from '@/pages/explore/hooks/use-explore-ask-again'
 import { useExploreQueue } from '@/pages/explore/hooks/use-explore-queue'
-import { useCallback, useMemo, useRef, useState, type FC } from 'react'
+import { useCallback, useRef, useState, type FC } from 'react'
 import {
   CompareModelsButton,
   ExploreModelComparison,
@@ -11,12 +11,11 @@ import {
 import { RotateCw } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { DocumentScopeContext } from '@/lib/chat/document-scope'
 import { DepthPreference, useAppDepth } from '@/lib/chat/retrieval-depth'
 import { withQuote } from '@/lib/chat/quoted-question'
 import { useTranscript } from '@/lib/chat/transcript-store'
 import { copyToClipboardWithFeedback } from '@/lib/clipboard'
-import { toast } from '@/lib/toast'
-import { uploadConfig } from '@/config/chat'
 import { ROUTES } from '@/constants'
 import { findFirstEnabledModelByType } from '@/stores/model'
 import { useModelSelectorRequest } from '@/hooks/use-model-selector-request'
@@ -25,13 +24,13 @@ import { useConversationAddress } from '@/lib/conversation-address'
 import { PageLoadingState } from '@/components/patterns/page-states'
 import { useExploreScope } from './hooks/use-explore-scope'
 import { useKnowledgeBases, useRerankModels } from '@/hooks/use-chat-settings'
-import { useChatUpload } from '@/hooks/use-chat-upload'
 import { useDialogConversations } from './hooks/use-dialog-conversations'
 import { useExploreAddress } from './hooks/use-explore-address'
 import { useExploreCloseGuard } from './hooks/use-explore-close-guard'
 import { useExploreDraft } from './hooks/use-explore-draft'
-import { useExploreDrop } from './hooks/use-explore-drop'
+import { useExploreDocuments } from './hooks/use-explore-documents'
 import { useExploreSettings } from './hooks/use-explore-settings'
+import { useExploreUploads } from './hooks/use-explore-uploads'
 import { useFocusAfterFailure } from './hooks/use-focus-after-failure'
 import { useTranslation } from 'react-i18next'
 import { ChatSettingsPanel } from '@/components/chat/ChatSettingsPanel'
@@ -39,6 +38,7 @@ import { SessionTurnContext } from '@/components/chat/session-turn-actions'
 import { applyTurnChange } from '@/lib/chat/session-turn'
 import { useSubmitGate } from '@/hooks/use-submit-gate'
 import { ChatWorkspace } from '@/components/chat/chat-workspace'
+import { useAskDocument } from '@/components/chat/use-ask-document'
 import type { ChatComposerRef } from '@/components/chat/chat-composer'
 import { ComposerEntrance } from '@/components/chat/composer-entrance'
 import {
@@ -141,8 +141,7 @@ function ExploreWorkspace({
     settingsButton.current?.focus()
   }
 
-  // 附件面板；拖入文件时自动打开，松手即上传
-  const [headerOpen, setHeaderOpen] = useState(false)
+  const uploads = useExploreUploads()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
@@ -151,45 +150,28 @@ function ExploreWorkspace({
     useAppDepth(currentApp, appSettings)
   const internetAvailable = Boolean(appSettings.saved.tavilyApiKey?.trim())
 
-  const {
-    files: uploadFiles,
-    uploading: isUploading,
-    upload: uploadFile,
-    removeFile: removeUploadFile,
-    clearFiles: clearUploadFiles,
-    getUploadedFiles,
-    hasError: hasUploadError,
-    retry: retryUploadFile,
-  } = useChatUpload()
-  const addFile = useCallback(
-    (file: File) => {
-      if (file.size > uploadConfig.maxSize) {
-        toast.error(t('explore.toast.fileTooLarge', { name: file.name }))
-        return
-      }
-      void uploadFile(file).then((result) => {
-        if (result)
-          toast.success(t('explore.toast.uploadSuccess', { name: file.name }))
-      })
-    },
-    [t, uploadFile],
-  )
-  const { containerRef: dropContainerRef, isDragging } = useExploreDrop(
-    () => setHeaderOpen(true),
-    (files) => Array.from(files).forEach(addFile),
+  const { scope: documents, clear: clearDocuments } = useExploreDocuments(
+    canSearch,
+    appSettings.saved.kbIds,
   )
 
   // Files, the quote and the depth are for one question in one conversation.
+  const { clear: clearUploadFiles, containerRef, isDragging } = uploads
   const clearAdditions = useCallback(() => {
     clearUploadFiles()
     setQuote('')
     chooseDepth(undefined)
   }, [clearUploadFiles, setQuote, chooseDepth])
+  // The documents are for the conversation.
+  const leaveConversation = useCallback(() => {
+    clearAdditions()
+    clearDocuments()
+  }, [clearAdditions, clearDocuments])
   const openConversation = useExploreAddress({
     conversation,
     selectedApp,
     pending: scope.pending,
-    onLeave: clearAdditions,
+    onLeave: leaveConversation,
   })
 
   const { knowledgeBases, loadKnowledgeBases } = useKnowledgeBases()
@@ -206,14 +188,7 @@ function ExploreWorkspace({
     !!selectedApp && activeTab === 'topics',
     selectedConversationDetail,
   )
-  const uploadedAttachments = useMemo(
-    () => getUploadedFiles(),
-    [getUploadedFiles],
-  )
-  const hasUploadingFiles =
-    isUploading || uploadFiles.some((file) => file.status === 'uploading')
   const { isPending: editing, run: runEdit } = useSubmitGate()
-  // A failed file is retried or removed first: the question would go without it.
   const canSend =
     !editing &&
     !isStreaming &&
@@ -221,8 +196,7 @@ function ExploreWorkspace({
     !isOpening &&
     // The app of the address may still be on its way.
     (!selectedApp || !!currentApp) &&
-    !hasUploadingFiles &&
-    !hasUploadError
+    !uploads.isBlocking
 
   if (
     !selectedApp &&
@@ -241,9 +215,11 @@ function ExploreWorkspace({
     appModelReference: appSettings.saved.llmId,
     selectedModel,
     settings: appSettings.saved,
+    canSearch,
     retrievalDepth,
+    docIds: documents?.docIds,
     enableInternet: enableInternet && internetAvailable,
-    uploadedAttachments,
+    uploadedAttachments: uploads.ready,
     clearUploadFiles: clearAdditions,
     setInputValue,
     refetchConversations,
@@ -275,11 +251,11 @@ function ExploreWorkspace({
     draft: drafting,
     blocked: editing,
   })
+  const askDocument = useAskDocument(documents, focusComposer)
   const editQueued = (id: string) => {
-    chooseDepth(
-      queue.items.find((item) => item.id === id)?.retrievalDepth ?? null,
-    )
-    queue.editInDraft(id)
+    const chosen = queue.editInDraft(id)
+    chooseDepth(chosen?.retrievalDepth ?? null)
+    documents?.setDocIds(chosen?.docIds ?? [])
     // After the draft has been drawn, at its end.
     requestAnimationFrame(() => {
       const input = composerInput.current?.inputElement
@@ -372,22 +348,17 @@ function ExploreWorkspace({
       onSubmit={handleSubmit}
       onStop={abortChat}
       onQueue={(message) => {
-        queue.addDraft(message, retrievalDepth)
+        queue.addDraft(message, {
+          retrievalDepth,
+          docIds: documents?.docIds,
+        })
         chooseDepth(undefined)
       }}
       isStreaming={isStreaming}
       disabled={isLoadingConversation || editing}
-      uploads={{
-        files: uploadFiles,
-        uploading: hasUploadingFiles,
-        readyCount: uploadedAttachments.length,
-        hasError: hasUploadError,
-        add: addFile,
-        remove: removeUploadFile,
-        retry: (uid) => void retryUploadFile(uid),
-      }}
-      attachmentsOpen={headerOpen}
-      onAttachmentsOpenChange={setHeaderOpen}
+      uploads={uploads.composer}
+      attachmentsOpen={uploads.trayOpen}
+      onAttachmentsOpenChange={uploads.setTrayOpen}
       dragging={isDragging}
       retrievalDepth={retrievalDepth}
       onRetrievalDepthChange={
@@ -407,8 +378,9 @@ function ExploreWorkspace({
   const content = (
     <ChatWorkspace
       scopeKey={`${selectedApp}:${activeConversationKey ?? 'draft'}`}
+      onAskDocument={askDocument}
     >
-      <div ref={dropContainerRef} className="flex h-full min-h-0 bg-surface">
+      <div ref={containerRef} className="flex h-full min-h-0 bg-surface">
         {isDragging && <ExploreDropOverlay />}
 
         <ExploreSidebar
@@ -592,5 +564,9 @@ function ExploreWorkspace({
       />
     </ChatWorkspace>
   )
-  return <DepthPreference value={preference}>{content}</DepthPreference>
+  return (
+    <DepthPreference value={preference}>
+      <DocumentScopeContext value={documents}>{content}</DocumentScopeContext>
+    </DepthPreference>
+  )
 }

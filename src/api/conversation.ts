@@ -27,6 +27,8 @@ export type CompletionMessage = SavedAnswer & {
   content: string
   id?: string
   files?: UploadedFileInfo[]
+  /** On a question: the only documents its answer may draw on. Never empty. */
+  doc_ids?: string[]
 }
 
 export interface DialogConversationSummary {
@@ -55,6 +57,7 @@ export interface ConversationSessionMessage {
   model_identity?: unknown
   files?: UploadedFileInfo[]
   reference?: { chunks?: unknown[] }
+  doc_ids?: unknown
   [key: string]: unknown
 }
 

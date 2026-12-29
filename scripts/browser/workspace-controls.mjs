@@ -212,30 +212,28 @@ export async function verifyCitationPreview(
   await focused(page, input)
   await marker.hover()
   await card.waitFor()
-  await marker.click()
-  await page.mouse.move(1, 1)
-  // Stay away beyond the hover exit delay and closing transition.
-  await page.waitForTimeout(350)
-  assert.ok(await card.isVisible())
-  assert.equal(await card.count(), 1)
-  assert.equal(await marker.getAttribute('aria-expanded'), 'true')
-  await page.screenshot({ path: `${output}/citation-pinned-en.png` })
-  await page.locator('[data-citation-close]').click()
-  await card.waitFor({ state: 'hidden' })
-  await focused(page, marker)
-  await marker.press('Enter')
-  await card.waitFor()
-  await page.waitForFunction(() =>
-    document
-      .querySelector('[data-citation-card]')
-      ?.contains(document.activeElement),
-  )
-  await page.keyboard.press('Escape')
-  await card.waitFor({ state: 'hidden' })
-  await focused(page, marker)
+  // One press goes to the original beside the answer, by pointer or by key.
+  // Nothing stays pinned over the text, and Escape leads back to the marker.
+  const dock = page.locator('[data-workspace-detail]')
+  for (const press of [() => marker.click(), () => marker.press('Enter')]) {
+    await press()
+    await dock.locator('.evidence-reader').waitFor()
+    await page.mouse.move(1, 1)
+    await card.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('[data-citation-close]').count(), 0)
+    await page.waitForFunction(() =>
+      document
+        .querySelector('[data-workspace-detail]')
+        ?.contains(document.activeElement),
+    )
+    await page.screenshot({ path: `${output}/citation-original-en.png` })
+    await page.keyboard.press('Escape')
+    await dock.waitFor({ state: 'detached' })
+    await focused(page, marker)
+  }
   assert.equal(await input.inputValue(), draft)
   checks.push(
-    'Passive citation previews keep the draft focused. Click keeps one card open after pointer exit. Explicit close and keyboard Escape return focus to the marker',
+    'Passive citation previews keep the draft focused. A click or Enter opens the original beside the answer without pinning a card. Escape returns focus to the marker',
   )
 }
 

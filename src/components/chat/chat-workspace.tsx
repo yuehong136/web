@@ -22,15 +22,19 @@ import { sameArtifactIdentity } from '@/components/chat/artifact-identity'
 import { getReturnFocusTargets } from '@/components/chat/use-return-focus'
 import {
   EvidencePanel,
+  preloadOriginal,
   type EvidenceSelection,
   type EvidenceTab,
+  type OriginalView,
 } from '@/components/chat/evidence-panel'
+import { getOriginalSource } from '@/components/chat/reference-meta'
 
 interface Selection {
   scope: string
   open: boolean
   tab: EvidenceTab
   reference?: EvidenceSelection
+  original?: OriginalView
   artifact?: ArtifactRef
   returnFocusTargets?: readonly HTMLElement[]
 }
@@ -42,11 +46,17 @@ const emptySelection = (scope: string): Selection => ({
 
 export interface ChatWorkspaceProps {
   scopeKey: string
+  /** Limits the next questions to one document, where the page can do that. */
+  onAskDocument?: (chunk: ReferenceChunk) => void
   children: ReactNode
 }
 
 /** Resource UI state is local to the mounted identity/thread, never persisted. */
-export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
+export function ChatWorkspace({
+  scopeKey,
+  onAskDocument,
+  children,
+}: ChatWorkspaceProps) {
   const { t } = useTypedTranslation('chat.aiWorkspace')
   const [epoch, setEpoch] = useState(0)
   useEffect(
@@ -100,7 +110,12 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
         ...previous,
         scope: resourceScope,
         open: true,
-        tab: options?.view ?? 'sources',
+        tab: options?.view === 'chunks' ? 'chunks' : 'sources',
+        original:
+          options?.view === 'original' &&
+          getOriginalSource(chunk)?.kind === 'document'
+            ? 'answer'
+            : undefined,
         reference: {
           chunk,
           references,
@@ -193,6 +208,7 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
       viewReference,
       updateReferences,
       viewArtifact,
+      prepareOriginal: preloadOriginal,
       selectedArtifact: visible.artifact,
     }),
     [
@@ -218,7 +234,7 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
         open={visible.open}
         onOpenChange={close}
         returnFocusTargets={visible.returnFocusTargets}
-        detailTitle={t(visible.tab)}
+        detailTitle={t(visible.tab === 'sources' ? 'original' : visible.tab)}
         resizeLabel={t('resize')}
         phoneSheetSide="bottom"
         detail={
@@ -228,6 +244,11 @@ export function ChatWorkspace({ scopeKey, children }: ChatWorkspaceProps) {
               returnFocusTargets={visible.returnFocusTargets}
               onTabChange={setTab}
               reference={visible.reference}
+              original={visible.original}
+              onOriginalChange={(original) =>
+                setSelection((previous) => ({ ...previous, original }))
+              }
+              onAskDocument={onAskDocument}
               artifact={visible.artifact}
               scopeKey={resourceScope}
               onSelectChunk={selectChunk}

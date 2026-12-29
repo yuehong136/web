@@ -1536,7 +1536,6 @@ export default {
       passage: {
         label: 'Cited passage',
         back: 'Back to the cited passage',
-        backToDetail: 'Back to the source details',
         previous: 'Previous match',
         next: 'Next match',
         position: 'Match {{index}} of {{count}}',
@@ -1547,6 +1546,7 @@ export default {
           'Passages cannot be marked in this format. The whole document is shown.',
         unread:
           'This passage could not be loaded, so its place is not marked. The whole document is shown.',
+        saved: 'This is the passage as it was saved with the answer.',
         webSource: 'This source is a web page. Open it in a new tab.',
       },
       pageCount_one: '{{count}} page',

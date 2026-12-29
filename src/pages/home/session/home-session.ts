@@ -67,6 +67,8 @@ export interface HomeDraft {
   /** The passage of an answer the question is about. */
   quote?: string
   methods?: Choice[]
+  /** What its questions are limited to, while this app answers them. */
+  documents?: { appId: string; docIds: readonly string[] }
 }
 
 /** A message that was not sent, or no longer is to be, back in the draft. */
@@ -81,7 +83,7 @@ export const adoptDraft = (
   id: string,
 ): HomeSessionState['drafts'] => {
   const draft = drafts[NEW_CONVERSATION_DRAFT]
-  return draft?.text || draft?.quote
+  return draft?.text || draft?.quote || draft?.documents?.docIds.length
     ? { ...drafts, [NEW_CONVERSATION_DRAFT]: {}, [id]: draft }
     : drafts
 }

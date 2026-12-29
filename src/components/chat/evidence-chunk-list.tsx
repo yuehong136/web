@@ -3,7 +3,8 @@ import { useTypedTranslation } from '@/locales/use-typed-translation'
 import { cn } from '@/lib/utils'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { toPlainText, truncateText } from './reference-meta'
-import { getCitationNumber, isCitedChunk } from './citation-utils'
+import { isCitedChunk } from './citation-utils'
+import { useSourceWords } from './citation-place'
 import { EvidenceScore, useEvidenceScoreLine } from './evidence-score'
 import { SourceTile } from './source-tile'
 
@@ -30,7 +31,7 @@ export function EvidenceChunkRow({
   const { t } = useTranslation()
   const { t: tw } = useTypedTranslation('chat.aiWorkspace')
   const scoreLine = useEvidenceScoreLine(chunk)
-  const number = getCitationNumber(chunk, references)
+  const place = useSourceWords().place(chunk, references)
   const name = chunk.document_name || t('sources.unknownDocument')
   return (
     <button
@@ -55,9 +56,12 @@ export function EvidenceChunkRow({
           {name}
         </span>
         <span className="block truncate text-xs text-fg-subtle">
-          {cited !== undefined &&
-            `${cited ? tw('sourceNumber', { number }) : tw('notCited')} · `}
-          {truncateText(toPlainText(chunk.content), 120)}
+          {[
+            cited === false ? tw('notCited') : cited && place,
+            truncateText(toPlainText(chunk.content), 120),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
         {detailed && scoreLine && (
           <span className="mt-space-2xs block font-mono text-xs text-fg-subtle">

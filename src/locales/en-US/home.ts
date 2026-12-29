@@ -7,7 +7,7 @@ export default {
       title: 'What are you working on?',
       description: 'Drop in a file or type @ to choose an app or connector.',
       suggestions: 'Ways to start',
-      appDescription: '{{name}} will answer. Type @ to switch apps.',
+      appDescription: '{{name}} will answer. Press + to switch apps.',
       refinements: 'Add instructions to your draft',
     },
     starters: {
@@ -105,6 +105,10 @@ export default {
       web: 'Web',
       podcast: 'Podcast',
       chart: 'Charts',
+    },
+    mentions: {
+      title: 'Choose a document, app or connector',
+      search: 'Search documents, apps and connectors',
     },
     skillPanel: {
       loadFailed: 'Failed to load connectors',

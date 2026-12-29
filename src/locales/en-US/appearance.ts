@@ -94,6 +94,9 @@ export const appearanceResource = {
     action: 'Primary button color',
     actionDescription: 'Use ink or the accent for primary and send buttons.',
     actions: { scheme: 'Follow style', ink: 'Ink', accent: 'Accent' },
+    composerShortcut: 'Press / to go to the message box',
+    composerShortcutDescription:
+      'Works on Home and in Explore, and never while you are typing.',
     brand: {
       title: 'Custom palette',
       description: 'Saved on this device only.',

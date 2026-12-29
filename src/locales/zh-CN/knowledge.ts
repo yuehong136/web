@@ -1445,7 +1445,6 @@ export default {
       passage: {
         label: '引用位置',
         back: '回到引用处',
-        backToDetail: '返回引用片段',
         previous: '上一处引用',
         next: '下一处引用',
         position: '第 {{index}} 处，共 {{count}} 处',
@@ -1453,6 +1452,7 @@ export default {
         missing: '没有在原文中找到这段引用的位置，下面是完整文档。',
         format: '这种格式暂不支持标出引用位置，下面是完整文档。',
         unread: '暂时无法读取这段引用，因此没有定位。下面是完整文档。',
+        saved: '下面是引用时保存的片段。',
         webSource: '这条引用来自网页，请在新标签页中查看。',
       },
       pageCount_one: '{{count}} 页',

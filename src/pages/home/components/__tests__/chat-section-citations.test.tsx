@@ -11,7 +11,7 @@ import { createTranscriptStore } from '@/lib/chat/transcript-store'
 import { ChatSection } from '../ChatSection'
 import { HomeFrame } from './home-frame'
 
-// W4：[ID:n] → <sup>n</sup> → 引用芯片；解析到的引用是按钮，编号与来源面板、详情侧栏
+// W4：[ID:n] → <sup>n</sup> → 引用芯片；解析到的引用是写着文档名和页码的按钮，与来源面板
 // 指向同一片段；连写的引用合成一个芯片；解析不到的保留文本语义，渲染为不可交互的上标
 
 // @ant-design/x and the code-block renderers pull syntax-highlighter styles
@@ -53,6 +53,9 @@ vi.mock('@/hooks/use-model-provider-request', () => ({
     isPending: false,
     isError: false,
   }),
+}))
+vi.mock('@/components/knowledge/document-preview', () => ({
+  DocumentPreview: () => null,
 }))
 vi.mock('../ChatInputBox', () => ({ ChatInputBox: () => null }))
 vi.mock('../SkillPanel', () => ({ SkillPanel: () => null }))
@@ -119,10 +122,6 @@ const markerButtons = () =>
 // 详情在工作区证据面板打开（窄屏为 Sheet），标题是面板名，文档名在面板内
 const evidenceText = () =>
   document.querySelector('[role="dialog"]:has(h2)')?.textContent ?? ''
-const buttonWithText = (scope: ParentNode, text: string) =>
-  [...scope.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-    button.textContent?.includes(text),
-  )
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -177,18 +176,22 @@ it('numbers repeated, out-of-order and unknown citations by reference position',
   const unknown = markers().find((sup) => !sup.querySelector('button'))
   expect(unknown?.textContent).toBe('10')
 
-  // 正文只保留编号；打开浮层，再从“在面板中查看”打开证据面板
+  // 正文写编号和文档名；点一下就在旁边打开原文，「详情」里是引用片段
   const marker = container.querySelector<HTMLButtonElement>('sup button')!
-  expect(marker.textContent).toBe('3')
+  expect(marker.textContent).toBe('3report')
   expect(marker.getAttribute('aria-label')).toBe('引用 3：report.pdf')
-  await act(async () => marker.click())
+  await act(async () => {
+    marker.click()
+    await vi.dynamicImportSettled()
+  })
   await settle()
-  const popover = document.querySelector('[role="dialog"]')!
-  expect(popover.textContent).toContain('report.pdf')
-  expect(popover.textContent).toContain('片段 2 的内容')
-  await act(async () => buttonWithText(popover, '在面板中查看')!.click())
-  await settle()
+  const details = await vi.waitFor(() => {
+    const button = document.querySelector<HTMLElement>('[data-source-details]')
+    expect(button).not.toBeNull()
+    return button!
+  })
   expect(evidenceText()).toContain('report.pdf')
+  await act(async () => details.click())
   expect(evidenceText()).toContain('片段 2 的内容')
   expect(marker.getAttribute('aria-current')).toBe('true')
   const current = () =>
@@ -209,11 +212,12 @@ it('numbers repeated, out-of-order and unknown citations by reference position',
   await act(async () => next.click())
   expect(current().dataset.evidenceSource).toBe('chunk-3')
   expect(
-    container.querySelector('[data-citation-chip][aria-current]')?.textContent,
+    container.querySelector<HTMLElement>('[data-citation-chip][aria-current]')
+      ?.dataset.citationNumber,
   ).toBe('4')
 })
 
-it('lists cited sources under the answer with the numbers their citations show', async () => {
+it('lists cited sources under the answer in citation order', async () => {
   const references = [
     chunk(0),
     chunk(1, { document_id: 'doc-2', document_name: 'report.pdf' }),
@@ -266,7 +270,7 @@ it('opens every retrieved chunk, cited or not, with its scores', async () => {
   ).toContain('全部片段')
   const rows = [...panel.querySelectorAll('[data-evidence-chunks] button')]
   expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringContaining('harness.pdf引用 1 · '),
+    expect.stringContaining('harness.pdf引用 1 · 片段 0 的内容'),
     expect.stringContaining('harness.pdf未引用 · '),
   ])
   expect(rows[0].textContent).toContain('综合 62% · 向量 70% · 关键词 50%')

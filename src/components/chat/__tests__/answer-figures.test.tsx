@@ -119,7 +119,11 @@ it('shows pictures where the text cites them and does not repeat them at the end
   expect(onViewReference).toHaveBeenCalledExactlyOnceWith(
     references[1],
     references,
-    { cited: [references[0], references[1]], messageId: 'answer' },
+    {
+      view: 'original',
+      cited: [references[0], references[1]],
+      messageId: 'answer',
+    },
   )
   await act(async () =>
     button('Preview image · Citation 1: screen-1.png').click(),

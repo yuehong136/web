@@ -1,3 +1,4 @@
+import { readDocIds } from '@/lib/chat/document-scope'
 import { storedTurns, type SessionTurn } from '@/lib/chat/session-turn'
 import { alignHistoryReferences } from '@/pages/home/utils/chat-reference-helpers'
 import { v4 as uuidv4 } from 'uuid'
@@ -38,6 +39,8 @@ export interface ExploreMessage {
   thinking?: string
   thinkingComplete?: boolean
   files?: UploadedFileInfo[]
+  /** On a question: the documents its answer was limited to. */
+  docIds?: readonly string[]
   /** Missing on history when the server did not persist a confirmed outcome. */
   runPhase?: RunPhase
 }
@@ -105,6 +108,7 @@ interface ConversationDetail {
     id?: string
     reference?: { chunks?: ReferenceChunk[] }
     files?: UploadedFileInfo[]
+    doc_ids?: unknown
   }[]
 }
 
@@ -309,6 +313,7 @@ export function useExploreConversation() {
             turn: turns[index],
             references: references[index] ?? [],
             files: Array.isArray(message.files) ? message.files : [],
+            docIds: readDocIds(message.doc_ids),
           }),
         )
         transcript.setMessages(withUnfinished(id, saved))

@@ -405,17 +405,17 @@ it('keeps evidence, artifact and their scroll positions while tabs change with m
   )!
   expect(
     [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent),
-  ).toEqual(['Sources1', 'All chunks1'])
+  ).toEqual(['Original', 'All chunks1'])
   source.scrollTop = 87
   await click('[data-artifact-card]')
   const artifactPanel = host.querySelector<HTMLElement>(
     '[data-artifact-panel] [data-context-panel-body]',
   )!
   artifactPanel.scrollTop = 123
-  // Sources · All chunks · Artifacts; arrow keys move between them
+  // Original · All chunks · Artifacts; arrow keys move between them
   const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
   expect(tabs.map((tab) => tab.textContent)).toEqual([
-    'Sources1',
+    'Original',
     'All chunks1',
     'Artifacts',
   ])

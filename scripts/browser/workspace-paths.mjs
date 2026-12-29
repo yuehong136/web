@@ -164,13 +164,13 @@ async function verifyHomeResources(page, { output, state, checks }) {
     'Real TypeScript/Python CodeBlock token spans and clipboard contents survive theme and language changes',
   )
 
-  // The answer's retrieval summary opens the evidence panel; its Sources tab
+  // The answer's retrieval summary opens the evidence panel; its Original tab
   // shows the cited passage and owns its own scroll.
   await page
     .getByRole('button', { name: /Retrieved \d+ chunks?, cited \d+/ })
     .first()
     .click()
-  const sourcesTab = page.getByRole('tab', { name: /^Sources/ })
+  const sourcesTab = page.getByRole('tab', { name: 'Original', exact: true })
   await sourcesTab.click()
   const sourceBody = page.locator(
     '[role="tabpanel"][data-state="active"][data-evidence-body]',
@@ -452,6 +452,10 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
         node === document.querySelector('[data-workspace-main] textarea'),
     ),
   )
+  // The original opens first. Its scores are one step back, in the details.
+  await page
+    .getByRole('button', { name: 'Back to the source details', exact: true })
+    .click()
   await page.getByText('Technical details', { exact: true }).click()
   assert.match(await page.locator('[data-workspace-detail]').innerText(), /0%/)
   await page.screenshot({ path: `${output}/search-evidence-dark-en.png` })
@@ -469,7 +473,6 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
   const markerOrigin = await marker.elementHandle()
   await verifyCitationPreview(page, { input, marker, output, checks })
   await marker.click()
-  await page.locator('[data-reference-details]').click()
   await page.locator('[data-workspace-detail]').waitFor()
   await page
     .getByRole('button', { name: 'Close evidence panel', exact: true })
@@ -478,7 +481,7 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
     await markerOrigin.evaluate((node) => node === document.activeElement),
   )
   checks.push(
-    'Inline citation marker opens its Details dock and receives focus after the dock closes',
+    'Inline citation marker opens its original beside the answer with one press and receives focus after the dock closes',
   )
 
   await citation.click()
@@ -491,6 +494,11 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
       .evaluate((node) => node.contains(document.activeElement)),
   )
   await page.screenshot({ path: `${output}/search-evidence-mobile-en.png` })
+  // Tab reached a control with a tooltip, which the first Escape dismisses.
+  const hint = page.getByRole('tooltip')
+  await hint.waitFor()
+  await page.keyboard.press('Escape')
+  await hint.waitFor({ state: 'detached' })
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   assert.ok(await origin.evaluate((node) => node === document.activeElement))

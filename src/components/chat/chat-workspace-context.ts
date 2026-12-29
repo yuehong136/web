@@ -2,8 +2,12 @@ import { createContext, useContext } from 'react'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import type { ArtifactRef } from '@/lib/ai-workspace/contracts'
 
-/** Which evidence tab opens: the selected source, or every retrieved chunk. */
-export type EvidenceView = 'sources' | 'chunks'
+/**
+ * What opens beside the answer: the document at the cited passage, the passage
+ * with its scores, or every retrieved chunk. A source that is no document
+ * shows its passage instead of the original.
+ */
+export type EvidenceView = 'original' | 'sources' | 'chunks'
 
 export interface EvidenceOptions {
   view?: EvidenceView
@@ -22,6 +26,8 @@ export interface ChatWorkspaceActions {
     messageId?: string,
     options?: EvidenceOptions,
   ) => void
+  /** A source is about to be opened: fetch what shows it. */
+  prepareOriginal?: () => void
   /** The evidence behind a message changed: what is open in it stays open. */
   updateReferences?: (
     messageId: string,
@@ -48,6 +54,13 @@ export const useActiveCitation = () => useContext(ActiveCitationContext)
  * alerts and task lists.
  */
 export const FinalAnswer = createContext<string | null>(null)
+
+/**
+ * How an answer marks its citations: with the document and page they lead to,
+ * or with numbers where there is no room for a name, or where a list beside
+ * the answer goes by the same numbers.
+ */
+export const CitationMarks = createContext<'place' | 'number'>('place')
 
 /** A reader owns its evidence pane inside the modal's focus boundary. */
 export const ReaderReferenceContext = createContext<

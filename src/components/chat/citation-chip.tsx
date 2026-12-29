@@ -6,7 +6,10 @@ import {
   InlineCitation,
   useInlineCitationActions,
 } from '@/components/patterns/chat/inline-citation'
-import { DocumentImageAccess } from '@/hooks/use-document-image'
+import {
+  DocumentImageAccess,
+  useDocumentImage,
+} from '@/hooks/use-document-image'
 import { useScrollableRegion } from '@/hooks/use-scrollable-region'
 import { SafeHtml } from '@/components/ui/safe-html'
 import {
@@ -22,11 +25,15 @@ import {
   toPlainText,
 } from './reference-meta'
 import { getCitationNumber, parseCitationIds } from './citation-utils'
+import { CitationPlace, useSourceWords } from './citation-place'
 import { CitationPager } from './citation-pager'
 import { SourceTile } from './source-tile'
 import {
+  CitationMarks,
   ReaderReferenceContext,
   useActiveCitation,
+  useChatWorkspace,
+  type EvidenceView,
 } from './chat-workspace-context'
 import { ChunkExcerpt } from '@/components/chat/chunk-excerpt'
 
@@ -34,8 +41,9 @@ const ICON_BUTTON =
   'inline-flex size-8 pointer-coarse:size-9 shrink-0 items-center justify-center rounded-radius-md text-fg-muted transition-colors hover:bg-fill-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none'
 
 export interface CitationActions {
-  /** Open the chunk in the evidence panel (or the caller's detail sheet). */
-  onViewDetail?: (chunk: ReferenceChunk) => void
+  /** Open the chunk in the evidence panel (or the caller's detail sheet). A
+   * press on the marker leads to the original, the card to the details. */
+  onViewDetail?: (chunk: ReferenceChunk, view?: EvidenceView) => void
   onCopy?: (text: string) => void
 }
 
@@ -45,6 +53,29 @@ interface CitationCardProps extends CitationActions {
   position: number
   count: number
   onStep: (delta: number) => void
+  /** A press on the marker already opens the source beside the answer. */
+  opensBeside: boolean
+}
+
+/** The passage as it looks on its page. Its room is kept while it loads, so
+ * the card does not grow under the pointer; the text below says the same. */
+function PassageCrop({ imageId }: { imageId: string }) {
+  const image = useDocumentImage({ kind: 'dataset', imageId })
+  if (!image.objectUrl && !image.isLoading) return null
+  return (
+    <div
+      className="h-24 shrink-0 overflow-hidden rounded-radius-md border border-line-subtle bg-sunken"
+      data-citation-crop
+    >
+      {image.objectUrl && (
+        <img
+          src={image.objectUrl}
+          alt=""
+          className="size-full object-contain"
+        />
+      )}
+    </div>
+  )
 }
 
 /** The hover preview: file, title, score, passage, where it sits, and the way to the panel. */
@@ -54,6 +85,7 @@ function CitationCard({
   position,
   count,
   onStep,
+  opensBeside,
   onCopy,
   onViewDetail,
 }: CitationCardProps) {
@@ -69,10 +101,9 @@ function CitationCard({
     getOriginalSourceLink(original)
   const isTable =
     chunk.doc_type === 'table' && Boolean(chunk.content?.includes('<table'))
+  const words = useSourceWords()
   const location = [
-    t('chat.aiWorkspace.sourceNumber', {
-      number: getCitationNumber(chunk, references),
-    }),
+    words.place(chunk, references),
     chunk.doc_type === 'table' || chunk.doc_type === 'image'
       ? t(`reference.docType.${chunk.doc_type}`)
       : null,
@@ -110,6 +141,9 @@ function CitationCard({
           </div>
         </div>
       </div>
+      {chunk.image_id && accountAccess !== false && (
+        <PassageCrop key={chunk.image_id} imageId={chunk.image_id} />
+      )}
       <div
         key={chunk.id}
         {...region}
@@ -176,10 +210,14 @@ function CitationCard({
                 className="min-h-8 rounded-radius-md px-space-sm font-medium text-accent-fg hover:bg-fill-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-line-focus pointer-coarse:min-h-9"
                 onClick={() => {
                   openDetail()
-                  onViewDetail(chunk)
+                  onViewDetail(chunk, 'sources')
                 }}
               >
-                {t('chat.citation.viewInPanel')}
+                {t(
+                  opensBeside
+                    ? 'chat.citation.details'
+                    : 'chat.citation.viewInPanel',
+                )}
               </button>
             )}
           </div>
@@ -196,8 +234,8 @@ export interface CitationChipProps extends CitationActions {
 }
 
 /**
- * A compact number preserves the line while references arrive. File names
- * remain in the accessible label, preview and source strip.
+ * Numbers and names the document and page a statement rests on. Where a source can open
+ * beside the text, one press does that; elsewhere it pins the preview card.
  */
 export function CitationChip({
   chunks,
@@ -209,10 +247,14 @@ export function CitationChip({
   const [position, setPosition] = useState(0)
   const selected = useActiveCitation()
   const inspect = useContext(ReaderReferenceContext)
+  const marks = useContext(CitationMarks)
+  const workspace = useChatWorkspace()
+  const words = useSourceWords()
   const first = chunks[0]
-  const name = first.document_name || t('sources.unknownDocument')
+  const openBeside =
+    inspect ?? (workspace?.prepareOriginal ? onViewDetail : undefined)
   const numbers = chunks.map((chunk) => getCitationNumber(chunk, references))
-  const single = t('reference.marker.label', { index: numbers[0], name })
+  const single = words.label(first, references)
   const label =
     chunks.length > 1
       ? t('chat.citation.groupLabel', {
@@ -226,7 +268,12 @@ export function CitationChip({
       numbers={numbers}
       label={label}
       selected={selected && chunks.includes(selected)}
-      onStart={() => setPosition(0)}
+      text={marks === 'place' && <CitationPlace chunk={first} />}
+      onOpen={openBeside && (() => openBeside(first))}
+      onStart={() => {
+        setPosition(0)
+        workspace?.prepareOriginal?.()
+      }}
     >
       <CitationCard
         chunk={chunks[index]}
@@ -234,6 +281,7 @@ export function CitationChip({
         position={index}
         count={chunks.length}
         onStep={(delta) => setPosition(index + delta)}
+        opensBeside={Boolean(openBeside)}
         onCopy={onCopy}
         onViewDetail={inspect ?? onViewDetail}
       />

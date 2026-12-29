@@ -18,6 +18,8 @@ export type { AnswerStatus, AnswerStatusKind } from '@/lib/chat/answer-status'
 export interface ChatMessage {
   /** Local snapshot for retries, omitted from API history. */
   retrievalDepth?: import('@/api/conversation').RetrievalDepth
+  /** On a question: the documents its answer was limited to. */
+  docIds?: readonly string[]
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot
   turn?: import('@/lib/chat/session-turn').SessionTurn
   id: string

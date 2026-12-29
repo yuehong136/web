@@ -1,16 +1,22 @@
-import { useMemo } from 'react'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
+import { ExternalLink, FileSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import {
+  DocumentImage,
+  DocumentImagePreviewProvider,
+} from '@/components/knowledge/document-image'
 import { DocumentPreview } from '@/components/knowledge/document-preview'
 import { Button } from '@/components/ui/button'
-import { Tooltip } from '@/components/ui/tooltip'
 import { Watermark } from '@/components/ui/watermark'
 import { usePreviewResource } from '@/hooks/use-preview-resource'
+import { previewErrorMessageKey } from '@/lib/knowledge/preview-error'
 import { createSourceLocation } from '@/lib/knowledge/source-location'
 import { useTypedTranslation } from '@/locales/use-typed-translation'
 import type { ReferenceChunk } from '@/utils/reference-replacer'
 import { CitationPager } from './citation-pager'
-import { getCitationNumber, isCitedChunk } from './citation-utils'
+import { isCitedChunk } from './citation-utils'
+import { getPassageHeading, useSourceWords } from './citation-place'
+import { PassageText } from './passage-text'
 import {
   getOriginalSource,
   getOriginalSourceLink,
@@ -25,7 +31,10 @@ export interface EvidenceSourceReaderProps {
   references: ReferenceChunk[]
   cited?: ReferenceChunk[] | null
   onSelectChunk: (chunk: ReferenceChunk) => void
-  onBack: () => void
+  /** Shows the passage with its scores and the other chunks instead. */
+  onDetails: () => void
+  /** Limits the next questions to this document. */
+  onAskDocument?: (chunk: ReferenceChunk) => void
 }
 
 /** The document a citation came from, opened at the cited passage. Paging
@@ -35,7 +44,8 @@ export function EvidenceSourceReader({
   references,
   cited,
   onSelectChunk,
-  onBack,
+  onDetails,
+  onAskDocument,
 }: EvidenceSourceReaderProps) {
   const { t } = useTranslation()
   const { t: tw } = useTypedTranslation('chat.aiWorkspace')
@@ -44,20 +54,18 @@ export function EvidenceSourceReader({
   const original = getOriginalSource(chunk)
   const link = original && getOriginalSourceLink(original)
   const isCited = isCitedChunk(chunk, cited)
+  const words = useSourceWords()
+  const where = [
+    isCited === false && tw('notCited'),
+    // An uncited chunk has a number too, but no marker that shows it.
+    isCited ? words.place(chunk, references) : words.mark(chunk, references),
+    getPassageHeading(chunk),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <div className="evidence-reader">
       <header className="evidence-reader-head">
-        <Tooltip content={t('knowledge.preview.passage.backToDetail')} asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('knowledge.preview.passage.backToDetail')}
-            onClick={onBack}
-          >
-            <ArrowLeft aria-hidden className="size-icon-sm" />
-          </Button>
-        </Tooltip>
         <SourceTile chunk={chunk} size="sm" />
         <div
           className="min-w-0 flex-1"
@@ -68,36 +76,61 @@ export function EvidenceSourceReader({
           <p className="truncate text-sm font-medium text-fg">
             {chunk.document_name || t('sources.unknownDocument')}
           </p>
-          <p className="truncate text-xs text-fg-muted">
-            {isCited
-              ? tw('sourceNumber', {
-                  number: getCitationNumber(chunk, references),
-                })
-              : isCited === false && tw('notCited')}
-          </p>
+          {where && <p className="truncate text-xs text-fg-muted">{where}</p>}
         </div>
         <CitationPager
           position={position}
           count={sequence.length}
           onStep={(delta) => onSelectChunk(sequence[position + delta])}
         />
-        {link && (
-          <Tooltip content={t(link.hintKey)}>
-            <Button asChild variant="ghost" size="icon-sm">
-              <a
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t(link.hintKey)}
-              >
-                <ExternalLink aria-hidden className="size-icon-sm" />
-              </a>
-            </Button>
-          </Tooltip>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          title={t('chat.citation.detailsHint')}
+          data-source-details
+          onClick={onDetails}
+        >
+          {t('chat.citation.details')}
+        </Button>
       </header>
       {original?.kind === 'document' ? (
-        <OriginalDocument source={original} chunk={chunk} />
+        <>
+          <PassagePicture chunk={chunk} />
+          <OriginalDocument
+            source={original}
+            chunk={chunk}
+            fallback={<PassageText chunk={chunk} />}
+            actions={
+              <footer className="evidence-reader-foot">
+                <Button asChild variant="outline" size="sm">
+                  <a
+                    href={link!.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t(link!.hintKey)}
+                  >
+                    <ExternalLink aria-hidden className="size-icon-xs" />
+                    {t('chat.citation.openDocument')}
+                  </a>
+                </Button>
+                {onAskDocument && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-ask-document
+                    onClick={() => onAskDocument(chunk)}
+                  >
+                    <FileSearch aria-hidden className="size-icon-xs" />
+                    {t('chat.citation.askDocument')}
+                  </Button>
+                )}
+              </footer>
+            }
+          />
+        </>
       ) : (
         // Paging can reach a source that is no document. The reader stays,
         // and with it the pager under the reader's hand.
@@ -119,14 +152,47 @@ export function EvidenceSourceReader({
   )
 }
 
+/** A table or picture whose place on the page is not known, as parsing cut it
+ * out of the page. With a known place the page itself shows it. */
+function PassagePicture({ chunk }: { chunk: ReferenceChunk }) {
+  const { t } = useTranslation()
+  if (
+    !chunk.image_id ||
+    (chunk.doc_type !== 'table' && chunk.doc_type !== 'image') ||
+    createSourceLocation(chunk).rects.length
+  )
+    return null
+  return (
+    <div className="evidence-reader-picture">
+      <DocumentImagePreviewProvider resetKey={chunk.image_id}>
+        <DocumentImage
+          source={{ kind: 'dataset', imageId: chunk.image_id }}
+          alt={t(`reference.docType.${chunk.doc_type}`)}
+          preview
+        />
+      </DocumentImagePreviewProvider>
+    </div>
+  )
+}
+
 export interface OriginalDocumentProps {
   source: Extract<OriginalSource, { kind: 'document' }>
   /** The passage to open at; the document opens at its start without one. */
   chunk?: Pick<ReferenceChunk, 'id' | 'content' | 'positions'>
+  /** Shown under the reason when the document cannot be opened. */
+  fallback?: ReactNode
+  /** What can be done with the document, left out once it is gone. */
+  actions?: ReactNode
 }
 
 /** The original alone, for panels that have a header of their own. */
-export function OriginalDocument({ source, chunk }: OriginalDocumentProps) {
+export function OriginalDocument({
+  source,
+  chunk,
+  fallback,
+  actions,
+}: OriginalDocumentProps) {
+  const { t } = useTranslation()
   const watermark = useSourceWatermark()
   const resource = usePreviewResource({
     docId: source.documentId,
@@ -140,19 +206,42 @@ export function OriginalDocument({ source, chunk }: OriginalDocumentProps) {
         : createSourceLocation({ id, content, positions }),
     [id, content, positions],
   )
+  const isGone = resource.kind === 'error' && resource.category === 'not-found'
   return (
-    <Watermark
-      content={watermark}
-      fontSize={12}
-      gap={[80, 80]}
-      className="min-h-0 flex-1"
-    >
-      <DocumentPreview
-        resource={resource}
-        docName={source.documentName}
-        location={location}
-        hideHeader
-      />
-    </Watermark>
+    <>
+      <Watermark
+        content={watermark}
+        fontSize={12}
+        gap={[80, 80]}
+        className="min-h-0 flex-1"
+      >
+        {fallback &&
+        (resource.kind === 'error' || resource.kind === 'unsupported') ? (
+          <div className="evidence-reader-saved" data-saved-passage>
+            <div role="alert">
+              <p className="font-medium text-fg">
+                {t(
+                  previewErrorMessageKey(
+                    resource.kind === 'error'
+                      ? resource.category
+                      : 'unsupported',
+                  ),
+                )}
+              </p>
+              <p>{t('knowledge.preview.passage.saved')}</p>
+            </div>
+            {fallback}
+          </div>
+        ) : (
+          <DocumentPreview
+            resource={resource}
+            docName={source.documentName}
+            location={location}
+            hideHeader
+          />
+        )}
+      </Watermark>
+      {!isGone && actions}
+    </>
   )
 }

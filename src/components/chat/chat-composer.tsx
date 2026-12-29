@@ -10,6 +10,7 @@ import { ListPlus, Mic, Square, X } from 'lucide-react'
 import { useChatTranscription } from '@/hooks/use-chat-transcription'
 import { Button } from '@/components/ui/button'
 import { ComposerSendButton } from './composer-send-button'
+import { OPEN_LAYER } from './open-layer'
 import {
   PromptInput,
   PromptInputFooter,
@@ -66,10 +67,6 @@ export interface ChatComposerProps {
   queueBlocked?: string
   className?: string
 }
-
-/** Escape closes an open layer first; it stops the reply only without one. */
-const OPEN_LAYER =
-  '[role=dialog],[role=alertdialog],[role=menu],[role=listbox],dialog[open]'
 
 /**
  * One editable draft, with submission and configuration owned by the caller.
@@ -136,6 +133,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
       if (event.key !== 'Escape') return
       // Escape also cancels the candidates of an input method.
       if (composing.current || event.nativeEvent.isComposing) return
+      // It closes an open layer first and stops the reply only without one.
       if (event.defaultPrevented || document.querySelector(OPEN_LAYER)) return
       if (busy) {
         event.preventDefault()
