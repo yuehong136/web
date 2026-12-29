@@ -1,4 +1,5 @@
 import { APIError, apiClient } from './client'
+import { readNavigation } from './knowledge-navigation'
 import { collectListWindow } from './list-pagination'
 import { knowledgeRestConfig } from './knowledge-config'
 
@@ -171,21 +172,6 @@ export interface CompilationHit {
   slug_kwd: string
   page_type_kwd: string
 }
-interface NavigationRow {
-  id?: string
-  name: string
-  parent_kwd: string
-  depth_int: number
-  md_with_weight: string
-}
-
-export interface CompilationNavigation {
-  revision?: string
-  can_delete?: boolean
-  clusters: Array<NavigationRow & { doc_ids_kwd: string[] }>
-  documents: Array<NavigationRow & { doc_id: string }>
-}
-
 export interface SkillNode {
   skill_kwd: string
   md_with_weight: string
@@ -252,11 +238,14 @@ export const RAPTOR_DATASET_DOC = 'graph_raptor_x'
 const graphPath = (id: string, doc: string) =>
   datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph'
 export const compilationAPI = {
-  navigation: (id: string, signal?: AbortSignal) =>
-    apiClient.get<CompilationNavigation>(datasetPath(id) + '/navigation', {
-      ...config,
-      signal,
-    }),
+  navigation: (id: string, keywords = '', signal?: AbortSignal) =>
+    readNavigation(id, keywords, undefined, signal),
+  navigationChildren: (
+    id: string,
+    name: string,
+    keywords = '',
+    signal?: AbortSignal,
+  ) => readNavigation(id, keywords, name, signal),
   deleteNavigation: (
     id: string,
     revision: string,
