@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { agentAPI } from '@/api/agent'
 import { agentQueryKeys } from '@/hooks/agent-query-keys'
 import {
+  adaptAgentSession,
   adaptAgentSessionList,
   extractSessionStatus,
 } from '@/pages/agent/adapters'
@@ -149,17 +150,13 @@ export async function fetchMatchingAgentLogs(
     buildAgentSessionServerParams(params),
     { allPages: true },
   )
-  const rows = (Array.isArray(response) ? response : response.sessions).filter(
+  const rows = response.sessions.filter(
     (row) => !params.user || row.exp_user_id === params.user,
   )
-  if (
-    rows.some(
-      (row) => !Array.isArray(row.messages) && !Array.isArray(row.message),
-    )
-  ) {
+  if (rows.some((row) => !Array.isArray(row.messages))) {
     throw new Error('Missing session messages')
   }
-  return filterAgentLogSessions(adaptAgentSessionList(rows).sessions, params)
+  return filterAgentLogSessions(rows.map(adaptAgentSession), params)
 }
 
 export function pageAgentLogs(

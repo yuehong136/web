@@ -64,12 +64,12 @@ export function adaptAgentTemplate(payload: unknown): AgentTemplate {
 }
 
 export function adaptAgentListResponse(
-  payload: AgentListResponse | undefined,
+  payload: AgentListResponse,
 ): AgentListResponse {
   return {
-    canvas: (payload?.canvas || []).map((item) =>
+    canvas: payload.canvas.map((item) =>
       item.type === COMPILATION_GROUP ? item : adaptAgentFlow(item),
     ),
-    total: payload?.total || 0,
+    total: payload.total,
   }
 }
