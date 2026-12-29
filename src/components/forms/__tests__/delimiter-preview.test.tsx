@@ -1,4 +1,9 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
+import '@/locales/i18n'
+import { serializeTokenChunkerFormForDsl } from '@/pages/agent/form/token-chunker/utils'
+import { DelimiterPreview } from '../delimiter-preview'
 import { delimiterTokens } from '../delimiter-tokens'
 
 it('sorts literals by code point length with stable ties and keeps unmatched backticks', () => {
@@ -38,4 +43,30 @@ it('distinguishes whitespace from literal glyphs even when the preview looks the
     { raw: '\f', display: '␌' },
     { raw: '\v', display: '␋' },
   ])
+})
+
+it('shows a single newline and a whole literal while the canvas sends independent items', () => {
+  const literal = '`段\r\n落`'
+  const node = document.createElement('div')
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+  const root = createRoot(node)
+  act(() => root.render(<DelimiterPreview value={literal + '\r\n\n'} />))
+  const labels = Array.from(node.querySelectorAll('output code'), (code) => [
+    code.textContent,
+    code.title,
+  ])
+  act(() => root.unmount())
+  expect(labels).toEqual([
+    ['段↵落', JSON.stringify('段\n落')],
+    ['↵', JSON.stringify('\n')],
+  ])
+  const data = serializeTokenChunkerFormForDsl({
+    delimiter_mode: 'delimiter',
+    delimiters: [{ value: literal }, { value: '\r\n' }, { value: 'END' }],
+    enable_children: true,
+    children_delimiters: [{ value: '`||`' }],
+  })
+  expect(data.delimiters).toEqual([literal, '\r\n', 'END'])
+  expect(data.children_delimiters).toEqual(['`||`'])
+  expect(data.delimiter_mode).toBe('delimiter')
 })
