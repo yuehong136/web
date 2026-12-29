@@ -1496,6 +1496,31 @@ test('fixed ingestion chunkers survive editing and a fresh import with their edg
   }
 })
 
+test('tokenizer search selection survives an editor preview save and reopen', () => {
+  const id = 'Tokenizer:last'
+  for (const selection of [
+    undefined,
+    ['full_text'],
+    ['embedding'],
+    ['full_text', 'embedding'],
+    [],
+  ]) {
+    const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+    const tokenizer = buildGraphNode(Operator.Tokenizer, { id })
+    tokenizer.data.form = selection ? { search_method: selection } : {}
+    graph.nodes.push(tokenizer)
+    const saved = serializeGraphToDsl({ graph })
+    const expected = selection ?? ['embedding', 'full_text']
+    assert.deepEqual(saved.components[id]?.obj.params.search_method, expected)
+    const reopened = deserializeDslToGraph(saved).graph
+    assert.deepEqual(
+      serializeGraphToDsl({ graph: reopened }).components[id]?.obj.params
+        .search_method,
+      expected,
+    )
+  }
+})
+
 test('legacy book editors remove tokenizer model overrides and preserve other settings', () => {
   const id = 'Tokenizer:last'
   const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
