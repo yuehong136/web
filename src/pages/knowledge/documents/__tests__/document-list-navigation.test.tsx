@@ -286,3 +286,31 @@ it('drops a filter value the knowledge base does not have', async () => {
   expect(address()).toBe('?status=4')
   expect(state.filterValue).toMatchObject({ type: [], run: ['4'] })
 })
+
+it('counts values per field and keeps the same selection across pagination and history', async () => {
+  const metadata = { author: { Ada: 2, Grace: 1 }, topic: { Search: 1 } }
+  mocks.getFilter.mockResolvedValue({ filter: { metadata }, total: TOTAL })
+  await render('/knowledge/kb/documents?page=2')
+  const selection = { author: ['Ada', 'Grace'], topic: ['Search'] }
+  await change(() => state.setFilterValue({ metadata: selection }))
+  expect(state.filterCount).toBe(3)
+  expect(address()).toBe('')
+  expect(mocks.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      page: 1,
+      filter_params: expect.objectContaining({ metadata: selection }),
+    }),
+  )
+  await change(() => state.setFilterValue({ metadata: { topic: ['Search'] } }))
+  expect(state.filterCount).toBe(1)
+  await change(() => state.setFilterValue({ metadata: {} }))
+  expect(state.filterCount).toBe(0)
+  expect(router.state.location.state).toBeNull()
+  await change(() => void router.navigate(-1))
+  expect(state.filterCount).toBe(1)
+  expect(state.filterValue.metadata).toEqual({ topic: ['Search'] })
+  await change(() => void router.navigate(-1))
+  expect(state.filterCount).toBe(3)
+  await change(() => void router.navigate(1))
+  expect(state.filterCount).toBe(1)
+})
