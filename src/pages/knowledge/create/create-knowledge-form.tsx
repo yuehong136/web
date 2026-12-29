@@ -156,16 +156,26 @@ export function CreateKnowledgeForm({
         />
       </Field>
 
-      <Field id={`${id}-description`} label={label('description')}>
-        <Textarea
-          id={`${id}-description`}
-          disabled={isLoading}
-          onChange={(event) => updateField('description', event.target.value)}
-          placeholder={label('descriptionPlaceholder')}
-          rows={2}
-          value={formData.description}
-        />
-      </Field>
+      {parsers.runtime === 'go' ? (
+        <p className="text-xs text-fg-muted">
+          {label('descriptionAfterCreate')}
+        </p>
+      ) : (
+        parsers.runtimeReady && (
+          <Field id={`${id}-description`} label={label('description')}>
+            <Textarea
+              id={`${id}-description`}
+              disabled={isLoading}
+              onChange={(event) =>
+                updateField('description', event.target.value)
+              }
+              placeholder={label('descriptionPlaceholder')}
+              rows={2}
+              value={formData.description}
+            />
+          </Field>
+        )
+      )}
 
       <Field
         id={`${id}-language`}

@@ -2,9 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { useDocumentCompilation } from '@/hooks/use-knowledge-compilation'
+import {
+  assignedGroups,
+  useDocumentCompilation,
+} from '@/hooks/use-knowledge-compilation'
 import { requireParserDocument } from '@/api/knowledge-document-parser'
 
+it('reads compilation groups only from the direct parser configuration', () => {
+  const ext = { compilation_template_group_id: 'retired' }
+  expect(assignedGroups({ ext })).toEqual([])
+  expect(
+    assignedGroups({ ext, compilation_template_group_id: ['current'] }),
+  ).toEqual(['current'])
+})
 const source = {
   id: 'doc',
   dataset_id: 'kb',
@@ -14,7 +24,7 @@ const source = {
   chunk_method: 'naive',
   pipeline_id: 'a'.repeat(32),
   parser_config: {
-    ext: { compilation_template_group_id: 'old' },
+    compilation_template_group_id: 'old',
     Parser: { pdf: { output_format: 'json' } },
     future: null,
   },
@@ -81,7 +91,7 @@ it('saves only the new selection, supports clearing, and refuses stale or runnin
       ...source,
       parser_config: {
         ...source.parser_config,
-        ext: { compilation_template_group_id: 'other' },
+        compilation_template_group_id: 'other',
       },
     }
     await act(async () => {

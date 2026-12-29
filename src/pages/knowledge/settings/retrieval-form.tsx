@@ -73,7 +73,7 @@ export function RetrievalForm({
           raptor('max_token', 'maxToken'),
           raptor('threshold', 'threshold'),
           {
-            ...raptor('ext.clustering_method', 'clusteringMethod'),
+            ...raptor('clustering_method', 'clusteringMethod'),
             standard: ['gmm'],
             show: (value) => String(value).toUpperCase(),
           },

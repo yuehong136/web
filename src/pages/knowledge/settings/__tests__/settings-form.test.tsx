@@ -224,7 +224,7 @@ it('takes the prompt of the service and of the app for the default', async () =>
         threshold: 0.1,
         max_cluster: 64,
         random_seed: 0,
-        ext: { clustering_method: 'gmm' },
+        clustering_method: 'gmm',
       },
     },
   })

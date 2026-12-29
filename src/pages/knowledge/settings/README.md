@@ -101,9 +101,9 @@
 
 Pipeline 选择复用文档级目录查询，按知识库 `tenant_id` 和 `dataflow_canvas` 筛选，
 支持搜索、分页、失败重试及已选项回查。不可用的已有选择保留并提示，不自动替换。
-Pipeline 模式不要求填写内置解析器。Python 请求使用 `ext.pipeline_id`，切回内置时
-发送空值并提交 `chunk_method`。Go 请求用 `parse_type=2` 和顶层 `pipeline_id`，
-切回内置时改用 `parse_type=1` 和 `parser_id`。
+两端创建管道知识库时都提交 `parse_type=2` 与 `pipeline_id`。Python 更新管道时直接提交 `pipeline_id`，切回内置时发送空值并提交 `chunk_method`。Go 管道更新提交 `parse_type=2` 与 `pipeline_id`，内置解析器用 `parse_type=1` 和 `parser_id`。Go 的描述和头像在创建后编辑。
+
+语言、排名和检索权重是知识库顶层字段。摘要树的聚类方法与构建方式直接位于 `parser_config.raptor`，其他解析器选项保留各自的层级。表单和请求忽略已移除的 `ext` 包装，不从中读取配置。
 
 Pipeline 模式的 `parser_config` 由两部分组成，后端把它们合并到已存的配置里：
 

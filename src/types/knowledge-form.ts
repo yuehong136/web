@@ -17,7 +17,6 @@ export const raptorSchema = z.looseObject({
   scope: z.enum(['dataset', 'file']).default('file'),
   clustering_method: z.enum(['gmm', 'ahc']).optional(),
   tree_builder: z.enum(['raptor', 'psi']).optional(),
-  ext: z.record(z.string(), z.unknown()).optional(),
 })
 
 // GraphRAG 配置 Schema

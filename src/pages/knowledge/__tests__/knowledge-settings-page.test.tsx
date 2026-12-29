@@ -272,11 +272,11 @@ beforeEach(async () => {
   vi.spyOn(apiClient, 'put').mockImplementation(async (path, body) => {
     expect(path).toBe('/v1/datasets/kb-1')
     const update = body as Record<string, unknown>
+    expect(update).not.toHaveProperty('ext')
     writes.push(structuredClone(update))
     stored = {
       ...stored,
       ...update,
-      ...((update.ext as object) || {}),
       parser_config: {
         ...stored.parser_config,
         ...(update.parser_config as object),
@@ -440,7 +440,7 @@ for (const layoutValue of ['retired-vision@Provider', 'PaddleOCR']) {
     stored.parser_config = {
       ...stored.parser_config,
       layout_recognize: layoutValue,
-      ext: { future_layout_option: { enabled: false } },
+      future_layout_option: { enabled: false },
       future_parser_option: 'preserve',
     }
     await reload()
@@ -453,7 +453,7 @@ for (const layoutValue of ['retired-vision@Provider', 'PaddleOCR']) {
       name: 'Renamed docs',
       parser_config: {
         layout_recognize: layoutValue,
-        ext: { future_layout_option: { enabled: false } },
+        future_layout_option: { enabled: false },
         future_parser_option: 'preserve',
       },
     })
@@ -462,8 +462,8 @@ for (const layoutValue of ['retired-vision@Provider', 'PaddleOCR']) {
       field('PDF parser').querySelector('[role=combobox]')?.textContent,
     ).toContain(layoutValue.split('@')[0])
     expect(stored.parser_config?.layout_recognize).toBe(layoutValue)
-    expect(stored.parser_config?.ext).toEqual({
-      future_layout_option: { enabled: false },
+    expect(stored.parser_config?.future_layout_option).toEqual({
+      enabled: false,
     })
   })
 }
@@ -658,7 +658,7 @@ it('keeps an edited draft available after a denied save', async () => {
   expect(writes).toHaveLength(1)
 })
 
-it('preserves a hydrated pipeline, saves via ext, and clears it when switching back to builtin', async () => {
+it('preserves a hydrated pipeline, saves directly, and clears it when switching back to builtin', async () => {
   const pipelineId = 'a'.repeat(32)
   const originalGet = vi.mocked(apiClient.get).getMockImplementation()!
   vi.mocked(apiClient.get).mockImplementation(async (path, config) =>
@@ -694,7 +694,7 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
   await save()
   expect(writes[0]).toMatchObject({
     name: '中文知识库 2026',
-    ext: { pipeline_id: pipelineId },
+    pipeline_id: pipelineId,
   })
   expect(writes[0]).not.toHaveProperty('chunk_method')
   expect(writes[0]).not.toHaveProperty('parser_config')
@@ -708,7 +708,7 @@ it('preserves a hydrated pipeline, saves via ext, and clears it when switching b
   await save()
   expect(writes[1]).toMatchObject({
     chunk_method: 'naive',
-    ext: { pipeline_id: '' },
+    pipeline_id: '',
   })
   await reload()
   expect(
@@ -835,7 +835,7 @@ it.each(['Extractor:Words', 'imported'])(
       count()!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await save()
-    expect(writes[0]).toMatchObject({ ext: { pipeline_id: pipelineId } })
+    expect(writes[0]).toMatchObject({ pipeline_id: pipelineId })
     expect(writes[0].parser_config).toEqual({ [id]: { auto_questions: 0 } })
     await reload()
     await open()
@@ -1409,7 +1409,7 @@ it.each(['general', 'knowledge_graph', 'retired-method'])(
     await save()
     expect(writes[0]).toMatchObject({ name: 'Keep stored method' })
     expect(writes[0]).not.toHaveProperty('chunk_method')
-    expect(writes[0]).not.toHaveProperty('ext.pipeline_id')
+    expect(writes[0]).not.toHaveProperty('pipeline_id')
     expect(stored.chunk_method).toBe(method)
   },
 )
@@ -1422,7 +1422,7 @@ it('retains an unknown content language and retries explicit edits without chang
   )
   await input('Knowledge base name', 'Language demo')
   await save()
-  expect(writes[0]).not.toHaveProperty('ext.language')
+  expect(writes[0]).not.toHaveProperty('language')
   expect(stored.language).toBe('Thai')
   await act(async () =>
     field('Language')
@@ -1443,7 +1443,7 @@ it('retains an unknown content language and retries explicit edits without chang
   expect(field('Language').textContent).toContain('Chinese')
   expect(button('Save').disabled).toBe(false)
   await save()
-  expect(writes[1]).toMatchObject({ ext: { language: 'Chinese' } })
+  expect(writes[1]).toMatchObject({ language: 'Chinese' })
   await reload()
   await waitForPage(() =>
     expect(field('Language').textContent).toContain('Chinese'),
@@ -1461,7 +1461,7 @@ it('can rename a retired Tag dataset without rewriting its pipeline and migrate 
     'chunk_method',
     'parser_id',
     'parser_config',
-    'ext.pipeline_id',
+    'pipeline_id',
   ]) {
     expect(writes[0]).not.toHaveProperty(key)
   }

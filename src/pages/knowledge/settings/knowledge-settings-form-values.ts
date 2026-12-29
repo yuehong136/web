@@ -1,6 +1,9 @@
 import { builtinSettings } from './pipeline-parameters'
 import { parserFormId } from '@/types/document-parser'
-import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
+import {
+  directParserConfig,
+  normalizeRaptorConfig,
+} from '@/lib/knowledge/raptor-config'
 import { sameContent } from '@/lib/rebase-edits'
 import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
@@ -31,8 +34,10 @@ export const buildKnowledgeSettingsFormValues = (
   normalizeEmbdId: (value: string) => string,
 ): KnowledgeSettingsFormData => {
   const defaultValues = getDefaultFormValues()
-  const config = currentKnowledgeBase.parser_config
-  const parentChild = config?.parent_child
+  const config =
+    currentKnowledgeBase.parser_config &&
+    directParserConfig(currentKnowledgeBase.parser_config)
+  const parentChild = currentKnowledgeBase.parser_config?.parent_child
   const rawValues = {
     name: currentKnowledgeBase.name || '',
     language: currentKnowledgeBase.language || '',
@@ -79,7 +84,7 @@ export function buildKnowledgeSettingsParserConfig(
   config: NonNullable<KnowledgeSettingsFormData['parser_config']>,
 ): Record<string, unknown> {
   return {
-    ...config,
+    ...directParserConfig(config),
     raptor: normalizeRaptorConfig(config.raptor),
     children_delimiter: config.enable_children ? config.children_delimiter : '',
     parent_child: config.enable_children
