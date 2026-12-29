@@ -277,11 +277,13 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
     const file = new File([content], 'workflow.json', {
       type: 'application/json',
     })
-    Object.defineProperty(file, 'text', { value: async () => content })
+    const read = vi.fn(async () => content)
+    Object.defineProperty(file, 'text', { value: read })
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () =>
       input.dispatchEvent(new Event('change', { bubbles: true })),
     )
+    return read
   }
   const name = document.querySelector<HTMLInputElement>('#import-agent-name')!
   await click(button('Import and open'))
@@ -293,12 +295,19 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
   await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).not.toHaveBeenCalled()
-  await choose(JSON.stringify({ graph: { nodes: [], edges: [] } }))
+  await choose(JSON.stringify({ graph: { nodes: [] } }))
+  await settle()
+  await click(button('Import and open'))
+  await settle()
+  expect(mock.setAgent).not.toHaveBeenCalled()
+  const read = await choose(JSON.stringify({ graph: { nodes: [], edges: [] } }))
   await settle()
   expect(name.value).toBe('workflow')
   await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).toHaveBeenCalledOnce()
+  expect(read).toHaveBeenCalledOnce()
+  expect(mock.setAgent.mock.calls[0][0].dsl.components).toEqual({})
   expect(mock.setAgent.mock.calls[0][0].dsl.graph).toEqual({
     nodes: [],
     edges: [],

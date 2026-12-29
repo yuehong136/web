@@ -101,23 +101,30 @@ export function readSnapshot(raw: unknown): Snapshot | null {
       return null
     const { graph } = deserializeDslToGraph(dsl)
     if (!hasValidGraph(graph)) return null
-    // Older templates such as data_analysis_beginner_assistant serialize an
-    // empty variable map as []. A nonempty list has no stable variable keys.
-    let variables = dsl.variables ?? {}
-    if (Array.isArray(variables) && variables.length === 0) variables = {}
-    if (!record(variables)) return null
-    if (dsl.globals != null && !record(dsl.globals)) return null
-    return {
-      graph,
-      variables,
-      globals: Object.fromEntries(
-        Object.entries(dsl.globals ?? {}).filter(
-          ([key]) => !key.startsWith('sys.'),
-        ),
-      ),
-    }
+    return snapshotFields(dsl, graph)
   } catch {
     return null
+  }
+}
+
+export function snapshotFields(
+  dsl: Partial<AgentDsl>,
+  graph: AgentGraph,
+): Snapshot | null {
+  // Older templates such as data_analysis_beginner_assistant serialize an
+  // empty variable map as []. A nonempty list has no stable variable keys.
+  let variables = dsl.variables ?? {}
+  if (Array.isArray(variables) && variables.length === 0) variables = {}
+  if (!record(variables)) return null
+  if (dsl.globals != null && !record(dsl.globals)) return null
+  return {
+    graph,
+    variables,
+    globals: Object.fromEntries(
+      Object.entries(dsl.globals ?? {}).filter(
+        ([key]) => !key.startsWith('sys.'),
+      ),
+    ),
   }
 }
 

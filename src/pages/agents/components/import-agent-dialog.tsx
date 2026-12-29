@@ -23,15 +23,17 @@ async function readAgentFile(file: File) {
     content && typeof content === 'object' && 'title' in content
       ? resolveLocalizedText(content.title as string, '')
       : ''
-  return { kind, nodes: countFlowNodes({ dsl }), title: title.trim() }
+  return { kind, dsl, nodes: countFlowNodes({ dsl }), title: title.trim() }
 }
+
+export type AgentImport = ReturnType<typeof importDsl> & { title: string }
 
 export function ImportAgentDialog({
   onClose,
   onImport,
 }: {
   onClose: () => void
-  onImport: (payload: { title: string; file: File }) => Promise<void> | void
+  onImport: (payload: AgentImport) => Promise<void> | void
 }) {
   const { t } = useTranslation()
   const { name, setName, suggest } = useSuggestedName()
@@ -63,14 +65,18 @@ export function ImportAgentDialog({
 
   const submit = async () => {
     setFailed(false)
-    if (!file || problem === 'contents') {
+    if (!file || !about || problem === 'contents') {
       if (!file) setProblem('file')
       return
     }
     setProblem(undefined)
     setPending(true)
     try {
-      await onImport({ title: name.trim() || nameOf(file), file })
+      await onImport({
+        title: name.trim() || nameOf(file),
+        kind: about.kind,
+        dsl: about.dsl,
+      })
       onClose()
     } catch (error) {
       if (isNameTaken(error)) setProblem('taken')
