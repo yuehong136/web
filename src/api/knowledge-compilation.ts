@@ -475,7 +475,10 @@ export const compilationAPI = {
     ),
   /** The whole table of contents, which reading moves through in order. */
   allArticles: async (id: string, signal?: AbortSignal) => {
-    const directory = await collectListWindow(
+    const directory = await collectListWindow<
+      { total: number; items: { id: string; item: ArtifactItem }[] },
+      'items'
+    >(
       null,
       async ({ page, page_size }) => {
         const result = await compilationAPI.articles(
