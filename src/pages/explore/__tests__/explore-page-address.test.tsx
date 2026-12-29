@@ -481,36 +481,59 @@ it('keeps a question that failed at once, and the answer another one was to repl
   expect(thread()).toEqual(left)
 })
 
-it('keeps an answer from the time when the conversation could not be created', async () => {
+it('keeps a failed first question on Back and retries it in the same app', async () => {
   create.mockRejectedValueOnce(new Error('down'))
-  vi.spyOn(conversationAPI, 'chatServiceStream').mockResolvedValue(
-    new Response(
-      [
-        { code: 0, data: { answer: 'direct' } },
-        { code: 0, data: true },
-      ]
-        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
-        .join(''),
-      { headers: { 'content-type': 'text/event-stream' } },
-    ),
-  )
+  const direct = vi
+    .spyOn(conversationAPI, 'chatServiceStream')
+    .mockRejectedValue(new Error('Unexpected direct chat'))
+    .mockClear()
+  const completion = vi.mocked(conversationAPI.completion).mockClear()
   await mount('/explore/app-1')
   await ask('first')
+  expect(address()).toBe('/explore/app-1')
+  const failed = thread()
+  expect(failed).toEqual(['first', expect.stringMatching(/\(failed\)$/)])
+  await go('/knowledge')
+  await go(-1)
+  expect(thread()).toEqual(failed)
+  expect(create).toHaveBeenCalledTimes(1)
+  expect(completion).not.toHaveBeenCalled()
+  expect(direct).not.toHaveBeenCalled()
+
+  await click('Retry')
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(create).toHaveBeenLastCalledWith('app-1', 'first')
+  expect(completion).toHaveBeenCalledTimes(1)
+  expect(answer.body).toMatchObject({
+    chat_id: 'app-1',
+    session_id: 'c-new',
+    messages: [{ role: 'user', content: 'first' }],
+  })
+  const firstId = answer.body.messages.at(-1)!.id!
+  await answer.say('re: first')
+  await answer.complete()
   await ask('second')
-  const { id } = answer.body.messages.at(-1)!
+  const secondId = answer.body.messages.at(-1)!.id!
   await answer.say('re: second')
   await answer.complete()
-  const left = ['first', 'direct', 'second', 're: second']
+  const left = ['first', 're: first', 'second', 're: second']
   expect(thread()).toEqual(left)
 
   read.mockImplementation(async (_app, conversation) => ({
     ...history(conversation),
-    messages: stored(id!, 'second', 're: second'),
+    messages: [
+      ...stored(firstId, 'first', 're: first'),
+      ...stored(secondId, 'second', 're: second'),
+    ],
   }))
   await go('/knowledge')
   await go(-1)
   expect(address()).toBe('/explore/app-1/c-new')
   expect(thread()).toEqual(left)
+  expect(completion).toHaveBeenCalledTimes(2)
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(direct).not.toHaveBeenCalled()
+  direct.mockRestore()
 })
 
 it('finds a chat again that was left before it had an address', async () => {
