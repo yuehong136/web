@@ -38,10 +38,18 @@ export function NavigationView({ id }: { id: string }) {
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: ({ revision, target }: Confirmation) =>
       compilationAPI.deleteNavigation(id, revision, target),
+    onMutate: () =>
+      client.cancelQueries({
+        queryKey: compilationKeys.result(id, 'navigation', 'children'),
+      }),
     onSuccess: () => ask(null),
     // A failed cleanup can follow an already committed pointer swap.
     onSettled: () =>
-      client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
+      // Re-read the root first. Its revision keys the child queries, and
+      // the branch being removed might no longer exist after the write.
+      client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'navigation', 'root'),
+      }),
   })
   const prompt = (choice: Confirmation) => {
     removal.reset()

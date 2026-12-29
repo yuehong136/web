@@ -67,6 +67,7 @@ function Branch({ options, name }: { options: Options; name: string }) {
     ),
     queryFn: ({ signal }) =>
       compilationAPI.navigationChildren(id, name, '', signal),
+    refetchOnWindowFocus: false,
     retry: false,
     gcTime: 0,
   })
