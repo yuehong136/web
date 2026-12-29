@@ -47,6 +47,7 @@ function ChatProbe({ agentId = 'fixture' }: { agentId?: string }) {
       >
         Send fixture
       </button>
+      <button onClick={runner.stop}>Stop fixture</button>
       <span>{runner.isRunning ? 'running' : 'idle'}</span>
     </div>
   )
@@ -269,4 +270,22 @@ it('aborts the old subscription when the share identity changes', async () => {
   })
   await pending
   expect(signal?.aborted).toBe(true)
+})
+
+it('stops the shared or embedded stream exactly once and can submit the next message', async () => {
+  await render(<ChatProbe />)
+  await click('Send fixture')
+  const aborted = vi.fn()
+  const first = signal!
+  first.addEventListener('abort', aborted)
+  await click('Stop fixture')
+  await click('Stop fixture')
+  await pending
+  expect(first.aborted).toBe(true)
+  expect(aborted).toHaveBeenCalledOnce()
+  expect(container.textContent).toContain('idle')
+  await click('Send fixture')
+  expect(vi.mocked(agentAPI.runExternalAgent)).toHaveBeenCalledTimes(2)
+  expect(signal).not.toBe(first)
+  expect(signal?.aborted).toBe(false)
 })

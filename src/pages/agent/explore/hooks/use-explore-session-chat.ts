@@ -14,7 +14,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  useCancelConversation,
   useCreateAgentSession,
   useFetchAgent,
   useFetchAgentSession,
@@ -51,7 +50,6 @@ import type {
 import { useExploreRuntimeEvents } from './use-explore-runtime-events'
 import { useExploreRequestOwner } from './use-explore-request-owner'
 import { useExploreRunRequest } from './use-explore-run-request'
-import { toast } from '@/lib/toast'
 import { sessionOutcome } from '../../adapters/session'
 import type { AgentRunMode } from '@/types/agent'
 import { useExploreRunSource } from './use-explore-run-source'
@@ -95,7 +93,6 @@ export function useExploreSessionChat({
   const agentQuery = useFetchAgent(canvasId)
   const sessionQuery = useFetchAgentSession(canvasId, isNew ? '' : sessionId)
   const { createAgentSession } = useCreateAgentSession(canvasId)
-  const { cancelConversation } = useCancelConversation()
   const selection = useMemo(
     () => ({
       actor,
@@ -406,7 +403,6 @@ export function useExploreSessionChat({
   const handleStop = useCallback(async () => {
     const request = owner.active.current
     if (!request || !owner.owns(request)) return
-    const taskId = visible.latestTaskId
     const message = t('agent.runtime.listeningStopped')
     if (request.assistantId)
       transcript.updateMessage(request.assistantId, (row) => ({
@@ -421,31 +417,7 @@ export function useExploreSessionChat({
     }))
     request.controller.abort()
     owner.finish(request)
-    if (taskId) {
-      try {
-        await cancelConversation(taskId)
-        updateRequest(request, (previous) => ({
-          ...previous,
-          lastError: t('agent.runtime.cancelRequested'),
-        }))
-      } catch {
-        if (!owner.owns(request)) return
-        const message = t('agent.runtime.cancelRequestFailed')
-        updateRequest(request, (previous) => ({
-          ...previous,
-          lastError: message,
-        }))
-        toast.error(message)
-      }
-    }
-  }, [
-    cancelConversation,
-    owner,
-    t,
-    transcript,
-    updateRequest,
-    visible.latestTaskId,
-  ])
+  }, [owner, t, transcript, updateRequest])
 
   let { status, lastError } = visible
   if (!visible.hasLocalMessages && status === AgentRuntimeStatus.IDLE) {

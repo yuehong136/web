@@ -306,9 +306,6 @@ export const agentAPI = {
       restBase,
     ),
 
-  cancelTask: async (taskId: string) =>
-    requestTaskCancellation(taskId, restBase),
-
   cancelDataflow: async (taskId: string) =>
     requestTaskCancellation(taskId, restBase),
 

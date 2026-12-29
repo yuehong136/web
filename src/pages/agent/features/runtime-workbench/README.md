@@ -17,17 +17,17 @@ The complete upstream diff and subsequent missing/terminal no-op (`5885691c`), d
 | Invalid authentication / parameter | Actual HTTP 401 / 422; shared typed `APIError`                               |
 | Invalid acknowledgement            | False, missing or malformed data throws `APIError` with `INVALID_CANCEL_ACK` |
 
-Both `agentAPI.cancelTask` and `agentAPI.cancelDataflow` use `src/api/agent-cancellation.ts`. There is no legacy `PUT /v1/canvas/cancel/{id}` consumer in these paths and no invented Task GET endpoint.
+Pipeline uses `agentAPI.cancelDataflow` and the shared acknowledgement checks in `src/api/agent-cancellation.ts`. A successful response confirms submission or an idempotent no-op. It cannot confirm a worker stopped.
 
-A successful acknowledgement establishes submission or a no-op. It does not establish that a worker has stopped. Stop first detaches the local output receiver, then requests cancellation when the current attempt has an actual Task ID. Feedback distinguishes output disconnected, cancellation requested/waiting, and request failure. Failures use fixed localized text, and the cancellation mutations use local feedback ownership rather than global or silent error handling.
+Agent editor, Explore and shared conversations stop their own SSE reader. The current turn keeps the received output and shows the local stop state. The worker can still be running.
 
 ## IDs and request ownership
 
-- Agent editor / Explore use the current SSE `task_id`. This is distinct from the message ID and session ID.
+- Agent editor and Explore ignore any SSE task ID when stopping output.
 - Pipeline debug uses the response `data.message_id`, which is the actual enqueued SQL Task ID in the current backend.
 - GraphRAG / RAPTOR use the actual generation Task ID returned by start / trace. Search MindMap is not a consumer of this Task cancellation UI.
 - A new editor attempt clears the previous Task ID before saving or waiting for the first frame. Stop before any current ID only disconnects locally and never cancels a previous run.
-- Editor and Pipeline attempts own their controller, Task ID and delayed cancellation feedback. Reset, a new attempt, canvas change and unmount invalidate previous ownership. Repeated stop on the same detached attempt does not send another cancellation.
+- Editor and Pipeline own their controllers. Pipeline also owns delayed task feedback. Reset, a new attempt, canvas change and unmount invalidate the previous attempt.
 - Explore retains its selection owner: new URL promotion, A → B → A and new runs suppress old replies/errors/finally updates. Abort handling preserves the feedback already written by the owned stop request.
 - Knowledge pause feedback is scoped to the knowledge base, generation type and Task ID. In-flight duplicate pauses are suppressed; changes of knowledge base, generation or trace ID suppress delayed feedback. The existing “Stop requested … Waiting for the task to respond” success copy remains.
 
@@ -37,14 +37,16 @@ A successful acknowledgement establishes submission or a no-op. It does not esta
 
 The formal test inventory runs:
 
-- `src/api/__tests__/task-cancellation.test.ts`: 13 actual shared-client fetch/envelope cases, both Python and Go shapes, URL encoding/no body, 100/109/401/422, network and malformed acknowledgements.
-- `explore/__tests__/cancellation.test.tsx`: 4 actual Explore-hook cases covering the SSE ID, safe feedback after abort, no-ID/repeated stop and obsolete ownership.
-- `runtime-workbench/__tests__/task-cancellation.test.tsx`: 6 actual editor/Pipeline-hook cases covering new attempt ID clearing, current ID, failure/repeated stop, delayed success/error after new/reset/canvas changes and finish/stop ordering.
+- `src/api/__tests__/task-cancellation.test.ts` checks Pipeline task IDs, URL encoding and Python and Go acknowledgement handling.
+- `explore/__tests__/cancellation.test.tsx` checks detachment before and after a task ID, repeated stops and ownership changes.
+- `runtime-workbench/__tests__/task-cancellation.test.tsx` verifies local editor stop and Pipeline task cancellation, including late replies.
 - `src/hooks/__tests__/knowledge-cancellation.test.tsx`: 6 actual generation-hook cases covering both types, current IDs, safe feedback, duplicate/missing IDs and obsolete knowledge base/generation/trace replies.
 
 The pre-change API, Explore and editor/Pipeline cases reproduced failures. The knowledge trace-change regression waits for the actual query notification before resolving the old reply; it does not assume synchronous cache delivery.
 
-## Isolated acceptance, 2026-10-02
+## Historical acceptance, 2026-10-02
+
+The following records predate local-only Agent stop. Current behavior is described above.
 
 Actual Web Explore and editor ran through real authenticated HTTP, shared SSE and the production Canvas / Begin / VariableAssigner / Message chain. Separate PostgreSQL and Redis containers held disposable users, API keys, canvases, versions, sessions, Tasks and the dedicated queue. No production storage or remote provider was used.
 
