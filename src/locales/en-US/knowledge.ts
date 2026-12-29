@@ -254,6 +254,8 @@ export default {
         namePlaceholder: 'For example: Product manuals',
         description: 'Description',
         descriptionPlaceholder: 'What it holds and what it is for',
+        descriptionAfterCreate:
+          'You can add a description in Settings after creating the knowledge base.',
         language: 'Language',
         languageHint:
           'The main language of your documents. It affects how words are recognized and found.',

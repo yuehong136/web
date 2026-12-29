@@ -37,11 +37,25 @@ const createKnowledgeBase = (
 })
 
 test('only a visibility change sends the owner-only permission field', () => {
-  const values = buildKnowledgeSettingsFormValues(createKnowledgeBase({}), (value) => value)
+  const values = buildKnowledgeSettingsFormValues(
+    createKnowledgeBase({}),
+    (value) => value,
+  )
   const saved = knowledgeSettingsFormSchema.parse(values)
-  const edit = buildKnowledgeSettingsUpdate('kb-1', { ...saved, name: 'New title' }, saved)
+  const edit = buildKnowledgeSettingsUpdate(
+    'kb-1',
+    { ...saved, name: 'New title' },
+    saved,
+  )
   assert.equal(Object.hasOwn(edit, 'permission'), false)
-  assert.equal(buildKnowledgeSettingsUpdate('kb-1', { ...saved, permission: 'team' }, saved).permission, 'team')
+  assert.equal(
+    buildKnowledgeSettingsUpdate(
+      'kb-1',
+      { ...saved, permission: 'team' },
+      saved,
+    ).permission,
+    'team',
+  )
 })
 
 for (const scope of ['file', 'dataset'] as const) {
@@ -51,15 +65,15 @@ for (const scope of ['file', 'dataset'] as const) {
         use_raptor: false,
         scope,
         auto_disable_for_structured_data: false,
-        ext: { future: { enabled: false } },
+        future: { enabled: false },
         future_option: 7,
       },
-      graphrag: { use_graphrag: false, ext: { future_graph: true } },
+      graphrag: { use_graphrag: false, future_graph: true },
       metadata: [
         { key: 'author', enum: ['Alice'], restrictDefinedValues: true },
       ],
       enable_metadata: true,
-      ext: { future_parser: 7 },
+      future_parser: 7,
       future_parser_option: false,
     }
     const values = buildKnowledgeSettingsFormValues(
@@ -83,20 +97,27 @@ for (const scope of ['file', 'dataset'] as const) {
     )
     assert.equal(reloaded.parser_config?.raptor?.scope, scope)
     assert.equal(reloaded.parser_config?.raptor?.use_raptor, false)
-    assert.deepEqual(reloaded.parser_config?.raptor?.ext, {
-      ...config.raptor.ext,
-      clustering_method: 'gmm',
-      tree_builder: 'raptor',
-    })
+    assert.deepEqual(
+      reloaded.parser_config?.raptor?.future,
+      config.raptor.future,
+    )
+    assert.equal(reloaded.parser_config?.raptor?.clustering_method, 'gmm')
+    assert.equal(reloaded.parser_config?.raptor?.tree_builder, 'raptor')
     assert.equal(reloaded.parser_config?.raptor?.future_option, 7)
     assert.equal(
       reloaded.parser_config?.raptor?.auto_disable_for_structured_data,
       false,
     )
-    assert.deepEqual(reloaded.parser_config?.graphrag?.ext, config.graphrag.ext)
+    assert.deepEqual(
+      reloaded.parser_config?.graphrag?.future_graph,
+      config.graphrag.future_graph,
+    )
     assert.deepEqual(reloaded.parser_config?.metadata, config.metadata)
     assert.equal(reloaded.parser_config?.enable_metadata, true)
-    assert.deepEqual(reloaded.parser_config?.ext, config.ext)
+    assert.deepEqual(
+      reloaded.parser_config?.future_parser,
+      config.future_parser,
+    )
     assert.equal(reloaded.parser_config?.future_parser_option, false)
   })
 }
@@ -276,63 +297,65 @@ test('settings validate only the parser required by the selected mode', () => {
   )
 })
 
-test('RAPTOR methods migrate into ext and retain Psi bucket settings on save/reload', () => {
-  const initial = createKnowledgeBase({
-    raptor: {
-      use_raptor: true,
-      clustering_method: 'ahc',
-      tree_builder: 'psi',
-      ext: { psi_bucket_size: 64, future: false },
-    },
-  })
-  const values = buildKnowledgeSettingsFormValues(initial, (value) => value)
-  assert.equal(values.parser_config?.raptor?.ext?.clustering_method, 'ahc')
-  assert.equal(values.parser_config?.raptor?.ext?.tree_builder, 'psi')
-  const payload = buildKnowledgeSettingsParserConfig(
-    parserConfigSchema.parse(values.parser_config),
-  )
-  const raptor = payload.raptor as Record<string, unknown>
-  assert.equal(raptor.clustering_method, undefined)
-  assert.equal(raptor.tree_builder, undefined)
-  assert.deepEqual(raptor.ext, {
-    clustering_method: 'ahc',
+test('RAPTOR fields stay at their own level across save and reload', () => {
+  const raptor = {
     tree_builder: 'psi',
+    clustering_method: 'ahc',
     psi_bucket_size: 64,
     future: false,
-  })
-})
-
-test('canonical RAPTOR clustering wins over stale flat values and survives save and reload', () => {
-  const initial = createKnowledgeBase({
-    raptor: {
-      use_raptor: true,
-      clustering_method: 'gmm',
-      ext: {
-        clustering_method: 'ahc',
-        tree_builder: 'psi',
-        future: { enabled: false },
+  }
+  const values = buildKnowledgeSettingsFormValues(
+    createKnowledgeBase({
+      ext: { ignored: 5 },
+      graphrag: { ext: { ignored: 6 } },
+      raptor: {
+        ...raptor,
+        ext: {
+          tree_builder: 'raptor',
+          clustering_method: 'gmm',
+          psi_bucket_size: 200,
+        },
       },
-    },
-  })
-  const values = buildKnowledgeSettingsFormValues(initial, (value) => value)
+    }),
+    (key) => key,
+  )
   const payload = buildKnowledgeSettingsParserConfig(
     parserConfigSchema.parse(values.parser_config),
   )
   const reloaded = buildKnowledgeSettingsFormValues(
-    createKnowledgeBase(payload),
-    (value) => value,
+    createKnowledgeBase(JSON.parse(JSON.stringify(payload))),
+    (key) => key,
   )
-  assert.equal(reloaded.parser_config?.raptor?.ext?.clustering_method, 'ahc')
-  assert.deepEqual(reloaded.parser_config?.raptor?.ext?.future, {
-    enabled: false,
-  })
-  assert.equal(reloaded.parser_config?.raptor?.clustering_method, undefined)
-  const defaults = buildKnowledgeSettingsFormValues(
-    createKnowledgeBase({}),
-    (value) => value,
+  for (const config of [
+    values.parser_config,
+    payload,
+    reloaded.parser_config,
+  ]) {
+    assert.equal(Object.hasOwn(config ?? {}, 'ext'), false)
+    assert.equal(Object.hasOwn(config?.graphrag ?? {}, 'ext'), false)
+    assert.equal(Object.hasOwn(config?.raptor ?? {}, 'ext'), false)
+    for (const [key, value] of Object.entries(raptor)) {
+      assert.equal((config?.raptor as Record<string, unknown>)[key], value)
+    }
+  }
+})
+
+test('retired wrappers cannot change the RAPTOR defaults', () => {
+  const { parser_config } = buildKnowledgeSettingsFormValues(
+    createKnowledgeBase({
+      raptor: {
+        ext: {
+          tree_builder: 'psi',
+          clustering_method: 'ahc',
+          psi_bucket_size: 64,
+        },
+      },
+    }),
+    (key) => key,
   )
-  assert.equal(defaults.parser_config?.raptor?.ext?.clustering_method, 'gmm')
-  assert.equal(defaults.parser_config?.raptor?.ext?.tree_builder, 'raptor')
+  assert.equal(parser_config?.raptor?.clustering_method, 'gmm')
+  assert.equal(parser_config?.raptor?.tree_builder, 'raptor')
+  assert.equal(parser_config?.raptor?.psi_bucket_size, undefined)
 })
 
 for (const budget of [512, 2048, 4096, 8196]) {

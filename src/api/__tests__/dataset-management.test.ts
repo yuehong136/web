@@ -129,6 +129,7 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
       page_size: 1000,
       owner_ids: ['one', 'two'],
       keywords: 'filtered',
+      parser_id: 'book',
     })
     assert.equal(result.total, 205)
     assert.equal(result.kbs.length, 205)
@@ -145,6 +146,10 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     for (const url of requests) {
       assert.equal(url.searchParams.get('page_size'), '100')
       assert.equal(url.searchParams.get('keywords'), 'filtered')
+      assert.equal(url.searchParams.get('parser_id'), 'book')
+      assert.equal(url.searchParams.get('orderby'), 'update_time')
+      assert.equal(url.searchParams.get('desc'), 'true')
+      assert.equal(url.searchParams.has('ext'), false)
       assert.deepEqual(url.searchParams.getAll('owner_ids'), ['one', 'two'])
     }
   } finally {
@@ -451,7 +456,7 @@ test('ingestion detail and metadata reads scope encoded dataset and log ids', as
   ])
 })
 
-test('dataset updates send pipeline switches through ext and leave unedited associations omitted', async (t) => {
+test('dataset updates send pipeline switches directly and leave unedited associations omitted', async (t) => {
   const bodies: Record<string, unknown>[] = []
   t.mock.method(
     apiClient,
@@ -461,8 +466,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
       return {
         id: 'kb',
         name: body.name,
-        pipeline_id: (body.ext as { pipeline_id?: string } | undefined)
-          ?.pipeline_id,
+        pipeline_id: body.pipeline_id,
       }
     },
   )
@@ -475,7 +479,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
   assert.equal(selected.pipeline_id, 'a'.repeat(32))
   assert.deepEqual(bodies[0], {
     name: '中文库',
-    ext: { pipeline_id: 'a'.repeat(32) },
+    pipeline_id: 'a'.repeat(32),
   })
   await knowledgeAPI.knowledgeBase.update({
     kb_id: 'kb',
@@ -486,7 +490,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
   assert.deepEqual(bodies[1], {
     name: '中文库',
     chunk_method: 'naive',
-    ext: { pipeline_id: '' },
+    pipeline_id: '',
   })
   await knowledgeAPI.knowledgeBase.update({ kb_id: 'kb', name: 'New name' })
   assert.deepEqual(bodies[2], { name: 'New name' })

@@ -60,12 +60,7 @@ export function useTemplateGroups(enabled = true, list = enabled) {
 export function assignedGroups(
   config?: Record<string, unknown> | null,
 ): string[] {
-  const ext = config?.ext
-  const value =
-    config?.compilation_template_group_id ??
-    (ext && typeof ext === 'object' && 'compilation_template_group_id' in ext
-      ? ext.compilation_template_group_id
-      : null)
+  const value = config?.compilation_template_group_id
   return Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && !!id)
     : typeof value === 'string' && value

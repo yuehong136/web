@@ -1,4 +1,5 @@
 import * as z from 'zod/mini'
+import { directParserConfig } from '../lib/knowledge/raptor-config'
 import { isBuiltinParser, parserFormId } from '../types/document-parser'
 import { APIError, apiClient, type ApiEnvelope } from './client'
 import { knowledgeRestConfig as sdkBase } from './knowledge-config'
@@ -22,9 +23,13 @@ import type {
  * 防腐层：RESTful dataset 传输 DTO → 前端稳定领域模型 KnowledgeBase。
  * 仅吸收后端 `remap_dictionary_keys` 的 4 个字段名差异，其余字段透传。
  */
-export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
-  ({
-    ...dto,
+export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase => {
+  const fields: DatasetDTO & { ext?: unknown } = { ...dto }
+  delete fields.ext
+  if (dto.parser_config)
+    fields.parser_config = directParserConfig(dto.parser_config)
+  return {
+    ...fields,
     metadata_settings: Array.isArray(dto.parser_config?.metadata)
       ? dto.parser_config.metadata
       : [],
@@ -42,7 +47,8 @@ export const normalizeDataset = (dto: DatasetDTO): KnowledgeBase =>
     !dto.tenant_embd_id
       ? { text_only: true }
       : {}),
-  }) as unknown as KnowledgeBase
+  } as unknown as KnowledgeBase
+}
 
 /** toDatasetBody 的入参：CreateKBRequest 与 UpdateKBRequest 的并集（取较宽松的可空类型）。 */
 type DatasetBodyInput = {
@@ -53,61 +59,59 @@ type DatasetBodyInput = {
   parser_id?: string | null
   pipeline_id?: string
   embd_id?: string | null
-  parser_config?: Record<string, any> | null
+  parser_config?: Record<string, unknown> | null
   language?: string | null
   pagerank?: number | null
   similarity_threshold?: number
   vector_similarity_weight?: number
 }
 
-/**
- * CreateKBRequest / UpdateKBRequest → RESTful dataset 请求体。
- * 命名字段两端 pydantic 均接受；其余旧字段（language/pagerank/相似度权重）走 `ext` 透传，
- * 后端 create/update 都会把 `ext` 合并回建库/更新参数。
- */
+// Choose one parser authority per request. Never retry a failed write with a legacy payload.
 const toDatasetBody = (
   data: DatasetBodyInput,
   backend: 'go' | 'python',
+  operation: 'create' | 'update',
 ): Record<string, unknown> => {
+  const create = operation === 'create'
   const body: Record<string, unknown> = {}
   if (data.name !== undefined) body.name = data.name
-  if (data.description !== undefined && data.description !== null)
-    body.description = data.description
-  if (data.avatar !== undefined && data.avatar !== null)
-    body.avatar = data.avatar
-  if (data.permission !== undefined && data.permission !== null)
-    body.permission = data.permission
-  if (backend === 'go') {
-    if (data.pipeline_id) {
-      body.parse_type = 2
-      body.pipeline_id = data.pipeline_id
-    } else if (data.parser_id) {
+  if (create && backend === 'go' && (data.description || data.avatar)) {
+    throw new APIError(
+      400,
+      'INVALID_CREATE_FIELDS',
+      'Edit the description and avatar in knowledge base settings',
+    )
+  }
+  if (!create || backend === 'python') {
+    if (data.description != null) body.description = data.description
+    if (data.avatar != null) body.avatar = data.avatar
+  }
+  if (data.permission != null) body.permission = data.permission
+  if (data.pipeline_id) {
+    if (backend === 'go' || create) body.parse_type = 2
+    body.pipeline_id = data.pipeline_id
+  } else if (backend === 'go') {
+    if (data.parser_id) {
       body.parse_type = 1
       body.parser_id = data.parser_id
     } else if (data.pipeline_id === '' || data.parser_id === '') {
       throw new APIError(400, 'INVALID_PARSER', 'Choose a parser or pipeline')
     }
-  } else if (data.parser_id != null) {
-    body.chunk_method = data.parser_id
+  } else {
+    if (data.parser_id != null) body.chunk_method = data.parser_id
+    if (!create && data.pipeline_id === '') body.pipeline_id = ''
   }
-  if (data.embd_id !== undefined && data.embd_id !== null)
-    body.embedding_model = data.embd_id
-  if (data.parser_config !== undefined && data.parser_config !== null)
-    body.parser_config = data.parser_config
-
-  const ext: Record<string, unknown> = {}
-  // Python accepts the canvas selection and explicit clears in ext.
-  if (backend === 'python' && data.pipeline_id !== undefined)
-    ext.pipeline_id = data.pipeline_id
-  if (data.language !== undefined) ext.language = data.language
-  if (data.pagerank !== undefined && data.pagerank !== null)
-    ext.pagerank = data.pagerank
-  if (data.similarity_threshold !== undefined)
-    ext.similarity_threshold = data.similarity_threshold
-  if (data.vector_similarity_weight !== undefined)
-    ext.vector_similarity_weight = data.vector_similarity_weight
-  if (Object.keys(ext).length > 0) body.ext = ext
-
+  if (data.embd_id != null) body.embedding_model = data.embd_id
+  if (data.parser_config != null)
+    body.parser_config = directParserConfig(data.parser_config)
+  if (data.language !== undefined) body.language = data.language
+  if (!create) {
+    if (data.pagerank != null) body.pagerank = data.pagerank
+    if (data.similarity_threshold !== undefined)
+      body.similarity_threshold = data.similarity_threshold
+    if (data.vector_similarity_weight !== undefined)
+      body.vector_similarity_weight = data.vector_similarity_weight
+  }
   return body
 }
 
@@ -271,17 +275,17 @@ export const knowledgeAPI = {
         ),
       ),
 
-    // 创建知识库 —— RESTful POST /api/v1/datasets（对外仍返回 { kb_id }）
+    // 创建知识库 —— RESTful POST /api/v1/datasets，服务端可自动分配不重名的名称
     create: async (
       data: CreateKBRequest,
       backend: 'go' | 'python' = 'python',
-    ): Promise<{ kb_id: string }> => {
+    ): Promise<{ kb_id: string; name: string }> => {
       const ds = await apiClient.post<DatasetDTO>(
         '/v1/datasets',
-        toDatasetBody(data, backend),
+        toDatasetBody(data, backend, 'create'),
         sdkBase,
       )
-      return { kb_id: ds.id }
+      return { kb_id: ds.id, name: ds.name }
     },
 
     // 更新知识库 —— RESTful PUT /api/v1/datasets/{dataset_id}
@@ -291,7 +295,7 @@ export const knowledgeAPI = {
     ): Promise<KnowledgeBase> => {
       const ds = await apiClient.put<DatasetDTO>(
         `/v1/datasets/${data.kb_id}`,
-        toDatasetBody(data, backend),
+        toDatasetBody(data, backend, 'update'),
         sdkBase,
       )
       return normalizeDataset(ds)

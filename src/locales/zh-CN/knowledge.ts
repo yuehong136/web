@@ -247,6 +247,7 @@ export default {
         namePlaceholder: '例如：产品手册',
         description: '描述',
         descriptionPlaceholder: '里面有哪些内容，用来做什么',
+        descriptionAfterCreate: '创建后可在知识库设置中添加描述。',
         language: '语言',
         languageHint: '文档的主要语言，影响分词和检索',
         languagePlaceholder: '请选择语言',

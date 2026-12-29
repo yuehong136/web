@@ -566,12 +566,9 @@ export interface CreateKBRequest {
   language?: string
   embd_id?: string
   permission?: string
-  similarity_threshold?: number
-  vector_similarity_weight?: number
   parser_id?: string
   pipeline_id?: string
   parser_config?: Record<string, any>
-  pagerank?: number
 }
 
 export interface UpdateKBRequest extends Pick<KnowledgeBase, 'language'> {
@@ -585,6 +582,8 @@ export interface UpdateKBRequest extends Pick<KnowledgeBase, 'language'> {
   parser_config?: Record<string, any> | null
   embd_id?: string | null
   pagerank?: number | null
+  similarity_threshold?: number
+  vector_similarity_weight?: number
 }
 
 export interface ListKbsRequest {

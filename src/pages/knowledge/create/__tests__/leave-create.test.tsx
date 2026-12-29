@@ -9,6 +9,7 @@ import i18n, { setProductLanguage } from '@/locales/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { KnowledgeCreatePage } from '../../KnowledgeCreatePage'
 
+const runtime = vi.hoisted(() => ({ value: 'python' }))
 const { createKnowledge, startUploads } = vi.hoisted(() => ({
   createKnowledge: vi.fn(),
   startUploads: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@/hooks/use-default-model-request', () => ({
 vi.mock('@/hooks/use-builtin-parsers', () => ({
   useBuiltinParsers: () => ({
     runtimeReady: true,
+    runtime: runtime.value,
     loading: false,
     failed: false,
     options: [{ value: 'naive', label: 'General', disabled: false }],
@@ -106,6 +108,7 @@ beforeEach(async () => {
   )
 })
 afterEach(async () => {
+  runtime.value = 'python'
   await act(async () => {
     toast.dismiss()
   })
@@ -145,7 +148,23 @@ it('lets an untouched form go', async () => {
   expect(path()).toBe('/agents')
 })
 
+it('points Go users to settings for descriptions and sends only supported fields', async () => {
+  runtime.value = 'go'
+  await go('/agents')
+  await go('/knowledge/create')
+  expect(document.querySelector('textarea[id$="-description"]')).toBeNull()
+  expect(document.body.textContent).toContain(
+    t('fields.descriptionAfterCreate'),
+  )
+  createKnowledge.mockResolvedValue({ kb_id: 'new' })
+  await typeName('Manuals')
+  await click(t('actions.submit'))
+  expect(createKnowledge).toHaveBeenCalledOnce()
+  expect(createKnowledge.mock.calls[0][0]).not.toHaveProperty('description')
+  expect(path()).toBe('/knowledge/new/documents')
+})
 it('opens the new knowledge base for whoever waited', async () => {
+  expect(document.querySelector('textarea[id$="-description"]')).not.toBeNull()
   createKnowledge.mockResolvedValue({ kb_id: 'new' })
   await typeName('Manuals')
   await click(t('actions.submit'))
@@ -154,7 +173,7 @@ it('opens the new knowledge base for whoever waited', async () => {
 })
 
 it('goes on without calling back whoever left, and shows the way there', async () => {
-  let finish = (_: { kb_id: string }) => {}
+  let finish = (_: { kb_id: string; name: string }) => {}
   createKnowledge.mockReturnValue(
     new Promise((done) => {
       finish = done
@@ -166,12 +185,12 @@ it('goes on without calling back whoever left, and shows the way there', async (
   expect(question()).toBeNull()
   expect(path()).toBe('/agents')
 
-  await act(async () => finish({ kb_id: 'new' }))
+  await act(async () => finish({ kb_id: 'new', name: 'guide (1)' }))
   await settle()
   expect(startUploads).toHaveBeenCalledOnce()
   expect(path()).toBe('/agents')
   expect(document.body.textContent).toContain(
-    t('success.away', { name: 'guide' }),
+    t('success.away', { name: 'guide (1)' }),
   )
   await click(t('success.open'))
   expect(path()).toBe('/knowledge/new/documents')

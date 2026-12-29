@@ -108,7 +108,7 @@ export function RaptorOptionFields() {
           />
           <FormField
             control={form.control}
-            name="parser_config.raptor.ext.clustering_method"
+            name="parser_config.raptor.clustering_method"
             render={({ field }) => (
               <StackedField
                 label={text('clusteringMethod')}
