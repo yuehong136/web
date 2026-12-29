@@ -70,7 +70,7 @@ export function buildNextAgentLogSearchParams(
 ): URLSearchParams {
   const next = new URLSearchParams(current)
   const shouldResetPage = Object.keys(patch).some(
-    (key) => key !== 'page' && key !== 'pageSize' && key !== 'sessionId',
+    (key) => key !== 'page' && key !== 'sessionId',
   )
 
   Object.entries(patch).forEach(([key, value]) => {

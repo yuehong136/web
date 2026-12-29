@@ -755,6 +755,22 @@ it('restores a pipeline, which is neither published nor copied', async () => {
   ])
 })
 
+it('restores a revision beyond the first sixty changes from the unpaged history', async () => {
+  const archived = stored('early', 'west')
+  versions.push(
+    ...Array.from({ length: 60 }, (_, i) => ({
+      id: 'item-' + i,
+      dsl: stored('edit ' + i, 'north'),
+    })),
+    { id: 'first', dsl: archived },
+  )
+  await start()
+  await ask('first')
+  await confirm()
+  expect(sentDsl(0)).toEqual(archived)
+  expect(answer()).toBe('early')
+})
+
 it('opens on the newest version with content when the canvas was lost', async () => {
   versions = [
     { id: 'v4', dsl: blank() },

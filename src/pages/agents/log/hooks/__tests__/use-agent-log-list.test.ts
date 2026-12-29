@@ -42,6 +42,26 @@ test('buildNextAgentLogSearchParams resets page on non-page changes', () => {
   assert.equal(next.get('status'), 'ok')
 })
 
+test('resizing a filtered log page starts at the first server page', () => {
+  const current = new URLSearchParams(
+    'canvas=a1&status=err&keywords=foo&page=3&pageSize=12',
+  )
+  const next = buildNextAgentLogSearchParams(current, { pageSize: 48 })
+  const params = readAgentLogParams(next)
+  assert.equal(params.page, 1)
+  assert.equal(params.pageSize, 48)
+  assert.equal(params.status, 'err')
+  assert.equal(params.keywords, 'foo')
+  assert.equal(params.canvas, 'a1')
+  assert.equal(current.get('page'), '3')
+  assert.equal(
+    buildNextAgentLogSearchParams(current, { pageSize: 24, page: 2 }).get(
+      'page',
+    ),
+    '2',
+  )
+})
+
 test('buildNextAgentLogSearchParams keeps filters when only page changes', () => {
   const next = buildNextAgentLogSearchParams(
     new URLSearchParams('canvas=a1&page=1&status=err&keywords=foo'),
