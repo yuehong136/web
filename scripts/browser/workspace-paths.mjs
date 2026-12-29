@@ -452,10 +452,8 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
         node === document.querySelector('[data-workspace-main] textarea'),
     ),
   )
-  // The original opens first. Its scores are one step back, in the details.
-  await page
-    .getByRole('button', { name: 'Back to the source details', exact: true })
-    .click()
+  // The original opens first. Its scores are behind the button that says so.
+  await page.getByRole('button', { name: 'Details', exact: true }).click()
   await page.getByText('Technical details', { exact: true }).click()
   assert.match(await page.locator('[data-workspace-detail]').innerText(), /0%/)
   await page.screenshot({ path: `${output}/search-evidence-dark-en.png` })
@@ -494,11 +492,11 @@ export async function verifyWorkspacePaths(page, { baseURL, output, state }) {
       .evaluate((node) => node.contains(document.activeElement)),
   )
   await page.screenshot({ path: `${output}/search-evidence-mobile-en.png` })
-  // Tab reached a control with a tooltip, which the first Escape dismisses.
-  const hint = page.getByRole('tooltip')
-  await hint.waitFor()
-  await page.keyboard.press('Escape')
-  await hint.waitFor({ state: 'detached' })
+  // The way to the scores is written out and has no tooltip to dismiss first.
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent),
+    'Details',
+  )
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   assert.ok(await origin.evaluate((node) => node === document.activeElement))
