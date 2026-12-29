@@ -29,7 +29,7 @@ const groups = {
       id: 'b',
       name: 'Private wiki',
       scope: 'dataset' as const,
-      templates: [{ id: 's', kind: 'artifacts', config: {} }],
+      templates: [{ id: 's', kind: 'wiki', config: {} }],
     },
   ],
   total: 2,

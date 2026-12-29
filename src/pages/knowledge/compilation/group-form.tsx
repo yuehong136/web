@@ -85,7 +85,7 @@ export function GroupForm({
       (name, index) => !name || longName(name) || names.indexOf(name) !== index,
     ),
   )
-  const wiki = selected.find((item) => item.kind === 'artifacts')
+  const wiki = selected.find((item) => item.kind === 'wiki')
   const steps = [
     t('knowledge.compilation.details'),
     t('knowledge.compilation.configure'),
@@ -228,9 +228,8 @@ export function GroupForm({
               const chosen = selected.find((value) => value.id === item.id)
               const disabled = selected.some(
                 (value) =>
-                  (value.kind === 'artifacts') !==
-                    (item.kind === 'artifacts') ||
-                  (item.kind === 'artifacts' && item.id !== value.id),
+                  (value.kind === 'wiki') !== (item.kind === 'wiki') ||
+                  (item.kind === 'wiki' && item.id !== value.id),
               )
               return (
                 <div key={item.id} className="grid min-w-0 gap-space-xs">

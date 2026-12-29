@@ -48,7 +48,7 @@ it('preserves saved child identities when adding a built-in to a group', async (
       name: 'Another timeline',
       config: {},
     },
-    { id: 'wiki', kind: 'artifacts', name: 'Wiki', config: {} },
+    { id: 'wiki', kind: 'wiki', name: 'Wiki', config: {} },
   ])
   const done = vi.fn()
   function Editor() {
@@ -117,11 +117,11 @@ it('preserves saved child identities when adding a built-in to a group', async (
   }
 })
 
-it.each(['session_graph', 'session_essence', 'artifacts'])(
+it.each(['session_graph', 'session_essence', 'wiki'])(
   'preserves child fields and saves the active %s options only',
   async (kind) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const wiki = kind === 'artifacts'
+    const wiki = kind === 'wiki'
     const synthesis = {
       enabled: true,
       compile_kwd: kind === 'session_graph' ? 'artifact_page' : 'essence',

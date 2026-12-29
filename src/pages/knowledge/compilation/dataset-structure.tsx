@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { FileText, RefreshCw, Trash2 } from 'lucide-react'
+import { FileText, RefreshCw, Trash2, FileDiff } from 'lucide-react'
 import {
   compilationAPI,
   type DatasetStructureKind,
@@ -16,6 +16,7 @@ import { ROUTES } from '@/constants'
 import {
   compilationKeys,
   useCompilationTask,
+  useSourceChanges,
 } from '@/hooks/use-knowledge-compilation'
 import { Feedback } from './common'
 import { BuildLogSheet, progressPercent } from './wiki/build-progress'
@@ -63,6 +64,10 @@ function StructureActions({
   onCleared: () => void
 }) {
   const { t } = useTranslation()
+  const sources = useSourceChanges(
+    id,
+    kind === 'session_graph' || kind === 'session_essence' ? undefined : kind,
+  )
   const selected = useStructureTask(id, jobs[kind])
   const all = useStructureTask(id, 'structure')
   const active = all.running ? all : selected
@@ -75,6 +80,10 @@ function StructureActions({
     (all.trace.data?.create_time ?? 0) > (selected.trace.data?.create_time ?? 0)
       ? all
       : selected
+  const current = active.running ? active : latest
+  const log = current.trace.data
+  const delta = sources.isSuccess ? sources.data : undefined
+  const changed = delta && (delta.newly_uploaded > 0 || delta.removed > 0)
   const stopped = latest.trace.data?.progress_msg?.startsWith('Pause requested')
   if (failure)
     return (
@@ -89,6 +98,40 @@ function StructureActions({
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-space-xs">
+        {!active.running && sources.isError && (
+          <output className="flex items-center gap-space-xs text-sm text-fg-muted">
+            {t('knowledge.compilation.structureComparisonFailed')}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={sources.isFetching}
+              onClick={() => void sources.refetch()}
+            >
+              {t('knowledge.common.retry')}
+            </Button>
+          </output>
+        )}
+        {!active.running && changed && (
+          <output className="inline-flex items-center gap-space-xs text-sm text-fg-muted tabular-nums">
+            <FileDiff className="size-icon-sm" aria-hidden />
+            {t('knowledge.compilation.structureChanges', {
+              added: delta.newly_uploaded,
+              removed: delta.removed,
+            })}
+          </output>
+        )}
+        {log?.id && typeof log.progress === 'number' && (
+          <BuildLogSheet
+            key={log.id}
+            progress={log.progress}
+            message={log.progress_msg ?? ''}
+            title={
+              current === all
+                ? t('knowledge.compilation.structureRunAll')
+                : label
+            }
+          />
+        )}
         {active.running ? (
           <>
             <output className="text-sm text-fg-muted">
@@ -97,14 +140,6 @@ function StructureActions({
                 : t('knowledge.compilation.running')}{' '}
               · {progressPercent(active.trace.data?.progress ?? 0)}%
             </output>
-            <BuildLogSheet
-              key={active.trace.data?.id}
-              progress={active.trace.data?.progress ?? 0}
-              message={active.trace.data?.progress_msg ?? ''}
-              title={
-                all.running ? t('knowledge.compilation.structureRunAll') : label
-              }
-            />
             <Button
               size="sm"
               variant="outline"
@@ -121,7 +156,9 @@ function StructureActions({
               disabled={busy}
               onClick={() => selected.submit.mutate('run')}
             >
-              {t('knowledge.compilation.run')}
+              {changed && hasData
+                ? t('knowledge.compilation.structureUpdate')
+                : t('knowledge.compilation.run')}
             </Button>
             <Button
               size="sm"
@@ -195,6 +232,7 @@ export function DatasetStructure({ id }: { id: string }) {
     session_graph: t('knowledge.compilation.structureChat'),
     session_essence: t('knowledge.compilation.summaryOutput'),
   }
+  const client = useQueryClient()
   const filter = useGraphSearch(JSON.stringify([id, kind]))
   const query = useQuery({
     queryKey: [
@@ -238,7 +276,11 @@ export function DatasetStructure({ id }: { id: string }) {
             variant="ghost"
             aria-label={t('knowledge.common.refresh')}
             disabled={query.isFetching}
-            onClick={() => void query.refetch()}
+            onClick={() =>
+              void client.invalidateQueries({
+                queryKey: compilationKeys.result(id, 'structure', kind),
+              })
+            }
           >
             <RefreshCw aria-hidden />
           </Button>
@@ -257,7 +299,11 @@ export function DatasetStructure({ id }: { id: string }) {
               id={id}
               kind={kind}
               label={options[kind]}
-              hasData={!!selected || data.stale || !!filter.keywords}
+              hasData={
+                sets.some((row) => !row.document_preview) ||
+                data.stale ||
+                (!!filter.keywords && !selected)
+              }
             />
           )}
         </div>
@@ -289,6 +335,11 @@ export function DatasetStructure({ id }: { id: string }) {
                   <h2 className="text-base font-medium break-words">
                     {selected.template_name}
                   </h2>
+                )}
+                {selected.document_preview && (
+                  <p className="text-sm text-fg-muted">
+                    {t('knowledge.compilation.structurePreview')}
+                  </p>
                 )}
                 <Representation
                   key={JSON.stringify([

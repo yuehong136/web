@@ -9,7 +9,7 @@ export type DatasetStructureJob =
   | 'timeline'
   | 'structure'
 export type DatasetIndexType =
-  DatasetStructureJob | 'graph' | 'raptor' | 'mindmap' | 'artifact' | 'skill'
+  DatasetStructureJob | 'graph' | 'raptor' | 'mindmap' | 'wiki' | 'skill'
 export interface IndexTrace {
   id: string
   progress: number

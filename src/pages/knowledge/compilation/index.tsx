@@ -38,7 +38,7 @@ function Compilation({ id }: { id: string }) {
   const navigate = useNavigate()
   const address = useReadingAddress()
   const { view } = address
-  const kind = view === 'skills' ? 'skill' : 'artifact'
+  const kind = view === 'skills' ? 'skill' : 'wiki'
   const articles = useArticles(id)
   const skills = useSkills(id, kind === 'skill')
   const build = useBuild(

@@ -25,7 +25,7 @@ void test('Compiler accepts tree-only or mixed file groups and requires non-blan
       file,
       { ...file, scope: 'dataset' },
       treeOnly,
-      { ...file, templates: [{ ...tree, kind: 'artifacts' }] },
+      { ...file, templates: [{ ...tree, kind: 'wiki' }] },
       { ...file, templates: [{ ...tree, kind: 'empty' }] },
       { ...file, templates: [] },
     ]),

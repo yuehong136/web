@@ -113,7 +113,7 @@ beforeEach(async () => {
     async () => trace as IndexTrace,
   )
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue({ groups: [], total: 0 })
-  vi.spyOn(compilationAPI, 'wikiAlteration').mockResolvedValue({
+  vi.spyOn(compilationAPI, 'sourceChanges').mockResolvedValue({
     newly_uploaded: 0,
     removed: 0,
     newly_uploaded_doc_ids: [],
@@ -297,7 +297,7 @@ it('narrows titles while typing and searches the text only when asked', async ()
     items: [
       {
         id: 'hit',
-        compile_kwd: 'artifact_page',
+        compile_kwd: 'wiki_page',
         title: 'Chunking',
         content: 'Smaller passages',
         score: 0.8,
@@ -452,7 +452,7 @@ it('generates only on a click, and confirms before replacing what is there', asy
   await settle(() => expect(byText('button', 'Generate wiki')).toBeDefined())
   expect(run).not.toHaveBeenCalled()
   await click(byText('button', 'Generate wiki'))
-  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'wiki')
 })
 
 it('explains a failed update in one line above the text it did not replace', async () => {
@@ -632,7 +632,7 @@ it('downloads a former version under a name of its own', async () => {
     kb_id: 'kb',
     file_id: 'row',
     slug: 'concept/recall',
-    title: 'Edit artifact',
+    title: 'Edit Wiki page',
     create_time: saved,
   })
   vi.spyOn(compilationAPI, 'revisions').mockResolvedValue({
@@ -712,7 +712,7 @@ it('keeps navigation separate from article and skills builds, including a read-o
 })
 
 it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {
-  vi.mocked(compilationAPI.wikiAlteration)
+  vi.mocked(compilationAPI.sourceChanges)
     .mockRejectedValueOnce(new Error('hidden detail'))
     .mockResolvedValue({
       newly_uploaded: 2,
@@ -773,7 +773,7 @@ it('follows the latest update without replacing the page or starting a second ta
   trace = {
     ...trace,
     progress: 0.1,
-    progress_msg: 'created task artifact\n12:50:00 Compiling artifact',
+    progress_msg: 'created task wiki\n12:50:00 Compiling wiki',
   }
   const stop = vi.spyOn(knowledgeIndexAPI, 'delete').mockResolvedValue({})
   await open()
@@ -807,7 +807,7 @@ it('follows the latest update without replacing the page or starting a second ta
     expect(byText('[role=dialog] button', 'Stop')).toBeDefined(),
   )
   await click(byText('[role=dialog] button', 'Stop'))
-  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'artifact', {
+  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'wiki', {
     wipe: false,
     taskId: 'task',
   })
@@ -823,7 +823,7 @@ it('reports first-build events and replaces errors with a clean retry', async ()
   trace = {
     ...trace,
     progress: 0,
-    progress_msg: 'created task artifact\n\n[ERROR] Traceback: secret detail',
+    progress_msg: 'created task wiki\n\n[ERROR] Traceback: secret detail',
   }
   await open()
   await settle(() =>
@@ -839,5 +839,5 @@ it('reports first-build events and replaces errors with a clean retry', async ()
   await settle(() => expect(byText('button', 'Retry')).toBeDefined())
   expect(host.querySelector('.wiki-build-log')).toBeNull()
   await click(byText('button', 'Retry'))
-  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'wiki')
 })
