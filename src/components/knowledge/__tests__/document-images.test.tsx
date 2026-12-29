@@ -13,6 +13,7 @@ import {
 } from '@/lib/document-image-resources'
 import { DocumentImage, DocumentImagePreviewProvider } from '../document-image'
 import { AnswerFigures } from '@/components/chat/answer-figures'
+import { CitationMarks } from '@/components/chat/chat-workspace-context'
 import { ExploreMessageAttachments } from '@/pages/explore/components/message-attachments'
 import { MarkdownArtifactImage } from '@/components/chat/MarkdownArtifact'
 import { ChunkImagePreviewModal } from '@/pages/knowledge/document-chunks/components/chunk-image-preview-modal'
@@ -288,20 +289,26 @@ describe('actual image consumers and authenticated resource ownership', () => {
       references,
     )
     expect(furtherFigures).toEqual([])
-    await render(
+    const answer = (
       <AnswerFigures
         chunks={figures[0]}
         references={references}
         onOpen={() => {}}
-      />,
+      />
     )
+    await render(answer)
     expect(requests).toHaveLength(1)
     expect(container.querySelectorAll('img[src="blob:owned-1"]')).toHaveLength(
       1,
     )
-    // The number the citation in the text shows, and the document it is from.
-    expect(container.querySelector('figcaption')?.textContent).toBe('3image')
+    // Named like the citation in the text: by its document, or where a list of
+    // sources is numbered, by that number too.
+    expect(container.querySelector('figcaption')?.textContent).toBe('image')
     expect(container.querySelector('img')?.alt).toBe('Citation 3: image')
+    await render(<CitationMarks value="number">{answer}</CitationMarks>)
+    expect(container.querySelector('figcaption')?.textContent).toBe(
+      'Citation 3image',
+    )
   })
   it('a picture opens the viewer and its caption opens the evidence', async () => {
     const onOpen = vi.fn()
