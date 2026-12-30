@@ -56,6 +56,7 @@ export function LLMSelectField({
           <FormLabel>{label || defaultLabel}</FormLabel>
           <FormControl>
             <ModelSelect
+              ref={field.ref}
               options={options}
               knownOptions={knownOptions}
               loading={isLoading}
