@@ -1740,6 +1740,7 @@ test('Agent tool configuration survives save and reopening with two independent 
     tools.slice(0, 7).map((row) => row.params),
   )
   const node = restored.graph.nodes.find((item) => item.id === 'parent')!
+  assert.ok(node.data.form && typeof node.data.form === 'object')
   node.data.form = {
     ...node.data.form,
     tools: rows.filter((item) => item.id !== 'first'),
