@@ -193,7 +193,8 @@ export function mergeOperatorFormWithDefaults(
     Array.isArray(nextForm.search_method)
   ) {
     // Search methods are a selection. An indexed merge appends disabled defaults.
-    mergedForm.search_method = [...nextForm.search_method]
+    const methods: unknown[] = nextForm.search_method
+    mergedForm.search_method = methods.slice()
   }
 
   if (operator === Operator.PipelineChunker && 'inputs' in nextForm) {

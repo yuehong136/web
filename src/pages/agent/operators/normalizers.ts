@@ -234,7 +234,10 @@ export function normalizeComponentFormForGraph(
   if (operator === Operator.Retrieval) return restoreDatasetSelection(nextForm)
 
   if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
-    nextForm.tools = restoreAgentTools(owner, nextForm.tools)
+    nextForm.tools = restoreAgentTools(
+      owner,
+      nextForm.tools as AgentToolEntry[],
+    )
   }
 
   if (
