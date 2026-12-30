@@ -31,6 +31,19 @@ export function resolveLocalizedText(
   )
 }
 
+/**
+ * Whether the agent is the reader's own. Only its owner can change an agent,
+ * so this also says who may, and who edited it last. Undefined while either
+ * side is unknown.
+ */
+export function isOwnAgent(
+  flow: Pick<AgentFlow, 'user_id' | 'tenant_id'>,
+  userId?: string,
+) {
+  const owner = flow.user_id || flow.tenant_id
+  return owner && userId ? owner === userId : undefined
+}
+
 export function isPipelineFlow(
   flow?: Pick<AgentFlow, 'canvas_type' | 'canvas_category'> | null,
 ) {

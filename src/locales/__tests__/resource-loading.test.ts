@@ -159,14 +159,24 @@ describe('lazy locale resource registry', () => {
   it.each(localeCodes)(
     'loads one agent without the list catalog in %s',
     async (locale) => {
-      for (const path of ['/agent/fixture', '/agent/fixture/explore']) {
+      for (const path of [
+        '/agent/fixture',
+        '/agent/fixture/',
+        '/agent/fixture/explore',
+      ]) {
         const { instance } = await renderCold(locale, path, null)
         expect(instance.exists('flow.exportJson')).toBe(true)
         expect(instance.exists('agents.exportJson')).toBe(false)
+        expect(instance.exists('knowledge.compilation.newGroup'), path).toBe(
+          path.endsWith('/explore'),
+        )
       }
       for (const path of ['/agents', '/agents/log', '/agent-templates']) {
         const { instance } = await renderCold(locale, path, null)
         expect(instance.exists('agents.exportJson'), path).toBe(true)
+        expect(instance.exists('knowledge.compilation.newGroup'), path).toBe(
+          true,
+        )
       }
     },
   )

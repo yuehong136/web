@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth'
 import { useFetchAgent } from '@/hooks/use-agent-query'
-import { isOwnAgent } from '../../agent-identity'
+import { isOwnAgent } from '@/lib/agent-entry'
 import { agentAPI } from '@/api/agent'
 import { agentQueryKeys } from '@/hooks/agent-query-keys'
 import {

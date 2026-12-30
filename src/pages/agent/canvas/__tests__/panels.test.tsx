@@ -1,6 +1,9 @@
 import { act, useState, type ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Input } from '@/components/ui/input'
 import { createReactHarness } from '@/components/ui/__tests__/helpers/react-harness'
+import i18n, { getCurrentLanguage, setProductLanguage } from '@/locales/i18n'
 import useGraphStore from '../../store'
 import type { RAGFlowNodeType } from '../../types'
 import { ClickedNodeForm, RuntimeWorkbench, warmCanvasPanels } from '../panels'
@@ -17,10 +20,12 @@ vi.mock('../../features/form-sheet', () => {
 vi.mock('../../features/runtime-workbench', () => {
   loaded.push('runtime')
   function RuntimeWorkbench({ open }: { open: boolean }) {
+    const { t } = useTranslation()
     const [draft, setDraft] = useState('')
     return (
-      <input
+      <Input
         aria-label="draft"
+        title={t('knowledge.preview.documentPreview')}
         hidden={!open}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -46,6 +51,17 @@ vi.mock('../node-picker/panel', () => {
 const text = () => document.body.textContent
 const draft = () => document.querySelector<HTMLInputElement>('input')
 
+const typeDraft = (value: string) =>
+  act(async () => {
+    const input = draft()!
+    const { set } = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!
+    set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
 const view = createReactHarness()
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -65,19 +81,37 @@ it('loads a workbench when it first opens and keeps its draft when closed', asyn
 
   await view.render(<RuntimeWorkbench {...props} open />)
   await vi.waitFor(() => expect(draft()).not.toBeNull())
-  await act(async () => {
-    const input = draft()!
-    const { set } = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!
-    set!.call(input, 'unsent')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+  await typeDraft('unsent')
 
   await view.render(<RuntimeWorkbench {...props} open={false} />)
   await view.render(<RuntimeWorkbench {...props} open />)
   expect(draft()?.value).toBe('unsent')
+})
+
+it('loads the catalog on first open and keeps the workbench mounted across languages', async () => {
+  const locale = getCurrentLanguage()
+  const props = {} as ComponentProps<typeof RuntimeWorkbench>
+  i18n.removeResourceBundle(locale, 'knowledge')
+  try {
+    await view.render(<RuntimeWorkbench {...props} open={false} />)
+    expect(i18n.hasResourceBundle(locale, 'knowledge')).toBe(false)
+    await view.render(<RuntimeWorkbench {...props} open />)
+    await vi.waitFor(() => expect(draft()).not.toBeNull())
+    expect(i18n.hasResourceBundle(locale, 'knowledge')).toBe(true)
+    await typeDraft('keep this text')
+    const input = draft()
+    expect(input?.title).toBe(i18n.t('knowledge.preview.documentPreview'))
+    await act(async () => {
+      await setProductLanguage('en-US')
+    })
+    expect(draft()).toBe(input)
+    expect(draft()?.value).toBe('keep this text')
+    expect(draft()?.title).toBe('Document preview')
+  } finally {
+    await act(async () => {
+      await setProductLanguage(locale)
+    })
+  }
 })
 
 it('warms the panels of the open mode one after another, until stopped', async () => {
@@ -100,7 +134,12 @@ it('draws the open node form again when the node is renamed', async () => {
   } as unknown as RAGFlowNodeType
   useGraphStore.setState({ nodes: [node], edges: [], clickedNodeId: 'a' })
 
+  const locale = getCurrentLanguage()
+  i18n.removeResourceBundle(locale, 'knowledge')
   await view.render(<ClickedNodeForm open onClose={() => {}} />)
+  await vi.waitFor(() =>
+    expect(i18n.hasResourceBundle(locale, 'knowledge')).toBe(true),
+  )
   await vi.waitFor(() => expect(text()).toBe('form of First'))
 
   await act(async () => useGraphStore.getState().updateNodeName('a', 'Second'))
