@@ -433,10 +433,7 @@ const useGraphStore = create<RFState>()(
           }
           return {
             ...node,
-            data: {
-              ...node.data,
-              form: nextForm,
-            },
+            data: { ...node.data, form: nextForm },
           } as RAGFlowNodeType
         }
 

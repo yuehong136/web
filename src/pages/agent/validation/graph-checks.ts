@@ -309,10 +309,12 @@ export function checkGraph(
       issues.push({
         kind: 'noDataset',
         ...about(node),
-        ...(box && {
-          nodeId: box.id,
-          toolId: String(tool.id || tool.component_name),
-        }),
+        ...(box &&
+          typeof tool.id === 'string' &&
+          tool.id && {
+            nodeId: box.id,
+            toolId: tool.id,
+          }),
       })
     }
   }

@@ -8,6 +8,7 @@ import { useFindMcpById } from '../../hooks/use-find-mcp-by-id'
 import { OperatorTile } from '../../operator-icon'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 import useGraphStore from '../../store'
+import { findToolOwner } from '../../utils/tool-owner'
 import { LabelCard } from './card'
 import NodeHeader from './node-header'
 import { NodeWrapper } from './node-wrapper'
@@ -15,7 +16,7 @@ import { SummaryList } from './summary-list'
 
 type AgentToolRecord = {
   component_name: string
-  id?: string
+  id: string
   name?: string
 }
 
@@ -46,8 +47,7 @@ function InnerToolNode({
   const { t } = useTranslation()
   const setClickedToolId = useGraphStore((state) => state.setClickedToolId)
   const agentForm = useGraphStore(
-    ({ edges, getNode }) =>
-      getNode(edges.find((edge) => edge.target === id)?.source)?.data?.form,
+    ({ nodes, edges }) => findToolOwner(nodes, edges, id)?.data.form,
   )
   const { findMcpById } = useFindMcpById()
   const formTools = agentForm?.tools
@@ -61,13 +61,13 @@ function InnerToolNode({
     return [
       ...tools.map((tool) => ({
         kind: 'tool' as const,
-        id: tool.id || tool.component_name,
+        id: tool.id,
         operator: tool.component_name,
         title:
           tool.component_name === Operator.Retrieval
             ? tool.name || tool.component_name
             : tool.component_name,
-        disabled: tool.component_name === Operator.Code,
+        disabled: !tool.id || tool.component_name === Operator.Code,
       })),
       ...mcpList.map((item) => ({
         kind: 'mcp' as const,

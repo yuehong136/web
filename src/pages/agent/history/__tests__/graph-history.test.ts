@@ -349,3 +349,30 @@ it('remembers fifty steps and drops redo after a new edit', () => {
   type('Agent:a', 'new')
   expect(buttons()).toEqual({ canUndo: true, canRedo: false })
 })
+
+it('keeps the selected tool through another removal but closes an orphan on redo', () => {
+  const tools = ['first', 'middle', 'last'].map((id) => ({
+    id,
+    component_name: Operator.Retrieval,
+    name: 'Search',
+    params: { query: '{begin@topic}', dataset_ids: [id] },
+  }))
+  graph().updateNodeForm('Agent:a', { tools })
+  input('click')
+  graph().updateNodeForm('Agent:a', { tools: [tools[0], tools[2]] })
+  useGraphStore.setState({ clickedNodeId: 'Tool:a', clickedToolId: 'last' })
+  expect(undo()).toBe(true)
+  expect(graph().clickedToolId).toBe('last')
+  expect(redo()).toBe(true)
+  expect(graph().clickedToolId).toBe('last')
+  expect(graph().getNode('Agent:a')?.data.form.tools).toEqual([
+    tools[0],
+    tools[2],
+  ])
+  input('click')
+  graph().setEdges(graph().edges.filter((item) => item.target !== 'Tool:a'))
+  expect(undo()).toBe(true)
+  useGraphStore.setState({ clickedNodeId: 'Tool:a', clickedToolId: 'last' })
+  expect(redo()).toBe(true)
+  expect(graph()).toMatchObject({ clickedNodeId: '', clickedToolId: '' })
+})

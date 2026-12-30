@@ -33,8 +33,8 @@ import {
 } from './defaults'
 import {
   normalizeComponentFormForGraph,
-  normalizeOperatorFormForStore,
-  serializeAgentTool,
+  normalizePersistedNode,
+  serializeAgentTools,
   type AgentToolEntry,
 } from './normalizers'
 import { inferCanvasTypeFromGraph } from './canvas-type'
@@ -271,11 +271,12 @@ function reconstructGraphFromComponents(
     }
 
     childAgents.forEach((tool, index) => {
+      const id = tool.id || buildNodeId(Operator.Agent)
       const childNode = ensureNode(
         buildGraphNode(Operator.Agent, {
-          id: tool.id || buildNodeId(Operator.Agent),
+          id,
           name: tool.name,
-          form: normalizeComponentFormForGraph(Operator.Agent, tool.params),
+          form: normalizeComponentFormForGraph(id, Operator.Agent, tool.params),
           parentId: parentNode.parentId,
           position: {
             x:
@@ -318,7 +319,11 @@ function reconstructGraphFromComponents(
     ensureNode(
       buildGraphNode(operator, {
         id,
-        form: normalizeComponentFormForGraph(operator, component.obj.params),
+        form: normalizeComponentFormForGraph(
+          id,
+          operator,
+          component.obj.params,
+        ),
         parentId: component.parent_id,
         position: buildGridPosition(index),
       }),
@@ -450,6 +455,7 @@ export function deserializeDslToGraph(
             form: mergeOperatorFormWithDefaults(
               operator,
               normalizeComponentFormForGraph(
+                node.id,
                 operator,
                 graphForm,
                 component?.obj?.params,
@@ -538,20 +544,11 @@ export function buildDslComponentsByGraph(
       })
       .map((edge) => edge[isBuildDownstream ? 'target' : 'source'])
 
-  const buildAgentTools = (nodeId: string): AgentToolEntry[] => {
-    const node = nodes.find((item) => item.id === nodeId)
-    const values = (node?.data.form as FormRecord | undefined)?.tools
-    const tools = Array.isArray(values)
-      ? (values as AgentToolEntry[]).filter(
-          (tool) => tool?.component_name !== Operator.Agent,
-        )
-      : []
-
+  const buildAgentTools = (id: string, tools: unknown): AgentToolEntry[] => {
     const childAgents = edges
       .filter(
         (edge) =>
-          edge.source === nodeId &&
-          edge.sourceHandle === NodeHandleId.AgentBottom,
+          edge.source === id && edge.sourceHandle === NodeHandleId.AgentBottom,
       )
       .flatMap((edge) => {
         const childNode = nodes.find((item) => item.id === edge.target)
@@ -569,7 +566,7 @@ export function buildDslComponentsByGraph(
         ]
       })
 
-    return tools.map(serializeAgentTool).concat(childAgents)
+    return serializeAgentTools(tools).concat(childAgents)
   }
 
   const buildAgentFormForDsl = (nodeId: string) => {
@@ -578,7 +575,7 @@ export function buildDslComponentsByGraph(
 
     return {
       ...form,
-      tools: buildAgentTools(nodeId),
+      tools: buildAgentTools(nodeId, form.tools),
       exception_goto: buildAgentExceptionGoto(nodeId),
     }
   }
@@ -754,14 +751,7 @@ export function serializeGraphToDsl({
 }: SerializeGraphOptions): AgentDsl {
   const filteredNodes = (graph.nodes || [])
     .filter((node) => isPersistedGraphOperator(node.data.label))
-    .map((node) => {
-      // The editable graph is persisted beside the executable components.
-      const { label, form } = node.data
-      if (!form || (label !== Operator.Retrieval && label !== Operator.Agent))
-        return node
-      const current = normalizeOperatorFormForStore(label, form as FormRecord)
-      return { ...node, data: { ...node.data, form: current } }
-    })
+    .map(normalizePersistedNode)
   const filteredNodeIds = new Set(filteredNodes.map((node) => node.id))
   const filteredEdges = (graph.edges || [])
     .filter(

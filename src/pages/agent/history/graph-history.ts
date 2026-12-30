@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { NodeHandleId } from '../constant'
 import useGraphStore from '../store'
 import type { IGraph, RAGFlowNodeType } from '../types'
-import { getAgentNodeMCP, getAgentNodeTools } from '../utils'
+import { findOwnedTool, findToolOwner } from '../utils/tool-owner'
 import { withoutPlaceholder } from '../utils/placeholder'
 
 /**
@@ -231,17 +231,16 @@ function record() {
 
 /** The open form may show one tool of an agent, which can disappear while the
  * agent's tool node stays. */
-function ownsClickedTool({ nodes, edges }: IGraph, id: string, tool?: string) {
+function ownsClickedTool(
+  before: IGraph,
+  after: IGraph,
+  id: string,
+  tool?: string,
+) {
   if (!tool) return true
-  const owner = edges.find((edge) => edge.target === id)?.source
-  const agent = nodes.find((node) => node.id === owner)
-  return (
-    !agent ||
-    getAgentNodeTools(agent).some(
-      (item) => (item.id || item.component_name) === tool,
-    ) ||
-    getAgentNodeMCP(agent).some((item) => item.mcp_id === tool)
-  )
+  const previous = findToolOwner(before.nodes, before.edges, id)
+  const owner = findToolOwner(after.nodes, after.edges, id)
+  return owner?.id === previous?.id && !!findOwnedTool(owner, tool)
 }
 
 /** The open forms that show these nodes. A tool's form edits the agent that
@@ -285,7 +284,12 @@ function restore(target: IGraph) {
   const ids = new Set(nodes.map((node) => node.id))
   const formStays =
     ids.has(live.clickedNodeId) &&
-    ownsClickedTool({ nodes, edges }, live.clickedNodeId, live.clickedToolId)
+    ownsClickedTool(
+      live,
+      { nodes, edges },
+      live.clickedNodeId,
+      live.clickedToolId,
+    )
   const edgeIds = new Set(edges.map((edge) => edge.id))
   useGraphStore.setState({
     nodes: [...nodes, ...pickers],
