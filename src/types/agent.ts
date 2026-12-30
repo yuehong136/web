@@ -263,7 +263,7 @@ export interface AgentTraceItem {
   inputs?: Record<string, unknown>
   outputs?: Record<string, unknown>
   message?: string
-  trace?: Array<{ message?: string } | AgentTraceItem>
+  trace?: Array<{ message?: string; progress?: number } | AgentTraceItem>
   traces?: AgentTraceItem[]
   [key: string]: unknown
 }

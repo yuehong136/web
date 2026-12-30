@@ -20,7 +20,7 @@ const baseTrace = (partial: Partial<AgentTraceItem>): AgentTraceItem => ({
   ...partial,
 })
 
-test('isPipelineCompleted is false until END node carries trace messages', () => {
+test('isPipelineCompleted requires a confirmed END even when the message contains valid JSON', () => {
   assert.equal(isPipelineCompleted(undefined), false)
   assert.equal(isPipelineCompleted([]), false)
   assert.equal(
@@ -36,31 +36,35 @@ test('isPipelineCompleted is false until END node carries trace messages', () =>
       baseTrace({ component_id: 'parser_0', status: 'success' }),
       baseTrace({
         component_id: 'END',
-        trace: [{ message: '{"chunks":[1,2]}' }],
+        trace: [{ progress: 1, message: '{"chunks":[1,2]}' }],
       }),
     ]),
     true,
   )
 })
 
-test('findPipelineEndOutput parses END trace JSON message and falls back to raw', () => {
+test('findPipelineEndOutput only accepts JSON from a successful END', () => {
   assert.equal(findPipelineEndOutput(undefined), undefined)
 
   const parsed = findPipelineEndOutput([
     baseTrace({
       component_id: 'END',
-      trace: [{ message: '{"chunks":[1,2]}' }],
+      trace: [{ progress: 1, message: '{"chunks":[1,2]}' }],
     }),
   ])
   assert.deepEqual(parsed, { chunks: [1, 2] })
 
-  const fallback = findPipelineEndOutput([
-    baseTrace({
-      component_id: 'END',
-      trace: [{ message: 'plain text result' }],
-    }),
-  ])
-  assert.equal(fallback, 'plain text result')
+  for (const row of [
+    { message: '{"chunks":[1]}' },
+    { progress: 0.5, message: '{"chunks":[1]}' },
+    { progress: 1, message: 'Debug run completed' },
+    { progress: 1, message: '{"chunks":[' },
+    { progress: 1 },
+  ]) {
+    const trace = [baseTrace({ component_id: 'END', trace: [row] })]
+    assert.equal(isPipelineCompleted(trace), row.progress === 1)
+    assert.equal(findPipelineEndOutput(trace), undefined)
+  }
 })
 
 test('isPipelineEndOutputEmpty is true when no END message is present', () => {
@@ -74,7 +78,7 @@ test('isPipelineEndOutputEmpty is true when no END message is present', () => {
     isPipelineEndOutputEmpty([
       baseTrace({
         component_id: 'END',
-        trace: [{ message: '{"a":1}' }],
+        trace: [{ progress: 1, message: '{"a":1}' }],
       }),
     ]),
     false,
@@ -87,11 +91,20 @@ test('isPipelineEndOutputEmpty distinguishes missing values from valid JSON', ()
     ['""', true],
     ['0', false],
     ['false', false],
-    ['[]', false],
-    ['{}', false],
+    ['[]', true],
+    ['{}', true],
+    ['"  "', true],
+    ['"正文"', false],
+    ['[{"metadata":{},"text":"正文"}]', false],
   ] as const) {
-    const trace = [baseTrace({ component_id: 'END', trace: [{ message }] })]
+    const trace = [
+      baseTrace({ component_id: 'END', trace: [{ progress: 1, message }] }),
+    ]
     assert.equal(isPipelineEndOutputEmpty(trace), empty, message)
+    assert.deepEqual(
+      findPipelineEndOutput(trace),
+      empty ? undefined : JSON.parse(message),
+    )
   }
 })
 

@@ -52,17 +52,7 @@ export function pipelineTraceStatus(trace?: AgentTraceItem[]) {
   }
   const end = trace.at(-1)
   if (end?.component_id !== END_COMPONENT_ID) return
-  const row = lastRow(end)
-  // Older snapshots contain only the final message. When progress is
-  // supplied, only a completed END can supply output.
-  if (
-    row?.progress === 1 ||
-    (row?.progress === undefined &&
-      typeof row?.message === 'string' &&
-      row.message.trim() &&
-      !['running', 'pending'].includes(pipelineStepStatus(end)))
-  )
-    return PipelineRuntimeStatus.SUCCESS
+  if (lastRow(end)?.progress === 1) return PipelineRuntimeStatus.SUCCESS
   return undefined
 }
 
@@ -75,15 +65,22 @@ export function findPipelineEndOutput(trace?: AgentTraceItem[]): unknown {
   const message = lastRow(trace?.at(-1))?.message
   if (typeof message !== 'string' || !message.trim()) return undefined
   try {
-    return JSON.parse(message)
+    const output: unknown = JSON.parse(message)
+    if (
+      output === null ||
+      (typeof output === 'string' && !output.trim()) ||
+      (Array.isArray(output) && !output.length) ||
+      (isRecord(output) && !Object.keys(output).length)
+    )
+      return undefined
+    return output
   } catch {
-    return message
+    return undefined
   }
 }
 
 export function isPipelineEndOutputEmpty(trace?: AgentTraceItem[]): boolean {
-  const output = findPipelineEndOutput(trace)
-  return output === undefined || output === null || output === ''
+  return findPipelineEndOutput(trace) === undefined
 }
 
 export function findLastFailureMessage(trace?: AgentTraceItem[]) {
