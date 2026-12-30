@@ -364,6 +364,8 @@ export default {
         add: 'Add instance',
         addModel: 'Add model',
         editModelTypes: 'Edit model',
+        needsType: 'Type needed',
+        setTypeHint: 'Edit this model to choose a type.',
         testModel: 'Test this model',
         probePassed: 'Last test passed',
         probeFailed: 'Last test failed',

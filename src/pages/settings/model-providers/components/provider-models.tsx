@@ -251,6 +251,7 @@ export function ProviderModels({
               const entry = index.get(model.id)
               const uses = usesOf(model)
               const on = model.status === 'active'
+              const needsType = !model.model_types.length
               const facts = [
                 model.instance_name === 'default'
                   ? t('common.modelPicker.defaultConnection')
@@ -275,11 +276,22 @@ export function ProviderModels({
                       >
                         {model.name}
                       </span>
-                      <ModelProbeStatus
-                        status={
-                          verification.statuses[model.id] ?? model.extra?.verify
-                        }
-                      />
+                      {needsType ? (
+                        <Badge
+                          tone="warning"
+                          variant="soft"
+                          className="shrink-0"
+                        >
+                          {t('settings.models.instances.needsType')}
+                        </Badge>
+                      ) : (
+                        <ModelProbeStatus
+                          status={
+                            verification.statuses[model.id] ??
+                            model.extra?.verify
+                          }
+                        />
+                      )}
                     </span>
                     <span className="flex min-w-0 items-center gap-space-xs">
                       {uses.length ? (
@@ -299,11 +311,17 @@ export function ProviderModels({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <ModelCapabilities
-                      types={model.model_types}
-                      visibleTypes={3}
-                      tools={model.is_tools}
-                    />
+                    {needsType ? (
+                      <span className="text-xs text-fg-muted">
+                        {t('settings.models.instances.setTypeHint')}
+                      </span>
+                    ) : (
+                      <ModelCapabilities
+                        types={model.model_types}
+                        visibleTypes={3}
+                        tools={model.is_tools}
+                      />
+                    )}
                   </TableCell>
                   <TableCell className="text-right text-xs whitespace-nowrap text-fg-muted tabular-nums">
                     {contextLabel(model, entry) ?? '—'}

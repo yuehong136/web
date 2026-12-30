@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { APIError, apiClient } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
+import { tenantModelSchema } from '@/api/llm-provider-types'
 
 const fixtureId = (index: number) => index.toString(16).padStart(32, 'a')
 const model = (index: number) => ({
@@ -1032,5 +1033,28 @@ test('registered OCR models send only selected settings and require confirmed va
       created.id,
       declaration,
     ),
+  )
+})
+
+test('only accepts inactive unclassified inventory rows and never projects them as selectable models', () => {
+  const candidate = { ...model(7), model_types: [] }
+  assert.equal(tenantModelSchema.safeParse(candidate).success, false)
+  const unclassified = tenantModelSchema.parse({
+    ...candidate,
+    effective_status: 'inactive',
+  })
+  const active = tenantModelSchema.parse(model(8))
+  assert.deepEqual(
+    projectTenantModels([unclassified, active]).Provider.llm.map(
+      (item) => item.id,
+    ),
+    [active.id, active.id],
+  )
+  assert.equal(
+    tenantModelSchema.safeParse({
+      ...unclassified,
+      model_types: ['chat', 'future'],
+    }).success,
+    false,
   )
 })
