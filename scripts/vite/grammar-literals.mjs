@@ -24,7 +24,9 @@ function poolRules(json) {
   const bindings = new Map()
   const declarations = []
   for (const [text, count] of counts) {
-    if (count < 2 || (count - 1) * (text.length - 6) < 120) continue
+    // Pool medium-sized repeated scopes too. Smaller savings mostly add
+    // bindings without reducing the compressed worker chunks.
+    if (count < 2 || (count - 1) * (text.length - 6) < 96) continue
     const name = 's' + bindings.size
     bindings.set(text, name)
     declarations.push(name + '=' + JSON.stringify(text))

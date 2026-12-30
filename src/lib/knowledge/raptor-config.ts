@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 export const DefaultRaptorPrompt = `Summarize the paragraphs below without inventing facts or changing numbers.
 Output exactly two parts in the same language as the source:
@@ -15,31 +15,26 @@ export const summaryDefaults = {
   clustering_ratio: 0.5,
 }
 
+// Dataset lists share this validation with the editor on the initial route.
+const ratio = (fallback: number) =>
+  z._default(z.number().check(z.gte(0), z.lte(1)), fallback)
+
 const summaryFields = {
-  prompt: z.string().trim().min(1).optional(),
-  max_token: z
-    .number()
-    .int()
-    .min(512)
-    .max(2048)
-    .default(summaryDefaults.max_token),
-  clustering_threshold: z
-    .number()
-    .min(0)
-    .max(1)
-    .default(summaryDefaults.clustering_threshold),
-  clustering_ratio: z
-    .number()
-    .min(0)
-    .max(1)
-    .default(summaryDefaults.clustering_ratio),
+  prompt: z.optional(z.string().check(z.trim(), z.minLength(1))),
+  max_token: z._default(
+    z.int().check(z.gte(512), z.lte(2048)),
+    summaryDefaults.max_token,
+  ),
+  clustering_threshold: ratio(summaryDefaults.clustering_threshold),
+  clustering_ratio: ratio(summaryDefaults.clustering_ratio),
 }
 
 export const treeSettings = z.strictObject({
   ...summaryFields,
-  rechunk: z.boolean().optional(),
-  max_errors: z.number().int().positive().optional(),
+  rechunk: z.optional(z.boolean()),
+  max_errors: z.optional(z.int().check(z.positive())),
 })
+export const optionalTreeSettings = z.optional(treeSettings)
 
 const retired = new Set([
   'clustering_method',
@@ -56,17 +51,19 @@ const retired = new Set([
 
 const parserFields = z.looseObject({
   ...summaryFields,
-  use_raptor: z.boolean().default(false),
-  scope: z.enum(['dataset', 'file']).default('file'),
-  auto_disable_for_structured_data: z.boolean().optional(),
-  do_raptor: z.boolean().optional(),
+  use_raptor: z._default(z.boolean(), false),
+  scope: z._default(z.enum(['dataset', 'file']), 'file'),
+  auto_disable_for_structured_data: z.optional(z.boolean()),
+  do_raptor: z.optional(z.boolean()),
 })
 
 const currentOptions = (config: Record<string, unknown>) =>
   !Object.keys(config).some((key) => retired.has(key))
 
-export const raptorSchema = parserFields.refine(currentOptions)
-export const raptorPatch = parserFields.partial().refine(currentOptions)
+export const raptorSchema = parserFields.check(z.refine(currentOptions))
+export const raptorPatch = z
+  .partial(parserFields)
+  .check(z.refine(currentOptions))
 
 /** Validate the original payload before transport. Do not fill in missing
  * fields on a partial update or change settings owned by pipeline nodes. */

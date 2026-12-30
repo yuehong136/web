@@ -1,5 +1,5 @@
 import { APIError } from './client'
-import { treeSettings } from '../lib/knowledge/raptor-config'
+import { optionalTreeSettings } from '../lib/knowledge/raptor-config'
 
 export interface WikiPreset {
   id: string
@@ -63,7 +63,7 @@ export function validTemplateConfigs(templates: GroupDraft['templates']) {
         typeof config === 'object' &&
         !Array.isArray(config) &&
         (template.kind !== 'tree' ||
-          treeSettings.optional().safeParse(config.raptor).success) &&
+          optionalTreeSettings.safeParse(config.raptor).success) &&
         (template.kind !== 'wiki' || !!wikiMode(config)) &&
         (config.rechunk === undefined || typeof config.rechunk === 'boolean') &&
         (config.rechunk_rules === undefined ||

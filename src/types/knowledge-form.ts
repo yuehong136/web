@@ -66,7 +66,7 @@ export const parserConfigSchema = z.looseObject({
   table_context_size: numericField().min(0).max(256).default(0),
   tag_kb_ids: z.array(z.string()).nullish(),
   topn_tags: numericField().min(1).max(10).default(3),
-  raptor: raptorSchema.optional(),
+  raptor: z.optional(raptorSchema),
   graphrag: graphragSchema.optional(),
   // MinerU 特定配置选项
   mineru_parse_method: z.enum(['auto', 'txt', 'ocr']).default('auto'),
