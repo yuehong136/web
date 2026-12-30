@@ -276,15 +276,7 @@ export function ProviderModels({
                       >
                         {model.name}
                       </span>
-                      {needsType ? (
-                        <Badge
-                          tone="warning"
-                          variant="soft"
-                          className="shrink-0"
-                        >
-                          {t('settings.models.instances.needsType')}
-                        </Badge>
-                      ) : (
+                      {!needsType && (
                         <ModelProbeStatus
                           status={
                             verification.statuses[model.id] ??
@@ -312,9 +304,13 @@ export function ProviderModels({
                   </TableCell>
                   <TableCell>
                     {needsType ? (
-                      <span className="text-xs text-fg-muted">
-                        {t('settings.models.instances.setTypeHint')}
-                      </span>
+                      <Badge
+                        tone="warning"
+                        variant="soft"
+                        className="whitespace-nowrap"
+                      >
+                        {t('settings.models.instances.needsType')}
+                      </Badge>
                     ) : (
                       <ModelCapabilities
                         types={model.model_types}
