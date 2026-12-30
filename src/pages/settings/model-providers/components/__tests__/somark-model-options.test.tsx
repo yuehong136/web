@@ -9,12 +9,12 @@ import { discoveredModelRegistration } from '../instance-payload'
 afterEach(() => vi.unstubAllGlobals())
 
 it.each([
-  ['en-US', 'Chemical structures'],
-  ['zh-CN', '化学结构式'],
-  ['ko-KR', '화학 구조식'],
+  ['en-US', 'Chemical structures', 'Image'],
+  ['zh-CN', '化学结构式', '图片'],
+  ['ko-KR', '화학 구조식', '이미지'],
 ] as const)(
   'edits scoped OCR settings with translated format labels in %s',
-  async (language, label) => {
+  async (language, label, imageLabel) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     vi.stubGlobal(
       'ResizeObserver',
@@ -61,6 +61,9 @@ it.each([
         ),
       )
       expect(host.textContent).toContain(label)
+      expect(host.querySelector('output[id$="cs"]')?.textContent).toBe(
+        imageLabel,
+      )
       expect(host.textContent).toContain('base64')
       expect(host.querySelector('[id$="-tools"]')).toBeNull()
       expect(host.querySelectorAll('[role=switch]')).toHaveLength(7)

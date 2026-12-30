@@ -131,7 +131,7 @@ export function SoMarkModelOptions({
             id={id + 'cs'}
             className="block py-space-sm text-sm text-fg-muted"
           >
-            image
+            {t('reference.docType.image')}
           </output>
         </div>
       </div>
