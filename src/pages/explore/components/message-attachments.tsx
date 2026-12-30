@@ -30,11 +30,12 @@ export function ExploreMessageAttachments({
                 key={file.id}
                 className="overflow-hidden rounded-xl border border-line-subtle bg-sunken"
               >
+                {/* Match the loading placeholder so decoding cannot collapse the question. */}
                 <DocumentImage
                   source={{ kind: 'runtime', fileId: file.id }}
                   alt={file.name}
                   preview
-                  className="max-h-64 w-full object-contain"
+                  className="max-h-64 min-h-16 w-full object-contain"
                 />
                 <div className="truncate px-3 py-1.5 text-xs text-fg-muted">
                   {file.name} · {formatBytes(file.size || 0)}
