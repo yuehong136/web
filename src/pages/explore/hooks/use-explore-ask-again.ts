@@ -57,6 +57,7 @@ export function useExploreAskAgain({
       base: messages.slice(0, answer - 1),
       questionId: question.id,
       files: question.files,
+      thinkingMode: question.thinkingMode,
       retrievalDepth: question.retrievalDepth,
       docIds: question.docIds,
       edited: changed,

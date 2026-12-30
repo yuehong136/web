@@ -36,6 +36,7 @@ describe('Explore send lifecycle and ownership', () => {
   let selectedModel: string
   let selectedApp: string
   let tts: boolean
+  let thinkingMode: 'enabled' | 'disabled' | undefined
   let retrievalDepth: 0 | 4 | undefined
   let canSearch: boolean
   let docIds: readonly string[] | undefined
@@ -62,6 +63,7 @@ describe('Explore send lifecycle and ownership', () => {
       appModelReference: 'app-model@OpenAI',
       settings: { ...defaultChatSettings, tts },
       canSearch,
+      thinkingMode,
       retrievalDepth,
       docIds,
       enableInternet: false,
@@ -99,6 +101,7 @@ describe('Explore send lifecycle and ownership', () => {
     refetch.mockClear()
     setInputValue.mockClear()
     selectedApp = ''
+    thinkingMode = undefined
     retrievalDepth = undefined
     canSearch = true
     docIds = undefined
@@ -222,6 +225,7 @@ describe('Explore send lifecycle and ownership', () => {
 
   it('keeps an explicit depth on a failed app question and retries without direct-chat fallback', async () => {
     selectedApp = 'app-A'
+    thinkingMode = 'disabled'
     retrievalDepth = 0
     vi.spyOn(conversationAPI, 'createConversation')
       .mockRejectedValueOnce(new Error('unavailable'))
@@ -234,16 +238,20 @@ describe('Explore send lifecycle and ownership', () => {
     expect(conversationAPI.chatServiceStream).not.toHaveBeenCalled()
     const original = shown()[0]
     expect(original.retrievalDepth).toBe(0)
+    expect(original.thinkingMode).toBe('disabled')
+    thinkingMode = 'enabled'
     retrievalDepth = 4
     await render()
     await act(async () => {
       await send(original.content, {
         base: [],
+        thinkingMode: original.thinkingMode,
         retrievalDepth: original.retrievalDepth,
       })
     })
     const completion = vi.mocked(conversationAPI.completion)
     expect(completion.mock.calls[0][0]).toMatchObject({
+      thinking: 'disabled',
       reasoning: 0,
       regenerate: true,
     })
@@ -253,6 +261,10 @@ describe('Explore send lifecycle and ownership', () => {
     await act(async () => {
       await send('Next')
     })
+    expect(completion.mock.calls[0][0].messages[0]).not.toHaveProperty(
+      'thinkingMode',
+    )
+    expect(completion.mock.calls[1][0].thinking).toBe('enabled')
     expect(completion.mock.calls[1][0].reasoning).toBe(4)
   })
 

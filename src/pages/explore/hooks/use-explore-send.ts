@@ -63,6 +63,7 @@ export function useExploreSend({
   appModelReference,
   settings,
   canSearch,
+  thinkingMode,
   retrievalDepth,
   docIds,
   enableInternet,
@@ -94,7 +95,7 @@ export function useExploreSend({
       const base = question?.base
       const chosen: TurnOptions = !selectedApp
         ? {}
-        : (question ?? { retrievalDepth, docIds })
+        : (question ?? { thinkingMode, retrievalDepth, docIds })
       const depth = chosen.retrievalDepth
       const scope =
         canSearch && chosen.docIds?.length ? chosen.docIds : undefined
@@ -116,6 +117,7 @@ export function useExploreSend({
           content,
           files: pendingFiles,
           id: questionId,
+          thinkingMode: chosen.thinkingMode,
           retrievalDepth: depth,
           docIds: scope,
         },
@@ -225,6 +227,7 @@ export function useExploreSend({
               })),
               quote: settings.quote,
               ...(depth === undefined ? {} : { reasoning: depth }),
+              ...(chosen.thinkingMode && { thinking: chosen.thinkingMode }),
               internet: enableInternet,
               ...(settings.metadataFilterMode === 'manual' &&
               settings.metadataCondition.conditions?.length
@@ -282,6 +285,7 @@ export function useExploreSend({
       provider,
       settings,
       canSearch,
+      thinkingMode,
       retrievalDepth,
       docIds,
       enableInternet,

@@ -81,8 +81,8 @@ it('preselects the app model once, skips unavailable choices and asks two models
     mime_type: 'text/plain',
     preview_url: 'data:sample',
   }
-  c.configure(0, { temperature: 0, thinking: false })
-  c.configure(1, { temperature: 0.7, thinking: true })
+  c.configure(0, { temperature: 0, thinking: 'disabled' })
+  c.configure(1, { temperature: 0.7, thinking: 'enabled' })
   expect(c.send({ ...draft, files: [file] }, context)).toBe(true)
   expect(c.send(draft, context)).toBe(false)
   expect(ask).toHaveBeenCalledTimes(2)
@@ -90,7 +90,7 @@ it('preselects the app model once, skips unavailable choices and asks two models
   expect(a).toMatchObject({
     llm_id: 'model-b',
     temperature: 0,
-    thinking: false,
+    thinking: 'disabled',
     reasoning: 0,
     internet: true,
     quote: true,
@@ -98,7 +98,7 @@ it('preselects the app model once, skips unavailable choices and asks two models
   expect(b).toMatchObject({
     llm_id: 'model-a',
     temperature: 0.7,
-    thinking: true,
+    thinking: 'enabled',
   })
   expect(a.messages).toEqual(b.messages)
   file.id = 'changed-after-send'
@@ -251,7 +251,7 @@ it('removes the third branch, remapping later retries and clearing old private h
     .mockImplementation(async ({ llm_id }) => done(llm_id))
   c.choose(2, options()[2])
   c.configure(0, { temperature: 0 })
-  c.configure(1, { thinking: true })
+  c.configure(1, { thinking: 'enabled' })
   c.send(draft, context)
   c.remove(2)
   expect(state().columns).toHaveLength(3)
@@ -337,7 +337,7 @@ it.each([0, 1])(
         expect(state().turns[row].answers[slot]?.phase).toBe('completed'),
       )
     c.choose(2, models[2])
-    c.configure(2, { temperature: 0, thinking: false })
+    c.configure(2, { temperature: 0, thinking: 'disabled' })
     c.send(draft, context)
     await waitFor(0, 2)
     const survivor = state().columns[2]
@@ -391,7 +391,7 @@ it.each([0, 1])(
     expect(request).toMatchObject({
       llm_id: 'model-c',
       temperature: 0,
-      thinking: false,
+      thinking: 'disabled',
       reasoning: 0,
     })
     expect(request.messages.at(-1)?.files).toEqual([

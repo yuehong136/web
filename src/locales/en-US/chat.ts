@@ -1,5 +1,15 @@
 export default {
   chat: {
+    turnThinking: {
+      label: 'Thinking',
+      useAppThinking: 'Use app setting',
+      appThinkingHelp: 'Off unless the app enables thinking.',
+      systemThinking: 'System default',
+      systemThinkingHelp: 'Use the system setting, currently off.',
+      nextThinking: 'Thinking for the next question',
+      on: 'On',
+      off: 'Off',
+    },
     retrievalDepth: {
       pin: 'Remember this depth for this app',
       unpin: 'Use this depth for the next question only',

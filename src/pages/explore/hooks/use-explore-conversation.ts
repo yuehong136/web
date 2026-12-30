@@ -5,7 +5,11 @@ import { v4 as uuidv4 } from 'uuid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { historyModelIdentities } from '@/lib/model-identity'
 import { useQueryClient } from '@tanstack/react-query'
-import { conversationAPI, type RetrievalDepth } from '@/api/conversation'
+import {
+  conversationAPI,
+  type RetrievalDepth,
+  type ThinkingMode,
+} from '@/api/conversation'
 import type { UploadedFileInfo } from '@/config/chat'
 import { useChatAbortController } from '@/hooks/use-chat-abort-controller'
 import { chatKeys } from '@/hooks/use-chat-request'
@@ -29,6 +33,7 @@ import { leaveConversation, withUnfinished } from '../unfinished-threads'
 
 export interface ExploreMessage {
   /** Local snapshot for retries, never serialized inside history. */
+  thinkingMode?: ThinkingMode
   retrievalDepth?: RetrievalDepth
   turn?: SessionTurn
   modelIdentity?: import('@/lib/model-identity').ModelIdentitySnapshot

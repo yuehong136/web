@@ -17,6 +17,7 @@ export type { AnswerStatus, AnswerStatusKind } from '@/lib/chat/answer-status'
 // 消息类型
 export interface ChatMessage {
   /** Local snapshot for retries, omitted from API history. */
+  thinkingMode?: import('@/api/conversation').ThinkingMode
   retrievalDepth?: import('@/api/conversation').RetrievalDepth
   /** On a question: the documents its answer was limited to. */
   docIds?: readonly string[]

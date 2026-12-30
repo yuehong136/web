@@ -1,4 +1,14 @@
 export const translations = {
+  'chat.turnThinking.label': '추론',
+  'chat.turnThinking.useAppThinking': '앱 설정 사용',
+  'chat.turnThinking.appThinkingHelp':
+    '앱에서 설정하지 않으면 추론이 꺼집니다.',
+  'chat.turnThinking.systemThinking': '시스템 기본값',
+  'chat.turnThinking.systemThinkingHelp':
+    '시스템 설정을 따릅니다. 현재는 꺼져 있습니다.',
+  'chat.turnThinking.nextThinking': '다음 질문의 추론 모드',
+  'chat.turnThinking.on': '켜기',
+  'chat.turnThinking.off': '끄기',
   'chat.retrievalDepth.pin': '이 앱의 검색 깊이 기억하기',
   'chat.retrievalDepth.unpin': '다음 질문에만 이 깊이 사용',
   'chat.retrievalDepth.pinned': '이 앱에 저장한 검색 깊이',

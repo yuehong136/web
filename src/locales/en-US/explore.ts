@@ -21,11 +21,8 @@ export default {
       view: 'View model answers',
       settings: 'Adjust {{model}}',
       temperature: 'Temperature',
-      thinking: 'Thinking',
       thinkingHelp: 'Applies to models that support thinking.',
       inherit: 'Default',
-      on: 'On',
-      off: 'Off',
       reset: 'Reset',
       nextOnly:
         'Changes apply to your next question. A retry keeps the original settings.',

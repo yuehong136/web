@@ -57,6 +57,9 @@ const SkillPanel = lazyPanel(async () => ({
   default: (await import('./SkillPanel')).SkillPanel,
 }))
 // Ordinary model conversations do not need the knowledge-search picker.
+const ThinkingSelect = lazyPanel(async () => ({
+  default: (await import('@/components/chat/thinking-select')).ThinkingSelect,
+}))
 const RetrievalDepthSelect = lazyPanel(
   async () => ({
     default: (await import('@/components/chat/retrieval-depth-select'))
@@ -133,6 +136,8 @@ export function HomeComposer({
     selectedMCPIds: chosenMCPIds,
     retrievalDepth,
     setRetrievalDepth,
+    thinkingMode,
+    setThinkingMode,
     selectApp,
     removeApp,
     selectSkill,
@@ -239,6 +244,7 @@ export function HomeComposer({
   const chooseApp = (chosen: DialogApp, thread?: string | null) => {
     if (!locked) {
       cleanAt()
+      void ThinkingSelect.preload()
       if (hasKnowledgeSearch(chosen)) {
         void RetrievalDepthSelect.preload()
         void DocumentScopePicker.preload()
@@ -318,6 +324,13 @@ export function HomeComposer({
                       ),
                     }
               }
+            />
+          )}
+          {appId && (
+            <ThinkingSelect
+              value={thinkingMode}
+              onChange={setThinkingMode}
+              disabled={sendBlocked && !queues}
             />
           )}
           {hasKnowledgeSearch(app) && (
