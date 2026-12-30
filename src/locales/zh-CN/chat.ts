@@ -175,6 +175,9 @@ export default {
       openFailed: '产物打开失败',
     },
     composer: {
+      resize: '调整输入框高度',
+      resizeHint: '拖动或按上下方向键调整，双击或按回车恢复自动高度',
+      autoHeight: '跟随内容自动调整',
       startRecording: '开始语音输入',
       stopRecording: '停止并转写',
       cancelRecording: '取消语音输入',

@@ -125,6 +125,7 @@ export function ChatInputBox({
   const { t } = useTranslation()
   return (
     <ChatComposer
+      resizable
       ref={inputRef}
       // Keep all tool buttons reachable. Only the model name may shrink.
       className="tide-composer [&_.chat-composer-toolbar>div:first-child]:min-w-max"

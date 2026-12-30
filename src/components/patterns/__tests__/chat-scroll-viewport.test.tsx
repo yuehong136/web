@@ -47,9 +47,10 @@ const space = () =>
       ?.style.getPropertyValue(CHAT_ANCHOR_SPACE_VAR) ?? '',
   ) || 0
 // Like a browser: never less than the viewport.
-const scrollHeight = () => Math.max(CLIENT_HEIGHT, contentHeight + space())
+const viewportHeight = () => log()?.clientHeight ?? CLIENT_HEIGHT
+const scrollHeight = () => Math.max(viewportHeight(), contentHeight + space())
 const clamp = (top: number) =>
-  Math.min(Math.max(0, top), Math.max(0, scrollHeight() - CLIENT_HEIGHT))
+  Math.min(Math.max(0, top), Math.max(0, scrollHeight() - viewportHeight()))
 /** Where the newest question is in the viewport, in px from its top. */
 const questionInView = () => questions.at(-1)!.top - scrollTop
 
@@ -583,5 +584,56 @@ describe('reading earlier messages', () => {
     await resize(1600)
 
     expect(scrollTop).toBe(1200)
+  })
+})
+
+describe('resizing the composer after a short answer', () => {
+  const finished = async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await render()
+    expect(questionInView()).toBe(16)
+    expect(jumpButton()).toBeNull()
+  }
+  const shrink = async (height: number) => {
+    Object.defineProperty(log(), 'clientHeight', {
+      value: height,
+      configurable: true,
+    })
+    await resize(contentHeight)
+  }
+
+  it('follows the finished answer only when the shorter view would hide its end', async () => {
+    await finished()
+    await shrink(320)
+    expect(questionInView()).toBe(16)
+    await shrink(220)
+    expect(scrollTop).toBe(1040)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+    await shrink(160)
+    expect(scrollTop).toBe(1100)
+    await userScrollTo(830)
+    await shrink(130)
+    expect(scrollTop).toBe(830)
+  })
+  it('leaves a pending reply, an earlier reading position and selected text in place', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1200)
+    await shrink(180)
+    expect(questionInView()).toBe(16)
+    await render()
+    await shrink(400)
+    const selection = document.getSelection()!
+    selection.selectAllChildren(log().querySelector('[data-turn-id]')!)
+    await shrink(160)
+    expect(questionInView()).toBe(16)
+    selection.removeAllRanges()
+    await shrink(400)
+    await userScrollTo(940)
+    await shrink(160)
+    expect(scrollTop).toBe(940)
   })
 })

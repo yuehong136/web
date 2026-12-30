@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { ListPlus, Mic, Square, X } from 'lucide-react'
 import { useChatTranscription } from '@/hooks/use-chat-transcription'
 import { Button } from '@/components/ui/button'
+import { ComposerResizeHandle } from './composer-resize-handle'
 import { ComposerSendButton } from './composer-send-button'
 import { OPEN_LAYER } from './open-layer'
 import {
@@ -54,6 +55,8 @@ export interface ChatComposerProps {
   allowEmpty?: boolean
   labels?: { submit?: string; stop?: string }
   slots?: ComposerSlots
+  /** Let the user switch between a fixed draft height and automatic growth. */
+  resizable?: boolean
   autoSize?: { minRows?: number; maxRows?: number }
   /** Files pasted into the draft; without it pasting files does nothing. */
   onPasteFile?: (files: FileList) => void
@@ -87,6 +90,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
       labels,
       slots,
       autoSize,
+      resizable = false,
       onPasteFile,
       onQueue,
       queueBlocked,
@@ -95,6 +99,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
     ref,
   ) {
     const { t } = useTranslation()
+    const [height, setHeight] = useState<number>()
     const recording = useChatTranscription(
       !disabled && state.kind === 'ready' ? transcriptionScope : undefined,
       (text) =>
@@ -170,6 +175,9 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
           onFiles={onPasteFile}
           data-composer-surface
         >
+          {resizable && (
+            <ComposerResizeHandle height={height} onHeight={setHeight} />
+          )}
           {slots?.quote}
           {(slots?.context || slots?.attachments) && (
             <PromptInputHeader className="chat-composer-context">
@@ -185,6 +193,7 @@ export const ChatComposer = forwardRef<ChatComposerRef, ChatComposerProps>(
             onKeyDown={stopOnEscape}
             placeholder={placeholder}
             disabled={disabled}
+            manualHeight={resizable ? height : undefined}
             minRows={autoSize?.minRows ?? 2}
             maxRows={autoSize?.maxRows ?? 7}
           />

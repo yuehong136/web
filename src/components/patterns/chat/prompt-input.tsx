@@ -126,6 +126,7 @@ export type PromptInputTextareaProps = Omit<
 > & {
   value: string
   onChange: (value: string) => void
+  manualHeight?: number
   minRows?: number
   maxRows?: number
 }
@@ -158,6 +159,7 @@ export const PromptInputTextarea = forwardRef<
   {
     value,
     onChange,
+    manualHeight,
     minRows = 2,
     maxRows = 7,
     className,
@@ -187,6 +189,10 @@ export const PromptInputTextarea = forwardRef<
 
   const resize = useCallback(() => {
     const textarea = element.current
+    if (manualHeight !== undefined) {
+      measured.current = null
+      return
+    }
     if (!textarea || sizesToContent()) return
     const previous = measured.current
     measured.current = textarea.value
@@ -206,12 +212,17 @@ export const PromptInputTextarea = forwardRef<
     const height = Math.min(Math.max(textarea.scrollHeight, min), max)
     textarea.style.height = `${height}px`
     textarea.style.overflowY = textarea.scrollHeight > max ? 'auto' : 'hidden'
-  }, [maxRows, minRows])
+  }, [manualHeight, maxRows, minRows])
 
   useLayoutEffect(resize, [resize, value])
   useLayoutEffect(() => {
     const textarea = element.current
-    if (!textarea || sizesToContent() || typeof ResizeObserver === 'undefined')
+    if (
+      manualHeight !== undefined ||
+      !textarea ||
+      sizesToContent() ||
+      typeof ResizeObserver === 'undefined'
+    )
       return
     // Soft wraps can change when a side panel opens, without an edit. Ignore
     // our own height changes and allow the draft to shrink when space returns.
@@ -226,12 +237,13 @@ export const PromptInputTextarea = forwardRef<
     })
     observer.observe(textarea)
     return () => observer.disconnect()
-  }, [resize])
+  }, [manualHeight, resize])
 
   return (
     <InputGroupTextarea
       ref={element}
       rows={minRows}
+      data-manual-height={manualHeight !== undefined || undefined}
       value={value}
       className={cn('prompt-input-textarea', className)}
       style={
@@ -239,6 +251,9 @@ export const PromptInputTextarea = forwardRef<
           '--prompt-min-rows': minRows,
           '--prompt-max-rows': maxRows,
           ...style,
+          ...(manualHeight === undefined
+            ? {}
+            : { height: manualHeight, overflowY: 'auto' }),
         } as CSSProperties
       }
       {...props}

@@ -18,11 +18,15 @@ let contentHeight = 0
 let measuredAt: string[] = []
 
 const textarea = () => host.querySelector('textarea')!
-const render = (value: string) =>
+const render = (value: string, manualHeight?: number) =>
   act(async () =>
     root.render(
       <PromptInput onSubmit={() => undefined}>
-        <PromptInputTextarea value={value} onChange={() => undefined} />
+        <PromptInputTextarea
+          manualHeight={manualHeight}
+          value={value}
+          onChange={() => undefined}
+        />
       </PromptInput>,
     ),
   )
@@ -211,3 +215,27 @@ it('leaves line breaks, repeated Enter and IME confirmation to the editor', asyn
   expect(await enter()).toBe(true)
   expect(onSubmit).toHaveBeenCalledOnce()
 })
+
+it.each([false, true])(
+  'leaves manual drafts alone and restores auto sizing (native %s)',
+  async (native) => {
+    supportFieldSizing(native)
+    await render('one')
+    measuredAt = []
+    contentHeight = 640
+    await render('one', 92)
+    await render(FIVE_LINES, 92)
+    await render(FIVE_LINES + '!', 144)
+    expect(measuredAt).toEqual([])
+    expect(textarea().style.height).toBe('144px')
+    expect(textarea().style.overflowY).toBe('auto')
+    expect(textarea().hasAttribute('data-manual-height')).toBe(true)
+    contentHeight = 100
+    await render(FIVE_LINES + '!')
+    expect(textarea().hasAttribute('data-manual-height')).toBe(false)
+    expect(textarea().style.height).toBe(native ? '' : '100px')
+    expect(textarea().style.overflowY).toBe(native ? '' : 'hidden')
+    if (native) expect(measuredAt).toEqual([])
+    else expect(measuredAt[0]).toBe('auto')
+  },
+)
