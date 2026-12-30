@@ -1,4 +1,5 @@
 import type { AgentGraphNode, AgentTemplate } from '@/types/agent'
+import { templateModelRequirements } from './template-model-binding'
 import { Operator } from '@/pages/agent/constant'
 import { checkGraph } from '@/pages/agent/validation/graph-checks'
 
@@ -87,11 +88,13 @@ export function templateContents(template: AgentTemplate) {
       .filter((tool) => lacksKey((tool.params ?? {}) as Form))
       .map((tool) => String(tool.component_name)),
   ])
+  const requirements = templateModelRequirements(template.dsl)
   return {
+    requirements,
     steps,
     links,
     needs: {
-      models: named('noModel').length,
+      models: requirements.reduce((total, need) => total + need.count, 0),
       datasets: named('noDataset'),
       keys: [...new Set(keys)],
     },

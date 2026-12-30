@@ -1,19 +1,52 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { createMemoryRouter } from 'react-router'
+import { createMemoryRouter, MemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { stubNativeDialog } from '@/components/ui/__tests__/native-dialog'
 import { countFlowNodes } from '@/lib/agent'
 import { changeLanguage } from '@/locales/i18n'
 import type { AgentTemplate } from '@/types/agent'
-import '../components/template-dialog'
+import { ModelOwner } from '@/hooks/model-owner'
+import { TemplateDialog } from '../components/template-dialog'
 import { templateContents } from '../template-contents'
 import AgentTemplatesPage from '../templates'
 
 const mock = vi.hoisted(() => ({
   templates: [] as unknown[],
   setAgent: vi.fn(),
+  disabled: false,
+  failed: false,
+  retry: vi.fn(),
+}))
+vi.mock('@/hooks/use-llm-request', () => ({
+  useFetchMyLLMs: () => ({
+    myLLMs: {
+      Fixture: {
+        tags: '',
+        llm: [
+          {
+            id: 'a'.repeat(32),
+            type: 'chat',
+            name: 'Fixture reader',
+            is_tools: true,
+            available: !mock.disabled,
+          },
+          {
+            id: 'b'.repeat(32),
+            type: 'chat',
+            name: 'No tools',
+            is_tools: false,
+          },
+          { id: 'c'.repeat(32), type: 'chat', name: 'Disabled', status: '0' },
+          { type: 'chat', name: 'Name only', is_tools: true },
+        ],
+      },
+    },
+    isLoading: false,
+    isError: mock.failed,
+    refetch: mock.retry,
+  }),
 }))
 vi.mock('@/hooks/use-agent-request', () => ({
   useFetchAgentTemplates: () => ({
@@ -112,6 +145,9 @@ beforeEach(async () => {
   vi.stubGlobal('matchMedia', () =>
     Object.assign(new EventTarget(), { matches: false }),
   )
+  mock.disabled = false
+  mock.failed = false
+  mock.retry.mockReset()
   mock.templates = [
     desk,
     template('stock', 'Stock research', 'Recommended'),
@@ -179,7 +215,7 @@ it('keeps the category and the search in the address', async () => {
   expect(names()).toHaveLength(3)
 })
 
-it('shows what is inside before anything is created, then creates it unchanged', async () => {
+it('requires an explicit active tool model and keeps it for retry without editing the source', async () => {
   mock.setAgent
     .mockRejectedValueOnce(new Error('private-trace'))
     .mockResolvedValue({ id: 'new' })
@@ -208,6 +244,19 @@ it('shows what is inside before anything is created, then creates it unchanged',
     )
   await submit()
   await settle()
+  expect(mock.setAgent).not.toHaveBeenCalled()
+  const picker = dialog.querySelector('button[aria-label="Chat model"]')
+  expect(picker).not.toBeNull()
+  await click(picker)
+  await settle()
+  const option = [...document.querySelectorAll('[role="option"]')].find(
+    (item) => item.textContent?.includes('Fixture reader'),
+  )
+  expect(document.body.textContent).not.toMatch(/No tools|Disabled|Name only/)
+  await click(option)
+  await settle()
+  await submit()
+  await settle()
   expect(
     dialog.querySelector('[data-slot="create-error"]')?.textContent,
   ).toContain('what you filled in is kept')
@@ -219,7 +268,71 @@ it('shows what is inside before anything is created, then creates it unchanged',
     canvas_category: 'agent_canvas',
     avatar: 'data:image/png;base64,AA',
     description: 'Help desk for the team',
-    dsl,
+    dsl: expect.objectContaining({
+      graph: expect.objectContaining({
+        nodes: expect.arrayContaining([
+          expect.objectContaining({
+            id: 'Agent:one',
+            data: expect.objectContaining({
+              form: expect.objectContaining({ llm_id: 'a'.repeat(32) }),
+            }),
+          }),
+        ]),
+      }),
+    }),
   })
+  expect(dsl.graph.nodes[0].data.form.llm_id).toBe('')
   expect(router.state.location.pathname).not.toBe('/agent-templates')
+})
+
+it('rejects stale selections after inventory, owner and template changes, and supports retry', async () => {
+  const close = vi.fn()
+  const redraw = async (owner = 'one', id = 'desk') => {
+    const entry = (
+      <ModelOwner.Provider value={owner}>
+        <TemplateDialog template={{ ...desk, id }} onClose={close} />
+      </ModelOwner.Provider>
+    )
+    await act(async () => root.render(<MemoryRouter>{entry}</MemoryRouter>))
+    await settle()
+  }
+  const trigger = () =>
+    document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Chat model"]',
+    )!
+  const submit = () =>
+    document.querySelector<HTMLButtonElement>('dialog button[type="submit"]')!
+  const select = async () => {
+    await click(trigger())
+    await settle()
+    await click(
+      [...document.querySelectorAll('[role="option"]')].find((item) =>
+        item.textContent?.includes('Fixture reader'),
+      ),
+    )
+    await settle()
+    expect(submit().disabled).toBe(false)
+  }
+  mock.failed = true
+  await redraw()
+  expect(submit().disabled).toBe(true)
+  await click(document.querySelector('dialog [role="alert"] button'))
+  expect(mock.retry).toHaveBeenCalledOnce()
+  mock.failed = false
+  await redraw()
+  await select()
+  mock.disabled = true
+  await redraw()
+  expect(submit().disabled).toBe(true)
+  await click(submit())
+  mock.disabled = false
+  await redraw('two')
+  expect(submit().disabled).toBe(true)
+  expect(trigger().textContent).not.toContain('Fixture reader')
+  await select()
+  await redraw('two', 'another')
+  expect(submit().disabled).toBe(true)
+  expect(trigger().textContent).not.toContain('Fixture reader')
+  expect(mock.setAgent).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
 })

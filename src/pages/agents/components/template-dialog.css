@@ -73,3 +73,15 @@
 .template-steps > li:hover {
   background-color: var(--color-fill-hover);
 }
+
+.template-model-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xs);
+}
+
+@media (width < 48rem) {
+  .template-dialog > :last-child {
+    order: -1;
+  }
+}
