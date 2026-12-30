@@ -632,6 +632,70 @@ describe('resizing the composer after a short answer', () => {
     expect(jumpButton()).toBeNull()
   })
 
+  it.each(['scroll', 'resize'])(
+    'restores the anchor when an attachment placeholder collapses before a %s event',
+    async (first) => {
+      questions = [{ id: 'q1', top: 24 }]
+      contentHeight = 272
+      await render({ pending: true })
+      await resize(contentHeight)
+      expect(scrollTop).toBe(8)
+      // The browser clamps to the new end before the spacer can grow.
+      contentHeight -= 64
+      scrollTop = clamp(scrollTop)
+      expect(scrollTop).toBe(0)
+      if (first === 'scroll')
+        await act(async () => log().dispatchEvent(new Event('scroll')))
+      await resize(contentHeight)
+      expect(questionInView()).toBe(16)
+      await resize(300)
+      await render()
+      await shrink(220)
+      expect(scrollTop).toBe(80)
+      expect(jumpButton()).toBeNull()
+    },
+  )
+
+  it('leaves a reader who scrolled to the top while the anchor was still reachable', async () => {
+    questions = [{ id: 'q1', top: 24 }]
+    contentHeight = 272
+    await render({ pending: true })
+    await resize(contentHeight)
+    await userScrollTo(0)
+    await resize(208)
+    await resize(300)
+    await render()
+    await shrink(220)
+    expect(scrollTop).toBe(0)
+    expect(jumpButton()).not.toBeNull()
+  })
+
+  it('keeps a short answer in view if the attachment loads after the composer grows', async () => {
+    await finished()
+    await shrink(300)
+    expect(questionInView()).toBe(16)
+    await resize(1350)
+    expect(scrollTop).toBe(1050)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('keeps following small drag steps after a finished reply', async () => {
+    await finished()
+    await shrink(300)
+    await shrink(260)
+    expect(scrollTop).toBe(1000)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('does not follow a late image after the reader scrolls away', async () => {
+    await finished()
+    await shrink(300)
+    await userScrollTo(880)
+    await resize(1350)
+    expect(scrollTop).toBe(880)
+    expect(jumpButton()).not.toBeNull()
+  })
+
   it('waits for the last stream frame even if ending it changes no dimensions', async () => {
     await loadHistory(1000)
     await send('q2')

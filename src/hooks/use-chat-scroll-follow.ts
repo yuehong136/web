@@ -69,13 +69,9 @@ export interface ChatScrollFollow {
 }
 
 /**
- * Single scroll owner for a chat log, in the way current chat products work:
- * a new question is anchored near the top and its answer streams in below
- * without dragging the view; loaded history opens at the latest message; a
- * reader who scrolls up is never disturbed; a button returns to the latest,
- * after which the view follows. Size changes are observed (streamed text,
- * images, tables, a resized viewport) instead of re-scrolling on render, and
- * nothing moves while the reader is selecting text.
+ * Anchor a new question as its answer streams. Open history at the latest
+ * message and follow it until the reader scrolls away. Observe layout changes
+ * (including late images) without disturbing readers or text selections.
  */
 export function useChatScrollFollow({
   anchorKey,
@@ -222,17 +218,22 @@ export function useChatScrollFollow({
   )
 
   /**
-   * Puts the question back where it was when rows above it change height: a
-   * row laid out for the first time (`content-visibility` gives it a
-   * placeholder height until then), a late image. Only while the view is
-   * still where it was put: once the reader scrolls, it is theirs.
+   * Keep the question in place until the reader takes over. Rows above
+   * can move it, while a shrinking attachment below can clamp scrollTop
+   * without moving the question in the document.
    */
   const holdAnchor = useCallback(
     (element: HTMLElement) => {
-      const target = layoutAnchor(element)
       const put = anchorTop.current
-      if (target === null || put === null || Math.abs(target - put) < 1)
-        return false
+      // Check the old scroll range before layoutAnchor restores the spacer.
+      const top = element.scrollTop
+      const clamped =
+        put !== null &&
+        top < put - 1 &&
+        Math.abs(element.scrollHeight - element.clientHeight - top) < 1
+      const target = layoutAnchor(element)
+      if (target === null || put === null) return false
+      if (!clamped && Math.abs(target - put) < 1) return false
       const smooth = smoothSince.current !== null
       if (!smooth && Math.abs(lastScrollTop.current - put) > 1) {
         anchorTop.current = null
@@ -435,18 +436,15 @@ export function useChatScrollFollow({
     const onResize = () => {
       // Sizes are observed after layout: the rows are at their real height.
       reserving.current = false
-      // New content is content that arrived below the view. A taller thread
-      // alone does not say so: rows above the view that are laid out for the
-      // first time (`content-visibility`) make it taller too, and the
-      // browser's scroll anchoring moves the view along with them.
       const expanded = expandedHeight()
+      if (mode.current === 'anchor' && !returning.current) holdAnchor(container)
+      // Count growth below the view, excluding reflow and disclosures.
       const bottom = endOf(container) - container.scrollTop
       const grew =
         width === container.clientWidth &&
         bottom > contentBottom.current + expanded + 1
-      // The final row and a taller composer may share a layout. The end
-      // must fit in the old view, even including that last row. While the
-      // reply streams, keep the question anchored across drag steps.
+      // Keep the original height while a short turn still fits. Its image
+      // can finish loading even after the final stream frame and the drag.
       const deferred = deferredResize.current
       const available = deferred?.height ?? height
       const fitsOriginalView =
@@ -458,14 +456,16 @@ export function useChatScrollFollow({
         bottom <= available + 1 &&
         available > container.clientHeight &&
         !isSelecting()
+      // Recheck small drag steps precisely. A stream ending at the same
+      // height still respects the usual near-bottom threshold.
+      const tolerance =
+        deferred && height === container.clientHeight ? LATEST_THRESHOLD_PX : 1
+      const clippedAnswer =
+        fitsOriginalView && bottom > container.clientHeight + tolerance
       deferredResize.current =
-        fitsOriginalView && pendingRef.current
+        fitsOriginalView && (pendingRef.current || !clippedAnswer)
           ? { height: available, check: onResize }
           : null
-      // After streaming, don't move a reader who is still at the latest.
-      const clippedAnswer =
-        fitsOriginalView &&
-        bottom > container.clientHeight + (deferred ? LATEST_THRESHOLD_PX : 1)
       width = container.clientWidth
       height = container.clientHeight
       // Keep the newly opened section under the reader's pointer/focus.
@@ -481,8 +481,7 @@ export function useChatScrollFollow({
       } else if (clippedAnswer && !pendingRef.current) {
         setSpace(0)
         scrollToLatest()
-      } else if (mode.current === 'anchor') holdAnchor(container)
-      else if (mode.current === 'follow' && !isSelecting())
+      } else if (mode.current === 'follow' && !isSelecting())
         scrollTo(container, latestTop(container), 'auto')
       if (smoothScrolling()) {
         contentBottom.current = endOf(container) - container.scrollTop
