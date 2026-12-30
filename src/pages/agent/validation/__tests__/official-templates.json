@@ -289,6 +289,7 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:GrandLionsJump",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
@@ -1002,6 +1003,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:FairToolsLive",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -1050,6 +1052,7 @@
               "tools": [
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:SlickYearsCough",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 }
@@ -2857,6 +2860,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:BetterSitesSend",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -2921,6 +2925,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:EagerNailsRemain",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3203,6 +3208,7 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:NewPumasLick",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
@@ -3336,6 +3342,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:SlickSpidersTurn",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3384,6 +3391,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:IcyPawsRescue",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3921,6 +3929,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:TinyRiceTell",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -4096,6 +4105,7 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:BrightHoursRise",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
@@ -4759,6 +4769,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:RichTermsCamp",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -4779,6 +4790,7 @@
                 },
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:RichTermsCamp",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 }
@@ -5004,6 +5016,7 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:BrightMoonsGlow",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
@@ -5152,6 +5165,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:WildSheepMarch",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -5172,16 +5186,19 @@
                 },
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:GreatToolsSmile",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 },
                 {
                   "component_name": "Google",
+                  "id": "Google:SafeSongsRead",
                   "name": "Google",
                   "params": { "api_key": "", "country": "us", "language": "en" }
                 },
                 {
                   "component_name": "Bing",
+                  "id": "Bing:SharpMoonsSpin",
                   "name": "Bing",
                   "params": {
                     "api_key": "YOUR_API_KEY (obtained f",
@@ -5192,11 +5209,13 @@
                 },
                 {
                   "component_name": "DuckDuckGo",
+                  "id": "DuckDuckGo:WideDeerHunt",
                   "name": "DuckDuckGo",
                   "params": { "channel": "text" }
                 },
                 {
                   "component_name": "Wikipedia",
+                  "id": "Wikipedia:CoolYearsTell",
                   "name": "Wikipedia",
                   "params": { "language": "en" }
                 }
@@ -5387,6 +5406,7 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:WarmWeeksRead",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
