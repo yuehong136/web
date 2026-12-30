@@ -278,6 +278,53 @@ it('keeps a newer selection visible while the previous write refreshes the same 
   expect(container.textContent).toContain(
     i18n.t('settings.models.defaultsSaved'),
   )
+  await act(async () => {
+    button('settings.models.defaultsUndo')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update).toHaveBeenLastCalledWith('chat', fixtureId(2))
+})
+it('does not retry a superseded failure after a newer choice has saved', async () => {
+  await render()
+  const first = Promise.withResolvers<void>()
+  mocks.update.mockReturnValueOnce(first.promise)
+  await choose('chat', fixtureId(2))
+  await choose('chat', fixtureId(1))
+  await act(async () => {
+    first.reject(Error('first save failed'))
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['chat', fixtureId(2)],
+    ['chat', fixtureId(1)],
+  ])
+  expect(select('chat').value).toBe(fixtureId(1))
+  expect(button('common.retry')).toBeUndefined()
+  expect(container.textContent).toContain(
+    i18n.t('settings.models.defaultsSaved'),
+  )
+})
+it('keeps a failed choice retryable after saving another use', async () => {
+  await render()
+  mocks.update.mockRejectedValueOnce(Error('chat failed'))
+  await choose('chat', fixtureId(2))
+  await choose('ocr', fixtureId(3))
+  expect(select('chat').value).toBe(fixtureId(2))
+  expect(select('ocr').value).toBe(fixtureId(3))
+  expect(button('common.retry')).toBeTruthy()
+  await act(async () => {
+    button('common.retry')!.click()
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['chat', fixtureId(2)],
+    ['ocr', fixtureId(3)],
+    ['chat', fixtureId(2)],
+  ])
+  expect(button('common.retry')).toBeUndefined()
 })
 it('undoes the last saved choice by saving what it replaced', async () => {
   await render()
