@@ -10,7 +10,11 @@ import {
   PageErrorState,
   PageLoadingState,
 } from '@/components/patterns'
-import { buildAgentCanvasPath, isPipelineFlow } from '@/lib/agent'
+import {
+  buildAgentCanvasPath,
+  isOwnAgent,
+  isPipelineFlow,
+} from '@/lib/agent-entry'
 import { toast } from '@/lib/toast'
 import AgentCanvas from './canvas'
 import { NODE_ORIGIN } from './canvas/viewport'
@@ -19,7 +23,6 @@ import { EditorOverview } from './components/editor-overview'
 import { LeaveAgentDialog } from './components/leave-agent-dialog'
 import { SaveStatus } from './components/save-status'
 import { useAuthStore } from '@/stores/auth'
-import { isOwnAgent } from '@/pages/agents/agent-identity'
 import { SharedAgentCanvas } from './components/shared-agent-canvas'
 import { useAgentDraft, type HydratedGraph } from './draft'
 import type { IFlow } from './types'

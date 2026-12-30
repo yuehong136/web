@@ -86,10 +86,11 @@ export function ComposerResizeHandle({ height, onHeight }: Props) {
       )
   }
   return (
-    <span className="composer-resize-handle">
+    <span className="composer-resize-handle absolute left-1/2 grid h-6 w-16 -translate-x-1/2 touch-none place-items-center rounded-radius-full select-none">
       <input
         ref={handle}
         type="range"
+        className="pointer-events-none absolute inset-0 size-full touch-none opacity-0"
         aria-label={t('chat.composer.resize')}
         aria-orientation="vertical"
         min={MIN_HEIGHT}
@@ -126,6 +127,7 @@ export function ComposerResizeHandle({ height, onHeight }: Props) {
       {/* Pointer movement is relative to the top edge. A native range track
           would jump to an absolute value under the finger on touch release. */}
       <span
+        className="absolute inset-0 touch-none"
         aria-hidden="true"
         title={t('chat.composer.resizeHint')}
         onPointerDown={(event) => {

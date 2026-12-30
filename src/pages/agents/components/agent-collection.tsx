@@ -16,14 +16,18 @@ import {
   ResourceChip,
   ResourceCreateCard,
 } from '@/components/patterns/resource-card'
-import { isPipelineFlow, resolveLocalizedText } from '@/lib/agent-entry'
+import {
+  isOwnAgent,
+  isPipelineFlow,
+  resolveLocalizedText,
+} from '@/lib/agent-entry'
 import { CompilationGroupItem } from './compilation-group-item'
 import {
   COMPILATION_GROUP,
   type AgentCatalogItem,
   type AgentFlow,
 } from '@/types/agent'
-import { flowTypeName, isOwnAgent } from '../agent-identity'
+import { flowTypeName } from '../agent-identity'
 import type { AgentTimeFormat } from '../agent-list-params'
 import { splitAgentTags } from '../tag-utils'
 import { AgentActions, type AgentActionProps } from './agent-actions'

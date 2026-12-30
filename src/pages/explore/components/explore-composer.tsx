@@ -35,7 +35,6 @@ import {
   type ExploreDraft,
 } from '../hooks/use-explore-draft'
 // Same hero composer as Home: larger radius, tide glow only while focused.
-import '@/components/patterns/chat/tide-composer.css'
 
 const getAttachmentStatusLabel = (file: UploadFile, t: TFunction) => {
   if (file.status === 'uploading')
