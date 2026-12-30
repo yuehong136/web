@@ -162,3 +162,39 @@ it('drops pending saves on an identity switch and allows a fresh owner edit', as
     setAgent.mock.calls[0][0].dsl.graph.nodes[0].data.form.content,
   ).toEqual(['allowed'])
 })
+
+it('checks the loaded graph when the owner editor mounts, without exposing editing to readers', async () => {
+  const beginOnly = {
+    ...flow,
+    dsl: {
+      graph: {
+        nodes: [
+          {
+            id: 'begin',
+            type: 'beginNode',
+            position: { x: 0, y: 0 },
+            data: { label: 'Begin', name: 'Begin', form: { inputs: {} } },
+          },
+        ],
+        edges: [],
+      },
+    },
+  }
+  fetchAgent.mockResolvedValue(beginOnly)
+  client.setQueryData(agentQueryKeys.detail('a1'), beginOnly)
+  await tick()
+  await switchTo('owner')
+  await tick()
+  expect(useGraphStore.getState().nodes.map((node) => node.id)).toEqual([
+    'begin',
+  ])
+  const toggle = () => document.querySelector('[data-overview-toggle]')
+  expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+  await switchTo('member')
+  await tick()
+  expect(toggle()).toBeNull()
+  expect(document.body.textContent).toContain(
+    i18n.t('chat.aiWorkspace.readOnly'),
+  )
+  expect(setAgent).not.toHaveBeenCalled()
+})
