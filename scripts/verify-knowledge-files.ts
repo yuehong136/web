@@ -37,8 +37,15 @@ const read = async () =>
 await api.move(id, folder)
 try {
   assert.ok(await read())
-  await assert.rejects(api.link([id], foreign), APIError)
-  await api.link([id], dataset)
+  const addLink = (datasetId: string) =>
+    api.link({ mode: 'add', fileIds: [id], datasetIds: [datasetId] })
+  await assert.rejects(
+    addLink(foreign),
+    (error: unknown) =>
+      error instanceof APIError && error.status === 200 && error.code === '102',
+  )
+  assert.deepEqual((await read())?.kbs_info, initial.kbs_info)
+  await addLink(dataset)
   const linked = async () =>
     (await read())?.kbs_info.map((item) => item.kb_id).sort()
   for (let n = 0; n < 40 && !(await linked())?.includes(dataset); n++)
