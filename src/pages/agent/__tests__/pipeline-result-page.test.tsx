@@ -23,7 +23,7 @@ const step = (component_id: string, progress?: number, message?: string) => ({
   trace: [{ message, progress }],
 })
 const succeed = (output: unknown) => {
-  trace.steps = [step('END', undefined, JSON.stringify(output))]
+  trace.steps = [step('END', 1, JSON.stringify(output))]
 }
 
 let root: Root
@@ -120,20 +120,37 @@ it.each(['', '&extension=PNG', '&extension=tiff'])(
   },
 )
 
-it.each(['0', 'false', '["a"]', '[]'])(
+it.each(['0', 'false', '["a"]', '{"chunks":[]}'])(
   'displays and enables download for the END output %s',
   async (message) => {
-    trace.steps = [step('END', undefined, message)]
+    trace.steps = [step('END', 1, message)]
     await open()
     expect(named('button', 'Download JSON').disabled).toBe(false)
-    // Whatever is no list of chunks is shown as it is at once.
-    if (message === '[]') {
+    if (message === '{"chunks":[]}') {
       expect(host.textContent).toContain('This run produced no chunks')
       await click(named('radio', 'JSON'))
     }
     expect(host.querySelector('pre')?.textContent?.replace(/\s/g, '')).toBe(
       message,
     )
+  },
+)
+
+it.each([
+  [undefined, '{"chunks":[{"content":"unconfirmed"}]}'],
+  [0.5, '{"chunks":[{"content":"unconfirmed"}]}'],
+  [1, '[]'],
+  [1, '{}'],
+  [1, 'null'],
+  [1, 'unconfirmed'],
+] as const)(
+  'blocks downloads for incomplete or empty END rows (%s, %s)',
+  async (progress, message) => {
+    trace.steps = [step('END', progress, message)]
+    await open()
+    expect(named('button', 'Download JSON').disabled).toBe(true)
+    expect(host.querySelector('pre')).toBeNull()
+    expect(host.textContent).not.toContain('unconfirmed')
   },
 )
 
