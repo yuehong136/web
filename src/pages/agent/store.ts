@@ -419,15 +419,17 @@ const useGraphStore = create<RFState>()(
     ) => {
       const nextNodes = get().nodes.map((node) => {
         if (node.id === nodeId) {
+          // The form keeps editing its nested values after sending them to the graph.
+          const snapshot = cloneDeep(values)
           let nextForm: Record<string, unknown> = { ...node.data.form }
           if (path.length === 0) {
             nextForm =
-              node.data.label === Operator.Compiler && isCompilerDraft(values)
-                ? { ...values }
-                : Object.assign(nextForm, values)
+              node.data.label === Operator.Compiler && isCompilerDraft(snapshot)
+                ? snapshot
+                : Object.assign(nextForm, snapshot)
           } else {
             // The saved graph and the undo steps still hold the old objects.
-            nextForm = lodashSet(cloneDeep(nextForm), path, values)
+            nextForm = lodashSet(cloneDeep(nextForm), path, snapshot)
           }
           return {
             ...node,
