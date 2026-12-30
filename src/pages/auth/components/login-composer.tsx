@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import '@/components/patterns/chat/prompt-input.css'
-import '@/components/patterns/chat/tide-composer.css'
 import { isEmailAddress } from '../login-steps'
 
 interface LoginComposerProps {
@@ -73,7 +72,7 @@ export function LoginComposer({
         <button
           type="button"
           onClick={onChangeEmail}
-          className="inline-flex max-w-full items-center gap-space-xs self-start rounded-radius-full border border-line-subtle bg-surface px-space-sm py-space-2xs text-xs text-fg-muted transition-colors duration-(--motion-fast) hover:text-fg focus-ring"
+          className="inline-flex max-w-full items-center gap-space-xs self-start rounded-radius-full border border-line-subtle bg-surface px-space-sm py-space-2xs text-xs text-fg-muted focus-ring transition-colors duration-(--motion-fast) hover:text-fg"
         >
           <span className="min-w-0 truncate">{email}</span>
           <span aria-hidden="true">·</span>
@@ -127,7 +126,11 @@ export function LoginComposer({
               }
               onClick={() => setVisible((shown) => !shown)}
             >
-              {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              {visible ? (
+                <EyeOff aria-hidden="true" />
+              ) : (
+                <Eye aria-hidden="true" />
+              )}
             </Button>
           ) : null}
           <Button
@@ -142,7 +145,11 @@ export function LoginComposer({
         </div>
       </div>
       {message ? (
-        <p id={errorId} role="alert" className="ps-space-lg text-sm text-danger-fg">
+        <p
+          id={errorId}
+          role="alert"
+          className="ps-space-lg text-sm text-danger-fg"
+        >
           {message}
         </p>
       ) : null}

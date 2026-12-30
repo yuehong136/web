@@ -9,7 +9,6 @@ import { PromptInputButton } from '@/components/patterns/chat/prompt-input'
 import { SearchScope, type SearchScopeProps } from './search-scope'
 import { useSearchDictation } from '../hooks/use-search-dictation'
 // The search question is the page's hero: the tide ring while it has focus.
-import '@/components/patterns/chat/tide-composer.css'
 
 export interface SearchComposerProps {
   onSearch: (query: string) => void | boolean

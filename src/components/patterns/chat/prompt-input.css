@@ -1,3 +1,6 @@
+/* Ship the opt-in Tide variant with the card it styles. */
+@import './tide-composer.css';
+
 /* The input card: strong hairline, large radius, a soft lift. */
 .prompt-input {
   display: flex;
