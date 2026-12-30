@@ -516,6 +516,28 @@ describe('actual image consumers and authenticated resource ownership', () => {
       expect(useAuthStore.getState().isAuthenticated).toBe(true)
     },
   )
+  it('keeps the loading height until an Explore attachment has intrinsic dimensions', async () => {
+    const file: UploadedFileInfo = {
+      id: FILE,
+      name: 'chart.png',
+      extension: 'png',
+      mime_type: 'image/png',
+      size: 12,
+      created_at: 1,
+    }
+    const preview = <ExploreMessageAttachments files={[file]} />
+    const download = Promise.withResolvers<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(download.promise)
+    await render(preview)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('.min-h-16')).not.toBeNull()
+
+    download.resolve(response())
+    await render(preview)
+    const image = container.querySelector('img')
+    expect(image?.naturalHeight).toBe(0)
+    expect(image?.classList.contains('min-h-16')).toBe(true)
+  })
   it('Explore historical attachment trusts only runtime file.id, never created_by or preview_url', async () => {
     const file = {
       id: FILE,
