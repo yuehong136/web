@@ -618,6 +618,82 @@ describe('resizing the composer after a short answer', () => {
     await shrink(130)
     expect(scrollTop).toBe(830)
   })
+  it('keeps the first answer when it and the taller composer are laid out together', async () => {
+    questions = [{ id: 'q1', top: 24 }]
+    contentHeight = 224
+    await render({ pending: true })
+    await resize(contentHeight)
+    await render()
+    // A single ResizeObserver delivery includes the final answer row.
+    contentHeight = 300
+    await shrink(220)
+    expect(scrollTop).toBe(80)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('waits for the last stream frame even if ending it changes no dimensions', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await shrink(180)
+    expect(questionInView()).toBe(16)
+    await resize(1300)
+    expect(questionInView()).toBe(16)
+    await render()
+    expect(scrollTop).toBe(1120)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('retains the original view over small drag steps while streaming', async () => {
+    questions = [{ id: 'q1', top: 24 }]
+    contentHeight = 300
+    await render({ pending: true })
+    await resize(contentHeight)
+    for (const height of [320, 280, 264, 240, 224]) {
+      await shrink(height)
+      expect(questionInView()).toBe(16)
+    }
+    await render()
+    expect(scrollTop).toBe(76)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('does not transfer a pending resize to the next question', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await shrink(180)
+    await send('q3')
+    await resize(1550)
+    await render()
+    expect(questionInView()).toBe(16)
+    expect(jumpButton()).not.toBeNull()
+  })
+
+  it.each(['scroll', 'selection', 'long reply', 'reflow'])(
+    'keeps the reader’s place if %s intervenes before the stream ends',
+    async (intervening) => {
+      await loadHistory(1000)
+      await send('q2')
+      await resize(1260)
+      await shrink(180)
+      const selection = document.getSelection()!
+      if (intervening === 'scroll') await userScrollTo(850)
+      if (intervening === 'selection')
+        selection.selectAllChildren(log().querySelector('[data-turn-id]')!)
+      if (intervening === 'long reply') await resize(1700)
+      if (intervening === 'reflow') {
+        Object.defineProperty(log(), 'clientWidth', { value: 320 })
+        await resize(1300)
+      }
+      await render()
+      expect(scrollTop).toBe(intervening === 'scroll' ? 850 : 984)
+      selection.removeAllRanges()
+    },
+  )
+
   it('leaves a pending reply, an earlier reading position and selected text in place', async () => {
     await loadHistory(1000)
     await send('q2')

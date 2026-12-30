@@ -111,6 +111,9 @@ export function useChatScrollFollow({
    */
   const returning = useRef<ChatScrollPosition['row']>(undefined)
   const pendingRef = useRef(pending)
+  const deferredResize = useRef<{ height: number; check: () => void } | null>(
+    null,
+  )
   const attachedKey = useRef<{
     key: ChatScrollFollowOptions['anchorKey']
   } | null>(null)
@@ -262,6 +265,7 @@ export function useChatScrollFollow({
    */
   const settle = useCallback(
     (element: HTMLElement, behavior: ScrollBehavior, anchored = false) => {
+      deferredResize.current = null
       const questions = element.querySelectorAll<HTMLElement>(anchorSelector)
       const question = questions[questions.length - 1]
       const answered =
@@ -348,7 +352,10 @@ export function useChatScrollFollow({
 
   useLayoutEffect(() => {
     pendingRef.current = pending
-  }, [pending])
+    // Finishing a stream need not produce a new ResizeObserver delivery.
+    if (!pending && attachedKey.current?.key === anchorKey)
+      deferredResize.current?.check()
+  }, [pending, anchorKey])
 
   // Observers and listeners. The first attach settles before paint: a
   // conversation opens at the latest message, a just-sent first question is
@@ -437,20 +444,28 @@ export function useChatScrollFollow({
       const grew =
         width === container.clientWidth &&
         bottom > contentBottom.current + expanded + 1
-      // A short finished answer can fit beneath its anchored question until
-      // the composer grows. Keep that visible end in view. Leave a streaming
-      // reply, changed rows, and any reader-owned position where they were.
-      const clippedAnswer =
+      // The final row and a taller composer may share a layout. The end
+      // must fit in the old view, even including that last row. While the
+      // reply streams, keep the question anchored across drag steps.
+      const deferred = deferredResize.current
+      const available = deferred?.height ?? height
+      const fitsOriginalView =
         mode.current === 'anchor' &&
-        !pendingRef.current &&
         anchorTop.current !== null &&
         Math.abs(container.scrollTop - anchorTop.current) < 1 &&
         width === container.clientWidth &&
-        !grew &&
         !expanded &&
-        bottom <= height + 1 &&
-        bottom > container.clientHeight + 1 &&
+        bottom <= available + 1 &&
+        available > container.clientHeight &&
         !isSelecting()
+      deferredResize.current =
+        fitsOriginalView && pendingRef.current
+          ? { height: available, check: onResize }
+          : null
+      // After streaming, don't move a reader who is still at the latest.
+      const clippedAnswer =
+        fitsOriginalView &&
+        bottom > container.clientHeight + (deferred ? LATEST_THRESHOLD_PX : 1)
       width = container.clientWidth
       height = container.clientHeight
       // Keep the newly opened section under the reader's pointer/focus.
@@ -463,7 +478,7 @@ export function useChatScrollFollow({
       if (returning.current) {
         const top = scrollTopOfRow(container, returning.current)
         if (top !== null) scrollTo(container, top, 'auto')
-      } else if (clippedAnswer) {
+      } else if (clippedAnswer && !pendingRef.current) {
         setSpace(0)
         scrollToLatest()
       } else if (mode.current === 'anchor') holdAnchor(container)
@@ -541,6 +556,7 @@ export function useChatScrollFollow({
       container.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerUp)
+      deferredResize.current = null
       observer?.disconnect()
     }
     // anchorKey is read once, on the first attach.
