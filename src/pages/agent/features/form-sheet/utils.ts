@@ -13,6 +13,7 @@ import {
   CodeRawResultOutputKey,
 } from '../../utils/code-outputs'
 import type { SelectedToolContext } from './types'
+import { findOwnedTool, findToolOwner } from '../../utils/tool-owner'
 
 interface ResolveSelectedToolContextOptions {
   operatorType?: OperatorType
@@ -28,21 +29,6 @@ interface ResolveFormSheetMetadataOptions {
   operatorDefinition?: AgentOperatorDefinition
   toolContext?: SelectedToolContext
   t?: TFunction
-}
-
-interface LegacyToolConfig {
-  id?: string
-  component_name?: string
-  name?: string
-  description?: string
-  params?: Record<string, unknown>
-  [key: string]: unknown
-}
-
-interface LegacyMcpConfig {
-  mcp_id?: string
-  tools?: Record<string, unknown>
-  [key: string]: unknown
 }
 
 const CODE_EXEC_DEBUG_SYSTEM_OUTPUT_NAMES = new Set([
@@ -207,63 +193,30 @@ export function resolveSelectedToolContext({
     return undefined
   }
 
-  const upstreamAgentId = currentNodeId
-    ? edges.find((edge) => edge.target === currentNodeId)?.source
-    : undefined
-  const upstreamAgent = nodes.find(
-    (node) =>
-      node.id === upstreamAgentId && node.data?.label === Operator.Agent,
-  )
-
-  const candidateAgents = upstreamAgent
-    ? [upstreamAgent]
-    : nodes.filter((node) => node.data?.label === Operator.Agent)
-
-  for (const agentNode of candidateAgents) {
-    const configuredTools = Array.isArray(agentNode.data?.form?.tools)
-      ? (agentNode.data.form.tools as LegacyToolConfig[])
-      : []
-    const toolIndex = configuredTools.findIndex(
-      (tool) => (tool.id || tool.component_name) === clickedToolId,
-    )
-
-    if (toolIndex >= 0) {
-      const selectedTool = configuredTools[toolIndex]
-
-      return {
-        id: clickedToolId,
-        agentNodeId: agentNode.id,
-        toolIndex,
-        operator: normalizeOperator(selectedTool.component_name),
-        name: selectedTool.name || selectedTool.component_name || clickedToolId,
-        description: selectedTool.description,
-        tool: selectedTool,
-      }
-    }
-
-    const configuredMcp = Array.isArray(agentNode.data?.form?.mcp)
-      ? (agentNode.data.form.mcp as LegacyMcpConfig[])
-      : []
-    const mcpIndex = configuredMcp.findIndex(
-      (item) => item.mcp_id === clickedToolId,
-    )
-
-    if (mcpIndex >= 0) {
-      const mcpServer = mcpServers.find((server) => server.id === clickedToolId)
-
-      return {
-        id: clickedToolId,
-        agentNodeId: agentNode.id,
-        mcpIndex,
-        name: mcpServer?.name,
-        description: mcpServer?.description,
-        mcpServer,
-        mcp: configuredMcp[mcpIndex],
-      }
+  if (!currentNodeId) return
+  const owner = findToolOwner(nodes, edges, currentNodeId)
+  const selection = findOwnedTool(owner, clickedToolId)
+  if (!owner || !selection) return
+  if ('tool' in selection) {
+    const { tool } = selection
+    return {
+      ...selection,
+      id: clickedToolId,
+      agentNodeId: owner.id,
+      operator: normalizeOperator(tool.component_name),
+      name: tool.name || tool.component_name || clickedToolId,
+      description: tool.description,
     }
   }
-
-  return undefined
+  const mcpServer = mcpServers.find((server) => server.id === clickedToolId)
+  return {
+    ...selection,
+    id: clickedToolId,
+    agentNodeId: owner.id,
+    name: mcpServer?.name,
+    description: mcpServer?.description,
+    mcpServer,
+  }
 }
 
 export function isFormSheetTitleEditable(

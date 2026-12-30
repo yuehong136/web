@@ -142,9 +142,9 @@ export function AgentTools({ node }: AgentToolsProps) {
 
       {!isEmpty && (
         <ul className="space-y-space-sm">
-          {tools.map((tool) => (
+          {tools.map((tool, index) => (
             <ToolRow
-              key={tool.id}
+              key={`${tool.id}-${index}`}
               toolId={tool.id}
               title={tool.name || tool.component_name}
               icon={<OperatorIcon name={tool.component_name as never} />}
@@ -156,7 +156,7 @@ export function AgentTools({ node }: AgentToolsProps) {
                   ? t('flow.toolNoConfig', "It doesn't have any config.")
                   : undefined
               }
-              onRemove={() => removeTool(tool.id)}
+              onRemove={() => removeTool(index)}
             />
           ))}
 

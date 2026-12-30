@@ -1,3 +1,4 @@
+import type { AgentGraphNode } from '@/types/agent'
 import { buildCategorizeListFromObject } from '../utils'
 import {
   AgentDialogueMode,
@@ -200,7 +201,30 @@ function restoreDatasetSelection(form: FormRecord): FormRecord {
   return current
 }
 
+function restoreAgentTools(owner: string, entries: AgentToolEntry[]) {
+  const ids = new Set(entries.map((tool) => tool?.id))
+  return entries
+    .filter((tool) => tool?.component_name !== Operator.Agent)
+    .map((tool, index) => {
+      if (!tool?.component_name) return tool
+      let restored = tool
+      if (!tool.id) {
+        // Old copies of built-ins had no tool IDs. Derive one only on
+        // hydration, so reordering or removing other tools never renames it.
+        const base = `${tool.component_name}:${owner.replace(/^Agent:/, '')}_${index + 1}`
+        let id = base
+        for (let i = 2; ids.has(id); i++) id = `${base}_${i}`
+        ids.add(id)
+        restored = { ...tool, id }
+      }
+      return tool.component_name === Operator.Retrieval && tool.params
+        ? { ...restored, params: restoreDatasetSelection(tool.params) }
+        : restored
+    })
+}
+
 export function normalizeComponentFormForGraph(
+  owner: string,
   operator: OperatorType,
   form?: FormRecord,
   component?: FormRecord,
@@ -210,13 +234,7 @@ export function normalizeComponentFormForGraph(
   if (operator === Operator.Retrieval) return restoreDatasetSelection(nextForm)
 
   if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
-    nextForm.tools = (nextForm.tools as AgentToolEntry[])
-      .filter((tool) => tool?.component_name !== Operator.Agent)
-      .map((tool) =>
-        tool?.component_name === Operator.Retrieval && tool.params
-          ? { ...tool, params: restoreDatasetSelection(tool.params) }
-          : tool,
-      )
+    nextForm.tools = restoreAgentTools(owner, nextForm.tools)
   }
 
   if (
@@ -269,7 +287,24 @@ export type AgentToolEntry = {
   params?: FormRecord
 }
 
-export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
+// A saved canvas carries both the editable graph and executable components.
+// The same normalization must apply even if the user never opened the form.
+export function normalizePersistedNode(node: AgentGraphNode): AgentGraphNode {
+  const { label, form } = node.data
+  if (!form || (label !== Operator.Retrieval && label !== Operator.Agent))
+    return node
+  const current = normalizeOperatorFormForStore(label, form as FormRecord)
+  return { ...node, data: { ...node.data, form: current } }
+}
+
+export function serializeAgentTools(tools: unknown): AgentToolEntry[] {
+  if (!Array.isArray(tools)) return []
+  return (tools as AgentToolEntry[])
+    .filter((tool) => tool?.component_name !== Operator.Agent)
+    .map(serializeAgentTool)
+}
+
+function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
   return tool?.component_name === Operator.PubMed && tool.params
     ? { ...tool, params: serializePubMedForm(tool.params) }
     : normalizeAgentTool(tool)

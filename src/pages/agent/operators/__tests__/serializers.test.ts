@@ -1789,3 +1789,40 @@ test('saved canvas selections migrate once for a retrieval node and an agent too
     assert.deepEqual(form.kb_ids, ['old'])
   }
 })
+
+test('tools without IDs get stable owner-specific IDs on hydration and keep them on the next edit', () => {
+  const agent = (id: string) => {
+    const node = buildGraphNode(Operator.Agent, { id })
+    const tools = ['one', 'two', 'three'].map((source, index) => ({
+      component_name: Operator.Retrieval,
+      ...(index === 1 ? { id: 'Retrieval:explicit' } : {}),
+      name: 'Search',
+      params: { dataset_ids: [source], query: '{begin@topic}' },
+    }))
+    return { ...node, data: { ...node.data, form: { tools } } }
+  }
+  const nodes = [agent('Agent:one'), agent('Agent:two')]
+  const hydrate = () =>
+    deserializeDslToGraph({ graph: { nodes, edges: [] } }).graph
+  const graph = hydrate()
+  const form = (node: (typeof graph.nodes)[number]) =>
+    node.data.form as ReturnType<typeof agent>['data']['form']
+  const ids = (value: typeof graph) =>
+    value.nodes.map((node) => form(node).tools.map(({ id }) => id))
+  const initial = ids(graph)
+  assert.ok(initial[0][0])
+  assert.equal(initial[0][1], 'Retrieval:explicit')
+  assert.notEqual(initial[0][0], initial[0][2])
+  assert.notEqual(initial[0][0], initial[1][0])
+  assert.deepEqual(ids(hydrate()), initial)
+  assert.equal(nodes[0].data.form.tools[0].id, undefined)
+
+  form(graph.nodes[0]).tools.splice(1, 1)
+  const saved = serializeGraphToDsl({ graph })
+  const reopened = deserializeDslToGraph(saved).graph
+  assert.deepEqual(ids(reopened), [[initial[0][0], initial[0][2]], initial[1]])
+  assert.deepEqual(form(reopened.nodes[0]).tools[1].params, {
+    dataset_ids: ['three'],
+    query: '{begin@topic}',
+  })
+})

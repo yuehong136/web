@@ -107,14 +107,14 @@ export function useAgentToolActions(node?: RAGFlowNodeType) {
   )
 
   const removeTool = useCallback(
-    (toolId: string) => {
+    (index: number) => {
       if (!nodeId) {
         return
       }
 
       updateNodeForm(
         nodeId,
-        tools.filter((item) => item.id !== toolId),
+        tools.filter((_, slot) => slot !== index),
         ['tools'],
       )
     },
