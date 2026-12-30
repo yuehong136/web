@@ -262,7 +262,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             region: z.literal(region),
             name: z.literal(name),
             is_tools: z.boolean(),
-            max_tokens: count,
+            context_length: count,
           })
           .safeParse(response)
         if (!parsed.success) invalid()

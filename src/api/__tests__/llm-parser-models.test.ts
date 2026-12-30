@@ -587,14 +587,16 @@ test('reads the static catalog without tenant IDs, encoding an exact UTF-8 alias
     name: 'org/model',
     alias: [alias],
     model_types: ['audio_generation'],
-    max_tokens: 0,
+    context_length: 0,
+    max_output: 0,
     providers: [
       {
         provider_name: 'SILICONFLOW',
         region: 'intl',
         model_name: alias,
         model_types: ['audio_generation'],
-        max_tokens: 0,
+        context_length: 0,
+        max_output: 0,
         is_tools: false,
       },
     ],
@@ -636,7 +638,8 @@ test('rejects partial catalogs, conflicting aliases and wrong scopes before show
       ...row,
       provider_name: 'SILICONFLOW',
       region: 'cn',
-      max_tokens: 0,
+      context_length: 0,
+      max_output: 0,
       is_tools: false,
     }),
   ]
@@ -651,6 +654,43 @@ test('rejects partial catalogs, conflicting aliases and wrong scopes before show
     modelProvidersAPI.catalogDetail('SILICONFLOW', 'intl', 'one'),
     APIError,
   )
+})
+
+test('catalog requests use provider windows and output ceilings without old spellings', async (t) => {
+  const provider = 'SILICONFLOW'
+  const name = 'org/Model'
+  const preset = {
+    model_name: name,
+    model_types: ['chat'],
+    is_tools: true,
+    context_length: 200000,
+    max_output: 64000,
+  }
+  const row = {
+    name,
+    alias: [],
+    model_types: ['chat'],
+    is_tools: true,
+    context_length: 200000,
+    max_output: 64000,
+  }
+  const detail = { ...row, provider_name: provider, region: 'cn' }
+  const replies = [
+    response({ items: [preset], total: 1, page: 1, page_size: 100 }),
+    response(detail),
+    ...['max_tokens', 'max_completion_tokens', 'content_length'].map((key) =>
+      Response.json({ code: 0, data: [{ ...row, [key]: 2048 }], total: 1 }),
+    ),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  assert.deepEqual(await modelProvidersAPI.catalog(provider, 'cn'), [row])
+  assert.deepEqual(
+    await modelProvidersAPI.catalogDetail(provider, 'cn', name),
+    detail,
+  )
+  for (let index = 0; index < 3; index++)
+    await assert.rejects(modelProvidersAPI.catalog('', ''), APIError)
+  assert.equal(replies.length, 0)
 })
 
 test('instance tasks use the encoded stable identity and only return validated task summaries', async (t) => {

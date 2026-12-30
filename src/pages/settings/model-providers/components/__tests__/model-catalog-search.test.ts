@@ -14,7 +14,7 @@ const offer = (provider_name: string, model_name: string, region = '') => ({
   region,
   model_name,
   model_types: ['chat'] as [string, ...string[]],
-  max_tokens: 1,
+  context_length: 1,
   is_tools: false,
 })
 const row = (
