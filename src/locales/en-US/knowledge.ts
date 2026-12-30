@@ -24,6 +24,31 @@ export default {
       queued:
         'Request submitted. Refresh to check which files have been added.',
       add: 'Add ({{count}})',
+      manage: 'Manage knowledge base links',
+      manageFile: 'Manage links for {{name}}',
+      links: 'Links',
+      chooseFolder: 'Add all files in {{name}}',
+      folderHint:
+        'All files in the selected folders and their subfolders will be added. Existing links will stay in place.',
+      review: 'Review link changes',
+      selection: 'Linked and selected knowledge bases',
+      search: 'Search knowledge bases',
+      noMatches: 'No matching knowledge bases.',
+      linkTarget: 'Link to {{name}}',
+      adding: 'Add',
+      removing: 'Remove',
+      kept: 'Linked',
+      apply: 'Apply changes',
+      reviewCount: 'Review changes ({{count}})',
+      impact:
+        'Removing links will delete this document and its parsing results from the marked knowledge bases ({{count}}). The original file will stay in your library.',
+      back: 'Back',
+      saved: 'Knowledge base links updated.',
+      reload: 'Check current links',
+      checkAgain:
+        'The changes could not be confirmed. Check the current links before trying again.',
+      unavailable:
+        'The file or its links are unavailable. Refresh the file list or check your access.',
       unselect: 'Deselect {{name}}',
     },
     nameValidation: {

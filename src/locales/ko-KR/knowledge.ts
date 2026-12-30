@@ -329,6 +329,31 @@ export const resource = withEnglishFallback(english, {
   'knowledge.library.queued':
     '요청을 제출했습니다. 새로 고침하여 추가된 파일을 확인하세요.',
   'knowledge.library.add': '추가 ({{count}})',
+  'knowledge.library.manage': '지식 베이스 연결 관리',
+  'knowledge.library.manageFile': '{{name}} 연결 관리',
+  'knowledge.library.links': '연결',
+  'knowledge.library.chooseFolder': '{{name}} 내 모든 파일 추가',
+  'knowledge.library.folderHint':
+    '선택한 폴더와 하위 폴더의 모든 파일을 추가합니다. 기존 연결은 유지됩니다.',
+  'knowledge.library.review': '연결 변경 사항 검토',
+  'knowledge.library.selection': '연결되었거나 선택한 지식 베이스',
+  'knowledge.library.search': '지식 베이스 검색',
+  'knowledge.library.noMatches': '일치하는 지식 베이스가 없습니다.',
+  'knowledge.library.linkTarget': '{{name}}에 연결',
+  'knowledge.library.adding': '추가',
+  'knowledge.library.removing': '해제',
+  'knowledge.library.kept': '연결됨',
+  'knowledge.library.apply': '변경 사항 적용',
+  'knowledge.library.reviewCount': '변경 사항 검토 ({{count}})',
+  'knowledge.library.impact':
+    '연결을 해제하면 표시된 지식 베이스 {{count}}개에서 문서와 파싱 결과가 삭제됩니다. 원본 파일은 파일 보관함에 남습니다.',
+  'knowledge.library.back': '뒤로',
+  'knowledge.library.saved': '지식 베이스 연결을 업데이트했습니다.',
+  'knowledge.library.reload': '현재 연결 확인',
+  'knowledge.library.checkAgain':
+    '변경 결과를 확인할 수 없습니다. 다시 시도하기 전에 현재 연결을 확인하세요.',
+  'knowledge.library.unavailable':
+    '파일 또는 연결 정보를 불러올 수 없습니다. 파일 목록을 새로 고치거나 접근 권한을 확인하세요.',
   'knowledge.library.unselect': '{{name}} 선택 해제',
   ...part0,
   ...part1,
