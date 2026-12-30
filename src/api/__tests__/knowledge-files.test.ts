@@ -18,7 +18,12 @@ test('file browsing follows parent identity, excludes skill folders and keeps di
     { ...row, id: 'private', source_type: 'python_skill_space_core' },
     { ...row, id: 'parent' },
     { ...row, id: 'other', parent_id: 'unrelated' },
-    { ...row, id: 'pdf', type: 'pdf', kbs_info: [{ kb_id: 'linked' }] },
+    {
+      ...row,
+      id: 'pdf',
+      type: 'pdf',
+      kbs_info: [{ kb_id: 'linked', document_id: 'child' }],
+    },
   ]
   t.mock.method(globalThis, 'fetch', async (input: string) => {
     const url = new URL(input)
@@ -36,7 +41,9 @@ test('file browsing follows parent identity, excludes skill folders and keeps di
     list.entries.map((file) => file.id),
     ['one', 'two', 'pdf'],
   )
-  assert.deepEqual(list.entries.at(-1)?.kbs_info, [{ kb_id: 'linked' }])
+  assert.deepEqual(list.entries.at(-1)?.kbs_info, [
+    { kb_id: 'linked', document_id: 'child' },
+  ])
 })
 
 test('moving and linking keep existing links and reject incomplete responses and business errors', async (t) => {
@@ -70,10 +77,24 @@ test('moving and linking keep existing links and reject incomplete responses and
     },
   )
   await knowledgeFiles.move('doc', 'folder')
-  await assert.rejects(knowledgeFiles.link([], 'kb'), APIError)
-  await knowledgeFiles.link(['a', 'b', 'a'], 'kb')
+  await assert.rejects(
+    knowledgeFiles.link({ mode: 'add', fileIds: [], datasetIds: ['kb'] }),
+    APIError,
+  )
+  await knowledgeFiles.link({
+    mode: 'add',
+    fileIds: ['a', 'b', 'a'],
+    datasetIds: ['kb'],
+  })
   for (let i = 0; i < 3; i++)
-    await assert.rejects(knowledgeFiles.link(['a', 'b'], 'kb'), APIError)
+    await assert.rejects(
+      knowledgeFiles.link({
+        mode: 'add',
+        fileIds: ['a', 'b'],
+        datasetIds: ['kb'],
+      }),
+      APIError,
+    )
   assert.equal(responses.length, 0)
 })
 
@@ -102,4 +123,60 @@ test('saved sources use only an authorized leaf from the ancestry response', asy
   ]) {
     assert.equal(await knowledgeFiles.sourceName(entry.id), null)
   }
+})
+
+test('reviewed file edits always bound removals explicitly and never retry rejected writes', async (t) => {
+  const bodies: unknown[] = []
+  const statuses = [
+    { code: 0, data: true },
+    { retcode: 0, data: true },
+    { retcode: 102, data: false },
+  ]
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      assert.equal(init.method, 'POST')
+      assert.equal(
+        url.pathname + url.search,
+        '/api/v1/files/link-to-datasets?mode=replace',
+      )
+      bodies.push(JSON.parse(String(init.body)))
+      return Response.json(statuses.shift())
+    },
+  )
+  const request = {
+    mode: 'replace' as const,
+    fileId: 'f',
+    datasetIds: ['new'],
+    remove: [] as string[],
+  }
+  for (const invalid of [
+    { fileId: ' ' },
+    { datasetIds: [] },
+    { remove: ['new'] },
+    { remove: [' id '] },
+    { datasetIds: ['a/b'] },
+  ])
+    await assert.rejects(
+      knowledgeFiles.link({ ...request, ...invalid }),
+      APIError,
+    )
+  assert.equal(bodies.length, 0)
+  await knowledgeFiles.link(request)
+  await knowledgeFiles.link({
+    ...request,
+    datasetIds: [],
+    remove: ['old', 'old'],
+  })
+  await assert.rejects(
+    knowledgeFiles.link({ ...request, remove: ['old'] }),
+    APIError,
+  )
+  assert.deepEqual(bodies, [
+    { file_ids: ['f'], kb_ids: ['new'], remove_kb_ids: [] },
+    { file_ids: ['f'], kb_ids: [], remove_kb_ids: ['old'] },
+    { file_ids: ['f'], kb_ids: ['new'], remove_kb_ids: ['old'] },
+  ])
 })

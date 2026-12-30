@@ -8,7 +8,9 @@ const file = z.object({
   name: z.string(),
   type: z.string(),
   source_type: z.string().nullish(),
-  kbs_info: z.array(z.object({ kb_id: z.string() })),
+  kbs_info: z.array(
+    z.object({ kb_id: z.string().min(1), document_id: z.string().min(1) }),
+  ),
 })
 const ancestors = z.object({
   parent_folders: z.array(file.omit({ kbs_info: true })),
@@ -19,6 +21,10 @@ const listing = z.object({
   parent_folder: z.object({ id: z.string().min(1) }),
 })
 export type LibraryFile = z.infer<typeof file>
+export type FileLinks =
+  | { mode: 'add'; fileIds: string[]; datasetIds: string[] }
+  | { mode: 'replace'; fileId: string; datasetIds: string[]; remove: string[] }
+
 const rest = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
 export const knowledgeFiles = {
   // Both services include the requested entry in its ancestry. Never fetch
@@ -91,17 +97,40 @@ export const knowledgeFiles = {
     if (result !== true)
       throw new APIError(200, 'MOVE_UNCONFIRMED', 'Unconfirmed file move')
   },
-  async link(ids: string[], dataset: string) {
-    if (!ids.length || !dataset)
-      throw new APIError(400, 'INVALID_SELECTION', 'Missing files or dataset')
-    // Explicit add also protects existing links on servers whose default was replace.
+  async link(request: FileLinks) {
+    const fileIds =
+      request.mode === 'add' ? [...new Set(request.fileIds)] : [request.fileId]
+    const datasetIds = [...new Set(request.datasetIds)]
+    const remove =
+      request.mode === 'replace' ? [...new Set(request.remove)] : []
+    if (
+      !fileIds.length ||
+      (!datasetIds.length && !remove.length) ||
+      [...fileIds, ...datasetIds, ...remove].some(
+        (id) => !id || id.trim() !== id || /[\\/]/.test(id),
+      ) ||
+      remove.some((id) => datasetIds.includes(id))
+    )
+      throw new APIError(
+        400,
+        'INVALID_SELECTION',
+        'Invalid file or dataset selection',
+      )
+
+    // An omitted removal list means full replacement. This editor updates only
+    // the links the user reviewed, including an explicit [] for add-only edits.
     const receipt = await apiClient.post<ApiEnvelope<boolean>>(
       '/v1/files/link-to-datasets',
       {
-        file_ids: [...new Set(ids)],
-        kb_ids: [dataset],
+        file_ids: fileIds,
+        kb_ids: datasetIds,
+        ...(request.mode === 'replace' && { remove_kb_ids: remove }),
       },
-      { ...knowledgeRestConfig, params: { mode: 'add' }, withEnvelope: true },
+      {
+        ...knowledgeRestConfig,
+        params: { mode: request.mode },
+        withEnvelope: true,
+      },
     )
     if (receipt?.retcode !== 0 || receipt.data !== true)
       throw new APIError(200, 'LINK_UNCONFIRMED', 'Unconfirmed file request')
