@@ -134,7 +134,7 @@ export function InstanceModelEditor({
           setTypes(
             allowedTypes.filter((type) => known.model_types.includes(type)),
           )
-          setTokens(known.max_tokens ?? 0)
+          setTokens(known.context_length ?? 0)
           setTools(known.is_tools ?? false)
         }}
         required

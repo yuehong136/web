@@ -11,14 +11,15 @@ const candidates: CatalogModel[] = [
     name: 'gpt-image-2.6-flare',
     model_types: ['image_generation'],
     alias: [],
-    max_tokens: 0,
+    context_length: 0,
     is_tools: false,
   },
   {
     name: 'gpt-5.4',
     model_types: ['chat', 'image2text'],
     alias: [],
-    max_tokens: 1050000,
+    context_length: 1050000,
+    max_output: 64000,
     is_tools: true,
   },
 ]
@@ -168,7 +169,7 @@ it.each([
     await renderModel(
       [...candidates]
         .reverse()
-        .map((item) => ({ ...item, max_tokens: 999999, is_tools: !tools })),
+        .map((item) => ({ ...item, context_length: 999999, is_tools: !tools })),
     )
     expect(nameInput().disabled).toBe(true)
     expect(nameInput().value).toBe(existing.name)

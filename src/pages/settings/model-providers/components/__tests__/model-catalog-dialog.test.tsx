@@ -41,26 +41,27 @@ const offer = (
   region,
   model_name,
   model_types: ['chat'],
-  max_tokens: 200000,
+  context_length: 200000,
   is_tools,
 })
 const sol = {
   name: 'gpt-6.2-sol',
   alias: [],
   model_types: ['chat', 'image2text'],
-  max_tokens: 1050000,
+  context_length: 1050000,
   is_tools: false,
-  providers: [{ ...offer('OpenAI', 'gpt-6.2-sol'), max_tokens: 1050000 }],
+  providers: [{ ...offer('OpenAI', 'gpt-6.2-sol'), context_length: 1050000 }],
 }
 const glm = {
   name: 'glm-5.3',
   alias: ['zai-org/GLM-5.3'],
   model_types: ['chat'],
-  max_tokens: 200000,
+  context_length: 200000,
+  max_output: 128000,
   is_tools: true,
   providers: [
-    offer('ZHIPU-AI', 'glm-5.3', '', true),
-    offer('SILICONFLOW', 'zai-org/GLM-5.3', 'cn'),
+    { ...offer('ZHIPU-AI', 'glm-5.3', '', true), max_output: 64000 },
+    { ...offer('SILICONFLOW', 'zai-org/GLM-5.3', 'cn'), max_output: 0 },
     offer('SILICONFLOW', 'zai-org/GLM-5.3', 'intl'),
     offer('Astraflow', 'glm-5.3'),
     offer('Astraflow-CN', 'glm-5.3'),
@@ -233,7 +234,13 @@ it('names the matching spelling and lists each preset in the details', async () 
   const headers = [...document.querySelectorAll('thead th')].map(
     (cell) => cell.textContent,
   )
-  expect(headers).toEqual(['Provider', 'Model ID', 'Capabilities', 'Context'])
+  expect(headers).toEqual([
+    'Provider',
+    'Model ID',
+    'Capabilities',
+    'Context',
+    'Maximum output tokens',
+  ])
   const cells = [...document.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('td')].map((cell) => cell.textContent),
   )
@@ -242,7 +249,11 @@ it('names the matching spelling and lists each preset in the details', async () 
     'glm-5.3',
     'ChatTool calling',
     '200KContext: 200,000 tokens',
+    '64,000',
   ])
+  expect(cells[1].at(-1)).toBe('0')
+  expect(cells[2].at(-1)).toBe('—')
+  expect(document.body.textContent).toContain('128,000128K')
   expect(cells[2].slice(0, 3)).toEqual([
     'SILICONFLOWInternational',
     'zai-org/GLM-5.3',
@@ -256,13 +267,13 @@ it('leaves out the context a preset does not declare', async () => {
     name: 'doubao-seedance-2-5-260628',
     alias: [],
     model_types: ['video_generation'],
-    max_tokens: 0,
+    context_length: 0,
     is_tools: false,
     providers: [
       {
         ...offer('VolcEngine', 'doubao-seedance-2-5-260628'),
         model_types: ['video_generation'],
-        max_tokens: 0,
+        context_length: 0,
       },
     ],
   }

@@ -158,7 +158,9 @@ function CatalogRow({
         <CapabilityIcons
           capabilities={catalogCapabilities(row.model_types, row.is_tools)}
         />
-        {row.max_tokens ? <ContextSize tokens={row.max_tokens} /> : null}
+        {row.context_length ? (
+          <ContextSize tokens={row.context_length} />
+        ) : null}
       </span>
     </button>
   )

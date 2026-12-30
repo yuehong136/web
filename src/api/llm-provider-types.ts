@@ -214,6 +214,7 @@ export const discoveredModelSchema = z.object({
   display_name: text,
   model_types: capabilities,
   max_tokens: count,
+  max_output: z.optional(count),
   is_tools: z.boolean(),
   features: z.array(z.string()),
   source: z.enum(['static', 'remote']),
@@ -265,13 +266,21 @@ const catalogName = z.string().check(
 const catalogTypes = z
   .array(z.pipe(catalogName, z.transform(canonicalType)))
   .check(z.minLength(1))
+// A response from an older API cannot be treated as a model with unknown limits.
+const catalogLimits = {
+  max_output: z.optional(count),
+  max_tokens: z.optional(z.never()),
+  max_completion_tokens: z.optional(z.never()),
+  content_length: z.optional(z.never()),
+}
 /** One provider's preset for a catalog model, under the name that provider uses. */
 const catalogOfferSchema = z.object({
   provider_name: catalogName,
   region: z.string(),
   model_name: catalogName,
   model_types: catalogTypes,
-  max_tokens: count,
+  ...catalogLimits,
+  context_length: count,
   is_tools: z.boolean(),
 })
 export type CatalogOffer = z.infer<typeof catalogOfferSchema>
@@ -279,8 +288,8 @@ export const catalogModelSchema = z.object({
   name: catalogName,
   model_types: catalogTypes,
   alias: z._default(z.array(catalogName), []),
-  max_tokens: z.optional(count),
-  max_completion_tokens: z.optional(count),
+  ...catalogLimits,
+  context_length: z.optional(count),
   max_dimension: z.optional(count),
   dimensions: z.optional(z.array(count)),
   max_documents: z.optional(count),
@@ -296,7 +305,8 @@ export type CatalogModel = z.infer<typeof catalogModelSchema>
 export const providerPresetSchema = z.object({
   model_name: catalogName,
   model_types: capabilities,
-  max_tokens: count,
+  ...catalogLimits,
+  context_length: count,
   is_tools: z.boolean(),
 })
 
