@@ -119,6 +119,7 @@ function normalizeNumber(value: unknown, fallback: number) {
 
 export function cleanRetrievalParams(form: Record<string, unknown>) {
   const params = { ...form }
+  delete params.kb_ids
   delete params.use_kg
   delete params.toc_enhance
   return params
@@ -127,8 +128,6 @@ export function cleanRetrievalParams(form: Record<string, unknown>) {
 export function normalizeRetrievalFormForStore(
   form: Record<string, unknown> = {},
 ) {
-  const datasetIds = normalizeStringArray(form.dataset_ids ?? form.kb_ids)
-
   return {
     ...cleanRetrievalParams(form),
     query: typeof form.query === 'string' ? form.query : '{sys.query}',
@@ -139,8 +138,7 @@ export function normalizeRetrievalFormForStore(
       form.keywords_similarity_weight,
       0.3,
     ),
-    dataset_ids: datasetIds,
-    kb_ids: datasetIds,
+    dataset_ids: normalizeStringArray(form.dataset_ids),
     memory_ids: normalizeStringArray(form.memory_ids),
     user_id: typeof form.user_id === 'string' ? form.user_id : '',
     rerank_id: typeof form.rerank_id === 'string' ? form.rerank_id : '',

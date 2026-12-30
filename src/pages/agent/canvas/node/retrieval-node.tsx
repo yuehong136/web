@@ -112,12 +112,11 @@ function InnerRetrievalNode({
     retrieval_from?: string
     memory_ids?: string[]
     dataset_ids?: string[]
-    kb_ids?: string[]
   }
   const isMemoryMode = form.retrieval_from === RetrievalFrom.Memory
   const itemIds = isMemoryMode
     ? (form.memory_ids ?? [])
-    : (form.dataset_ids ?? form.kb_ids ?? [])
+    : (form.dataset_ids ?? [])
 
   return (
     <ToolBar

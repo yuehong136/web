@@ -294,7 +294,8 @@
                     "cross_languages": [],
                     "description": "Retrieve papers, reports",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -3207,7 +3208,8 @@
                     "cross_languages": [],
                     "description": "",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -3590,7 +3592,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "meta_data_filter": {},
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
@@ -3641,7 +3644,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4097,7 +4101,8 @@
                     "cross_languages": [],
                     "description": "A knowledge base of rese",
                     "empty_response": "",
-                    "kb_ids": ["60c53ed89acc11f0bc1e7a2a6d0b2755"],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -4269,7 +4274,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4287,7 +4293,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4305,7 +4312,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -5001,7 +5009,8 @@
                     "cross_languages": [],
                     "description": "",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" },
                       "json": { "type": "Array<Object>", "value": [] }
@@ -5206,7 +5215,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -5382,7 +5392,8 @@
                     "cross_languages": [],
                     "description": "This is  a technical docs knowledge bases.",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },

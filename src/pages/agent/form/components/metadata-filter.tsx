@@ -44,15 +44,7 @@ export function MetadataFilter({
     control: form.control,
     name: kbIdsName,
   }) as string[] | undefined
-  const legacyKbIds = useWatch({
-    control: form.control,
-    name: 'kb_ids',
-  }) as string[] | undefined
-  const selectedKbId = (
-    kbIds ||
-    (kbIdsName === 'dataset_ids' ? legacyKbIds : undefined) ||
-    []
-  ).find(
+  const selectedKbId = kbIds?.find(
     (item) => typeof item === 'string' && item.trim() && !item.includes('@'),
   )
   const method = useWatch({

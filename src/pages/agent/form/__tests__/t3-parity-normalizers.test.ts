@@ -535,13 +535,13 @@ test('retrieval normalizer keeps metadata filter bridge at serializer boundary',
   ])
 })
 
-test('retrieval normalizer bridges legacy kb_ids to dataset_ids', () => {
+test('new retrieval drafts only accept dataset_ids and never revive old selections', () => {
   const normalized = normalizeRetrievalFormForStore({
-    kb_ids: ['kb-1', '', 'kb-2'],
+    dataset_ids: ['kb-1', '', 'kb-2'],
   })
 
   assert.deepEqual(normalized.dataset_ids, ['kb-1', 'kb-2'])
-  assert.deepEqual(normalized.kb_ids, ['kb-1', 'kb-2'])
+  assert.ok(!('kb_ids' in normalized))
 
   const serialized = serializeRetrievalFormForDsl({
     dataset_ids: ['dataset-1'],
@@ -549,7 +549,12 @@ test('retrieval normalizer bridges legacy kb_ids to dataset_ids', () => {
   })
 
   assert.deepEqual(serialized.dataset_ids, ['dataset-1'])
-  assert.deepEqual(serialized.kb_ids, ['dataset-1'])
+  assert.ok(!('kb_ids' in serialized))
+  for (const form of [{}, { dataset_ids: [] }]) {
+    const empty = serializeRetrievalFormForDsl({ ...form, kb_ids: ['stale'] })
+    assert.deepEqual(empty.dataset_ids, [])
+    assert.ok(!('kb_ids' in empty))
+  }
 })
 
 test('begin input bridge converts keyed input objects into compact-record rows and back', () => {
