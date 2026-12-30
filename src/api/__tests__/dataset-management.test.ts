@@ -33,13 +33,21 @@ test('large selector windows aggregate REST pages without dropping filters or la
         }
       if (url.pathname === '/memories')
         return { memory_list: items, total_count: 250 }
+      if (url.pathname === '/agents/demo/sessions') {
+        assert.equal(config?.withEnvelope, true)
+        return {
+          code: 0,
+          message: 'success',
+          data: items.map((row) => ({ ...row, name: row.id })),
+          total: 250,
+        }
+      }
       const key = (
         {
           '/chats': 'chats',
           '/searches': 'search_apps',
           '/agents': 'canvas',
           '/mcp/servers': 'mcp_servers',
-          '/agents/demo/sessions': 'sessions',
         } as Record<string, string>
       )[url.pathname]
       assert.ok(key)
@@ -57,6 +65,8 @@ test('large selector windows aggregate REST pages without dropping filters or la
   ]
   const sessions = await agentAPI.fetchSessions('demo', params)
   assert.ok(!Array.isArray(sessions))
+  assert.equal(sessions.total, 250)
+  assert.equal(sessions.sessions[0].name, '150')
   results.push(sessions.sessions)
   for (const items of results) {
     assert.equal(items.length, 100)
