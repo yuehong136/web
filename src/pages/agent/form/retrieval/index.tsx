@@ -45,7 +45,6 @@ const retrievalSchema = z.object({
   rerank_id: z.string().optional(),
   empty_response: z.string().optional(),
   dataset_ids: z.array(z.string()).optional(),
-  kb_ids: z.array(z.string()).optional(),
   memory_ids: z.array(z.string()).optional(),
   user_id: z.string().optional(),
   retrieval_from: z.string().optional(),

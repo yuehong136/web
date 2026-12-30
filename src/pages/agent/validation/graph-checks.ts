@@ -238,9 +238,7 @@ function brokenReferences(
 }
 
 const lacksDataset = (form: Form) =>
-  form.retrieval_from !== RetrievalFrom.Memory &&
-  !filled(form.dataset_ids) &&
-  !filled(form.kb_ids)
+  form.retrieval_from !== RetrievalFrom.Memory && !filled(form.dataset_ids)
 
 /** The conversation variables, or null when this canvas does not tell. */
 function conversationVariables({

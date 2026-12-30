@@ -1758,3 +1758,34 @@ test('Agent tool configuration survives save and reopening with two independent 
     9,
   )
 })
+
+test('saved canvas selections migrate once for a retrieval node and an agent tool', () => {
+  const source = buildGraphNode(Operator.Retrieval, { id: 'Retrieval:one' })
+  const agent = buildGraphNode(Operator.Agent, { id: 'Agent:two' })
+  for (const dataset_ids of [undefined, [], ['current']]) {
+    const form = { kb_ids: ['old'], ...(dataset_ids ? { dataset_ids } : {}) }
+    const tools = [
+      { component_name: Operator.Retrieval, id: 'search', params: form },
+    ]
+    const snapshot = {
+      nodes: [
+        { ...source, data: { ...source.data, form } },
+        { ...agent, data: { ...agent.data, form: { tools } } },
+      ],
+      edges: [],
+    }
+    const { graph } = deserializeDslToGraph({ graph: snapshot })
+    const saved = serializeGraphToDsl({ graph })
+    const expected = dataset_ids ?? ['old']
+    assert.deepEqual(
+      saved.components[source.id]?.obj.params.dataset_ids,
+      expected,
+    )
+    assert.deepEqual(saved.components[agent.id]?.obj.params.tools, [
+      { ...tools[0], params: { dataset_ids: expected } },
+    ])
+    for (const value of [graph, saved.graph, saved.components])
+      assert.ok(!JSON.stringify(value).includes('"kb_ids"'))
+    assert.deepEqual(form.kb_ids, ['old'])
+  }
+})

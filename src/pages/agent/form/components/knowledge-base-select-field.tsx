@@ -6,7 +6,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { KnowledgeBaseSelector } from '@/components/knowledge/KnowledgeBaseSelector'
-import { useFormContext, useWatch } from 'react-hook-form'
+import { useFormContext } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 interface KnowledgeBaseSelectFieldProps {
@@ -22,10 +22,6 @@ export function KnowledgeBaseSelectField({
 }: KnowledgeBaseSelectFieldProps) {
   const { t } = useTranslation()
   const form = useFormContext()
-  const legacyKbIds = useWatch({
-    control: form.control,
-    name: 'kb_ids',
-  }) as string[] | undefined
 
   return (
     <FormField
@@ -40,17 +36,8 @@ export function KnowledgeBaseSelectField({
             <KnowledgeBaseSelector
               knowledgeBases={[]}
               showLabel={false}
-              selectedIds={
-                field.value ??
-                (name === 'dataset_ids' ? legacyKbIds : undefined) ??
-                []
-              }
-              onChange={(value) => {
-                field.onChange(value)
-                if (name === 'dataset_ids') {
-                  form.setValue('kb_ids', value, { shouldDirty: true })
-                }
-              }}
+              selectedIds={field.value ?? []}
+              onChange={field.onChange}
               placeholder={
                 placeholder ||
                 t('flow.selectKnowledgeBases', 'Select knowledge bases')

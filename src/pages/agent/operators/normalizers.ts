@@ -191,6 +191,15 @@ function restoreOperatorForm(
   return restored
 }
 
+// Migrate persisted selections before applying editor defaults. An explicit
+// empty selection must win even when a stale snapshot has both fields.
+function restoreDatasetSelection(form: FormRecord): FormRecord {
+  if (!('kb_ids' in form)) return form
+  const { kb_ids, ...current } = form
+  if (!('dataset_ids' in current)) current.dataset_ids = kb_ids
+  return current
+}
+
 export function normalizeComponentFormForGraph(
   operator: OperatorType,
   form?: FormRecord,
@@ -198,10 +207,16 @@ export function normalizeComponentFormForGraph(
 ): FormRecord {
   const nextForm = { ...restoreOperatorForm(operator, form, component) }
 
+  if (operator === Operator.Retrieval) return restoreDatasetSelection(nextForm)
+
   if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
-    nextForm.tools = (nextForm.tools as AgentToolEntry[]).filter(
-      (tool) => tool?.component_name !== Operator.Agent,
-    )
+    nextForm.tools = (nextForm.tools as AgentToolEntry[])
+      .filter((tool) => tool?.component_name !== Operator.Agent)
+      .map((tool) =>
+        tool?.component_name === Operator.Retrieval && tool.params
+          ? { ...tool, params: restoreDatasetSelection(tool.params) }
+          : tool,
+      )
   }
 
   if (

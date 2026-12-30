@@ -48,7 +48,6 @@ const renderMode = async (mode: string, datasets: string[] = []) => {
     retrieval_from: mode,
     memory_ids: ['memory-1'],
     dataset_ids: datasets,
-    kb_ids: datasets,
   }
   const props: ComponentProps<typeof RetrievalNode> = {
     id: 'retrieval-mode-fixture',
