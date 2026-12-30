@@ -180,6 +180,10 @@ export default {
       openFailed: 'Failed to open artifact',
     },
     composer: {
+      resize: 'Resize message input',
+      resizeHint:
+        'Drag or use the arrow keys to resize. Double-click or press Enter to fit the draft.',
+      autoHeight: 'Fits the draft',
       startRecording: 'Start voice input',
       stopRecording: 'Stop and transcribe',
       cancelRecording: 'Cancel voice input',

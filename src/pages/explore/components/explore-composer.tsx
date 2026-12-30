@@ -191,6 +191,7 @@ export function ExploreComposer({
   const queueBlocked = uploads.files.length ? t('chat.queue.files') : undefined
   return (
     <ChatComposer
+      resizable
       ref={composer}
       className="tide-composer @container"
       value={value}

@@ -122,6 +122,7 @@ export function RuntimeChatComposer({
         )}
       >
         <ChatComposer
+          resizable
           ref={composerRef}
           value={value}
           onChange={(content) => {
