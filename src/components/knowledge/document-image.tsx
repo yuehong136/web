@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PhotoSlider } from 'react-photo-view'
+import { lazyPanel } from '@/components/ui/lazy-panel'
 import { RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 import { APIError } from '@/api/client'
 import type { DocumentImageSource } from '@/api/document-images'
@@ -20,7 +20,6 @@ import {
   useDocumentImageEpoch,
 } from '@/hooks/use-document-image'
 import { cn } from '@/lib/utils'
-import 'react-photo-view/dist/react-photo-view.css'
 
 // PhotoSlider listens on window after the underlying dialog has handled Escape.
 // While its portal is open, only dismiss the image and keep the current task.
@@ -45,7 +44,15 @@ function PreviewEscape({
   return null
 }
 
-type Picture = ComponentProps<typeof PhotoSlider>['images'][number]
+type SliderProps = ComponentProps<typeof import('react-photo-view').PhotoSlider>
+type Picture = SliderProps['images'][number]
+
+const PhotoSlider = lazyPanel<SliderProps>(
+  async () => ({
+    default: (await import('./document-image-viewer')).PhotoSlider,
+  }),
+  ({ visible, onClose }) => <PreviewEscape visible={visible} close={onClose} />,
+)
 
 const PreviewContext = createContext<{
   add: (element: HTMLElement, src: string) => () => void
@@ -82,6 +89,9 @@ function Preview({ children }: { children: ReactNode }) {
   const preview = useMemo(
     () => ({
       add(element: HTMLElement, src: string) {
+        // Warm only for an authorized, previewable blob. A plain thumbnail or
+        // an empty chat never needs the fullscreen viewer or its stylesheet.
+        if (pictures.current.size === 0) void PhotoSlider.preload()
         const picture = {
           key: ++added.current,
           src,
@@ -103,7 +113,11 @@ function Preview({ children }: { children: ReactNode }) {
               : {
                   ...current,
                   images,
-                  index: Math.min(current.index, images.length - 1),
+                  index: Math.max(
+                    0,
+                    Math.min(current.index, images.length - 1),
+                  ),
+                  visible: current.visible && images.length > 0,
                 }
           })
         }
@@ -128,48 +142,51 @@ function Preview({ children }: { children: ReactNode }) {
   return (
     <PreviewContext.Provider value={preview}>
       {children}
-      <PhotoSlider
-        images={viewer.images}
-        index={viewer.index}
-        visible={viewer.visible}
-        onIndexChange={(index) =>
-          setViewer((current) => ({ ...current, index }))
-        }
-        onClose={close}
-        toolbarRender={({
-          rotate,
-          onRotate,
-          scale,
-          onScale,
-          visible,
-          onClose,
-        }) => (
-          <>
-            <PreviewEscape visible={visible} close={onClose} />
-            <button
-              type="button"
-              aria-label={t('common.documentImage.rotate')}
-              onClick={() => onRotate(rotate + 90)}
-            >
-              <RotateCw />
-            </button>
-            <button
-              type="button"
-              aria-label={t('common.documentImage.zoomIn')}
-              onClick={() => onScale(scale + 0.5)}
-            >
-              <ZoomIn />
-            </button>
-            <button
-              type="button"
-              aria-label={t('common.documentImage.zoomOut')}
-              onClick={() => onScale(Math.max(0.5, scale - 0.5))}
-            >
-              <ZoomOut />
-            </button>
-          </>
-        )}
-      />
+      {/* Retain the slider through its exit animation, even when hidden. */}
+      {viewer.images.length > 0 && (
+        <PhotoSlider
+          images={viewer.images}
+          index={viewer.index}
+          visible={viewer.visible}
+          onIndexChange={(index) =>
+            setViewer((current) => ({ ...current, index }))
+          }
+          onClose={close}
+          toolbarRender={({
+            rotate,
+            onRotate,
+            scale,
+            onScale,
+            visible,
+            onClose,
+          }) => (
+            <>
+              <PreviewEscape visible={visible} close={onClose} />
+              <button
+                type="button"
+                aria-label={t('common.documentImage.rotate')}
+                onClick={() => onRotate(rotate + 90)}
+              >
+                <RotateCw />
+              </button>
+              <button
+                type="button"
+                aria-label={t('common.documentImage.zoomIn')}
+                onClick={() => onScale(scale + 0.5)}
+              >
+                <ZoomIn />
+              </button>
+              <button
+                type="button"
+                aria-label={t('common.documentImage.zoomOut')}
+                onClick={() => onScale(Math.max(0.5, scale - 0.5))}
+              >
+                <ZoomOut />
+              </button>
+            </>
+          )}
+        />
+      )}
     </PreviewContext.Provider>
   )
 }
