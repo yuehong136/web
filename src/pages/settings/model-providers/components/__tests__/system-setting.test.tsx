@@ -247,6 +247,38 @@ it('writes quick successive choices in order, one use per request', async () => 
     ['ocr', fixtureId(3)],
   ])
 })
+it('keeps a newer selection visible while the previous write refreshes the same default', async () => {
+  await render()
+  const first = Promise.withResolvers<void>()
+  const last = Promise.withResolvers<void>()
+  mocks.update
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(last.promise)
+  await choose('chat', fixtureId(2))
+  await choose('chat', fixtureId(1))
+  expect(mocks.update).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    defaults = [{ ...defaults[0], model_id: fixtureId(2) }]
+    first.resolve()
+    await settle()
+  })
+  await act(settle)
+  expect(mocks.update.mock.calls).toEqual([
+    ['chat', fixtureId(2)],
+    ['chat', fixtureId(1)],
+  ])
+  expect(select('chat').value).toBe(fixtureId(1))
+  await act(async () => {
+    defaults = [{ ...defaults[0], model_id: fixtureId(1) }]
+    last.resolve()
+    await settle()
+  })
+  await act(settle)
+  expect(select('chat').value).toBe(fixtureId(1))
+  expect(container.textContent).toContain(
+    i18n.t('settings.models.defaultsSaved'),
+  )
+})
 it('undoes the last saved choice by saving what it replaced', async () => {
   await render()
   expect(button('settings.models.defaultsUndo')).toBeUndefined()

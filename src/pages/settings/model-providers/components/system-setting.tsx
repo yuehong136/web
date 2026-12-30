@@ -1,9 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Undo2 } from 'lucide-react'
-import { useForm, useWatch } from 'react-hook-form'
-import { z } from 'zod'
-import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { defaultModelStatus } from './default-model-status'
@@ -41,24 +38,8 @@ const MODEL_FIELDS = [
 ] as const
 
 type ModelField = (typeof MODEL_FIELDS)[number]['field']
-const defaultModelsSchema = z.object({
-  llm_id: z.string(),
-  embd_id: z.string(),
-  img2txt_id: z.string(),
-  asr_id: z.string(),
-  rerank_id: z.string(),
-  tts_id: z.string(),
-  ocr_id: z.string(),
-})
-type ModelValues = z.infer<typeof defaultModelsSchema>
 /** One use and the model chosen for it (`''` clears it). */
 type Change = { field: ModelField; value: string }
-
-function getModelValues(tenant: TenantInfo): ModelValues {
-  return Object.fromEntries(
-    MODEL_FIELDS.map(({ field }) => [field, tenant[field] ?? '']),
-  ) as ModelValues
-}
 
 export function SystemSetting() {
   const { t } = useTranslation()
@@ -128,14 +109,13 @@ function DefaultModelsForm({
 }) {
   const { t } = useTranslation()
   const headingId = useId()
-  const current = useMemo(() => getModelValues(tenant), [tenant])
-  const form = useForm<ModelValues>({
-    resolver: zodResolver(defaultModelsSchema),
-    defaultValues: current,
-    values: current,
-    resetOptions: { keepDirtyValues: true },
-  })
-  const values = { ...current, ...useWatch({ control: form.control }) }
+  // Each selection saves immediately. Only pending or failed choices override
+  // the defaults refreshed by the model mutation.
+  const [choices, setChoices] = useState<Partial<Record<ModelField, Change>>>(
+    {},
+  )
+  const selectedModel = (field: ModelField) =>
+    choices[field]?.value ?? tenant[field] ?? ''
   const builtinEmbedding = defaultModels.find(
     (model) =>
       model.model_type === 'embedding' &&
@@ -145,7 +125,7 @@ function DefaultModelsForm({
       model.model_provider === 'Builtin' &&
       model.model_instance === 'default' &&
       Boolean(model.model_name) &&
-      values.embd_id === '',
+      selectedModel('embd_id') === '',
   )
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
     'idle',
@@ -175,9 +155,10 @@ function DefaultModelsForm({
   ) as Record<ModelField, ReturnType<typeof modelOptions>>
 
   /** Selects a model for one use and saves just that use at once. */
-  const commit = ({ field, value }: Change, undoable = true) => {
-    const previous = current[field]
-    form.setValue(field, value, { shouldDirty: true })
+  const commit = (change: Change, undoable = true) => {
+    const { field, value } = change
+    const previous = tenant[field] ?? ''
+    setChoices((current) => ({ ...current, [field]: change }))
     setFailed(null)
     setUndo(null)
     setStatus('saving')
@@ -198,7 +179,12 @@ function DefaultModelsForm({
       waiting.current -= 1
       if (!active.current) return
       if (saved) {
-        form.resetField(field, { defaultValue: value })
+        // A newer choice may already be queued for the same use.
+        setChoices((current) =>
+          current[field] === change
+            ? { ...current, [field]: undefined }
+            : current,
+        )
         setUndo(undoable ? { field, value: previous } : null)
       } else setFailed({ field, value })
       if (waiting.current === 0)
@@ -209,11 +195,12 @@ function DefaultModelsForm({
 
   const uncertain = modelsLoading || modelsFailed
   const slots = MODEL_FIELDS.map((config) => {
+    const selected = selectedModel(config.field)
     const builtin = config.field === 'embd_id' ? builtinEmbedding : undefined
     const unresolved =
       !uncertain &&
       !builtin &&
-      !values[config.field] &&
+      !selected &&
       defaultModels.some(
         (model) =>
           model.model_type === config.types[0] &&
@@ -221,11 +208,11 @@ function DefaultModelsForm({
       )
     const status = unresolved
       ? 'unavailable'
-      : defaultModelStatus(values[config.field], options[config.field], {
+      : defaultModelStatus(selected, options[config.field], {
           uncertain,
           builtin: Boolean(builtin),
         })
-    return { config, builtin, status, unresolved }
+    return { config, selected, builtin, status, unresolved }
   })
   const setCount = slots.filter(({ status }) => status === 'set').length
   return (
@@ -269,7 +256,7 @@ function DefaultModelsForm({
           ) : null}
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] gap-x-space-lg gap-y-space-2xs">
-          {slots.map(({ config, builtin, status, unresolved }) => {
+          {slots.map(({ config, selected, builtin, status, unresolved }) => {
             const label = t(
               `settings.models.defaultFields.${config.name}.label`,
             )
@@ -316,7 +303,7 @@ function DefaultModelsForm({
                     'w-full',
                     attention && 'border-warning-line',
                   )}
-                  value={builtin ? '' : values[config.field]}
+                  value={builtin ? '' : selected}
                   {...options[config.field]}
                   loading={modelsLoading}
                   error={modelsFailed}
