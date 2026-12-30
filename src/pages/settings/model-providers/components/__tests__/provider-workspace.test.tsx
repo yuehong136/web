@@ -1208,6 +1208,12 @@ it('keeps unclassified models editable without verification or a default capabil
   await vi.waitFor(async () => {
     await flush()
     expect(container.textContent).toContain('Type needed')
+    expect(container.textContent).not.toContain('Connection off')
+    expect(
+      container.querySelector(
+        'button[aria-label$="Edit this model to choose a type."]',
+      ),
+    ).not.toBeNull()
   })
   const trigger = container.querySelector<HTMLButtonElement>(
     '[aria-label="Edit model"]',
