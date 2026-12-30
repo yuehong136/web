@@ -127,18 +127,19 @@ function DefaultModelsForm({
       Boolean(model.model_name) &&
       selectedModel('embd_id') === '',
   )
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
-    'idle',
-  )
-  // The choice that could not be saved, kept selected so it can be retried.
-  const [failed, setFailed] = useState<Change | null>(null)
+  const [phase, setPhase] = useState<'idle' | 'saving' | 'settled'>('idle')
+  // Once writes drain, only the latest unsaved choice for each use remains.
+  const failed = Object.values(choices).filter((choice) => choice !== undefined)
+  const status =
+    phase !== 'settled' ? phase : failed.length ? 'failed' : 'saved'
   // What the last saved choice replaced.
   const [undo, setUndo] = useState<Change | null>(null)
   const active = useRef(false)
   // Choices are written one after another, in the order they were made.
   const queue = useRef<Promise<void>>(Promise.resolve())
   const waiting = useRef(0)
-  const anyFailed = useRef(false)
+  // A queued write can replace a value saved after its render.
+  const confirmed = useRef<Partial<Record<ModelField, string>>>({})
   useEffect(() => {
     active.current = true
     return () => {
@@ -157,15 +158,14 @@ function DefaultModelsForm({
   /** Selects a model for one use and saves just that use at once. */
   const commit = (change: Change, undoable = true) => {
     const { field, value } = change
-    const previous = tenant[field] ?? ''
     setChoices((current) => ({ ...current, [field]: change }))
-    setFailed(null)
     setUndo(null)
-    setStatus('saving')
-    if (waiting.current === 0) anyFailed.current = false
+    setPhase('saving')
+    if (waiting.current === 0) confirmed.current = {}
     waiting.current += 1
     queue.current = queue.current.then(async () => {
-      let saved = false
+      const previous = confirmed.current[field] ?? tenant[field] ?? ''
+      let saved: boolean
       try {
         await onSave({
           tenant_id: tenant.tenant_id,
@@ -174,11 +174,12 @@ function DefaultModelsForm({
         })
         saved = true
       } catch {
-        anyFailed.current = true
+        saved = false
       }
       waiting.current -= 1
       if (!active.current) return
       if (saved) {
+        confirmed.current[field] = value
         // A newer choice may already be queued for the same use.
         setChoices((current) =>
           current[field] === change
@@ -186,9 +187,8 @@ function DefaultModelsForm({
             : current,
         )
         setUndo(undoable ? { field, value: previous } : null)
-      } else setFailed({ field, value })
-      if (waiting.current === 0)
-        setStatus(anyFailed.current ? 'failed' : 'saved')
+      }
+      if (waiting.current === 0) setPhase('settled')
     })
   }
   const pending = status === 'saving' || saving
@@ -352,7 +352,7 @@ function DefaultModelsForm({
             </Button>
           </div>
         ) : null}
-        {status === 'failed' && failed ? (
+        {status === 'failed' ? (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-space-sm border-t border-line-subtle pt-space-sm text-sm text-danger-fg"
@@ -362,7 +362,9 @@ function DefaultModelsForm({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => commit(failed)}
+              onClick={() => {
+                for (const choice of failed) commit(choice)
+              }}
             >
               {t('common.retry')}
             </Button>

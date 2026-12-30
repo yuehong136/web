@@ -142,6 +142,12 @@ describe('actual image consumers and authenticated resource ownership', () => {
     })
     await act(async () => new Promise((resolve) => setTimeout(resolve, 25)))
   }
+  async function openPreview(target: HTMLElement) {
+    await act(async () => target.click())
+    // The fullscreen viewer loads on demand when the first blob is ready.
+    await act(() => vi.dynamicImportSettled())
+    expect(document.querySelector('.PhotoView-Slider__Backdrop')).not.toBeNull()
+  }
   const image = (id = ID) => (
     <DocumentImage
       source={{ kind: 'dataset', imageId: id }}
@@ -184,10 +190,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
         />
       </DocumentImagePreviewProvider>,
     )
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('button')!.click(),
-    )
-    expect(document.querySelector('.PhotoView-Slider__Backdrop')).not.toBeNull()
+    await openPreview(container.querySelector<HTMLButtonElement>('button')!)
     await act(async () => session('owner-b', 'token-b'))
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).toBeNull()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:owned-1')
@@ -315,10 +318,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
       <AnswerFigures chunks={[chunk]} references={[chunk]} onOpen={onOpen} />
     )
     await render(figure)
-    await act(async () =>
-      container.querySelector<HTMLImageElement>('img')!.click(),
-    )
-    expect(document.querySelector('.PhotoView-Slider__Backdrop')).not.toBeNull()
+    await openPreview(container.querySelector<HTMLImageElement>('img')!)
     expect(onOpen).not.toHaveBeenCalled()
     await render(null)
     expect(document.querySelector('.PhotoView-Slider__Backdrop')).toBeNull()
@@ -725,10 +725,7 @@ describe('actual image consumers and authenticated resource ownership', () => {
       </DocumentImagePreviewProvider>
     )
     await render(surface)
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('button')!.click(),
-    )
-    expect(document.querySelector('.PhotoView-Slider__Backdrop')).not.toBeNull()
+    await openPreview(container.querySelector<HTMLButtonElement>('button')!)
     await act(async () => evictDocumentImage(ID, getDocumentImageEpoch()))
     await render(surface)
     expect(document.querySelector('img[src="blob:owned-1"]')).toBeNull()
