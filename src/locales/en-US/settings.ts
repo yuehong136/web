@@ -53,6 +53,8 @@ export default {
           'Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.',
         advanced: 'Output and page layout',
         noImages: 'No images',
+        scope: 'Applies only to this OCR model.',
+        somark_cs_format: 'Chemical structures',
         somark_image_format: 'Images',
         somark_formula_format: 'Equations',
         somark_table_format: 'Tables',
@@ -100,6 +102,12 @@ export default {
       filterCapabilitiesHint:
         'Select multiple capabilities to show providers that support all of them.',
       regions: {
+        stepTarget: 'Region or subscription',
+        stepPlan: 'Step Plan subscription',
+        stepPlanHint:
+          'Use a Step Plan key. Leave Base URL empty to use the subscription endpoint.',
+        stepConflict:
+          'Check the selected target or clear Base URL to use its official endpoint.',
         newKey: 'Enter the API key for the new region or endpoint.',
         cn: 'China',
         intl: 'International',
@@ -139,7 +147,34 @@ export default {
         manual: 'Configure manually',
       },
 
+      batchTest: {
+        check: 'Test models ({{count}})',
+        retry: 'Retry failed ({{count}})',
+        progress: 'Testing {{done}} of {{total}}',
+        result: '{{passed}} passed · {{failed}} failed',
+        stop: 'Stop',
+        stopped: 'Stopped. ',
+        checking: 'Testing connection',
+        queued: 'Waiting to test',
+        detail:
+          'Each enabled model in the current results will receive a test request. Your provider may charge for these calls, including image or video generation.',
+        retryDetail:
+          'Only failed models will receive another request. Your provider may charge for these calls.',
+      },
       form: {
+        clearOptions: 'Remove saved parser settings and credentials',
+        apiKeyPlaceholder: 'Enter an API key',
+        fishReferenceHint:
+          'Leave blank to use the selected model or its default voice.',
+        pickAlgorithm: 'Select an algorithm',
+        privateProject: 'Project ID saved',
+        savedCredential: 'Saved. Leave blank to keep it.',
+        replaceCredential:
+          'To change these settings, enter the complete replacement credential.',
+        endpointError:
+          'Enter an HTTP or HTTPS URL without credentials, query parameters or a fragment.',
+        invalidOptions: 'Check the required fields and the request timeout.',
+        accessId: 'Access key ID',
         vertexKeyHint:
           'Paste the full service account JSON or its Base64 encoding.',
         vertexRegionHint:
@@ -276,6 +311,7 @@ export default {
         cancelled: 'Cancelled',
       },
       sync: {
+        edited: 'Edited',
         refresh: 'Refresh models',
         title: 'Sync models',
         count: '{{total}} available',
@@ -328,6 +364,8 @@ export default {
         add: 'Add instance',
         addModel: 'Add model',
         editModelTypes: 'Edit model',
+        needsType: 'Type needed',
+        setTypeHint: 'Edit this model to choose a type.',
         testModel: 'Test this model',
         probePassed: 'Last test passed',
         probeFailed: 'Last test failed',
@@ -2082,6 +2120,8 @@ export default {
       disconnectTitle: 'Disconnect Langfuse?',
       disconnectHint:
         'This removes the saved keys for this workspace. Existing traces remain in Langfuse.',
+      alreadyDisconnected:
+        'Langfuse was already disconnected from this workspace.',
       disconnectFailed: 'Could not disconnect Langfuse. Try again.',
     },
     apiKeys: {

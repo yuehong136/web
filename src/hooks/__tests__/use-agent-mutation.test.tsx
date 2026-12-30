@@ -167,7 +167,7 @@ describe('useUpdateAgentSetting cache contract', () => {
       avatar: 'old-avatar.svg',
       permission: 'read',
     } as AgentFlow)
-    agentApiMock.updateSetting.mockResolvedValue(true)
+    agentApiMock.updateSetting.mockResolvedValue({ update_time: 1234 })
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
 
     await act(async () => {
@@ -180,6 +180,7 @@ describe('useUpdateAgentSetting cache contract', () => {
 
     expect(queryClient.getQueryData<AgentFlow>(detailKey)).toMatchObject({
       id,
+      update_time: 1234,
       title: 'New title',
       description: 'New description',
       avatar: 'old-avatar.svg',
@@ -394,7 +395,7 @@ describe('agent route ownership', () => {
       expect(useGraphStore.getState().nodes[0].data.form.sys_prompt).toBe(
         'Private A',
       )
-      agentApiMock.setAgent.mockResolvedValueOnce({ id: 'A', update_time: 123 })
+      agentApiMock.setAgent.mockResolvedValueOnce({ update_time: 123 })
       await act(async () => {
         useGraphStore
           .getState()
@@ -446,7 +447,7 @@ it('refreshes the same version ID after publishing, scoped to the saved canvas',
       await expect(save(publish)).rejects.toThrow('Failed to publish')
     })
     expect(client.getQueryState(detail.queryKey)?.isInvalidated).toBe(false)
-    agentApiMock.setAgent.mockResolvedValueOnce(publish)
+    agentApiMock.setAgent.mockResolvedValueOnce({ update_time: 123 })
     await act(async () => {
       await save(publish)
     })
@@ -474,7 +475,7 @@ it('takes a published agent for changed as soon as its canvas is saved again', a
   const detail = agentQueryKeys.detail('A')
   const release = () => client.getQueryData<AgentFlow>(detail)?.release
   const dsl = { graph: { nodes: [], edges: [] } }
-  agentApiMock.setAgent.mockReset().mockResolvedValue({})
+  agentApiMock.setAgent.mockReset().mockResolvedValue({ update_time: 123 })
   try {
     await act(async () =>
       root.render(

@@ -265,7 +265,6 @@ export const initialRetrievalValues = {
   top_n: 8,
   top_k: 1024,
   dataset_ids: [] as string[],
-  kb_ids: [],
   memory_ids: [] as string[],
   user_id: '',
   rerank_id: '',
@@ -274,8 +273,6 @@ export const initialRetrievalValues = {
   keywords_similarity_weight: 0.3,
   retrieval_from: RetrievalFrom.Dataset,
   cross_languages: [] as string[],
-  use_kg: false,
-  toc_enhance: false,
   meta_data_filter: {
     method: 'manual',
     logic: 'and',

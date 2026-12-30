@@ -34,9 +34,7 @@ export interface AppPromptConfig {
   quote: boolean
   keyword: boolean
   tts: boolean
-  toc_enhance: boolean
   refine_multiturn: boolean
-  use_kg: boolean
   reasoning: boolean
   tavily_api_key: string
   cross_languages: string[]

@@ -76,6 +76,7 @@ test('imports a legacy graph, then saves, opens and exports the same cyclic topo
 test('supports old collection envelopes and components-only canvases', () => {
   const seed = buildInitialDsl(AgentCanvasType.PIPELINE)
   const { kind, dsl } = importDsl({
+    schemaVersion: '1.0',
     canvas_type: AgentCanvasType.PIPELINE,
     dsl: { components: seed.components, globals: { fixture: false } },
   })
@@ -381,4 +382,159 @@ test('Querit secrets are scoped to the original canvas across graph, component a
     assert.match(text, /queritsearch/)
     assert.equal(JSON.stringify(dsl), original)
   }
+})
+
+test('refuses ambiguous, mismatched and damaged local files before creating an agent', () => {
+  const dsl = buildInitialDsl(AgentCanvasType.AGENT)
+  for (const file of [
+    { schemaVersion: '2.0', dsl },
+    { dsl },
+    { dsl, schemaVersion: '1.0', graph: dsl.graph },
+    { dsl: { ...dsl, nodes: [] }, schemaVersion: '1.0' },
+    { nodes: dsl.graph!.nodes, components: dsl.components },
+    { graph: dsl.graph, edges: [] },
+    { nodes: [] },
+    { nodes: [node('begin', 'Begin'), node('file', 'File')] },
+    { nodes: [node('same', 'Begin'), node('same', 'Message')] },
+    { nodes: [node('begin', 'Begin')], edges: [edge('begin', 'other')] },
+    { schemaVersion: '1.0', dsl, canvas_category: 'dataflow_canvas' },
+    { ...dsl, components: [] },
+    { ...dsl, components: { bad: {} } },
+    { ...dsl, components: { other: Object.values(dsl.components)[0] } },
+    {
+      ...dsl,
+      components: {
+        begin: {
+          obj: { component_name: 'Message', params: {} },
+          upstream: [],
+          downstream: [],
+        },
+      },
+    },
+  ])
+    assert.throws(() => importDsl(file))
+  const pipeline = buildInitialDsl(AgentCanvasType.PIPELINE)
+  assert.equal(importDsl(exportDsl(pipeline)).kind, AgentCanvasType.PIPELINE)
+})
+
+test('preserves executable edges and declarations while keeping values, traces and uploads out of exports', () => {
+  const { dsl } = importDsl({
+    nodes: [
+      node('begin', 'Begin', 'beginNode', {
+        inputs: {
+          password: {
+            type: 'password',
+            required: true,
+            default: 'input-value',
+          },
+        },
+      }),
+      node('message', 'Message', 'messageNode', {
+        content: ['Public message'],
+      }),
+    ],
+    edges: [edge('begin', 'message')],
+  })
+  Object.assign(dsl, {
+    globals: { 'sys.query': 'private-query', destination: 'private-global' },
+    variables: {
+      destination: {
+        type: 'string',
+        name: 'Destination',
+        required: true,
+        value: 'private-value',
+      },
+      'sys.private': { name: 'hidden' },
+    },
+    history: ['private-history'],
+    answer: ['private-answer'],
+  })
+  Object.assign(dsl.graph!.nodes[1]!.data, { trace: 'private-trace' })
+  Object.assign(dsl.graph!.nodes[1]!.data.form as object, {
+    uploads: ['private-upload'],
+    headers: { authorization: 'private-header' },
+  })
+  const before = JSON.stringify(dsl)
+  const content = exportDsl(dsl)
+  const copy = JSON.parse(serializeJsonForDownload(content))
+  assert.equal(JSON.stringify(dsl), before)
+  assert.doesNotMatch(
+    JSON.stringify(content),
+    /private-|sys\.private|input-value/,
+  )
+  assert.deepEqual(copy.globals, {})
+  assert.deepEqual(copy.variables, {
+    destination: { type: 'string', name: 'Destination', required: true },
+  })
+  assert.deepEqual(copy.components.begin.downstream, ['message'])
+  assert.deepEqual(copy.components.message.upstream, ['begin'])
+  assert.deepEqual(copy.components.message.obj.params.content, [
+    'Public message',
+  ])
+  const imported = importDsl(copy)
+  assert.deepEqual(imported.dsl.graph?.edges, copy.graph.edges)
+  assert.deepEqual(imported.dsl.components, copy.components)
+})
+
+test('reopens the originally downloaded splitter IDs without retaining competing executable links', () => {
+  const graph = {
+    nodes: [
+      node('begin', 'Begin'),
+      node('Splitter:one', 'Splitter', 'splitterNode'),
+    ],
+    edges: [edge('begin', 'Splitter:one')],
+  }
+  const file = {
+    schemaVersion: '1.0',
+    canvas_category: AgentCanvasCategory.AGENT,
+    dsl: {
+      graph,
+      components: {
+        begin: {
+          obj: { component_name: 'Begin', params: {} },
+          upstream: [],
+          downstream: ['Splitter:one'],
+        },
+        'Splitter:one': {
+          obj: { component_name: 'Splitter', params: { chunk_token_num: 128 } },
+          upstream: ['begin'],
+          downstream: [],
+        },
+      },
+    },
+  }
+  const { kind, dsl } = importDsl(file)
+  assert.equal(kind, AgentCanvasType.AGENT)
+  assert.equal(
+    dsl.components['TokenChunker:one']?.obj.component_name,
+    'TokenChunker',
+  )
+  assert.deepEqual(dsl.components.begin?.downstream, ['TokenChunker:one'])
+  assert.equal(dsl.graph?.edges[0]?.target, 'TokenChunker:one')
+  file.dsl.components.begin.downstream = []
+  assert.throws(() => importDsl(file), /links/)
+})
+
+test('round-trips explicitly empty files without accepting missing or conflicting payloads', () => {
+  const graph = { nodes: [], edges: [] }
+  const { dsl } = importDsl({ graph })
+  assert.deepEqual(dsl.graph, graph)
+  assert.deepEqual(dsl.components, {})
+  assert.deepEqual(importDsl(exportDsl(dsl)).dsl.graph, graph)
+  assert.deepEqual(
+    importDsl({ schemaVersion: '1.0', dsl: { graph, components: {} } }).dsl
+      .graph,
+    graph,
+  )
+  assert.equal(readSnapshot(dsl), null)
+  for (const bad of [
+    { graph: { nodes: [] } },
+    { graph: { edges: [] } },
+    { graph, components: [] },
+    { graph, components: buildInitialDsl(AgentCanvasType.AGENT).components },
+    { graph, globals: [] },
+    { graph, variables: [{ name: 'unknown' }] },
+    { graph: { nodes: [], edges: [edge('begin', 'missing')] } },
+  ])
+    assert.throws(() => importDsl(bad))
 })

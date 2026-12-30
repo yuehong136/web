@@ -36,7 +36,7 @@ function normalizeDelimiterItems(
       })
       .filter((item): item is DelimiterItem => item !== null)
 
-    return nextValues.length ? nextValues : fallback
+    return nextValues
   }
 
   return fallback
@@ -59,10 +59,8 @@ function toNumber(value: unknown, fallback = 0) {
 
 function normalizeOverlapPercent(value: unknown) {
   const nextValue = toNumber(value, 0)
-  if (nextValue > 0 && nextValue < 1) {
-    return Math.round(nextValue * 100)
-  }
-  return nextValue
+  const percent = nextValue > 0 && nextValue < 1 ? nextValue * 100 : nextValue
+  return Math.min(90, Math.max(0, Math.round(percent)))
 }
 
 function resolveContextWindow(form: Record<string, unknown>) {
@@ -89,11 +87,6 @@ function isDelimiterMode(
 function resolveDelimiterMode(form: Record<string, unknown>) {
   if (isDelimiterMode(form.delimiter_mode)) {
     return form.delimiter_mode
-  }
-
-  const delimiters = normalizeDelimiterItems(form.delimiters, [])
-  if (delimiters.some((item) => item.value)) {
-    return TokenChunkerDelimiterMode.Delimiter
   }
 
   return TokenChunkerDelimiterMode.TokenSize
@@ -141,14 +134,12 @@ export function serializeTokenChunkerFormForDsl(
     0,
   )
   const delimiterMode = nextForm.delimiter_mode
-  const useDelimiterMode = delimiterMode === TokenChunkerDelimiterMode.Delimiter
   const useLength = delimiterMode === TokenChunkerDelimiterMode.Length
   const useOneMode = delimiterMode === TokenChunkerDelimiterMode.One
-  const delimiters = useDelimiterMode
-    ? normalizeDelimiterItems(nextForm.delimiters, [])
-        .map((item) => item.value || '')
-        .filter(Boolean)
-    : []
+  const delimiters =
+    useLength || useOneMode
+      ? []
+      : nextForm.delimiters.map((item) => item.value).filter(Boolean)
   const childrenDelimiters =
     !useOneMode && nextForm.enable_children
       ? normalizeDelimiterItems(nextForm.children_delimiters, [])

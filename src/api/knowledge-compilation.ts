@@ -1,7 +1,29 @@
 import { APIError, apiClient } from './client'
+import { readNavigation } from './knowledge-navigation'
+import { collectListWindow } from './list-pagination'
 import { knowledgeRestConfig } from './knowledge-config'
+import {
+  type WikiPreset,
+  type CompilationTemplate,
+  type CompilationGroup,
+  type GroupDraft,
+  validTemplateConfigs,
+  groupPayload,
+  verifyGroup,
+} from './knowledge-templates'
 
-export interface WikiAlteration {
+export {
+  type WikiPreset,
+  type CompilationTemplate,
+  type CompilationGroup,
+  type GroupDraft,
+  groupPayload,
+  supportsSemanticRechunk,
+} from './knowledge-templates'
+
+export type SourceKind = 'wiki' | 'graph' | 'mindmap' | 'timeline' | 'tree'
+
+export interface SourceChanges {
   newly_uploaded: number
   removed: number
   newly_uploaded_doc_ids: string[]
@@ -16,50 +38,6 @@ function sourceIds(value: unknown): value is string[] {
     value.every((id) => typeof id === 'string' && id.trim()) &&
     new Set(value).size === value.length
   )
-}
-
-export interface WikiPreset {
-  id: string
-  topic: string
-  instruction: string
-  page_example: string
-}
-export interface CompilationTemplate {
-  id: string
-  name?: string
-  kind: string
-  config: Record<string, unknown>
-  description?: string
-  display_name?: string
-}
-export interface CompilationGroup {
-  id: string
-  name: string
-  description?: string
-  scope: 'file' | 'dataset'
-  templates: CompilationTemplate[]
-}
-export interface GroupDraft {
-  id?: string
-  name: string
-  templates: Array<Omit<CompilationTemplate, 'id'> & { id?: string }>
-  description?: string
-}
-
-export function groupPayload(group: GroupDraft) {
-  return {
-    name: group.name.trim(),
-    description: group.description ?? '',
-    templates: group.templates.map(
-      ({ id, name, display_name, kind, config, description }) => ({
-        ...(group.id && id ? { id } : {}),
-        name: display_name || name,
-        kind,
-        config,
-        description: description ?? '',
-      }),
-    ),
-  }
 }
 
 export interface CompilationGraph {
@@ -79,7 +57,14 @@ export interface CompilationGraph {
       chunk_ids: string[]
     }[]
   }[]
-  relations: { from: string; to: string; type?: string; description?: string }[]
+  relations: {
+    from: string
+    to: string
+    from_type?: string
+    to_type?: string
+    type?: string
+    description?: string
+  }[]
 }
 export type DatasetStructureKind =
   'graph' | 'mindmap' | 'timeline' | 'session_graph' | 'session_essence'
@@ -87,6 +72,7 @@ export interface StructureGraph extends CompilationGraph {
   kind?: string
   template_id: string
   template_name: string
+  document_preview?: boolean
 }
 export interface ArtifactTopic {
   page_count: number
@@ -102,6 +88,7 @@ export interface ArtifactItem {
   summary?: string
 }
 export interface Article extends ArtifactItem {
+  can_edit?: boolean
   id?: string
   content_md_rendered: string
   source_doc_ids?: string[]
@@ -127,42 +114,34 @@ export interface CompilationHit {
   slug_kwd: string
   page_type_kwd: string
 }
-interface NavigationRow {
-  id?: string
-  name: string
-  parent_kwd: string
-  depth_int: number
-  md_with_weight: string
-}
-
-export interface CompilationNavigation {
-  revision?: string
-  can_delete?: boolean
-  clusters: Array<NavigationRow & { doc_ids_kwd: string[] }>
-  documents: Array<NavigationRow & { doc_id: string }>
-}
-
 export interface SkillNode {
-  skill_kwd: string
-  md_with_weight: string
-  children_kwd?: SkillNode[]
+  kwd: string
+  title: string
+  page_type: string
+  children: SkillNode[]
+  outlinks: number
+  inlinks: number
 }
 interface SkillTree {
   kb_id: string
   can_delete?: boolean
-  skill_with_weight: SkillNode[]
+  total: number
+  tree: SkillNode[]
 }
 interface SkillPage {
   id: string
   kb_id: string
-  skill_kwd: string
-  md_with_weight: string
-  source_doc_ids?: string[]
+  kwd: string
+  title: string
+  content_md: string
+  inlinks: string[]
+  outlinks: string[]
+  source_doc_ids: string[]
 }
-export type CompilationKind = 'artifact' | 'skill'
+export type CompilationKind = 'wiki' | 'skill'
 
 const config = { ...knowledgeRestConfig, responseContract: 'rest200' } as const
-const groupsPath = '/v1/compilation_template_groups'
+const groupsPath = '/v1/compilation-template-groups'
 const datasetPath = (id: string) => '/v1/datasets/' + encodeURIComponent(id)
 function segment(value: string) {
   if (!value || value === '.' || value === '..' || /[\\/]/.test(value))
@@ -176,43 +155,78 @@ function skillPath(id: string, key?: string) {
     : path + '/' + key.split('/').map(segment).join('/')
 }
 
-function validSkills(nodes: SkillNode[], seen = new Set<string>()): boolean {
-  return (
-    Array.isArray(nodes) &&
-    nodes.every((node) => {
-      if (typeof node?.skill_kwd !== 'string' || seen.has(node.skill_kwd))
-        return false
-      node.skill_kwd.split('/').forEach(segment)
-      seen.add(node.skill_kwd)
-      return (
-        node.children_kwd === undefined || validSkills(node.children_kwd, seen)
-      )
-    })
+function validSkills(tree: SkillTree, id: string): boolean {
+  if (
+    !tree ||
+    tree.kb_id !== id ||
+    !Array.isArray(tree.tree) ||
+    !Number.isSafeInteger(tree.total) ||
+    tree.total < 0
   )
+    return false
+  const seen = new Set<string>()
+  const nodes = [...tree.tree]
+  for (const node of nodes) {
+    if (
+      typeof node?.kwd !== 'string' ||
+      seen.has(node.kwd) ||
+      typeof node.title !== 'string' ||
+      typeof node.page_type !== 'string' ||
+      !Array.isArray(node.children) ||
+      !Number.isSafeInteger(node.outlinks) ||
+      node.outlinks < 0 ||
+      !Number.isSafeInteger(node.inlinks) ||
+      node.inlinks < 0
+    )
+      return false
+    if (
+      node.kwd
+        .split('/')
+        .some(
+          (part) =>
+            !part.trim() || ['.', '..'].includes(part) || part.includes('\\'),
+        )
+    )
+      return false
+    seen.add(node.kwd)
+    nodes.push(...node.children)
+  }
+  return nodes.length === tree.total
 }
 
 function pagePath(id: string, page: ArtifactItem) {
-  const prefix = page.page_type + '/'
-  const tail = page.slug.startsWith(prefix)
-    ? page.slug.slice(prefix.length)
-    : page.slug
   return (
     datasetPath(id) +
     '/artifacts/' +
     segment(page.page_type) +
     '/' +
-    tail.split('/').map(segment).join('/')
+    page.slug.split('/').map(segment).join('/')
   )
 }
+function checkedArticle(page: ArtifactItem, result: Article | null) {
+  if (result === null) return null
+  if (
+    result?.slug !== page.slug ||
+    result.page_type !== page.page_type ||
+    typeof result.content_md_rendered !== 'string' ||
+    (result.can_edit !== undefined && typeof result.can_edit !== 'boolean')
+  )
+    throw new APIError(502, 'INVALID_ARTICLE', 'Unexpected Wiki page')
+  return result
+}
+
 export const RAPTOR_DATASET_DOC = 'graph_raptor_x'
 const graphPath = (id: string, doc: string) =>
   datasetPath(id) + '/documents/' + segment(doc) + '/structure/graph'
 export const compilationAPI = {
-  navigation: (id: string, signal?: AbortSignal) =>
-    apiClient.get<CompilationNavigation>(datasetPath(id) + '/navigation', {
-      ...config,
-      signal,
-    }),
+  navigation: (id: string, keywords = '', signal?: AbortSignal) =>
+    readNavigation(id, keywords, undefined, signal),
+  navigationChildren: (
+    id: string,
+    name: string,
+    keywords = '',
+    signal?: AbortSignal,
+  ) => readNavigation(id, keywords, name, signal),
   deleteNavigation: (
     id: string,
     revision: string,
@@ -243,38 +257,75 @@ export const compilationAPI = {
       { ...config, params: { q, limit }, signal },
     ),
   wikiPresets: ({ signal }: { signal?: AbortSignal } = {}) =>
-    apiClient.get<WikiPreset[]>('/v1/compilation_templates/wiki_presets', {
-      ...config,
-      signal,
-    }),
+    apiClient
+      .get<WikiPreset[]>('/v1/compilation-templates/wiki-presets', {
+        ...config,
+        signal,
+      })
+      .then((items) => {
+        if (
+          !Array.isArray(items) ||
+          !sourceIds(items.map((item) => item?.id)) ||
+          items.some(
+            (item) =>
+              typeof item.topic !== 'string' ||
+              typeof item.instruction !== 'string' ||
+              typeof item.example !== 'string',
+          )
+        ) {
+          throw new APIError(502, 'INVALID_WIKI_PRESET', 'Invalid Wiki layout')
+        }
+        return items
+      }),
   templates: () =>
-    apiClient.get<CompilationTemplate[]>(
-      '/v1/compilation_templates/builtins',
-      config,
-    ),
-  groups: () =>
-    apiClient.get<{ groups: CompilationGroup[]; total: number }>(
-      groupsPath,
-      config,
-    ),
+    apiClient
+      .get<CompilationTemplate[]>('/v1/compilation-templates/builtins', config)
+      .then((templates) => {
+        if (!validTemplateConfigs(templates))
+          throw new APIError(
+            502,
+            'INVALID_TEMPLATES',
+            'Invalid compilation templates',
+          )
+        return templates
+      }),
+  groups: ({ signal }: { signal?: AbortSignal } = {}) =>
+    collectListWindow<{ groups: CompilationGroup[]; total: number }, 'groups'>(
+      null,
+      (params) =>
+        apiClient.get<{ groups: CompilationGroup[]; total: number }>(
+          groupsPath,
+          { ...config, params, signal },
+        ),
+      'groups',
+      signal,
+    ).then((result) => {
+      for (const group of result.groups) verifyGroup(group)
+      return result
+    }),
   group: async (id: string, signal?: AbortSignal) => {
     const group = await apiClient.get<CompilationGroup>(
       groupsPath + '/' + segment(id),
       { ...config, signal },
     )
-    if (group?.id !== id || !Array.isArray(group.templates))
-      throw new APIError(502, 'INVALID_GROUP', 'Invalid compilation group')
-    return group
+    return verifyGroup(group, id)
   },
-  saveGroup: (group: GroupDraft) => {
+  saveGroup: async (group: GroupDraft) => {
+    if (!validTemplateConfigs(group.templates))
+      throw new APIError(
+        400,
+        'INVALID_TEMPLATES',
+        'Invalid compilation templates',
+      )
     const payload = groupPayload(group)
-    return group.id
-      ? apiClient.put<CompilationGroup>(
+    const response = group.id
+      ? await apiClient.put<CompilationGroup>(
           groupsPath + '/' + segment(group.id),
           payload,
           config,
         )
-      : apiClient.post<CompilationGroup>(groupsPath, payload, config)
+      : await apiClient.post<CompilationGroup>(groupsPath, payload, config)
+    return verifyGroup(response, group.id)
   },
   removeGroup: (group: string) =>
     apiClient.delete(groupsPath + '/' + segment(group), config),
@@ -308,10 +359,14 @@ export const compilationAPI = {
     if (result?.deleted !== 1)
       throw new APIError(502, 'INVALID_DELETE', 'RAPTOR deletion unconfirmed')
   },
-  async wikiAlteration(id: string, signal?: AbortSignal) {
-    const data = await apiClient.get<WikiAlteration>(
+  async sourceChanges(
+    id: string,
+    kind: SourceKind = 'wiki',
+    signal?: AbortSignal,
+  ) {
+    const data = await apiClient.get<SourceChanges>(
       datasetPath(id) + '/artifacts/alteration',
-      { ...config, signal },
+      { ...config, params: { kind }, signal },
     )
     if (
       !sourceIds(data?.newly_uploaded_doc_ids) ||
@@ -323,8 +378,8 @@ export const compilationAPI = {
     )
       throw new APIError(
         502,
-        'INVALID_WIKI_SOURCES',
-        'Incomplete wiki source comparison',
+        'INVALID_COMPILATION_SOURCES',
+        'Incomplete source comparison',
       )
     return data
   },
@@ -334,7 +389,7 @@ export const compilationAPI = {
     signal?: AbortSignal,
   ) =>
     apiClient.get<{ total: number; items: ArtifactTopic[] }>(
-      datasetPath(id) + '/artifacts_topics',
+      datasetPath(id) + '/artifacts/topics',
       { ...config, params, signal },
     ),
   articles: (
@@ -354,32 +409,63 @@ export const compilationAPI = {
     ),
   /** The whole table of contents, which reading moves through in order. */
   allArticles: async (id: string, signal?: AbortSignal) => {
-    const found: ArtifactItem[] = []
-    for (let page = 1; ; page++) {
-      const { items, total } = await compilationAPI.articles(
-        id,
-        page,
-        undefined,
-        signal,
-        200,
-      )
-      found.push(...items)
-      if (!items.length || found.length >= total) return found
-    }
+    const directory = await collectListWindow<
+      { total: number; items: { id: string; item: ArtifactItem }[] },
+      'items'
+    >(
+      null,
+      async ({ page, page_size }) => {
+        const result = await compilationAPI.articles(
+          id,
+          page,
+          undefined,
+          signal,
+          page_size,
+        )
+        if (!Array.isArray(result?.items))
+          throw new APIError(502, 'INVALID_ARTICLES', 'Invalid Wiki directory')
+        return {
+          total: result.total,
+          items: result.items.map((item) => {
+            if (
+              !item ||
+              typeof item.page_type !== 'string' ||
+              !item.page_type.trim() ||
+              typeof item.slug !== 'string' ||
+              !item.slug.trim() ||
+              typeof item.title !== 'string'
+            )
+              throw new APIError(
+                502,
+                'INVALID_ARTICLE',
+                'Invalid Wiki directory entry',
+              )
+            return { id: pagePath(id, item), item }
+          }),
+        }
+      },
+      'items',
+      signal,
+    )
+    return directory.items.map(({ item }) => item)
   },
   article: (id: string, page: ArtifactItem) =>
-    apiClient.get<Article | null>(pagePath(id, page), config),
+    apiClient
+      .get<Article | null>(pagePath(id, page), config)
+      .then((result) => checkedArticle(page, result)),
   update: (
     id: string,
     page: ArtifactItem,
     content: string,
     comments?: string,
   ) =>
-    apiClient.put<Article | null>(
-      pagePath(id, page),
-      { content_md: content, comments },
-      config,
-    ),
+    apiClient
+      .put<Article | null>(
+        pagePath(id, page),
+        { content_md: content, comments },
+        config,
+      )
+      .then((result) => checkedArticle(page, result)),
   graph: (
     id: string,
     params?: { keywords?: string; node?: string; top_n?: number },
@@ -429,28 +515,35 @@ export const compilationAPI = {
   versions: (id: string) =>
     apiClient.get<
       { commit_id: string; message: string; create_time: number }[]
-    >('/v1/files/' + segment(id) + '/versions', config),
-  skills: (id: string, signal?: AbortSignal) =>
+    >('/v1/workspace-files/' + segment(id) + '/versions', config),
+  skills: (id: string, signal?: AbortSignal, kwd?: string) =>
     apiClient
-      .get<SkillTree | null>(skillPath(id), { ...config, signal })
+      .get<SkillTree>(skillPath(id), {
+        ...config,
+        signal,
+        params: kwd ? { kwd } : undefined,
+      })
       .then((tree) => {
         if (
-          tree !== null &&
-          (tree?.kb_id !== id || !validSkills(tree.skill_with_weight))
+          !validSkills(tree, id) ||
+          (kwd && tree.tree.some((node) => node.kwd !== kwd))
         )
           throw new APIError(502, 'INVALID_SKILLS', 'Unexpected skill tree')
         return tree
       }),
   skill: (id: string, key: string, signal?: AbortSignal) =>
     apiClient
-      .get<SkillPage | null>(skillPath(id, key), { ...config, signal })
+      .get<SkillPage>(skillPath(id, key), { ...config, signal })
       .then((page) => {
         if (
-          page !== null &&
-          (page?.kb_id !== id ||
-            page.skill_kwd !== key ||
-            !page.id ||
-            typeof page.md_with_weight !== 'string')
+          page?.kb_id !== id ||
+          page.kwd !== key ||
+          !page.id ||
+          typeof page.title !== 'string' ||
+          typeof page.content_md !== 'string' ||
+          !sourceIds(page.inlinks) ||
+          !sourceIds(page.outlinks) ||
+          !sourceIds(page.source_doc_ids)
         )
           throw new APIError(502, 'INVALID_SKILL', 'Unexpected skill page')
         return page

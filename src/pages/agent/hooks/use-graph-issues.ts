@@ -1,5 +1,5 @@
 import isEqual from 'lodash/isEqual.js'
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { AgentDsl } from '@/types/agent'
 import useGraphStore from '../store'
 import { checkGraph, type GraphIssue } from '../validation/graph-checks'
@@ -29,10 +29,11 @@ export function useGraphIssues(
     setIssues((known) => (isEqual(known, found) ? known : found))
   })
 
-  // Before the first paint: whether there is something to say decides how much
-  // room the canvas gets.
-  useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- The graph store is filled by the layout effect before this one, so there is nothing to read while rendering.
+  // The session receives the graph in its layout effect. The owner editor is
+  // a child, so checking in its own layout effect would read the empty store
+  // and consume the overview's one chance to open on the initial findings.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Read the external graph store after hydration.
     if (ready) check()
   }, [ready, revision])
 

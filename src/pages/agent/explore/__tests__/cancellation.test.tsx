@@ -1,11 +1,9 @@
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { APIError } from '@/api/client'
 import { setProductLanguage } from '@/locales/i18n'
 import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
 import {
   api,
-  deferred,
   mountChat,
   notifications,
   resetAPI,
@@ -20,7 +18,7 @@ beforeEach(async () => {
 })
 afterEach(async () => harness?.dispose())
 
-it('stop uses SSE task_id, keeps local stop and reports cancellation failure safely', async () => {
+it('stopping a stream with a task ID detaches the reader and preserves its visible output', async () => {
   harness = await mountChat()
   const body = stream()
   api.runAgentSession.mockResolvedValue(body.response)
@@ -33,27 +31,21 @@ it('stop uses SSE task_id, keeps local stop and reports cancellation failure saf
       data: { content: 'prefix' },
     }),
   )
-  api.cancelTask.mockRejectedValue(
-    new APIError(200, '109', 'private raw denial'),
-  )
   await act(async () => harness.chat.handleStop())
-  expect(api.cancelTask).toHaveBeenCalledExactlyOnceWith('current-task')
+  expect(api.cancelTask).not.toHaveBeenCalled()
   expect(harness.chat.status).toBe(AgentRuntimeStatus.STOPPED)
   expect(harness.chat.rows.getMessages().at(-1)).toMatchObject({
     content: 'prefix',
     locallyStopped: true,
   })
-  expect(harness.chat.lastError).toBe(
-    'Stopped receiving output. The cancellation request failed. Try again later.',
-  )
-  expect(notifications.error).toHaveBeenCalledExactlyOnceWith(
-    harness.chat.lastError,
-  )
+  expect(harness.chat.lastError).toBe('Stopped receiving output for this run.')
+  expect(notifications.error).not.toHaveBeenCalled()
   await act(async () => {
     body.fail(new DOMException('aborted', 'AbortError'))
     await run.pending
   })
-  expect(harness.chat.lastError).toContain('cancellation request failed')
+  expect(harness.chat.lastError).toBe('Stopped receiving output for this run.')
+  expect(body.cancel).toHaveBeenCalledOnce()
 })
 
 it('before-first-frame stop only detaches and repeated stop sends no request', async () => {
@@ -86,7 +78,7 @@ it('an aborted transport before the response only detaches local output', async 
 })
 
 it.each(['new-run', 'A-B-A'] as const)(
-  'late cancel error is ignored after %s',
+  'a detached stream cannot change the next run after %s',
   async (change) => {
     harness = await mountChat()
     const first = stream()
@@ -99,8 +91,6 @@ it.each(['new-run', 'A-B-A'] as const)(
         data: { content: 'old' },
       }),
     )
-    const cancellation = deferred<boolean>()
-    api.cancelTask.mockReturnValue(cancellation.promise)
     let stopped!: Promise<void>
     await act(async () => {
       stopped = harness.chat.handleStop()
@@ -114,7 +104,7 @@ it.each(['new-run', 'A-B-A'] as const)(
     api.runAgentSession.mockResolvedValueOnce(next.response)
     const active = await harness.start('new')
     await act(async () => {
-      cancellation.reject(new Error('private late'))
+      expect(api.cancelTask).not.toHaveBeenCalled()
       await stopped
       first.end()
       await run.pending

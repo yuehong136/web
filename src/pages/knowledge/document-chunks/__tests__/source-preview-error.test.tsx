@@ -49,8 +49,12 @@ it.each<[string, () => Promise<Response>, string]>([
     'a deleted document',
     async () =>
       new Response(
-        JSON.stringify({ code: 101, message: 'Document not found!' }),
-        { headers: { 'content-type': 'application/json' } },
+        JSON.stringify({
+          code: 102,
+          message: 'document not found',
+          data: null,
+        }),
+        { status: 404, headers: { 'content-type': 'application/json' } },
       ),
     '文档不存在或已被删除。',
   ],
@@ -80,7 +84,7 @@ it.each<[string, () => Promise<Response>, string]>([
 
   expect(text()).toContain('加载失败')
   expect(text()).toContain(description)
-  expect(text()).not.toContain('Document not found!')
+  expect(text()).not.toContain('document not found')
   expect(text()).not.toContain('Failed to fetch')
   const retry = [...document.querySelectorAll('button')].find(
     (button) => button.textContent === '重试',

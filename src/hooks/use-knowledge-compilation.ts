@@ -1,10 +1,17 @@
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  matchQuery,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { agentQueryKeys } from './agent-query-keys'
 import { APIError } from '@/api/client'
 import {
   compilationAPI,
   type CompilationKind,
+  type SourceKind,
   type CompilationGroup,
 } from '@/api/knowledge-compilation'
 import {
@@ -59,12 +66,7 @@ export function useTemplateGroups(enabled = true, list = enabled) {
 export function assignedGroups(
   config?: Record<string, unknown> | null,
 ): string[] {
-  const ext = config?.ext
-  const value =
-    config?.compilation_template_group_id ??
-    (ext && typeof ext === 'object' && 'compilation_template_group_id' in ext
-      ? ext.compilation_template_group_id
-      : null)
+  const value = config?.compilation_template_group_id
   return Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string' && !!id)
     : typeof value === 'string' && value
@@ -124,6 +126,29 @@ export function useDocumentCompilation(id: string, doc: Document) {
   return { mutate }
 }
 
+export function useSourceChanges(id: string, kind?: SourceKind) {
+  return useQuery({
+    queryKey:
+      kind === 'wiki'
+        ? compilationKeys.result(id, 'wiki-sources')
+        : compilationKeys.result(id, 'structure', kind ?? '', 'sources'),
+    enabled: !!kind,
+    queryFn: ({ signal }) => compilationAPI.sourceChanges(id, kind, signal),
+    retry: false,
+    gcTime: 0,
+  })
+}
+
+/** Details have no cache lifetime. A successful delete can leave the reader
+ * mounted until the directory or the next location is rendered. */
+export function refreshAfterSkillDeletion(client: QueryClient, id: string) {
+  const detail = { queryKey: compilationKeys.result(id, 'skill') }
+  return client.invalidateQueries({
+    queryKey: compilationKeys.dataset(id),
+    predicate: (query) => !matchQuery(detail, query),
+  })
+}
+
 export function useCompilationTask(
   id: string,
   kind: CompilationKind | DatasetStructureJob,
@@ -159,8 +184,10 @@ export function useCompilationTask(
       })
       return undefined
     },
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
+    onSettled: (_, error, action) =>
+      kind === 'skill' && action === 'clear' && !error
+        ? refreshAfterSkillDeletion(client, id)
+        : client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
   })
   return { trace, submit }
 }

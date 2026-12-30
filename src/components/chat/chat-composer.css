@@ -29,3 +29,34 @@
   width: var(--control-height);
   opacity: 1;
 }
+
+/* A slim marker with a larger touch target straddling the card edge. */
+.composer-resize-handle {
+  z-index: 1;
+  top: -10px;
+  cursor: ns-resize;
+}
+.composer-resize-handle input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+.composer-resize-handle::after {
+  content: '';
+  width: 40px;
+  height: 4px;
+  border: 1px solid var(--color-surface);
+  border-radius: inherit;
+  background: var(--color-line-strong);
+}
+.composer-resize-handle:is(:hover, :focus-within, :active)::after {
+  background: var(--color-accent-solid);
+}
+.composer-resize-handle:has(:focus-visible) {
+  outline: 2px solid var(--color-line-focus);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .composer-resize-handle::after {
+    border-color: ButtonText;
+  }
+}

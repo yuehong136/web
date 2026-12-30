@@ -10,9 +10,8 @@ import {
   inferCanvasTypeFromGraph as inferCanvasTypeFromOperators,
 } from '@/pages/agent/operators'
 import { Operator } from '@/pages/agent/constant'
-import { exportDsl } from '@/pages/agent/utils/dsl-bridge'
+import { downloadDsl } from '@/pages/agent/utils/download-dsl'
 import { resolveLocalizedText } from './agent-entry'
-import { downloadJsonFile } from './download'
 
 export {
   buildAgentCanvasPath,
@@ -81,17 +80,5 @@ export function downloadFlowJson(flow: AgentFlow): void {
   const slug = slugify(title) || 'agent'
   const filename = `agent-${slug}-${flow.id.slice(0, 8)}.json`
 
-  downloadJsonFile(
-    {
-      title: flow.title,
-      description: flow.description,
-      canvas_type: flow.canvas_type,
-      canvas_category: flow.canvas_category,
-      avatar: flow.avatar,
-      dsl: flow.dsl ? exportDsl(flow.dsl) : flow.dsl,
-      exportedAt: new Date().toISOString(),
-      schemaVersion: '1.0',
-    },
-    filename,
-  )
+  downloadDsl({ dsl: flow.dsl }, filename)
 }

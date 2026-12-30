@@ -31,7 +31,7 @@ export interface ProviderModelStatus {
 /** What the health column says about one configured model. */
 export function providerModelStatus(
   t: TFunction,
-  model: Pick<TenantModel, 'status' | 'effective_status'>,
+  model: Pick<TenantModel, 'status' | 'effective_status' | 'model_types'>,
   entry: GatewayCatalogModel | undefined,
 ): ProviderModelStatus {
   if (model.status !== 'active')
@@ -39,6 +39,12 @@ export function providerModelStatus(
       tone: 'neutral',
       label: t('settings.models.health.off'),
       detail: null,
+    }
+  if (!model.model_types.length)
+    return {
+      tone: 'neutral',
+      label: t('settings.models.health.unchecked'),
+      detail: t('settings.models.instances.setTypeHint'),
     }
   if (model.effective_status !== 'active')
     return {

@@ -877,7 +877,12 @@ it('compares per connection, preserves filters on cancel, retries atomic additio
       {
         version: snapshot.version,
         remote: false,
-        model_names: ['Example A', 'Example B'],
+        models: ['Example A', 'Example B'].map((model_name) => ({
+          model_name,
+          model_types: ['chat'],
+          max_tokens: 0,
+          is_tools: false,
+        })),
       },
     ]),
   )
@@ -952,7 +957,14 @@ it('fetches live inventory only on demand, exposes differences and refuses to su
   expect(mocks.importModels).toHaveBeenCalledWith('OpenAI', 'instance-a', {
     version: live.version,
     remote: true,
-    model_names: ['Live'],
+    models: [
+      {
+        model_name: 'Live',
+        model_types: ['chat'],
+        max_tokens: 0,
+        is_tools: false,
+      },
+    ],
   })
   expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
     'catalog changed',
@@ -997,7 +1009,7 @@ it.each([
 it('requires a fresh StepFun key after moving a saved connection', async () => {
   mocks.providers.mockResolvedValue([{ name: 'StepFun' }])
   mocks.instances.mockResolvedValue([
-    { ...instance('primary', 'StepFun'), region: 'default' },
+    { ...instance('primary', 'StepFun'), region: 'plan' },
   ])
   mocks.updateInstance.mockResolvedValue({})
   await render('instance-a')
@@ -1022,8 +1034,11 @@ it('requires a fresh StepFun key after moving a saved connection', async () => {
   expect(
     container.querySelector('#region-instance-a')?.getAttribute('role'),
   ).toBe('combobox')
-  expect(container.textContent).toContain('International')
+  expect(container.textContent).toContain('Step Plan')
+  await set('url', 'https://api.stepfun.com/v1')
   await set('key', 'before')
+  expect(save().disabled).toBe(true)
+  expect(container.querySelector('[role=alert]')).toBeTruthy()
   await set('url', 'https://private.invalid/step')
   expect(
     container.querySelector<HTMLInputElement>('#key-instance-a')?.value,
@@ -1039,5 +1054,197 @@ it('requires a fresh StepFun key after moving a saved connection', async () => {
   expect(mocks.updateInstance).toHaveBeenCalledWith('StepFun', 'instance-a', {
     base_url: 'https://private.invalid/step',
     api_key: 'after',
+  })
+})
+
+it('edits an unselected candidate locally, preserves it across refresh, and submits only the selected declarations', async () => {
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([presets[0]])
+  mocks.instanceCatalog.mockResolvedValue(snapshot)
+  mocks.importModels.mockResolvedValue({ added: [presets[1]], skipped: [] })
+  await render()
+  await clickCatalog('Manage models')
+  expect(
+    document.querySelector('dialog button[aria-label="Edit Existing"]'),
+  ).toBeNull()
+  const edit = async () => {
+    const button = document.querySelector<HTMLButtonElement>(
+      'dialog button[aria-label="Edit Example A"]',
+    )!
+    await act(async () => button.click())
+    await flush()
+    return document.querySelector<HTMLFormElement>('dialog form')!
+  }
+  let form = await edit()
+  expect(
+    form.querySelector<HTMLInputElement>('input[id$="-name"]')?.disabled,
+  ).toBe(true)
+  const tokens = form.querySelector<HTMLInputElement>('input[type=number]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(tokens, '16384')
+    tokens.dispatchEvent(new Event('input', { bubbles: true }))
+    form.querySelector<HTMLButtonElement>('[id$="-tools"]')!.click()
+    form.querySelector<HTMLButtonElement>('[id$="-image2text"]')!.click()
+  })
+  await act(async () =>
+    form.querySelector<HTMLButtonElement>('button[type=submit]')!.click(),
+  )
+  await flush()
+  expect(document.querySelector('dialog')?.textContent).toContain('Edited')
+  expect(
+    document
+      .querySelector('[aria-label="Example A"]')
+      ?.getAttribute('aria-checked'),
+  ).toBe('false')
+  expect(mocks.importModels).not.toHaveBeenCalled()
+  mocks.instanceCatalog.mockResolvedValue({
+    ...snapshot,
+    version: 'c'.repeat(64),
+  })
+  await clickCatalog('Check presets')
+  form = await edit()
+  expect(
+    form.querySelector<HTMLInputElement>('input[type=number]')?.value,
+  ).toBe('16384')
+  await act(async () =>
+    form.querySelector<HTMLButtonElement>('[id$="-tools"]')!.click(),
+  )
+  await act(async () =>
+    form
+      .querySelector<HTMLButtonElement>('button[type=button]:not([role])')!
+      .click(),
+  )
+  await flush()
+  await selectCatalogModel('Example A')
+  await clickCatalog('Add selected (1)')
+  await confirm()
+  expect(mocks.importModels).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'instance-a',
+    {
+      remote: false,
+      version: 'c'.repeat(64),
+      models: [
+        {
+          model_name: 'Example A',
+          model_types: ['chat', 'image2text'],
+          max_tokens: 16384,
+          is_tools: true,
+        },
+      ],
+    },
+  )
+  expect(mocks.editModel).not.toHaveBeenCalled()
+  expect(mocks.addModel).not.toHaveBeenCalled()
+})
+
+it('refreshes untouched fields, keeps the pending name and never transfers a key to a changed endpoint', async () => {
+  const current = instance('primary')
+  mocks.instances.mockResolvedValue([current])
+  mocks.updateInstance.mockResolvedValue({})
+  await render(current.id)
+  const field = (prefix: string) =>
+    container.querySelector<HTMLInputElement>(`#${prefix}-instance-a`)!
+  await vi.waitFor(() => expect(field('name')).toBeTruthy())
+  const set = async (prefix: string, value: string) =>
+    act(async () => {
+      const input = field(prefix)
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  const refresh = async (row: typeof current) => {
+    mocks.instances.mockResolvedValue([row])
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: modelProviderKeys.instances('OpenAI'),
+      })
+    })
+    await flush()
+  }
+  await set('name', 'backup')
+  await set('key', 'local-replacement')
+  await refresh({ ...current, instance_name: 'upstream' })
+  expect(field('name').value).toBe('backup')
+  expect(field('key').value).toBe('local-replacement')
+  await refresh({
+    ...current,
+    base_url: 'https://updated.invalid',
+    region: 'zone-b',
+  })
+  expect(field('name').value).toBe('backup')
+  expect(field('url').value).toBe('https://updated.invalid')
+  expect(field('region').value).toBe('zone-b')
+  expect(field('key').value).toBe('')
+  await act(async () => field('name').form!.requestSubmit())
+  await flush()
+  expect(mocks.updateInstance).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    current.id,
+    { instance_name: 'backup' },
+  )
+})
+
+it('keeps unclassified models editable without verification or a default capability', async () => {
+  const pending = {
+    ...model,
+    model_types: [],
+    effective_status: 'inactive',
+    extra: { verify: 'success' },
+  }
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([pending])
+  mocks.editModel.mockImplementation(async () => {
+    const saved = { ...model, model_types: ['embedding'] }
+    mocks.models.mockResolvedValue([saved])
+    return saved
+  })
+  await render()
+  await vi.waitFor(async () => {
+    await flush()
+    expect(container.textContent).toContain('Type needed')
+    expect(container.textContent).not.toContain('Connection off')
+    expect(
+      container.querySelector(
+        'button[aria-label$="Edit this model to choose a type."]',
+      ),
+    ).not.toBeNull()
+  })
+  const trigger = container.querySelector<HTMLButtonElement>(
+    '[aria-label="Edit model"]',
+  )!
+  expect(trigger.disabled).toBe(false)
+  await act(async () => trigger.click())
+  const dialog = document.querySelector('dialog[open]')!
+  const types = [...dialog.querySelectorAll<HTMLLabelElement>('fieldset label')]
+  expect(dialog.querySelector('fieldset [aria-checked="true"]')).toBeNull()
+  const embedding = types
+    .find((label) => label.textContent === 'Embedding')!
+    .querySelector<HTMLButtonElement>('[role=checkbox]')!
+  await act(async () => embedding.click())
+  await act(async () =>
+    dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click(),
+  )
+  await flush()
+  expect(mocks.verifyInstance).not.toHaveBeenCalled()
+  expect(mocks.editModel).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'instance-a',
+    model.id,
+    {
+      model_name: model.name,
+      model_types: ['embedding'],
+      max_tokens: 0,
+      is_tools: false,
+    },
+  )
+  await vi.waitFor(async () => {
+    await flush()
+    expect(container.textContent).not.toContain('Type needed')
   })
 })

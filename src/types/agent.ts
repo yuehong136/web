@@ -158,7 +158,6 @@ export interface AgentListParams {
   orderby?: string
   desc?: boolean
   keywords?: string
-  name?: string
   canvas_type?: AgentCanvasType | string
   canvas_category?: string
   owner_ids?: string[]
@@ -173,7 +172,9 @@ export interface AgentSessionListParams {
   to_date?: string
   orderby?: string
   desc?: boolean
-  exp_user_id?: string
+  id?: string
+  user_id?: string
+  dsl?: boolean
 }
 
 export interface CompilationGroupSummary extends Pick<
@@ -262,7 +263,7 @@ export interface AgentTraceItem {
   inputs?: Record<string, unknown>
   outputs?: Record<string, unknown>
   message?: string
-  trace?: Array<{ message?: string } | AgentTraceItem>
+  trace?: Array<{ message?: string; progress?: number } | AgentTraceItem>
   traces?: AgentTraceItem[]
   [key: string]: unknown
 }
@@ -288,7 +289,7 @@ export interface AgentVersionSummary {
 export interface AgentSessionMessage {
   id?: string
   role?: string
-  content?: string
+  content?: string | null | Record<string, unknown> | Record<string, unknown>[]
   files?: unknown[]
   downloads?: unknown[]
   create_time?: number

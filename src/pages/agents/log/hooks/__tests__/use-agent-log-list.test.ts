@@ -6,6 +6,7 @@ import {
   buildAgentSessionServerParams,
   buildNextAgentLogSearchParams,
   filterAgentLogSessions,
+  hasLocalLogFilters,
   fetchMatchingAgentLogs,
   pageAgentLogs,
   readAgentLogParams,
@@ -25,7 +26,6 @@ test('readAgentLogParams maps URL filters and server params strip client status'
     keywords: '',
     from_date: '2026-04-01',
     to_date: '2026-04-30',
-    exp_user_id: '',
     orderby: 'update_time',
     desc: true,
   })
@@ -40,6 +40,26 @@ test('buildNextAgentLogSearchParams resets page on non-page changes', () => {
   assert.equal(next.get('keywords'), 'foo')
   assert.equal(next.get('page'), '1')
   assert.equal(next.get('status'), 'ok')
+})
+
+test('resizing a filtered log page starts at the first server page', () => {
+  const current = new URLSearchParams(
+    'canvas=a1&status=err&keywords=foo&page=3&pageSize=12',
+  )
+  const next = buildNextAgentLogSearchParams(current, { pageSize: 48 })
+  const params = readAgentLogParams(next)
+  assert.equal(params.page, 1)
+  assert.equal(params.pageSize, 48)
+  assert.equal(params.status, 'err')
+  assert.equal(params.keywords, 'foo')
+  assert.equal(params.canvas, 'a1')
+  assert.equal(current.get('page'), '3')
+  assert.equal(
+    buildNextAgentLogSearchParams(current, { pageSize: 24, page: 2 }).get(
+      'page',
+    ),
+    '2',
+  )
 })
 
 test('buildNextAgentLogSearchParams keeps filters when only page changes', () => {
@@ -102,7 +122,7 @@ test('log user filtering keeps full sessions and paginates matching rows only', 
   const [id, query, options] = request.mock.calls[0].arguments
   assert.equal(id, 'demo')
   assert.ok(query)
-  assert.equal(query.exp_user_id, '')
+  assert.equal('exp_user_id' in query, false)
   assert.deepEqual(options, { allPages: true })
   const page = pageAgentLogs(filtered, params)
   assert.equal(page.total, 2)
@@ -115,4 +135,53 @@ test('log user filtering keeps full sessions and paginates matching rows only', 
     sessions: [],
     total: 2,
   })
+})
+
+test('user log filtering requires the messages field on full sessions', async (t) => {
+  const params = readAgentLogParams(
+    new URLSearchParams('canvas=demo&user=alice'),
+  )
+  t.mock.method(agentAPI, 'fetchSessions', async () => ({
+    sessions: [{ id: 'first', exp_user_id: 'alice', message: [] }],
+    total: 1,
+  }))
+  await assert.rejects(
+    fetchMatchingAgentLogs('demo', params),
+    /Missing session messages/,
+  )
+})
+
+test('status and source alone collect all matching sessions before paginating', async (t) => {
+  const params = readAgentLogParams(
+    new URLSearchParams('canvas=demo&status=err&page=2&pageSize=1'),
+  )
+  const rows = Array.from({ length: 102 }, (_, i) => ({
+    id: String(i + 1),
+    source: i < 100 ? 'editor' : 'explore',
+    status: i < 100 ? 'running' : 'failed',
+    messages: [],
+  }))
+  t.mock.method(agentAPI, 'fetchSessions', async () => ({
+    sessions: rows,
+    total: rows.length,
+  }))
+  for (const filters of [
+    params,
+    { ...params, source: 'explore', status: AgentLogStatus.ALL },
+  ]) {
+    assert.equal(hasLocalLogFilters(filters), true)
+    const matches = await fetchMatchingAgentLogs('demo', filters)
+    const page = pageAgentLogs(matches, filters)
+    assert.equal(page.total, 2)
+    assert.equal(page.sessions[0]?.id, '102')
+  }
+  assert.equal(
+    hasLocalLogFilters({ ...params, status: AgentLogStatus.ALL }),
+    false,
+  )
+  const next = buildNextAgentLogSearchParams(
+    new URLSearchParams('canvas=demo&sessionId=stale&page=3'),
+    { source: 'explore' },
+  )
+  assert.equal(next.has('sessionId'), false)
 })

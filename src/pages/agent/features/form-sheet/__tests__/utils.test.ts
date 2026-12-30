@@ -475,3 +475,47 @@ test('search tools and pipeline steps use localized descriptions inside the form
     }
   }
 })
+
+test('a tool edit must resolve to exactly one slot on the connected agent', () => {
+  const makeAgent = (id: string, ids: string[]) =>
+    buildGraphNode(Operator.Agent, {
+      id,
+      form: {
+        tools: ids.map((key) => ({
+          id: key,
+          component_name: Operator.Retrieval,
+          name: 'Search',
+          params: { query: '{begin@topic}', dataset_ids: [id + key] },
+        })),
+      },
+    })
+  const a = makeAgent('Agent:A', ['first', 'middle', 'last'])
+  const b = makeAgent('Agent:B', ['last'])
+  const box = buildGraphNode(Operator.Tool, { id: 'Tool:box' })
+  const choose = (clickedToolId: string, sources: string[], owner = a) =>
+    resolveSelectedToolContext({
+      operatorType: Operator.Tool,
+      currentNodeId: box.id,
+      clickedToolId,
+      nodes: [b, owner, box],
+      edges: sources.map((source) => ({ id: source, source, target: box.id })),
+    })
+  const last = choose('last', [a.id])
+  assert.equal(last?.agentNodeId, a.id)
+  assert.equal(last?.toolIndex, 2)
+  assert.deepEqual(last?.tool?.params, {
+    query: '{begin@topic}',
+    dataset_ids: ['Agent:Alast'],
+  })
+  const edited = makeAgent(a.id, ['first', 'last'])
+  assert.equal(choose('last', [a.id], edited)?.toolIndex, 1)
+  assert.equal(choose('middle', [a.id], edited), undefined)
+  assert.equal(choose('last', []), undefined)
+  assert.equal(choose('last', ['Agent:unknown']), undefined)
+  assert.equal(choose('last', [b.id, a.id]), undefined)
+  assert.equal(
+    choose('last', [a.id], makeAgent(a.id, ['last', 'last'])),
+    undefined,
+  )
+  assert.equal(choose('Retrieval', [a.id], makeAgent(a.id, [''])), undefined)
+})

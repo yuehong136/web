@@ -69,7 +69,7 @@ vi.mock('@/components/chat/evidence-source-reader', () => ({
 
 const items: ArtifactItem[] = ['Chunking', 'Recall', 'Rerank'].map((title) => ({
   page_type: 'concept',
-  slug: `concept/${title.toLowerCase()}`,
+  slug: title.toLowerCase(),
   title,
   topic: 'Search',
   summary: `About ${title}`,
@@ -113,7 +113,7 @@ beforeEach(async () => {
     async () => trace as IndexTrace,
   )
   vi.spyOn(compilationAPI, 'groups').mockResolvedValue({ groups: [], total: 0 })
-  vi.spyOn(compilationAPI, 'wikiAlteration').mockResolvedValue({
+  vi.spyOn(compilationAPI, 'sourceChanges').mockResolvedValue({
     newly_uploaded: 0,
     removed: 0,
     newly_uploaded_doc_ids: [],
@@ -123,11 +123,15 @@ beforeEach(async () => {
   })
   vi.spyOn(compilationAPI, 'allArticles').mockResolvedValue(items)
   vi.spyOn(compilationAPI, 'article').mockImplementation(async (_id, page) => {
-    const found = items.find(({ slug }) => slug === page.slug)
+    const found = items.find(
+      ({ slug, page_type }) =>
+        slug === page.slug && page_type === page.page_type,
+    )
     return found
       ? ({
           ...found,
           id: 'row',
+          can_edit: true,
           content_md_rendered: text(found.title),
           source_doc_ids: ['doc-a', 'kb', 'doc-gone', 'doc-a'],
           source_chunk_ids: ['c1', 'c2'],
@@ -201,7 +205,7 @@ async function type(
 }
 
 it('reads a concept and an entity under the same topic without changing their kinds', async () => {
-  const entity = { ...items[1], page_type: 'entity', slug: 'entity/recall' }
+  const entity = { ...items[1], page_type: 'entity', slug: 'recall' }
   vi.mocked(compilationAPI.allArticles).mockResolvedValue([items[0], entity])
   vi.mocked(compilationAPI.article).mockImplementation(async (_id, page) => ({
     ...page,
@@ -219,7 +223,7 @@ it('reads a concept and an entity under the same topic without changing their ki
   )
   expect(compilationAPI.article).toHaveBeenLastCalledWith(
     'kb',
-    expect.objectContaining({ page_type: 'entity', slug: 'entity/recall' }),
+    expect.objectContaining({ page_type: 'entity', slug: 'recall' }),
   )
 })
 
@@ -297,7 +301,7 @@ it('narrows titles while typing and searches the text only when asked', async ()
     items: [
       {
         id: 'hit',
-        compile_kwd: 'artifact_page',
+        compile_kwd: 'wiki_page',
         title: 'Chunking',
         content: 'Smaller passages',
         score: 0.8,
@@ -394,7 +398,7 @@ it('saves an edit without asking for a reason and holds the way out until then',
   await settle(() => expect(title()).toBe('Recall'))
   expect(update).toHaveBeenCalledExactlyOnceWith(
     'kb',
-    expect.objectContaining({ slug: 'concept/recall' }),
+    expect.objectContaining({ slug: 'recall' }),
     '# Recall\nRewritten',
     '',
   )
@@ -452,7 +456,7 @@ it('generates only on a click, and confirms before replacing what is there', asy
   await settle(() => expect(byText('button', 'Generate wiki')).toBeDefined())
   expect(run).not.toHaveBeenCalled()
   await click(byText('button', 'Generate wiki'))
-  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'wiki')
 })
 
 it('explains a failed update in one line above the text it did not replace', async () => {
@@ -632,7 +636,7 @@ it('downloads a former version under a name of its own', async () => {
     kb_id: 'kb',
     file_id: 'row',
     slug: 'concept/recall',
-    title: 'Edit artifact',
+    title: 'Edit Wiki page',
     create_time: saved,
   })
   vi.spyOn(compilationAPI, 'revisions').mockResolvedValue({
@@ -685,15 +689,17 @@ it('says under the title what a page is about, unless the text does', async () =
 
 it('keeps navigation separate from article and skills builds, including a read-only server', async () => {
   const navigation = vi.spyOn(compilationAPI, 'navigation').mockResolvedValue({
-    clusters: [],
-    documents: [
+    total: 0,
+    items: [
       {
         id: 'node',
         name: 'Harvest',
         doc_id: 'doc',
-        md_with_weight: 'Tree crops',
+        type: 'doc',
+        description: 'Tree crops',
+        has_children: false,
+        doc_count: 1,
         parent_kwd: 'root',
-        depth_int: 0,
       },
     ],
   })
@@ -708,11 +714,11 @@ it('keeps navigation separate from article and skills builds, including a read-o
   await click(byText('button', 'Outline & page index'))
   await settle(() => expect(host.textContent).toContain('Tree crops'))
   expect(router.state.location.search).toContain('view=navigation')
-  expect(navigation).toHaveBeenCalledWith('kb', expect.any(AbortSignal))
+  expect(navigation).toHaveBeenCalledWith('kb', '', expect.any(AbortSignal))
 })
 
 it('retries the authorized wiki comparison and keeps existing content visible until the replacement is confirmed', async () => {
-  vi.mocked(compilationAPI.wikiAlteration)
+  vi.mocked(compilationAPI.sourceChanges)
     .mockRejectedValueOnce(new Error('hidden detail'))
     .mockResolvedValue({
       newly_uploaded: 2,
@@ -773,7 +779,7 @@ it('follows the latest update without replacing the page or starting a second ta
   trace = {
     ...trace,
     progress: 0.1,
-    progress_msg: 'created task artifact\n12:50:00 Compiling artifact',
+    progress_msg: 'created task wiki\n12:50:00 Compiling wiki',
   }
   const stop = vi.spyOn(knowledgeIndexAPI, 'delete').mockResolvedValue({})
   await open()
@@ -807,7 +813,7 @@ it('follows the latest update without replacing the page or starting a second ta
     expect(byText('[role=dialog] button', 'Stop')).toBeDefined(),
   )
   await click(byText('[role=dialog] button', 'Stop'))
-  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'artifact', {
+  expect(stop).toHaveBeenCalledExactlyOnceWith('kb', 'wiki', {
     wipe: false,
     taskId: 'task',
   })
@@ -823,7 +829,7 @@ it('reports first-build events and replaces errors with a clean retry', async ()
   trace = {
     ...trace,
     progress: 0,
-    progress_msg: 'created task artifact\n\n[ERROR] Traceback: secret detail',
+    progress_msg: 'created task wiki\n\n[ERROR] Traceback: secret detail',
   }
   await open()
   await settle(() =>
@@ -839,5 +845,5 @@ it('reports first-build events and replaces errors with a clean retry', async ()
   await settle(() => expect(byText('button', 'Retry')).toBeDefined())
   expect(host.querySelector('.wiki-build-log')).toBeNull()
   await click(byText('button', 'Retry'))
-  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'artifact')
+  expect(run).toHaveBeenCalledExactlyOnceWith('kb', 'wiki')
 })

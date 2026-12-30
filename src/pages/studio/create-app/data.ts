@@ -18,9 +18,7 @@ interface DialogPromptConfigResponse {
   quote?: boolean
   keyword?: boolean
   tts?: boolean
-  toc_enhance?: boolean
   refine_multiturn?: boolean
-  use_kg?: boolean
   reasoning?: boolean
   tavily_api_key?: string
   cross_languages?: string[]
@@ -29,11 +27,11 @@ interface DialogPromptConfigResponse {
 
 interface DialogLLMSettingResponse {
   parameter?: string
-  temperature?: number
-  top_p?: number
-  presence_penalty?: number
-  frequency_penalty?: number
-  max_tokens?: number
+  temperature?: number | null
+  top_p?: number | null
+  presence_penalty?: number | null
+  frequency_penalty?: number | null
+  max_tokens?: number | null
 }
 
 interface DialogDetailResponse {
@@ -134,7 +132,18 @@ export const normalizeDialogSearchMode = (
 export const normalizeDialogConfig = (data: DialogDetailResponse) => {
   const promptConfig = data.prompt_config || {}
   const llmSetting = data.llm_setting
-  const isLlmSettingNull = llmSetting === null
+  const generation = {
+    temperature: llmSetting?.temperature ?? 0.5,
+    top_p: llmSetting?.top_p ?? 0.85,
+    presence_penalty: llmSetting?.presence_penalty ?? 0.2,
+    frequency_penalty: llmSetting?.frequency_penalty ?? 0.3,
+    max_tokens: llmSetting?.max_tokens ?? 4096,
+    temperature_enabled: llmSetting?.temperature != null,
+    top_p_enabled: llmSetting?.top_p != null,
+    presence_penalty_enabled: llmSetting?.presence_penalty != null,
+    frequency_penalty_enabled: llmSetting?.frequency_penalty != null,
+    max_tokens_enabled: llmSetting?.max_tokens != null,
+  }
 
   const config: AppConfig = {
     name: data.name || '新建应用',
@@ -146,32 +155,7 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
       ...(typeof llmSetting?.parameter === 'string'
         ? { parameter: llmSetting.parameter }
         : {}),
-      temperature: isLlmSettingNull
-        ? 0.5
-        : Number(llmSetting?.temperature ?? 0.5),
-      top_p: isLlmSettingNull ? 0.85 : Number(llmSetting?.top_p ?? 0.85),
-      presence_penalty: isLlmSettingNull
-        ? 0.2
-        : Number(llmSetting?.presence_penalty ?? 0.2),
-      frequency_penalty: isLlmSettingNull
-        ? 0.3
-        : Number(llmSetting?.frequency_penalty ?? 0.3),
-      max_tokens: isLlmSettingNull
-        ? 4096
-        : Number(llmSetting?.max_tokens ?? 4096),
-      temperature_enabled: isLlmSettingNull
-        ? false
-        : llmSetting?.temperature !== undefined,
-      top_p_enabled: isLlmSettingNull ? false : llmSetting?.top_p !== undefined,
-      presence_penalty_enabled: isLlmSettingNull
-        ? false
-        : llmSetting?.presence_penalty !== undefined,
-      frequency_penalty_enabled: isLlmSettingNull
-        ? false
-        : llmSetting?.frequency_penalty !== undefined,
-      max_tokens_enabled: isLlmSettingNull
-        ? false
-        : llmSetting?.max_tokens !== undefined,
+      ...generation,
     },
     kb_ids: [...(data.dataset_ids ?? data.kb_ids ?? [])],
     search_mode: normalizeDialogSearchMode(data.search_mode),
@@ -191,9 +175,7 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
       quote: promptConfig.quote ?? data.do_refer !== '0',
       keyword: Boolean(promptConfig.keyword),
       tts: Boolean(promptConfig.tts),
-      toc_enhance: Boolean(promptConfig.toc_enhance),
       refine_multiturn: promptConfig.refine_multiturn !== false,
-      use_kg: Boolean(promptConfig.use_kg),
       reasoning: Boolean(promptConfig.reasoning),
       tavily_api_key: promptConfig.tavily_api_key || '',
       cross_languages: [...(promptConfig.cross_languages ?? [])],
@@ -201,20 +183,7 @@ export const normalizeDialogConfig = (data: DialogDetailResponse) => {
     },
   }
 
-  const matchedPreset = detectMatchingPresetSnake({
-    temperature: config.llm_setting.temperature ?? 0.5,
-    top_p: config.llm_setting.top_p ?? 0.85,
-    presence_penalty: config.llm_setting.presence_penalty ?? 0.2,
-    frequency_penalty: config.llm_setting.frequency_penalty ?? 0.3,
-    max_tokens: config.llm_setting.max_tokens ?? 4096,
-    temperature_enabled: config.llm_setting.temperature_enabled ?? false,
-    top_p_enabled: config.llm_setting.top_p_enabled ?? false,
-    presence_penalty_enabled:
-      config.llm_setting.presence_penalty_enabled ?? false,
-    frequency_penalty_enabled:
-      config.llm_setting.frequency_penalty_enabled ?? false,
-    max_tokens_enabled: config.llm_setting.max_tokens_enabled ?? false,
-  })
+  const matchedPreset = detectMatchingPresetSnake(generation)
 
   return {
     config,

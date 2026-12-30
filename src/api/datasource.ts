@@ -1,6 +1,5 @@
 import { API_BASE_URL } from '@/constants'
 import { APIError, apiClient } from './client'
-import { withLegacyFallback } from './legacy-fallback'
 import type {
   IDataSource,
   IDataSourceBase,
@@ -121,9 +120,6 @@ function normalizeDataSourceLog(log: RawDataSourceLog): IDataSourceLog {
 
 /**
  * 轮询 OAuth 结果：未完成回 pending，完成回凭证；其余错误照抛。
- *
- * 旧实现打的是 `/v1/connector/<source>/auth/result` 且指望后端回 `{status, tokens}`
- * ——路径和响应形状后端都不存在，所以整套浏览器授权流从来没通过。
  */
 async function pollOAuthResult(
   endpoint: string,
@@ -147,25 +143,21 @@ async function pollOAuthResult(
 /** The same domain client can target a registered application origin. */
 export function createDatasourceConnectorAPI(origin?: string) {
   const connectorRestConfig = { baseURL: `${origin ?? API_BASE_URL}/api` }
-  const legacyConfig = origin === undefined ? undefined : { baseURL: origin }
   const connector = {
     // 获取数据源列表
     list: async (): Promise<IDataSource[]> => {
-      const sources = await withLegacyFallback(
-        () =>
-          apiClient.get<RawDataSource[]>('/v1/connectors', connectorRestConfig),
-        () =>
-          apiClient.get<RawDataSource[]>('/v1/connector/list', legacyConfig),
+      const sources = await apiClient.get<RawDataSource[]>(
+        '/v1/connectors',
+        connectorRestConfig,
       )
       return sources.map(normalizeDataSource)
     },
 
     // 获取数据源详情
     get: async (id: string): Promise<IDataSource> => {
-      const source = await withLegacyFallback(
-        () =>
-          apiClient.get<RawDataSource>(connectorPath(id), connectorRestConfig),
-        () => apiClient.get<RawDataSource>(`/v1/connector/${id}`, legacyConfig),
+      const source = await apiClient.get<RawDataSource>(
+        connectorPath(id),
+        connectorRestConfig,
       )
       return normalizeDataSource(source)
     },
@@ -213,56 +205,27 @@ export function createDatasourceConnectorAPI(origin?: string) {
 
     // 删除数据源
     delete: (id: string): Promise<void> =>
-      withLegacyFallback(
-        () => apiClient.delete<void>(connectorPath(id), connectorRestConfig),
-        () =>
-          apiClient.post<void>(
-            `/v1/connector/${id}/rm`,
-            undefined,
-            legacyConfig,
-          ),
-      ),
+      apiClient.delete<void>(connectorPath(id), connectorRestConfig),
 
     // 重建数据源
     rebuild: (id: string, kbId: string): Promise<void> =>
-      withLegacyFallback(
-        () =>
-          apiClient.post<void>(
-            `${connectorPath(id)}/rebuild`,
-            { kb_id: kbId },
-            connectorRestConfig,
-          ),
-        () =>
-          apiClient.put<void>(
-            `/v1/connector/${id}/rebuild`,
-            { kb_id: kbId },
-            legacyConfig,
-          ),
+      apiClient.post<void>(
+        `${connectorPath(id)}/rebuild`,
+        { kb_id: kbId },
+        connectorRestConfig,
       ),
 
     // 获取数据源日志
-    logs: (
+    logs: async (
       id: string,
       params?: DataSourceLogsParams,
-    ): Promise<DataSourceLogsResponse> =>
-      withLegacyFallback(
-        () =>
-          apiClient.get<{ logs: RawDataSourceLog[]; total: number }>(
-            `${connectorPath(id)}/logs`,
-            {
-              ...connectorRestConfig,
-              params,
-            },
-          ),
-        () =>
-          apiClient.get<{ logs: RawDataSourceLog[]; total: number }>(
-            `/v1/connector/${id}/logs`,
-            { ...legacyConfig, params },
-          ),
-      ).then((response) => ({
-        ...response,
-        logs: response.logs.map(normalizeDataSourceLog),
-      })),
+    ): Promise<DataSourceLogsResponse> => {
+      const response = await apiClient.get<{
+        logs: RawDataSourceLog[]
+        total: number
+      }>(`${connectorPath(id)}/logs`, { ...connectorRestConfig, params })
+      return { ...response, logs: response.logs.map(normalizeDataSourceLog) }
+    },
 
     // 链接数据源到知识库（PUT 幂等：已关联时只更新 auto_parse）
     link: (

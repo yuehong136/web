@@ -420,18 +420,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
             />
           </SettingRow>
 
-          <SettingRow
-            label={t('chat.settings.tocEnhance')}
-            tooltip={t('chat.settings.tocEnhanceTip')}
-          >
-            <Switch
-              checked={settings.tocEnhance}
-              onCheckedChange={(checked) =>
-                updateSetting('tocEnhance', checked)
-              }
-            />
-          </SettingRow>
-
           <Separator className="bg-line-subtle" />
 
           {/* Tavily API Key */}
@@ -575,18 +563,6 @@ export const ChatSettingsPanel: React.FC<ChatSettingsPanelProps> = ({
               checked={settings.refineMultiturn}
               onCheckedChange={(checked) =>
                 updateSetting('refineMultiturn', checked)
-              }
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={t('chat.settings.useKnowledgeGraph')}
-            tooltip={t('chat.settings.useKnowledgeGraphTip')}
-          >
-            <Switch
-              checked={settings.useKnowledgeGraph}
-              onCheckedChange={(checked) =>
-                updateSetting('useKnowledgeGraph', checked)
               }
             />
           </SettingRow>

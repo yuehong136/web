@@ -137,15 +137,17 @@ function Reader({
       title={article.title || article.slug}
       tools={
         <>
-          <ArticleTool
-            icon={Pencil}
-            label={t('common.edit')}
-            onClick={() => {
-              // Restoring a version starts a draft, so not beside another one.
-              if (panel?.kind === 'history') open(null)
-              onEdit(article.content_md_rendered)
-            }}
-          />
+          {article.can_edit === true && (
+            <ArticleTool
+              icon={Pencil}
+              label={t('common.edit')}
+              onClick={() => {
+                // Restoring a version starts a draft, so not beside another one.
+                if (panel?.kind === 'history') open(null)
+                onEdit(article.content_md_rendered)
+              }}
+            />
+          )}
           {article.id && (
             <ArticleTool
               icon={History}
@@ -157,9 +159,10 @@ function Reader({
                     ? null
                     : {
                         kind: 'history',
-                        slug: article.slug,
+                        slug: pageKey(article),
                         title: article.title || article.slug,
-                        onRestore: onEdit,
+                        onRestore:
+                          article.can_edit === true ? onEdit : undefined,
                       },
                 ),
               )}

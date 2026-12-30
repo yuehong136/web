@@ -12,7 +12,8 @@ import {
   ChatComposer,
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
-import type { RetrievalDepth } from '@/api/conversation'
+import type { RetrievalDepth, ThinkingMode } from '@/api/conversation'
+import { ThinkingSelect } from '@/components/chat/thinking-select'
 import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
 import { ComposerQuote } from '@/components/chat/composer-quote'
 import { DocumentScopeChips } from '@/components/chat/document-scope-chips'
@@ -34,7 +35,6 @@ import {
   type ExploreDraft,
 } from '../hooks/use-explore-draft'
 // Same hero composer as Home: larger radius, tide glow only while focused.
-import '@/components/patterns/chat/tide-composer.css'
 
 const getAttachmentStatusLabel = (file: UploadFile, t: TFunction) => {
   if (file.status === 'uploading')
@@ -88,6 +88,7 @@ export interface ExploreComposerProps {
   isStreaming: boolean
   disabled: boolean
   canSubmit: boolean
+  filesNeedApp?: boolean
   uploads: {
     files: UploadFile[]
     uploading: boolean
@@ -102,7 +103,9 @@ export interface ExploreComposerProps {
   onAttachmentsOpenChange: (open: boolean) => void
   /** Files are being dragged over the page. */
   dragging: boolean
+  thinkingMode?: ThinkingMode
   retrievalDepth?: RetrievalDepth
+  onThinkingChange?: (mode?: ThinkingMode) => void
   onRetrievalDepthChange?: (depth?: RetrievalDepth) => void
   internet: boolean
   onInternetChange: (enabled: boolean) => void
@@ -159,11 +162,14 @@ export function ExploreComposer({
   isStreaming,
   disabled,
   canSubmit,
+  filesNeedApp,
   uploads,
   attachmentsOpen,
   onAttachmentsOpenChange,
   dragging,
   retrievalDepth,
+  thinkingMode,
+  onThinkingChange,
   onRetrievalDepthChange,
   internet,
   onInternetChange,
@@ -189,6 +195,7 @@ export function ExploreComposer({
   const queueBlocked = uploads.files.length ? t('chat.queue.files') : undefined
   return (
     <ChatComposer
+      resizable
       ref={composer}
       className="tide-composer @container"
       value={value}
@@ -303,6 +310,13 @@ export function ExploreComposer({
                 }}
               />
             )}
+            {onThinkingChange && (
+              <ThinkingSelect
+                value={thinkingMode}
+                onChange={onThinkingChange}
+                disabled={disabled}
+              />
+            )}
             {onRetrievalDepthChange && (
               <RetrievalDepthSelect
                 value={retrievalDepth}
@@ -344,6 +358,8 @@ export function ExploreComposer({
                 <Spinner size="sm" />
                 {t('explore.sender.uploading')}
               </span>
+            ) : filesNeedApp ? (
+              <span>{t('explore.sidebar.selectAppFirst')}</span>
             ) : uploads.readyCount > 0 && !uploads.hasError ? (
               <span className="truncate">
                 {t('explore.sender.attachmentsReady', {

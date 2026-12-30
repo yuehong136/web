@@ -7,7 +7,7 @@
 
 import { create } from 'zustand'
 import { useAuthStore } from '@/stores/auth'
-import type { RetrievalDepth } from '@/api/conversation'
+import type { RetrievalDepth, ThinkingMode } from '@/api/conversation'
 import type { DialogApp } from '@/types/api'
 import type { MCPServer } from '@/types/mcp'
 
@@ -15,6 +15,7 @@ export interface HomeState {
   // 应用选择
   selectedAppIds: string[]
   selectedApps: DialogApp[]
+  thinkingMode?: ThinkingMode
   retrievalDepth?: RetrievalDepth | null
 
   // 技能选择（MCP）
@@ -41,6 +42,7 @@ export interface HomeQuestion {
 }
 
 export interface HomeActions {
+  setThinkingMode: (mode?: ThinkingMode) => void
   setRetrievalDepth: (depth?: RetrievalDepth | null) => void
   // 选择应用（应用单选，选择时清空技能）
   selectApp: (app: DialogApp) => void
@@ -73,6 +75,7 @@ const initialState: HomeState = {
   selectedApps: [],
   selectedMCPIds: [],
   selectedMCPServers: [],
+  thinkingMode: undefined,
   retrievalDepth: undefined,
   previousModelId: '',
   selectedModelId: '',
@@ -81,6 +84,7 @@ const initialState: HomeState = {
 
 export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
   ...initialState,
+  setThinkingMode: (thinkingMode) => set({ thinkingMode }),
   setRetrievalDepth: (retrievalDepth) => set({ retrievalDepth }),
 
   selectApp: (app) => {
@@ -99,6 +103,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       // 设置应用（单选）
       selectedAppIds: [app.id],
       selectedApps: [app],
+      thinkingMode: undefined,
       retrievalDepth: undefined,
       // 保存之前的模型
       previousModelId,
@@ -112,6 +117,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
     set({
       selectedAppIds: [],
       selectedApps: [],
+      thinkingMode: undefined,
       retrievalDepth: undefined,
       // 恢复之前的模型
       selectedModelId: state.previousModelId || state.selectedModelId,
@@ -135,6 +141,7 @@ export const useHomeStore = create<HomeState & HomeActions>((set, get) => ({
       set({
         selectedAppIds: [],
         selectedApps: [],
+        thinkingMode: undefined,
         retrievalDepth: undefined,
         // 恢复之前的模型
         selectedModelId: state.previousModelId || state.selectedModelId,

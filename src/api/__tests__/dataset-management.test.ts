@@ -26,16 +26,28 @@ test('large selector windows aggregate REST pages without dropping filters or la
         { length: Math.min(100, 250 - (page - 1) * 100) },
         (_, index) => ({ id: String((page - 1) * 100 + index) }),
       )
-      if (url.pathname === '/v1/datasets') return { data: items, total: 250 }
+      if (url.pathname === '/v1/datasets')
+        return {
+          data: items.map((row) => ({ ...row, name: row.id })),
+          total: 250,
+        }
       if (url.pathname === '/memories')
         return { memory_list: items, total_count: 250 }
+      if (url.pathname === '/agents/demo/sessions') {
+        assert.equal(config?.withEnvelope, true)
+        return {
+          code: 0,
+          message: 'success',
+          data: items.map((row) => ({ ...row, name: row.id })),
+          total: 250,
+        }
+      }
       const key = (
         {
           '/chats': 'chats',
           '/searches': 'search_apps',
           '/agents': 'canvas',
           '/mcp/servers': 'mcp_servers',
-          '/agents/demo/sessions': 'sessions',
         } as Record<string, string>
       )[url.pathname]
       assert.ok(key)
@@ -53,6 +65,8 @@ test('large selector windows aggregate REST pages without dropping filters or la
   ]
   const sessions = await agentAPI.fetchSessions('demo', params)
   assert.ok(!Array.isArray(sessions))
+  assert.equal(sessions.total, 250)
+  assert.equal(sessions.sessions[0].name, '150')
   results.push(sessions.sessions)
   for (const items of results) {
     assert.equal(items.length, 100)
@@ -66,7 +80,7 @@ test('large selector windows aggregate REST pages without dropping filters or la
   )
 })
 
-test('pagination preserves legal zero and rejects partial pages or subsequent failures', async () => {
+test('pagination does not aggregate zero windows and rejects partial pages or subsequent failures', async () => {
   assert.equal(isLargeListWindow({ page: 0, page_size: 0 }), false)
   assert.equal(isLargeListWindow({ page: 1, page_size: 0 }), false)
   assert.equal(isLargeListWindow({ page_size: 100.5 }), false)
@@ -116,7 +130,7 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     requests.push(url)
     const offset = (Number(url.searchParams.get('page')) - 1) * 100
     return Response.json({
-      retcode: 0,
+      code: 0,
       total_datasets: 205,
       data: Array.from({ length: Math.min(100, 205 - offset) }, (_, index) => ({
         id: String(offset + index),
@@ -129,6 +143,7 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
       page_size: 1000,
       owner_ids: ['one', 'two'],
       keywords: 'filtered',
+      parser_id: 'book',
     })
     assert.equal(result.total, 205)
     assert.equal(result.kbs.length, 205)
@@ -145,6 +160,10 @@ test('dataset selector follows total_datasets through the shared HTTP client bey
     for (const url of requests) {
       assert.equal(url.searchParams.get('page_size'), '100')
       assert.equal(url.searchParams.get('keywords'), 'filtered')
+      assert.equal(url.searchParams.get('parser_id'), 'book')
+      assert.equal(url.searchParams.get('orderby'), 'update_time')
+      assert.equal(url.searchParams.get('desc'), 'true')
+      assert.equal(url.searchParams.has('ext'), false)
       assert.deepEqual(url.searchParams.getAll('owner_ids'), ['one', 'two'])
     }
   } finally {
@@ -451,7 +470,7 @@ test('ingestion detail and metadata reads scope encoded dataset and log ids', as
   ])
 })
 
-test('dataset updates send pipeline switches through ext and leave unedited associations omitted', async (t) => {
+test('dataset updates send pipeline switches directly and leave unedited associations omitted', async (t) => {
   const bodies: Record<string, unknown>[] = []
   t.mock.method(
     apiClient,
@@ -461,8 +480,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
       return {
         id: 'kb',
         name: body.name,
-        pipeline_id: (body.ext as { pipeline_id?: string } | undefined)
-          ?.pipeline_id,
+        pipeline_id: body.pipeline_id,
       }
     },
   )
@@ -475,7 +493,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
   assert.equal(selected.pipeline_id, 'a'.repeat(32))
   assert.deepEqual(bodies[0], {
     name: '中文库',
-    ext: { pipeline_id: 'a'.repeat(32) },
+    pipeline_id: 'a'.repeat(32),
   })
   await knowledgeAPI.knowledgeBase.update({
     kb_id: 'kb',
@@ -486,7 +504,7 @@ test('dataset updates send pipeline switches through ext and leave unedited asso
   assert.deepEqual(bodies[1], {
     name: '中文库',
     chunk_method: 'naive',
-    ext: { pipeline_id: '' },
+    pipeline_id: '',
   })
   await knowledgeAPI.knowledgeBase.update({ kb_id: 'kb', name: 'New name' })
   assert.deepEqual(bodies[2], { name: 'New name' })

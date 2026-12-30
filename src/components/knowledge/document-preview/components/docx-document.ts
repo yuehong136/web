@@ -40,7 +40,8 @@ ${styles}
 body { margin: 0; zoom: var(--preview-zoom, 1); }
 .docx-wrapper { background: transparent; padding: 16px; width: max-content; min-width: 100%; box-sizing: border-box; }
 .docx-wrapper > section { margin-inline: auto; overflow: visible; }
-.docx-wrapper p { line-height: normal; }
+/* A unitless default scales with CJK runs. Authored Word styles always win. */
+:where(.docx-wrapper p) { line-height: 1.3; }
 a { pointer-events: none; }
 ::highlight(source-passage) { background-color: var(--preview-mark); }
 ::highlight(source-passage-current) { background-color: var(--preview-mark-current); }

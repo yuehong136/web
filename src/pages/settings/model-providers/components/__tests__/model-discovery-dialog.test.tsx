@@ -400,9 +400,12 @@ it('uses the registered LocalAI endpoint default without sharing credentials acr
 })
 
 it('enables only providers with an implemented discovery contract', () => {
+  expect(supportsModelDiscovery('Gemini')).toBe(true)
   for (const provider of [
     'Ollama',
     'Fish Audio',
+    'Jina',
+    'Tongyi-Qianwen',
     'NVIDIA',
     'MinerU',
     'OpenRouter',
@@ -757,7 +760,7 @@ it('reserves just the connection name in the discovery-only form without sending
 })
 
 it.each([
-  ['FunASR', 'http://localhost:8000/v1', '', 'sensevoice'],
+  ['FunASR', 'https://speech.invalid/proxy/v1', '', 'sensevoice'],
   ['RAGcon', 'https://connect.ragcon.com/v1', 'synthetic-key', 'whisper-1'],
 ])(
   'discovers and saves a speech deployment on %s',
@@ -769,9 +772,11 @@ it.each([
         </QueryClientProvider>,
       ),
     )
-    expect(
-      (document.getElementById('discovery-url') as HTMLInputElement).value,
-    ).toBe(base)
+    const url = document.getElementById('discovery-url') as HTMLInputElement
+    expect(url.value).toBe(provider === 'FunASR' ? '' : base)
+    expect(url.autocomplete).toBe('new-password')
+    expect(button('Find models').disabled).toBe(true)
+    expect(mocks.discover).not.toHaveBeenCalled()
     if (key) {
       expect(button('Find models').disabled).toBe(true)
       await change('discovery-key', key)
@@ -1116,4 +1121,170 @@ it('discovers one deployed HuggingFace model at the service root without inferri
     api_key: 'fixture-api',
     custom_models: [item],
   })
+})
+
+it.each(['Jina', 'Tongyi-Qianwen'])(
+  'retains unselected %s edits only for the current source and carries them to verification',
+  async (provider) => {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <ModelDiscoveryDialog provider={provider} close={close} />
+        </QueryClientProvider>,
+      ),
+    )
+    expect(button('Find models').disabled).toBe(provider === 'Tongyi-Qianwen')
+    expect(document.querySelector('#discovery-region') !== null).toBe(
+      provider === 'Tongyi-Qianwen',
+    )
+    await change('discovery-instance-name', 'Catalog')
+    await change('discovery-key', 'source-credential')
+    await click(button('Find models'))
+    await choose('First model')
+    await choose('Second model')
+    await click(
+      document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Edit stable-a"]',
+      )!,
+    )
+    const editor = document.querySelector('form')!
+    const tools = editor.querySelector<HTMLButtonElement>('[id$="-tools"]')!
+    expect(tools.getAttribute('aria-checked')).toBe('true')
+    await click(tools)
+    await change(
+      editor.querySelector<HTMLInputElement>('input[type=number]')!.id,
+      '32768',
+    )
+    await click(editor.querySelector('button[type=submit]')!)
+    await click(button('Find models'))
+    expect(
+      document
+        .querySelector('[aria-label="First model"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    const candidate = document
+      .querySelector('[aria-label="First model"]')
+      ?.closest('li')
+    expect(candidate?.textContent).toContain('Edited')
+    expect(candidate?.textContent).toContain('32,768')
+    await choose('First model')
+    await click(button('Test connection'))
+    expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([
+      {
+        model_name: 'stable-a',
+        model_types: ['chat', 'image2text'],
+        max_tokens: 32768,
+        is_tools: false,
+      },
+    ])
+    await change('discovery-url', 'https://other.invalid/v1')
+    expect(
+      document.querySelector<HTMLInputElement>('#discovery-key')!.value,
+    ).toBe('')
+    expect(document.querySelector('[aria-label="First model"]')).toBeNull()
+    await change('discovery-key', 'other-credential')
+    await click(button('Find models'))
+    await choose('Second model')
+    await click(button('Test connection'))
+    expect(mocks.verify.mock.calls.at(-1)![1].custom_models).toEqual([
+      {
+        model_name: 'stable-a',
+        model_types: ['chat', 'image2text'],
+        max_tokens: 0,
+        is_tools: true,
+      },
+    ])
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps a typed name and an explicitly cleared key when a late discovery response arrives', async () => {
+  let resolve!: (value: unknown) => void
+  mocks.discover.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done
+    }),
+  )
+  await render(undefined, 'initial-credential')
+  expect(mocks.discover).toHaveBeenCalledOnce()
+  await change('discovery-instance-name', 'typed name')
+  await change('discovery-key', '')
+  const signal = mocks.discover.mock.calls[0][3] as AbortSignal
+  expect(signal.aborted).toBe(true)
+  await render(undefined, 'refreshed-credential')
+  await act(async () =>
+    resolve({ items: rows, total: 2, page: 1, page_size: 100 }),
+  )
+  const value = (id: string) =>
+    (document.getElementById(id) as HTMLInputElement).value
+  expect(value('discovery-instance-name')).toBe('typed name')
+  expect(value('discovery-key')).toBe('')
+  expect(document.querySelector('[role=checkbox]')).toBeNull()
+  expect(mocks.discover).toHaveBeenCalledOnce()
+  expect(mocks.verify).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('binds Gemini verification and registration to callable IDs and the selected endpoint', async () => {
+  const choices = rows.map((row, index) => ({
+    ...row,
+    model_name: `gemini-${index}`,
+    display_name: 'Same title',
+    model_types: ['chat'],
+    source: 'remote',
+  }))
+  mocks.discover.mockResolvedValue({
+    items: choices,
+    total: 2,
+    page: 1,
+    page_size: 100,
+  })
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <ModelDiscoveryDialog provider="Gemini" close={close} />
+      </QueryClientProvider>,
+    ),
+  )
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-key', 'synthetic-first-key')
+  await change('discovery-url', 'https://private.invalid/proxy')
+  expect(button('Find models').disabled).toBe(true)
+  await change('discovery-instance-name', 'Gemini')
+  await change('discovery-key', 'synthetic-second-key')
+  await click(button('Find models'))
+  expect(document.body.textContent).toContain('gemini-0')
+  expect(document.body.textContent).toContain('gemini-1')
+  const toggles = document.querySelectorAll<HTMLButtonElement>(
+    '[role=checkbox][aria-label="Same title"]',
+  )
+  expect(toggles).toHaveLength(2)
+  await click(toggles[0])
+  mocks.verify.mockResolvedValue({
+    verified: true,
+    model_name: 'gemini-1',
+    model_type: 'chat',
+  })
+  await click(button('Test connection'))
+  const candidate = {
+    api_key: 'synthetic-second-key',
+    base_url: 'https://private.invalid/proxy',
+    region: '',
+    model_ids: [],
+    custom_models: [
+      {
+        model_name: 'gemini-1',
+        model_types: ['chat'],
+        max_tokens: 0,
+        is_tools: true,
+      },
+    ],
+  }
+  expect(mocks.verify.mock.calls[0][1]).toEqual(candidate)
+  await click(button('Save'))
+  expect(mocks.create).toHaveBeenCalledWith(
+    'Gemini',
+    { instance_name: 'Gemini', ...candidate },
+    expect.any(AbortSignal),
+  )
 })

@@ -461,13 +461,14 @@ function ModelProviderWorkspace({
             }
           }}
         >
-          {(invalidate) => (
+          {(invalidateTarget, baseUrl) => (
             <div className="flex flex-col gap-space-sm">
               <Label htmlFor="model-instance-name">
                 {t('settings.models.instances.name')}
               </Label>
               <Input
                 id="model-instance-name"
+                autoComplete="new-password"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
@@ -482,8 +483,9 @@ function ModelProviderWorkspace({
               <ProviderRegionField
                 provider={provider}
                 value={region}
+                baseUrl={baseUrl}
                 onChange={(value) => {
-                  invalidate()
+                  invalidateTarget()
                   setRegion(value)
                 }}
                 urls={providerUrls}

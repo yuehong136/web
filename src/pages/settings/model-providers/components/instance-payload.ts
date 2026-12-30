@@ -5,13 +5,16 @@ import type {
   InstanceModelInput,
   ConnectionCandidate,
 } from '@/api/llm-provider-types'
-import { modelTypesSchema } from '@/api/llm-provider-types'
+import { modelTypesSchema, soMarkOptionsSchema } from '@/api/llm-provider-types'
 
 // Only provider protocols supported by the discovery endpoint use this form.
 export const supportsModelDiscovery = (provider: string) =>
   [
     'Ollama',
+    'Gemini',
     'Fish Audio',
+    'Jina',
+    'Tongyi-Qianwen',
     'MinerU',
     'aimlapi.com',
     'GreenPT',
@@ -30,6 +33,48 @@ export const supportsModelDiscovery = (provider: string) =>
     'VolcEngine',
   ].includes(provider)
 
+export function discoveryRequirements(
+  provider: string,
+  url: string,
+  key: string,
+) {
+  const gateway = provider === 'New API'
+  const aimlapi = provider === 'aimlapi.com'
+  const hostedNvidia =
+    provider === 'NVIDIA' &&
+    (!url.trim() ||
+      !URL.canParse(url) ||
+      new URL(url).hostname === 'integrate.api.nvidia.com')
+  const requiresKey =
+    gateway ||
+    hostedNvidia ||
+    aimlapi ||
+    provider === 'Tongyi-Qianwen' ||
+    provider === 'Gemini' ||
+    provider === 'GreenPT' ||
+    provider === 'RAGcon' ||
+    provider === 'VolcEngine'
+  const optionalKeyEndpoint = [
+    'Ollama',
+    'FunASR',
+    'LocalAI',
+    'LM-Studio',
+    'Xinference',
+    'VLLM',
+  ].includes(provider)
+  const requiresUrl =
+    optionalKeyEndpoint ||
+    provider === 'HuggingFace' ||
+    gateway ||
+    provider === 'RAGcon' ||
+    provider === 'OpenAI-API-Compatible'
+  const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
+  // Public catalogs can still be discovered without the credential required for an actual probe.
+  const canVerify =
+    ready && (!!key.trim() || optionalKeyEndpoint || provider === 'MinerU')
+  return { gateway, aimlapi, requiresKey, requiresUrl, ready, canVerify }
+}
+
 /** Presentation metadata must never leak into model registration payloads. */
 export function discoveredModelRegistration(
   model: InstanceModelInput,
@@ -39,35 +84,56 @@ export function discoveredModelRegistration(
     model_types: [...model.model_types],
     max_tokens: model.max_tokens,
     is_tools: model.is_tools,
+    ...(model.extra ? { extra: soMarkOptionsSchema.parse(model.extra) } : {}),
   }
 }
 
-/** Only exact official hosts imply a region; custom endpoints require an explicit choice. */
+export const stepFunEndpoints: Readonly<Record<string, string>> = {
+  china: 'https://api.stepfun.com/v1',
+  default: 'https://api.stepfun.ai/v1',
+  plan: 'https://api.stepfun.com/step_plan/v1',
+}
+
+// China and the subscription share a host. A private gateway may have its own path.
+export function stepFunEndpointError(baseUrl: string, region: string) {
+  const selected = region || 'china'
+  if (!Object.hasOwn(stepFunEndpoints, selected)) return 'invalid-region'
+  if (!baseUrl) return undefined
+  let url: URL
+  try {
+    url = new URL(baseUrl)
+  } catch {
+    return 'invalid-base-url'
+  }
+  if (
+    !['https:', 'http:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    baseUrl.includes('?') ||
+    baseUrl.includes('#')
+  )
+    return 'invalid-base-url'
+  const host = url.hostname.replace(/\.$/, '')
+  if (
+    Object.values(stepFunEndpoints).some(
+      (target) => new URL(target).hostname === host,
+    ) &&
+    url.href.replace(/\/+$/, '') !== stepFunEndpoints[selected]
+  )
+    return 'region-url-conflict'
+  return undefined
+}
+
+/** Only exact official endpoints imply a target. Custom endpoints keep the explicit choice. */
 export function resolveInstanceRegion(
   provider: string,
   baseUrl: string,
   region: string,
 ): string {
   if (provider === 'StepFun') {
-    if (region && region !== 'china' && region !== 'default')
-      throw Error('invalid-region')
-    // The production Python client uses China when no region was selected.
-    const selected = region || 'china'
-    if (baseUrl) {
-      const url = new URL(baseUrl)
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password
-      )
-        throw Error('invalid-base-url')
-      if (
-        (url.hostname === 'api.stepfun.com' && selected !== 'china') ||
-        (url.hostname === 'api.stepfun.ai' && selected !== 'default')
-      )
-        throw Error('region-url-conflict')
-    }
-    return selected
+    const error = stepFunEndpointError(baseUrl, region)
+    if (error) throw Error(error)
+    return region || 'china'
   }
   if (provider === 'Tongyi-Qianwen') {
     if (!['', 'default', 'cn', 'intl'].includes(region))
@@ -110,7 +176,7 @@ export function buildConnectionCandidate(
 ): ConnectionCandidate {
   const credential = fields.api_key ?? key
   if (
-    provider === 'SILICONFLOW' &&
+    (provider === 'SILICONFLOW' || provider === 'SoMark') &&
     (typeof credential !== 'string' || credential.trim().startsWith('{'))
   )
     throw Error('raw-credential-required')
@@ -153,6 +219,7 @@ export function buildConnectionCandidate(
     'region',
     'source_fid',
     'verify',
+    'extra',
   ])
   for (const [field, value] of Object.entries(fields))
     if (!reserved.has(field) && value !== undefined) envelope[field] = value
@@ -188,6 +255,9 @@ export function buildConnectionCandidate(
               model_types: [...new Set(modelTypes)],
               max_tokens: maxTokens,
               is_tools: fields.is_tools === true,
+              ...(provider === 'SoMark'
+                ? { extra: soMarkOptionsSchema.parse(fields.extra ?? {}) }
+                : {}),
             },
           }
         : {}),

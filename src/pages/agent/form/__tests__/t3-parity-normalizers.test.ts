@@ -244,7 +244,7 @@ test('token chunker bridge converts delimiter cards into backend string arrays',
     image_table_context_window: 6,
   })
 
-  assert.equal(normalized.delimiter_mode, 'delimiter')
+  assert.equal(normalized.delimiter_mode, 'token_size')
   assert.deepEqual(normalized.delimiters, [{ value: '\n' }, { value: '---' }])
   assert.equal(normalized.enable_children, true)
   assert.equal(normalized.image_table_context_window, 6)
@@ -261,7 +261,7 @@ test('token chunker bridge converts delimiter cards into backend string arrays',
   assert.equal(serialized.image_context_size, 6)
 })
 
-test('token chunker token-size mode clears delimiter-only backend fields', () => {
+test('token chunker token-size mode keeps preferred breaks and independent child settings', () => {
   const normalized = normalizeTokenChunkerFormForStore({
     delimiter_mode: 'token_size',
     delimiters: ['\n'],
@@ -275,11 +275,57 @@ test('token chunker token-size mode clears delimiter-only backend fields', () =>
   assert.equal(normalized.image_table_context_window, 10)
 
   const serialized = serializeTokenChunkerFormForDsl(normalized)
-  assert.deepEqual(serialized.delimiters, [])
+  assert.deepEqual(serialized.delimiters, ['\n'])
   assert.deepEqual(serialized.children_delimiters, [])
   assert.equal(serialized.overlapped_percent, 0.2)
   assert.equal(serialized.table_context_size, 10)
   assert.equal(serialized.image_context_size, 10)
+})
+
+test('token chunker preserves the distinction between omitted and empty boundaries', () => {
+  assert.deepEqual(serializeTokenChunkerFormForDsl().delimiters, ['\n'])
+  for (const delimiters of [[], ['\r\n', ' ', 'a|', '`END`']]) {
+    for (const delimiter_mode of ['token_size', 'delimiter', 'length']) {
+      const form = normalizeTokenChunkerFormForStore({
+        delimiter_mode,
+        delimiters,
+      })
+      const saved = serializeTokenChunkerFormForDsl(form)
+      assert.equal(saved.delimiter_mode, delimiter_mode)
+      assert.deepEqual(
+        saved.delimiters,
+        delimiter_mode === 'length' ? [] : delimiters,
+      )
+      assert.deepEqual(serializeTokenChunkerFormForDsl(saved), saved)
+    }
+  }
+})
+
+test('token overlap rounds DSL fractions and clamps percentages on each round trip', () => {
+  for (const [raw, expected] of [
+    [0.29, 29],
+    ['0.57', 57],
+    [0.125, 13],
+    [0.285, 28],
+    [0.93, 90],
+    [1, 1],
+    [33.5, 34],
+    [95, 90],
+    [-1, 0],
+    ['wrong', 0],
+  ] as const) {
+    const form = normalizeTokenChunkerFormForStore({
+      delimiter_mode: 'token_size',
+      overlapped_percent: raw,
+    })
+    assert.equal(form.overlapped_percent, expected)
+    const dsl = serializeTokenChunkerFormForDsl(form)
+    assert.equal(dsl.overlapped_percent, expected / 100)
+    assert.equal(
+      normalizeTokenChunkerFormForStore(dsl).overlapped_percent,
+      expected,
+    )
+  }
 })
 
 test('token chunker one mode disables overlap and child delimiters', () => {
@@ -489,13 +535,13 @@ test('retrieval normalizer keeps metadata filter bridge at serializer boundary',
   ])
 })
 
-test('retrieval normalizer bridges legacy kb_ids to dataset_ids', () => {
+test('new retrieval drafts only accept dataset_ids and never revive old selections', () => {
   const normalized = normalizeRetrievalFormForStore({
-    kb_ids: ['kb-1', '', 'kb-2'],
+    dataset_ids: ['kb-1', '', 'kb-2'],
   })
 
   assert.deepEqual(normalized.dataset_ids, ['kb-1', 'kb-2'])
-  assert.deepEqual(normalized.kb_ids, ['kb-1', 'kb-2'])
+  assert.ok(!('kb_ids' in normalized))
 
   const serialized = serializeRetrievalFormForDsl({
     dataset_ids: ['dataset-1'],
@@ -503,7 +549,12 @@ test('retrieval normalizer bridges legacy kb_ids to dataset_ids', () => {
   })
 
   assert.deepEqual(serialized.dataset_ids, ['dataset-1'])
-  assert.deepEqual(serialized.kb_ids, ['dataset-1'])
+  assert.ok(!('kb_ids' in serialized))
+  for (const form of [{}, { dataset_ids: [] }]) {
+    const empty = serializeRetrievalFormForDsl({ ...form, kb_ids: ['stale'] })
+    assert.deepEqual(empty.dataset_ids, [])
+    assert.ok(!('kb_ids' in empty))
+  }
 })
 
 test('begin input bridge converts keyed input objects into compact-record rows and back', () => {

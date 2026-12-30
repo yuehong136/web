@@ -199,7 +199,8 @@ test('Files list drains all pages and never truncates a 101-entry directory', as
   }
 })
 
-test('Files create/upload/delete preserve upstream shapes and reject HTTP 200 partial business failure', async () => {
+test('Files create/upload/delete preserve upstream shapes and reject HTTP 200 partial business failure', async (t) => {
+  const append = t.mock.method(FormData.prototype, 'append')
   const previous = globalThis.fetch
   const calls: RequestInit[] = []
   globalThis.fetch = (async (_url, options) => {
@@ -213,7 +214,11 @@ test('Files create/upload/delete preserve upstream shapes and reject HTTP 200 pa
   }) as typeof fetch
   try {
     await skillCoreAPI.folder(folder, '1.2.0')
-    await skillCoreAPI.upload(folder, new File(['# Text'], 'SKILL.md'))
+    const selected = new File(['# Text'], 'SKILL.md')
+    Object.defineProperty(selected, 'webkitRelativePath', {
+      value: 'Design/1.2.0/SKILL.md',
+    })
+    await skillCoreAPI.upload(folder, selected)
     await assert.rejects(skillCoreAPI.removeFiles([id]))
     assert.deepEqual(JSON.parse(String(calls[0].body)), {
       parent_id: folder,
@@ -223,6 +228,11 @@ test('Files create/upload/delete preserve upstream shapes and reject HTTP 200 pa
     assert.ok(calls[1].body instanceof FormData)
     assert.equal(calls[1].body.get('parent_id'), folder)
     assert.equal(calls[1].body.getAll('file').length, 1)
+    const sent = append.mock.calls.find((call) => call.arguments[0] === 'file')
+    assert.deepEqual(sent?.arguments, ['file', selected, 'SKILL.md'])
+    const wire = await new Response(calls[1].body).text()
+    assert.match(wire, /name="file"; filename="SKILL\.md"/)
+    assert.equal(wire.includes('Design/1.2.0/'), false)
     assert.deepEqual(JSON.parse(String(calls[2].body)), { ids: [id] })
   } finally {
     globalThis.fetch = previous

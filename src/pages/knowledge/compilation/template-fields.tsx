@@ -1,4 +1,11 @@
-import { useId } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { Slider } from '@/components/ui/slider'
+import {
+  DefaultRaptorPrompt,
+  optionalTreeSettings,
+  summaryDefaults,
+  treeSettings,
+} from '@/lib/knowledge/raptor-config'
 import { useTranslation } from 'react-i18next'
 import { ModelSelect } from '@/components/models/model-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -15,12 +22,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { useLLMGroupedOptions } from '@/hooks/use-llm-request'
 import type { CompilationTemplate } from '@/api/knowledge-compilation'
+import { RechunkFields } from './rechunk-fields'
 
 const fields = {
   entity: ['type', 'description', 'rule'],
   relation: ['type', 'description', 'rule'],
   claim: ['statement', 'subject'],
-  concept: ['term', 'definition_excerpt'],
+  concept: ['definition_excerpt', 'term'],
 } as const
 type Section = keyof typeof fields
 type Block = { description?: string; fields?: Record<string, string>[] }
@@ -110,7 +118,8 @@ function SynthesisFields({
 }
 
 export function hasInvalidFields(template: CompilationTemplate) {
-  if (template.kind === 'tree') return false
+  if (template.kind === 'tree')
+    return !optionalTreeSettings.safeParse(template.config.raptor).success
   if (invalidExample(synthesisFor(template))) return true
   return sections.some((section) => {
     const block = template.config[section] as Block | undefined
@@ -151,12 +160,37 @@ function TemplateSection({
   }
   const rows = block.fields ?? []
   const types = rows.map((row) => row.type?.trim())
+  const [primary, secondary] = fields[section]
+  const [keys, setKeys] = useState(() => rows.map((_, index) => index))
   const examples =
     builtin?.fields?.filter(
-      (row) => row.type?.trim() && !types.includes(row.type.trim()),
+      (row) =>
+        row[primary]?.trim() &&
+        !rows.some(
+          (item) =>
+            item[primary]?.trim() === row[primary].trim() &&
+            (primary === 'type' || item[secondary] === row[secondary]),
+        ),
     ) ?? []
   const update = (next: Record<string, string>[]) =>
     change({ ...block, fields: next })
+  const focus = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (focus.current !== null) {
+      document.getElementById(id + focus.current + primary)?.focus()
+      focus.current = null
+    }
+  }, [keys, id, primary])
+  function append(row: Record<string, string>) {
+    setKeys([...keys, (keys.at(-1) ?? -1) + 1])
+    update([...rows, row])
+    focus.current = rows.length
+  }
+  function remove(index: number) {
+    setKeys(keys.filter((_, n) => n !== index))
+    update(rows.filter((_, n) => n !== index))
+    focus.current = Math.min(index, rows.length - 2)
+  }
   return (
     <details className="min-w-0 rounded-radius-md border border-line px-space-sm">
       <summary className="cursor-pointer py-space-sm font-medium focus-ring">
@@ -174,10 +208,27 @@ function TemplateSection({
       </Label>
       {rows.map((row, index) => (
         <fieldset
-          key={index}
-          className="mt-space-sm grid min-w-0 gap-space-sm border-t border-line py-space-sm"
+          key={keys[index]}
+          className="mt-space-md grid min-w-0 gap-space-sm rounded-radius-md border border-line bg-surface p-space-sm focus-within:border-line-focus"
         >
-          <legend className="text-xs text-fg-muted">{index + 1}</legend>
+          <legend className="max-w-full px-space-xs text-sm font-medium">
+            <span className="flex min-w-0 items-baseline gap-space-sm">
+              <span className="text-xs text-fg-muted tabular-nums">
+                {index + 1}
+              </span>
+              <span className="truncate" title={row[primary]}>
+                {row[primary]?.trim() || labels[primary]}
+              </span>
+            </span>
+          </legend>
+          {row[secondary]?.trim() && (
+            <p
+              className="line-clamp-2 text-xs wrap-anywhere text-fg-muted"
+              title={row[secondary]}
+            >
+              {row[secondary]}
+            </p>
+          )}
           {fields[section].map((key) => (
             <Label
               key={key}
@@ -214,7 +265,7 @@ function TemplateSection({
             variant="ghost"
             size="sm"
             disabled={rows.length === 1}
-            onClick={() => update(rows.filter((_, n) => n !== index))}
+            onClick={() => remove(index)}
           >
             {t('knowledge.compilation.removeField')}
           </Button>
@@ -224,8 +275,8 @@ function TemplateSection({
         <Select
           value=""
           onValueChange={(value) => {
-            const example = examples.find((row) => row.type === value)
-            if (example) update([...rows, { ...example }])
+            const example = examples[Number(value)]
+            if (value && example) append({ ...example })
           }}
         >
           <SelectTrigger
@@ -235,9 +286,14 @@ function TemplateSection({
             <SelectValue placeholder={t('agents.groupExample')} />
           </SelectTrigger>
           <SelectContent>
-            {examples.map((example) => (
-              <SelectItem key={example.type} value={example.type}>
-                {example.type}
+            {examples.map((example, index) => (
+              <SelectItem key={index} value={String(index)}>
+                <span
+                  className="line-clamp-2 wrap-anywhere"
+                  title={example[primary]}
+                >
+                  {example[primary]}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -249,10 +305,7 @@ function TemplateSection({
         variant="outline"
         size="sm"
         onClick={() =>
-          update([
-            ...rows,
-            Object.fromEntries(fields[section].map((key) => [key, ''])),
-          ])
+          append(Object.fromEntries(fields[section].map((key) => [key, ''])))
         }
       >
         {t('knowledge.compilation.addField')}
@@ -272,14 +325,31 @@ function TreeFields({
   const id = useId()
   const tree = config.raptor as
     | {
-        threshold?: number
-        max_token?: number
+        clustering_threshold?: number | ''
+        clustering_ratio?: number | ''
+        max_token?: number | ''
         prompt?: string
         rechunk?: boolean
       }
     | undefined
   const change = (patch: Record<string, unknown>) =>
     update({ raptor: { ...tree, ...patch } })
+  const result = treeSettings.safeParse(tree ?? {})
+  const invalid = (key: string) =>
+    !result.success &&
+    result.error.issues.some((issue) => issue.path[0] === key)
+  const controls = [
+    {
+      key: 'clustering_threshold',
+      label: t('knowledge.settings.raptor.clusteringThreshold'),
+      hint: t('knowledge.settings.raptor.clusteringThresholdHint'),
+    },
+    {
+      key: 'clustering_ratio',
+      label: t('knowledge.settings.raptor.clusteringRatio'),
+      hint: t('knowledge.settings.raptor.clusteringRatioHint'),
+    },
+  ] as const
   return (
     <>
       <Label htmlFor={id + '-summaryPrompt'} className="grid gap-space-xs">
@@ -288,7 +358,9 @@ function TreeFields({
           id={id + '-summaryPrompt'}
           rows={5}
           className="resize-y"
-          value={tree?.prompt ?? ''}
+          value={tree?.prompt ?? DefaultRaptorPrompt}
+          aria-invalid={invalid('prompt')}
+          required
           onChange={(e) => change({ prompt: e.target.value })}
         />
       </Label>
@@ -297,29 +369,71 @@ function TreeFields({
         <Input
           id={id + '-tokens'}
           type="number"
-          min={1}
+          min={512}
+          max={2048}
+          step={1}
           required
-          value={tree?.max_token ?? 512}
+          aria-invalid={invalid('max_token')}
+          value={tree?.max_token ?? summaryDefaults.max_token}
           onChange={(e) =>
             change({ max_token: e.target.value ? Number(e.target.value) : '' })
           }
         />
       </Label>
-      <Label htmlFor={id + '-threshold'} className="grid gap-space-xs">
-        {t('knowledge.compilation.threshold')}
-        <Input
-          id={id + '-threshold'}
-          type="number"
-          min={0}
-          max={1}
-          step="any"
-          required
-          value={tree?.threshold ?? 0.1}
-          onChange={(e) =>
-            change({ threshold: e.target.value ? Number(e.target.value) : '' })
-          }
-        />
-      </Label>
+      <div className="grid gap-space-md border-y border-line-subtle py-space-md">
+        {controls.map(({ key, label, hint }) => {
+          const value = tree?.[key] ?? summaryDefaults[key]
+          const field = id + '-' + key
+          return (
+            <div key={key} className="grid min-w-0 gap-space-xs">
+              <Label htmlFor={field}>{label}</Label>
+              <div className="flex min-w-0 items-center gap-space-md">
+                <Slider
+                  aria-label={label}
+                  aria-describedby={field + '-hint'}
+                  className="min-w-0 flex-1"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={[
+                    value === ''
+                      ? summaryDefaults[key]
+                      : Math.min(1, Math.max(0, value)),
+                  ]}
+                  onValueChange={([next]) => change({ [key]: next })}
+                />
+                <Input
+                  id={field}
+                  aria-describedby={field + '-hint'}
+                  aria-invalid={invalid(key)}
+                  className="w-24 text-end tabular-nums"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={1}
+                  step="any"
+                  required
+                  value={value}
+                  onChange={(event) =>
+                    change({
+                      [key]:
+                        event.target.value === ''
+                          ? ''
+                          : event.target.valueAsNumber,
+                    })
+                  }
+                />
+              </div>
+              <p
+                id={field + '-hint'}
+                className="text-xs leading-relaxed text-fg-muted"
+              >
+                {hint}
+              </p>
+            </div>
+          )
+        })}
+      </div>
       <Label className="flex gap-space-sm">
         <Checkbox
           checked={tree?.rechunk ?? false}
@@ -391,6 +505,7 @@ export function TemplateFields({
         value={typeof config.llm_id === 'string' ? config.llm_id : ''}
         onChange={(value) => update({ llm_id: value })}
       />
+      <RechunkFields template={template} update={update} />
       {template.kind === 'tree' ? (
         <TreeFields config={config} update={update} />
       ) : (
@@ -409,7 +524,9 @@ export function TemplateFields({
       )}
       {invalid && (
         <p role="alert" className="text-danger-fg">
-          {t('knowledge.compilation.invalidFields')}
+          {template.kind === 'tree'
+            ? t('knowledge.compilation.invalidTree')
+            : t('knowledge.compilation.invalidFields')}
         </p>
       )}
       {synthesis && (
@@ -420,7 +537,7 @@ export function TemplateFields({
           }
         />
       )}
-      {template.kind !== 'artifacts' && (
+      {template.kind !== 'wiki' && (
         <Label htmlFor={id + '-rules'} className="grid gap-space-xs">
           {t('knowledge.compilation.rules')}
           <Textarea

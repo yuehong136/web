@@ -248,49 +248,39 @@ test('delete uses DELETE, status uses PATCH and rebuild uses POST', async () => 
   ])
 })
 
-test('connector calls fall back to the legacy web routes when the RESTful ones are missing', async () => {
-  const calls: Call[] = []
-  const restore = stub(
-    'get',
-    async (endpoint: string, config?: RequestConfig) => {
-      calls.push({ endpoint, config })
-      if (endpoint.startsWith('/v1/connectors')) {
-        throw new APIError(405, 'METHOD_NOT_ALLOWED', 'Method Not Allowed')
-      }
-      return []
-    },
-  )
-
-  try {
-    await datasourceAPI.connector.list()
-  } finally {
-    restore()
-  }
-
-  assert.deepEqual(
-    calls.map((call) => call.endpoint),
-    ['/v1/connectors', '/v1/connector/list'],
-  )
-})
-
-test('authorization errors are not swallowed by the legacy fallback', async () => {
-  let legacyCalled = false
-  const restore = stub('get', async (endpoint: string) => {
-    if (endpoint.startsWith('/v1/connectors')) {
-      throw new APIError(200, '109', 'no authorization')
+for (const status of [404, 405, 403, 500]) {
+  test(`connector requests propagate ${status} once per operation`, async () => {
+    const calls: string[] = []
+    const failure = new APIError(status, 'CONNECTOR_ERROR', 'unavailable')
+    const restore = (['get', 'patch', 'post', 'put', 'delete'] as const).map(
+      (verb) =>
+        stub(verb, async (endpoint: string) => {
+          calls.push(verb + ' ' + endpoint)
+          throw failure
+        }),
+    )
+    const connector = createDatasourceConnectorAPI('https://connector.example')
+    try {
+      for (const operation of [
+        () => connector.list(),
+        () => connector.get('a/b'),
+        () => connector.delete('a/b'),
+        () => connector.rebuild('a/b', 'kb-1'),
+        () => connector.logs('a/b'),
+      ])
+        await assert.rejects(operation(), (error: unknown) => error === failure)
+    } finally {
+      restore.forEach((fn) => fn())
     }
-    legacyCalled = true
-    return {}
+    assert.deepEqual(calls, [
+      'get /v1/connectors',
+      'get /v1/connectors/a%2Fb',
+      'delete /v1/connectors/a%2Fb',
+      'post /v1/connectors/a%2Fb/rebuild',
+      'get /v1/connectors/a%2Fb/logs',
+    ])
   })
-
-  try {
-    await assert.rejects(() => datasourceAPI.connector.get('conn-1'), APIError)
-  } finally {
-    restore()
-  }
-
-  assert.equal(legacyCalled, false)
-})
+}
 
 test('dataset link, unlink and auto-parse hit the per-connector dataset routes', async () => {
   const puts: Call[] = []
@@ -504,7 +494,7 @@ test('save forwards independent intervals and reschedule without a legacy resume
   }
 })
 
-test('scoped connector clients keep create, set-update, probe and legacy readback on their own origin', async () => {
+test('scoped connector clients keep create, set-update, probe and readback on their own origin', async () => {
   const calls: Call[] = []
   const capture = async (
     endpoint: string,
@@ -520,8 +510,6 @@ test('scoped connector clients keep create, set-update, probe and legacy readbac
     'get',
     async (endpoint: string, config?: RequestConfig) => {
       calls.push({ endpoint, config })
-      if (endpoint.startsWith('/v1/connectors'))
-        throw new APIError(404, 'NOT_FOUND', 'missing route')
       return { id: 'scoped', status: '0' }
     },
   )
@@ -547,15 +535,13 @@ test('scoped connector clients keep create, set-update, probe and legacy readbac
         '/v1/connectors/scoped',
         '/v1/connectors/scoped/test',
         '/v1/connectors/scoped',
-        '/v1/connector/scoped',
       ],
     )
     assert.ok(
-      calls
-        .slice(0, 4)
-        .every((row) => row.config?.baseURL === 'http://127.0.0.1:43210/api'),
+      calls.every(
+        (row) => row.config?.baseURL === 'http://127.0.0.1:43210/api',
+      ),
     )
-    assert.equal(calls[4].config?.baseURL, 'http://127.0.0.1:43210')
   } finally {
     restoreGet()
     restorePost()

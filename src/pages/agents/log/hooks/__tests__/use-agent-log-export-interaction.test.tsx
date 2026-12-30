@@ -31,7 +31,7 @@ const session = {
   status: 'success',
   exp_user_id: 'alice',
   source: 'explore',
-  message: [
+  messages: [
     { role: 'user', content: 'my invoice' },
     { role: 'assistant', content: 'my answer' },
   ],
@@ -65,17 +65,24 @@ async function exportLogs() {
 }
 
 it('exports the exact user from full sessions instead of the explorer name-only response', async () => {
-  vi.mocked(agentAPI.fetchSessions).mockResolvedValueOnce([
-    session,
-    { ...session, id: 'wrong-user', user_id: 'alice', exp_user_id: 'mallory' },
-    { ...session, id: 'wrong-source', source: 'api' },
-    { ...session, id: 'wrong-status', status: 'failed' },
-  ])
+  vi.mocked(agentAPI.fetchSessions).mockResolvedValueOnce({
+    total: 4,
+    sessions: [
+      session,
+      {
+        ...session,
+        id: 'wrong-user',
+        user_id: 'alice',
+        exp_user_id: 'mallory',
+      },
+      { ...session, id: 'wrong-source', source: 'api' },
+      { ...session, id: 'wrong-status', status: 'failed' },
+    ],
+  })
   await exportLogs()
   expect(agentAPI.fetchSessions).toHaveBeenCalledWith(
     'canvas',
     expect.objectContaining({
-      exp_user_id: '',
       from_date: '2026-03-03',
       to_date: '2026-03-08',
       keywords: 'invoice',
@@ -92,11 +99,14 @@ it('exports the exact user from full sessions instead of the explorer name-only 
 it('does not download partial or empty results and always releases the button', async () => {
   vi.mocked(agentAPI.fetchSessions)
     .mockRejectedValueOnce(new Error('broken page'))
-    .mockResolvedValueOnce([
-      session,
-      { ...session, id: 'incomplete', message: undefined, message_count: 2 },
-    ])
-    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce({
+      total: 2,
+      sessions: [
+        session,
+        { ...session, id: 'incomplete', messages: undefined, message_count: 2 },
+      ],
+    })
+    .mockResolvedValueOnce({ total: 0, sessions: [] })
   for (let i = 0; i < 3; i++) {
     await exportLogs()
   }

@@ -34,7 +34,7 @@ export function useExploreAddress({
   /** Which app is selected is not known yet. */
   pending?: boolean
   /** Another conversation is about to be shown. */
-  onLeave: () => void
+  onLeave: (keepUnassignedFiles: boolean) => void
 }) {
   const navigate = useNavigate()
   const { key: entry, search, state } = useLocation()
@@ -88,7 +88,9 @@ export function useExploreAddress({
           (!before || before.scope === scope)))
     if (!isShown) {
       leaveChat(before, isNewChat)
-      onLeave()
+      // Only the first app chosen for a draft can adopt unassigned files.
+      // A file from an app never follows the reader to another one.
+      onLeave(!!before && !before.app && !shown && !target && !!selectedApp)
       if (appId && target) void fetchConversationDetail(appId, target)
       else resetConversation()
     }

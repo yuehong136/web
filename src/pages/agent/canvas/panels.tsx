@@ -1,5 +1,7 @@
-import { useState, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { whenIdle } from '@/lib/idle'
+import { productLocaleRuntime } from '@/locales/i18n'
+import { LocaleResourceBoundary } from '@/locales/locale-boundary'
 import { onDemandPanel } from '../components/on-demand-panel'
 import type { FormSheetProps } from '../features/form-sheet'
 import useGraphStore from '../store'
@@ -31,15 +33,35 @@ const SingleStepDebugPanel = onDemandPanel(async () => ({
  * still there when it opens again, and closing can animate. */
 function mountOnOpen<Props extends { open: boolean }>(
   Panel: ComponentType<Props>,
+  preloadWithKnowledge?: () => Promise<void>,
 ) {
   return function PanelOnOpen(props: Props) {
     const [opened, setOpened] = useState(props.open)
     if (props.open && !opened) setOpened(true)
-    return opened ? <Panel {...props} /> : null
+    // A quick open can beat the idle warm-up. Fetch the panel alongside its
+    // translations, and keep its draft mounted across language changes.
+    useEffect(() => {
+      if (opened) void preloadWithKnowledge?.()
+    }, [opened])
+    if (!opened) return null
+    const panel = <Panel {...props} />
+    return preloadWithKnowledge ? (
+      <LocaleResourceBoundary
+        runtime={productLocaleRuntime}
+        namespaces={['knowledge']}
+      >
+        {panel}
+      </LocaleResourceBoundary>
+    ) : (
+      panel
+    )
   }
 }
 
-export const RuntimeWorkbench = mountOnOpen(RuntimeWorkbenchPanel)
+export const RuntimeWorkbench = mountOnOpen(
+  RuntimeWorkbenchPanel,
+  RuntimeWorkbenchPanel.preload,
+)
 export const PipelineWorkbench = mountOnOpen(PipelineWorkbenchPanel)
 export const SingleDebugSheet = mountOnOpen(SingleStepDebugPanel)
 
@@ -51,7 +73,7 @@ export const ClickedNodeForm = mountOnOpen(function ClickedNodeForm(
     selectNodeContents(state).find((item) => item.id === state.clickedNodeId),
   )
   return <FormSheet {...props} node={node} />
-})
+}, FormSheet.preload)
 
 /**
  * Fetches the panels an editor is likely to open next, one at a time: each

@@ -9,6 +9,7 @@ import {
   assignedGroups,
   compilationKeys,
   useCompilationTask,
+  useSourceChanges,
 } from '@/hooks/use-knowledge-compilation'
 import { useSharedModelOwner } from '@/hooks/model-owner'
 
@@ -95,13 +96,7 @@ export function useDocumentResults(id: string) {
  * the server can compare it with all published article sources. */
 function useChangedSources(id: string, kind: CompilationKind, since?: number) {
   const { parsed } = useSources(kind === 'skill' ? id : '', false)
-  const changes = useQuery({
-    queryKey: compilationKeys.result(id, 'wiki-sources'),
-    enabled: kind === 'artifact',
-    queryFn: ({ signal }) => compilationAPI.wikiAlteration(id, signal),
-    retry: false,
-    gcTime: 0,
-  })
+  const changes = useSourceChanges(id, kind === 'wiki' ? kind : undefined)
   if (kind === 'skill')
     return {
       changed: since

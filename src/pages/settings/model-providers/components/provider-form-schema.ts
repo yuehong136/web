@@ -39,7 +39,6 @@ export interface ProviderDraft {
   providerOrder: string
   tencentCloudSid: string
   tencentCloudSk: string
-  sparkApiPassword: string
   sparkAppId: string
   sparkApiSecret: string
   sparkApiKey: string
@@ -83,6 +82,7 @@ interface FieldBase {
   label: string
   required?: boolean
   placeholder?: string
+  autoComplete?: 'new-password' | 'off'
   id?: string
 }
 export type ProviderField = FieldBase &
@@ -100,6 +100,9 @@ export type ProviderField = FieldBase &
 export const isLocalProvider = (provider: string, override?: boolean) =>
   override ?? LOCAL_MODEL_FACTORIES.includes(provider)
 
+export const SPARK_CHAT_MODEL = 'spark-x2.5-1.7b'
+const sparkEndpoint = 'https://maas-api.cn-huabei-1.xf-yun.com/v2'
+
 export function createProviderDraft(
   provider: string,
   initial?: MyLLMModel,
@@ -111,11 +114,13 @@ export function createProviderDraft(
     mistralKeepHeaders: false,
     mistralVoiceId: '',
     baseUrl:
-      provider === 'Mistral OCR'
-        ? initial?.base_url || defaultUrl || MISTRAL_OCR_URL
-        : provider === 'SoMark'
-          ? initial?.base_url || defaultUrl || SOMARK_URL
-          : (initial?.base_url ?? DEFAULT_BASE_URLS[provider] ?? ''),
+      provider === 'XunFei Spark' && !initial
+        ? defaultUrl || sparkEndpoint
+        : provider === 'Mistral OCR'
+          ? initial?.base_url || defaultUrl || MISTRAL_OCR_URL
+          : provider === 'SoMark'
+            ? initial?.base_url || defaultUrl || SOMARK_URL
+            : (initial?.base_url ?? DEFAULT_BASE_URLS[provider] ?? ''),
     somark: { ...SOMARK_DEFAULTS },
     modelType: initial?.model_types?.length
       ? initial.model_types.join(',')
@@ -124,19 +129,21 @@ export function createProviderDraft(
         : (initial?.type ?? getDefaultModelType(provider)),
     modelName: initial
       ? getEditableModelName(initial.name, provider)
-      : ['MinerU', 'OpenDataLoader', 'SoMark'].includes(provider)
-        ? provider + '-model'
-        : provider === 'Azure-OpenAI'
-          ? 'gpt-3.5-turbo'
-          : '',
-    maxTokens: initial?.max_tokens ?? 8192,
+      : provider === 'XunFei Spark'
+        ? SPARK_CHAT_MODEL
+        : ['MinerU', 'OpenDataLoader', 'SoMark'].includes(provider)
+          ? provider + '-model'
+          : provider === 'Azure-OpenAI'
+            ? 'gpt-3.5-turbo'
+            : '',
+    maxTokens:
+      initial?.max_tokens ?? (provider === 'XunFei Spark' ? 128000 : 8192),
     vision: initial?.type === 'image2text' && !initial.model_types?.length,
     isTools: initial?.is_tools ?? false,
     groupId: '',
     providerOrder: '',
     tencentCloudSid: '',
     tencentCloudSk: '',
-    sparkApiPassword: '',
     sparkAppId: '',
     sparkApiSecret: '',
     sparkApiKey: '',
@@ -145,7 +152,7 @@ export function createProviderDraft(
     googleProjectId: '',
     googleRegion: '',
     googleServiceAccountKey: '',
-    azureApiVersion: '2024-02-01',
+    azureApiVersion: '2024-10-21',
     endpointId: '',
     bedrockAuthMode: 'access_key_secret',
     bedrockAk: '',
@@ -179,6 +186,20 @@ const text = (
   label,
   required,
   kind: secret ? 'secret' : 'text',
+  autoComplete:
+    secret ||
+    [
+      'baseUrl',
+      'groupId',
+      'mineruApiServer',
+      'mineruServerUrl',
+      'tencentCloudSid',
+    ].includes(name)
+      ? 'new-password'
+      : 'off',
+  ...(label === 'apiKey' && {
+    placeholder: 'settings.models.form.apiKeyPlaceholder',
+  }),
 })
 const tokens: ProviderField = {
   name: 'maxTokens',
@@ -240,7 +261,10 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
   ],
   'XunFei Spark': (d) => [
     ...modelFields('XunFei Spark'),
-    text('sparkApiPassword', 'apiPassword', true, true),
+    d.modelType.split(',').includes('tts')
+      ? text('apiKey', 'apiPassword', true, true)
+      : key,
+    { ...baseUrl, required: false },
     ...(d.modelType.split(',').includes('tts')
       ? [
           text('sparkAppId', 'appId'),
@@ -253,7 +277,10 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
   'Fish Audio': () => [
     modelName,
     text('fishAudioAk', 'apiKey', true, true),
-    text('fishAudioRefId', 'referenceId'),
+    {
+      ...text('fishAudioRefId', 'referenceId', false),
+      placeholder: 'settings.models.form.fishReferenceHint',
+    },
     tokens,
   ],
   'Google Cloud': () => [
@@ -317,7 +344,7 @@ const special: Record<string, (draft: ProviderDraft) => ProviderField[]> = {
     },
     tokens,
   ],
-  SoMark: () => [modelName, baseUrl],
+  SoMark: () => [baseUrl, { ...key, required: false }, modelName],
   MinerU: (d) => [
     modelName,
     text('mineruApiServer', 'apiServer'),

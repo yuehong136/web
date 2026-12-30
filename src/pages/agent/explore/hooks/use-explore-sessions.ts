@@ -26,10 +26,10 @@ export function useExploreSessions({
   onSelectSession: (sessionId?: string, isNew?: boolean) => void
 }) {
   const { t } = useTranslation()
-  const selectionRef = useRef({ sessionId, isNew })
+  const selectionRef = useRef({ canvasId, sessionId, isNew })
   useLayoutEffect(() => {
-    selectionRef.current = { sessionId, isNew }
-  }, [sessionId, isNew])
+    selectionRef.current = { canvasId, sessionId, isNew }
+  }, [canvasId, sessionId, isNew])
   const [params, setParams] = useState<ExploreSessionListParams>(
     createDefaultExploreSessionParams,
   )
@@ -43,13 +43,26 @@ export function useExploreSessions({
   const [temporarySession, setTemporarySession] =
     useState<ExploreSession | null>(null)
 
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set())
   const sessions = useMemo(() => {
-    const serverSessions = sessionsQuery.data.sessions
+    const seen = new Set<string>()
+    const serverSessions = sessionsQuery.data.sessions.filter(({ id }) => {
+      if (!id || seen.has(id) || deleted.has(`${canvasId}/${id}`)) return false
+      seen.add(id)
+      return true
+    })
     if (!temporarySession || !isNew || sessionId) {
       return serverSessions
     }
     return [temporarySession, ...serverSessions]
-  }, [isNew, sessionId, sessionsQuery.data.sessions, temporarySession])
+  }, [
+    canvasId,
+    deleted,
+    isNew,
+    sessionId,
+    sessionsQuery.data.sessions,
+    temporarySession,
+  ])
 
   const updateParams = useCallback(
     (patch: Partial<ExploreSessionListParams>) => {
@@ -86,12 +99,14 @@ export function useExploreSessions({
 
       try {
         await deleteAgentSession(target.id)
+        setDeleted((ids) => new Set(ids).add(`${canvasId}/${target.id}`))
+        if (selectionRef.current.canvasId !== canvasId) return
         if (
           !selectionRef.current.isNew &&
           selectionRef.current.sessionId === target.id
         ) {
           const nextSessionId = selectNextSessionIdAfterDelete(
-            sessionsQuery.data.sessions,
+            sessions.filter((session) => !session.isTemporary),
             target.id,
           )
           onSelectSession(nextSessionId || undefined, false)
@@ -102,7 +117,7 @@ export function useExploreSessions({
         toast.error(t('agent.runtime.deleteSessionFailed'))
       }
     },
-    [deleteAgentSession, onSelectSession, sessionsQuery, t],
+    [canvasId, deleteAgentSession, onSelectSession, sessions, sessionsQuery, t],
   )
 
   return {

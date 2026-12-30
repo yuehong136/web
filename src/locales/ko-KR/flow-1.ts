@@ -31,7 +31,30 @@ export const translations = {
   'flow.ListOperationsOptions.filter': '필터',
   'flow.ListOperationsOptions.dropDuplicates': '중복 제거',
   'flow.strictMode': '엄격 모드',
-  'flow.compilerRequired': '각 지식 컴파일러의 파일 템플릿 그룹을 선택하세요.',
+  'flow.compilerRequired':
+    '각 지식 컴파일러에서 템플릿이나 그룹 하나를 선택하세요.',
+  'flow.compilerSource': '컴파일 소스',
+  'flow.compilerPlaceholder': '템플릿 또는 그룹 선택',
+  'flow.compilerGroups': '템플릿 그룹',
+  'flow.compilerTemplates': '저장한 템플릿',
+  'flow.compilerBuiltins': '기본 템플릿',
+  'flow.compilerCount': '템플릿 {{total}}개',
+  'flow.compilerReselect':
+    '기존 선택을 확인하고 그룹이나 템플릿 하나로 교체하세요.',
+  'flow.compilerMissing':
+    '사용할 수 없는 항목입니다. 다른 템플릿이나 그룹을 선택하세요.',
+  'flow.compilerLoadError': '일부 항목을 불러오지 못했습니다.',
+  'flow.compilerEmpty': '사용 가능한 파일 템플릿이 없습니다.',
+  'flow.compilerOwner': '파이프라인 소유자만 컴파일 소스를 선택할 수 있습니다.',
+  'flow.compiler': '지식 컴파일러',
+  'flow.compilerDescription':
+    '지식 컴파일 템플릿으로 문서 청크에서 구조화된 정보를 추출합니다. 원본 청크는 다음 단계로 전달합니다.',
+  'flow.compilerSelectCreated':
+    '각 파일에 적용할 템플릿을 선택하세요. 새 그룹이 이 노드에 자동으로 선택됩니다.',
+  'flow.compilerKeepSelection':
+    '새 그룹이 목록에 추가됩니다. 이 노드의 현재 선택 항목은 그대로 유지됩니다.',
+  'flow.compilerTree':
+    '현재 청크로 요약 트리를 만듭니다. 파이프라인은 원본 청크를 유지합니다.',
   'flow.compilerModelFallback': '템플릿에 지정된 모델 또는 기본 모델 사용',
   'flow.model': '모델',
   'flow.modelSettings': '모델 설정',

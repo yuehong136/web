@@ -553,8 +553,8 @@ function MemorySettings({
                         <SettingField label={t('memory.config.systemPrompt')}>
                           <Textarea
                             {...field}
-                            rows={10}
-                            className="font-mono text-xs leading-relaxed"
+                            rows={8}
+                            className="field-sizing-content max-h-[calc(16lh+2*var(--space-sm)+2px)] min-h-[calc(8lh+2*var(--space-sm)+2px)] resize-y overflow-y-auto font-mono text-xs leading-relaxed"
                             placeholder={t(
                               'memory.config.systemPromptPlaceholder',
                             )}
@@ -570,7 +570,7 @@ function MemorySettings({
                           <Textarea
                             {...field}
                             rows={6}
-                            className="font-mono text-xs leading-relaxed"
+                            className="field-sizing-content max-h-[calc(12lh+2*var(--space-sm)+2px)] min-h-[calc(6lh+2*var(--space-sm)+2px)] resize-y overflow-y-auto font-mono text-xs leading-relaxed"
                             placeholder={t(
                               'memory.config.userPromptPlaceholder',
                             )}

@@ -18,7 +18,7 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query'
 import { useParams } from 'react-router'
-import { knowledgeAPI } from '@/api/knowledge'
+import { knowledgeAPI, type DatasetListOrder } from '@/api/knowledge'
 import { ROUTES } from '@/constants'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import type {
@@ -60,7 +60,7 @@ export const datasetGraphPath = (id: string) =>
 export interface UseFetchKnowledgeListParams {
   page?: number
   page_size?: number
-  orderby?: string
+  orderby?: DatasetListOrder
   desc?: boolean
   keywords?: string
   owner_ids?: string[]

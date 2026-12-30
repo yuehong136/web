@@ -188,6 +188,15 @@ export function mergeOperatorFormWithDefaults(
         : form || {}
   const mergedForm = merge({}, getOperatorDefaultForm(operator), nextForm)
 
+  if (
+    operator === Operator.Tokenizer &&
+    Array.isArray(nextForm.search_method)
+  ) {
+    // Search methods are a selection. An indexed merge appends disabled defaults.
+    const methods: unknown[] = nextForm.search_method
+    mergedForm.search_method = methods.slice()
+  }
+
   if (operator === Operator.PipelineChunker && 'inputs' in nextForm) {
     mergedForm.inputs = nextForm.inputs
   }

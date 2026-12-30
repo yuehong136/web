@@ -43,6 +43,7 @@ test('buildAgentLogCsv derives error summary and row fields', () => {
     sessions: [
       {
         id: 's1',
+        name: 'Different title',
         canvas_id: 'canvas-1',
         errors: 'tool failed',
         source: 'explore',
@@ -61,6 +62,7 @@ test('buildAgentLogCsv derives error summary and row fields', () => {
   })
 
   assert.match(csv, /tool failed/)
+  assert.match(csv, /s1,Different title,canvas-1/)
   assert.match(csv, /客服 Agent/)
   assert.match(csv, /失败/)
 })
@@ -156,7 +158,7 @@ test('the conversation column preserves all visible turns, including an unabridg
   })
   assert.equal(
     csv.split('\n')[0],
-    'id,canvas_id,agent_title,user_id,source,status,round,duration,tokens,message_count,error_summary,latest_query,latest_output_summary,create_time,update_time,version_title,conversation_detail',
+    'id,session_title,canvas_id,agent_title,user_id,source,status,round,duration,tokens,message_count,error_summary,latest_query,latest_output_summary,create_time,update_time,version_title,conversation_detail',
   )
   assert.ok(csv.includes('答'.repeat(200) + '...'))
   assert.ok(
@@ -175,7 +177,7 @@ test('structured messages export only visible content and retain empty turns', (
     sessions: [
       {
         id: 'one',
-        message: [
+        messages: [
           {
             role: 'user',
             content: [
@@ -218,4 +220,18 @@ test('structured messages export only visible content and retain empty turns', (
     }),
     /private/,
   )
+})
+
+test('log exports ignore the retired singular message field', () => {
+  const csv = buildAgentLogCsv({
+    canvasId: 'agent',
+    sessions: [
+      {
+        id: 'old',
+        message: [{ role: 'assistant', content: 'private legacy data' }],
+      },
+    ],
+  })
+
+  assert.doesNotMatch(csv, /private legacy data/)
 })

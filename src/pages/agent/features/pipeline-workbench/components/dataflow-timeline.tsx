@@ -1,4 +1,5 @@
 import { Flag } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Accordion,
@@ -9,6 +10,9 @@ import {
 import { cn } from '@/lib/utils'
 import type { AgentTraceItem } from '@/types/agent'
 import OperatorIcon from '../../../operator-icon'
+import { LucideIconMap } from '../../../operator-icon.constants'
+import useGraphStore from '../../../store'
+import { selectNodeContents } from '../../../utils/node-contents'
 import { pipelineStepStatus } from '../utils'
 import { ToolTimelineItem } from './tool-timeline-item'
 
@@ -57,8 +61,29 @@ function isNestedTrace(item: AgentTraceItem) {
   return Boolean(item.component_id || item.component_name || item.tool_name)
 }
 
+// Imported graphs can use opaque IDs, and users can rename a step.
+// Prefer the recorded type, then the graph label and known legacy names.
+function traceOperator(item: AgentTraceItem, label?: string) {
+  for (const key of [
+    item.component_type,
+    label,
+    item.component_id?.split(':', 1)[0],
+    item.component_name,
+  ]) {
+    if (typeof key === 'string' && Object.hasOwn(LucideIconMap, key.trim())) {
+      return key.trim()
+    }
+  }
+  return ''
+}
+
 export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
   const { t } = useTranslation()
+  const nodes = useGraphStore(selectNodeContents)
+  const labels = useMemo(
+    () => new Map(nodes.map(({ id, data }) => [id, data.label])),
+    [nodes],
+  )
   if (!Array.isArray(trace) || trace.length === 0) {
     return (
       <div className="py-space-xl text-center text-sm text-fg-muted">
@@ -124,11 +149,7 @@ export function DataflowTimeline({ trace, loading }: DataflowTimelineProps) {
                 ) : (
                   <OperatorIcon
                     className="size-4"
-                    name={
-                      item.component_id?.split(':')[0] ||
-                      item.component_name ||
-                      ''
-                    }
+                    name={traceOperator(item, labels.get(item.component_id))}
                   />
                 )}
               </div>

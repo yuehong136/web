@@ -76,6 +76,9 @@ export interface ConversationSession {
 /** Per-question search depth. Zero disables deeper retrieval, omission inherits the app. */
 export type RetrievalDepth = 0 | 1 | 2 | 3 | 4
 
+// Omission follows the app. An explicit default resets a saved preference.
+export type ThinkingMode = 'enabled' | 'disabled' | 'default'
+
 export interface CompletionRequest {
   chat_id: string
   session_id: string
@@ -92,6 +95,7 @@ export interface CompletionRequest {
   filter_condition?: string
   metadata_condition?: MetadataCondition
   reasoning?: RetrievalDepth | boolean
+  thinking?: ThinkingMode
   internet?: boolean // 联网搜索开关，应用需配置 Tavily
   audio_output?: 'configured' | 'none'
 }
@@ -101,6 +105,7 @@ export interface ComparisonRequest extends Pick<
   CompletionRequest,
   | 'chat_id'
   | 'messages'
+  | 'thinking'
   | 'reasoning'
   | 'internet'
   | 'quote'
@@ -108,7 +113,6 @@ export interface ComparisonRequest extends Pick<
 > {
   llm_id: string
   temperature?: number
-  thinking?: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -185,8 +189,7 @@ export const conversationAPI = {
   /**
    * One page of an app's sessions, most recently updated first: the order the
    * lists show and group by, so the first page is always the newest sessions.
-   * `page_size` is 1–100 on the server (0 returns every session with all of
-   * its messages). The route has no title search, only an exact `name`.
+   * The server accepts 1–100 sessions per page and matches an exact `name`.
    */
   getConversationPage: async (
     dialogId: string,
@@ -288,7 +291,6 @@ export const conversationAPI = {
         chat_id: request.chat_id,
         llm_id: request.llm_id,
         messages: toBranchHistory(request.messages),
-        pass_all_history_messages: true,
         store_history_messages: false,
         temperature: request.temperature,
         thinking: request.thinking,

@@ -47,9 +47,10 @@ const space = () =>
       ?.style.getPropertyValue(CHAT_ANCHOR_SPACE_VAR) ?? '',
   ) || 0
 // Like a browser: never less than the viewport.
-const scrollHeight = () => Math.max(CLIENT_HEIGHT, contentHeight + space())
+const viewportHeight = () => log()?.clientHeight ?? CLIENT_HEIGHT
+const scrollHeight = () => Math.max(viewportHeight(), contentHeight + space())
 const clamp = (top: number) =>
-  Math.min(Math.max(0, top), Math.max(0, scrollHeight() - CLIENT_HEIGHT))
+  Math.min(Math.max(0, top), Math.max(0, scrollHeight() - viewportHeight()))
 /** Where the newest question is in the viewport, in px from its top. */
 const questionInView = () => questions.at(-1)!.top - scrollTop
 
@@ -583,5 +584,132 @@ describe('reading earlier messages', () => {
     await resize(1600)
 
     expect(scrollTop).toBe(1200)
+  })
+})
+
+describe('resizing the composer after a short answer', () => {
+  const finished = async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await render()
+    expect(questionInView()).toBe(16)
+    expect(jumpButton()).toBeNull()
+  }
+  const shrink = async (height: number) => {
+    Object.defineProperty(log(), 'clientHeight', {
+      value: height,
+      configurable: true,
+    })
+    await resize(contentHeight)
+  }
+
+  it('follows the finished answer only when the shorter view would hide its end', async () => {
+    await finished()
+    await shrink(320)
+    expect(questionInView()).toBe(16)
+    await shrink(220)
+    expect(scrollTop).toBe(1040)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+    await shrink(160)
+    expect(scrollTop).toBe(1100)
+    await userScrollTo(830)
+    await shrink(130)
+    expect(scrollTop).toBe(830)
+  })
+  it('keeps the first answer when it and the taller composer are laid out together', async () => {
+    questions = [{ id: 'q1', top: 24 }]
+    contentHeight = 224
+    await render({ pending: true })
+    await resize(contentHeight)
+    await render()
+    // A single ResizeObserver delivery includes the final answer row.
+    contentHeight = 300
+    await shrink(220)
+    expect(scrollTop).toBe(80)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('waits for the last stream frame even if ending it changes no dimensions', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await shrink(180)
+    expect(questionInView()).toBe(16)
+    await resize(1300)
+    expect(questionInView()).toBe(16)
+    await render()
+    expect(scrollTop).toBe(1120)
+    expect(space()).toBe(0)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('retains the original view over small drag steps while streaming', async () => {
+    questions = [{ id: 'q1', top: 24 }]
+    contentHeight = 300
+    await render({ pending: true })
+    await resize(contentHeight)
+    for (const height of [320, 280, 264, 240, 224]) {
+      await shrink(height)
+      expect(questionInView()).toBe(16)
+    }
+    await render()
+    expect(scrollTop).toBe(76)
+    expect(jumpButton()).toBeNull()
+  })
+
+  it('does not transfer a pending resize to the next question', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1260)
+    await shrink(180)
+    await send('q3')
+    await resize(1550)
+    await render()
+    expect(questionInView()).toBe(16)
+    expect(jumpButton()).not.toBeNull()
+  })
+
+  it.each(['scroll', 'selection', 'long reply', 'reflow'])(
+    'keeps the reader’s place if %s intervenes before the stream ends',
+    async (intervening) => {
+      await loadHistory(1000)
+      await send('q2')
+      await resize(1260)
+      await shrink(180)
+      const selection = document.getSelection()!
+      if (intervening === 'scroll') await userScrollTo(850)
+      if (intervening === 'selection')
+        selection.selectAllChildren(log().querySelector('[data-turn-id]')!)
+      if (intervening === 'long reply') await resize(1700)
+      if (intervening === 'reflow') {
+        Object.defineProperty(log(), 'clientWidth', { value: 320 })
+        await resize(1300)
+      }
+      await render()
+      expect(scrollTop).toBe(intervening === 'scroll' ? 850 : 984)
+      selection.removeAllRanges()
+    },
+  )
+
+  it('leaves a pending reply, an earlier reading position and selected text in place', async () => {
+    await loadHistory(1000)
+    await send('q2')
+    await resize(1200)
+    await shrink(180)
+    expect(questionInView()).toBe(16)
+    await render()
+    await shrink(400)
+    const selection = document.getSelection()!
+    selection.selectAllChildren(log().querySelector('[data-turn-id]')!)
+    await shrink(160)
+    expect(questionInView()).toBe(16)
+    selection.removeAllRanges()
+    await shrink(400)
+    await userScrollTo(940)
+    await shrink(160)
+    expect(scrollTop).toBe(940)
   })
 })

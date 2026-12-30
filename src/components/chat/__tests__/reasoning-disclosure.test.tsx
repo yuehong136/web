@@ -133,3 +133,32 @@ it('updates the active and settled labels on a language change without reopening
   expect(trigger().textContent).toBe('Thought for 2 seconds')
   expect(trigger().getAttribute('aria-expanded')).toBe('false')
 })
+
+it.each([
+  ['zh-CN', 0, '已思考'],
+  ['zh-CN', 1, '已思考 1 秒'],
+  ['zh-CN', 13, '已思考 13 秒'],
+  ['en-US', 0, 'Thought'],
+  ['en-US', 1, 'Thought for 1 second'],
+  ['en-US', 13, 'Thought for 13 seconds'],
+] as const)(
+  'labels completed reasoning in %s at %i seconds',
+  async (locale, seconds, expected) => {
+    await setProductLanguage(locale)
+    await act(async () =>
+      root.render(
+        <ReasoningDisclosure
+          content="A fixed observation"
+          thinking={false}
+          seconds={seconds}
+        />,
+      ),
+    )
+    expect(trigger().textContent).toBe(expected)
+    await act(async () => trigger().click())
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    expect(host.querySelector('.reasoning-markdown')?.textContent?.trim()).toBe(
+      'A fixed observation',
+    )
+  },
+)

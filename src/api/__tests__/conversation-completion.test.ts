@@ -420,7 +420,7 @@ test('comparison always uses the complete local branch without a session or dial
       llm_id: 'chosen',
       messages,
       temperature: 0,
-      thinking: false,
+      thinking: 'disabled' as const,
       reasoning: 0 as const,
       internet: false,
       quote: true,
@@ -430,13 +430,15 @@ test('comparison always uses the complete local branch without a session or dial
       session_id: 'original',
       conversation_id: 'other',
       store_history_messages: true,
+      pass_all_history_messages: true,
+      store_history: true,
+      pass_all_history: true,
     }
     const controller = new AbortController()
     await conversationAPI.comparison(untrusted, controller)
     assert.deepEqual(calls, [
       {
         ...branch,
-        pass_all_history_messages: true,
         store_history_messages: false,
         stream: true,
         audio_output: 'none',
@@ -451,5 +453,56 @@ test('comparison always uses the complete local branch without a session or dial
   } finally {
     apiClient.setAuthToken(null)
     globalThis.fetch = originalFetch
+  }
+})
+
+test('thinking is local to each app request and independent of search and comparison history', async () => {
+  const original = globalThis.fetch
+  const calls: Record<string, unknown>[] = []
+  apiClient.setAuthToken('unit-token')
+  globalThis.fetch = (async (url, init) => {
+    assert.equal(new URL(String(url)).pathname, '/api/v1/chat/completions')
+    calls.push(JSON.parse(String(init?.body)))
+    return new Response('data:{"code":0,"data":true}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  }) as typeof fetch
+  try {
+    const modes = [
+      undefined,
+      'enabled',
+      'disabled',
+      'default',
+      undefined,
+    ] as const
+    for (const thinking of modes) {
+      const turn = {
+        chat_id: 'app',
+        messages: [{ role: 'user', content: 'Question', id: 'one' }],
+        reasoning: 0 as const,
+        thinking,
+      }
+      await conversationAPI.completion({
+        ...turn,
+        session_id: 'thread',
+        regenerate: thinking === 'disabled',
+      })
+      await conversationAPI.comparison(
+        { ...turn, llm_id: 'model' },
+        new AbortController(),
+      )
+    }
+    assert.equal(calls.length, modes.length * 2)
+    for (const [i, call] of calls.entries()) {
+      const requested = modes[Math.floor(i / 2)]
+      assert.equal(Object.hasOwn(call, 'thinking'), requested !== undefined)
+      assert.equal(call.thinking, requested)
+      assert.equal(call.reasoning, 0)
+      assert.equal(Object.hasOwn(call, 'session_id'), i % 2 === 0)
+      assert.equal(Object.hasOwn(call, 'enable_think'), false)
+    }
+  } finally {
+    globalThis.fetch = original
+    apiClient.setAuthToken(null)
   }
 })

@@ -31,10 +31,10 @@ export const modelIdSchema = z.string().check(z.regex(/^[0-9a-f]{32}$/))
 const text = z.string().check(z.minLength(1))
 const optionalText = z.optional(z.string())
 const count = z.int().check(z.nonnegative())
-const capabilities = z.array(responseModelTypeSchema).check(
-  z.minLength(1),
-  z.refine((types) => new Set(types).size === types.length),
-)
+const registeredTypes = z
+  .array(responseModelTypeSchema)
+  .check(z.refine((types) => new Set(types).size === types.length))
+const capabilities = registeredTypes.check(z.minLength(1))
 export const providerSchema = z.looseObject({
   id: z.optional(text),
   name: text,
@@ -48,6 +48,9 @@ export const instanceSchema = z.looseObject({
   provider_name: text,
   instance_name: text,
   has_api_key: z.boolean(),
+  provider_settings: z.optional(
+    z.record(z.string(), z.union([z.boolean(), z.string()])),
+  ),
   supports_balance: z.optional(z.boolean()),
   base_url: z.string(),
   region: z.string(),
@@ -144,26 +147,52 @@ export const imageGenerationSchema = z.object({
   per_request_unless: z.optional(z.array(z.string())),
 })
 export type ImageGenerationSpec = z.infer<typeof imageGenerationSchema>
-export const tenantModelSchema = z.looseObject({
-  id: modelIdSchema,
-  tenant_id: z.optional(text),
-  name: text,
-  provider_id: text,
-  provider_name: text,
-  instance_id: text,
-  instance_name: text,
-  model_types: capabilities,
-  status: modelStatusSchema,
-  effective_status: modelStatusSchema,
-  extra: z.optional(
-    z.object({
-      verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
-    }),
-  ),
-  max_tokens: count,
-  is_tools: z.boolean(),
-  image_generation: z.optional(imageGenerationSchema),
-})
+// Parser settings can be edited independently of the connection secret.
+// Parse a dedicated set of fields so saved verification state is never resubmitted.
+const soMarkFields = {
+  somark_image_format: z.optional(z.enum(['url', 'base64', 'none'])),
+  somark_formula_format: z.optional(z.enum(['latex', 'mathml', 'ascii'])),
+  somark_table_format: z.optional(z.enum(['html', 'markdown', 'image'])),
+  somark_cs_format: z.optional(z.literal('image')),
+  somark_enable_text_cross_page: z.optional(z.boolean()),
+  somark_enable_table_cross_page: z.optional(z.boolean()),
+  somark_enable_title_level_recognition: z.optional(z.boolean()),
+  somark_enable_inline_image: z.optional(z.boolean()),
+  somark_enable_table_image: z.optional(z.boolean()),
+  somark_enable_image_understanding: z.optional(z.boolean()),
+  somark_keep_header_footer: z.optional(z.boolean()),
+}
+export const soMarkOptionsSchema = z.object(soMarkFields)
+export const tenantModelSchema = z
+  .looseObject({
+    id: modelIdSchema,
+    tenant_id: z.optional(text),
+    name: text,
+    provider_id: text,
+    provider_name: text,
+    instance_id: text,
+    instance_name: text,
+    model_types: registeredTypes,
+    status: modelStatusSchema,
+    effective_status: modelStatusSchema,
+    extra: z.optional(
+      z.object({
+        ...soMarkFields,
+        is_tools: z.optional(z.boolean()),
+        thinking: z.optional(z.boolean()),
+        verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
+      }),
+    ),
+    max_tokens: count,
+    is_tools: z.boolean(),
+    image_generation: z.optional(imageGenerationSchema),
+  })
+  .check(
+    z.refine(
+      (row) =>
+        row.model_types.length > 0 || row.effective_status === 'inactive',
+    ),
+  )
 export const modelDefaultSchema = z.looseObject({
   model_type: responseModelTypeSchema,
   model_id: z.union([modelIdSchema, z.literal('')]),
@@ -185,6 +214,7 @@ export const discoveredModelSchema = z.object({
   display_name: text,
   model_types: capabilities,
   max_tokens: count,
+  max_output: z.optional(count),
   is_tools: z.boolean(),
   features: z.array(z.string()),
   source: z.enum(['static', 'remote']),
@@ -221,6 +251,7 @@ export interface InstanceUpdate {
   clear_api_key?: boolean
 }
 export interface InstanceModelInput {
+  extra?: z.infer<typeof soMarkOptionsSchema>
   model_name: string
   model_types: ModelType[]
   max_tokens: number
@@ -235,13 +266,21 @@ const catalogName = z.string().check(
 const catalogTypes = z
   .array(z.pipe(catalogName, z.transform(canonicalType)))
   .check(z.minLength(1))
+// A response from an older API cannot be treated as a model with unknown limits.
+const catalogLimits = {
+  max_output: z.optional(count),
+  max_tokens: z.optional(z.never()),
+  max_completion_tokens: z.optional(z.never()),
+  content_length: z.optional(z.never()),
+}
 /** One provider's preset for a catalog model, under the name that provider uses. */
 const catalogOfferSchema = z.object({
   provider_name: catalogName,
   region: z.string(),
   model_name: catalogName,
   model_types: catalogTypes,
-  max_tokens: count,
+  ...catalogLimits,
+  context_length: count,
   is_tools: z.boolean(),
 })
 export type CatalogOffer = z.infer<typeof catalogOfferSchema>
@@ -249,8 +288,8 @@ export const catalogModelSchema = z.object({
   name: catalogName,
   model_types: catalogTypes,
   alias: z._default(z.array(catalogName), []),
-  max_tokens: z.optional(count),
-  max_completion_tokens: z.optional(count),
+  ...catalogLimits,
+  context_length: z.optional(count),
   max_dimension: z.optional(count),
   dimensions: z.optional(z.array(count)),
   max_documents: z.optional(count),
@@ -266,7 +305,8 @@ export type CatalogModel = z.infer<typeof catalogModelSchema>
 export const providerPresetSchema = z.object({
   model_name: catalogName,
   model_types: capabilities,
-  max_tokens: count,
+  ...catalogLimits,
+  context_length: count,
   is_tools: z.boolean(),
 })
 
@@ -294,7 +334,7 @@ export const instanceCatalogSchema = (instance: string, remote: boolean) =>
     ),
   )
 export type ModelImport = Pick<InstanceCatalog, 'remote' | 'version'> & {
-  model_names: string[]
+  models: InstanceModelInput[]
 }
 export const modelImportResultSchema = (
   instance: string,

@@ -1,3 +1,5 @@
+import { useLanguageOptions } from '@/hooks/use-language-options'
+import { MineruLanguageOptions } from '@/lib/knowledge/parser-options'
 import { supportsHeaderFooterRemoval, supportsTocRemoval } from './cleanup'
 import { PromptEditor } from '@/components/prompt-editor'
 import { FormControl, FormField, FormItem } from '@/components/ui/form'
@@ -6,7 +8,6 @@ import { PdfPageRanges } from './page-ranges'
 import { useTranslation } from 'react-i18next'
 import {
   parserDoclingParseMethodOptions,
-  parserLanguageOptions,
   parserMarkdownImageResponseTypeOptions,
   parserMineruParseMethodOptions,
   parserPaddleOCRParseMethodOptions,
@@ -49,6 +50,7 @@ export function ParserSetupAdvancedFields({
   showMediaFlattening,
 }: ParserSetupAdvancedFieldsProps) {
   const { t } = useTranslation()
+  const parserLanguageOptions = useLanguageOptions(MineruLanguageOptions)
   const form = useFormContext<ParserFormValues>()
 
   return (

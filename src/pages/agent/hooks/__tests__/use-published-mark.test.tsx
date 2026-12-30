@@ -140,7 +140,7 @@ beforeEach(() => {
       new Promise((done) => {
         answer = () => {
           server = { dsl: wire(sent.dsl as AgentDsl), release: false }
-          done({ id: 'a1', ...sent })
+          done({ update_time: 1234 })
         }
       }),
   )
@@ -156,6 +156,7 @@ beforeEach(() => {
   put.mockReset()
   put.mockImplementation(async (_id: string, dsl: AgentDsl) => {
     server = { dsl: wire(dsl), release: false }
+    return { update_time: 1234 }
   })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 })

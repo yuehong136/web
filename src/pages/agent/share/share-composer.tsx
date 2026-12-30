@@ -75,6 +75,7 @@ export function ShareComposer({
           }}
         />
         <ChatComposer
+          resizable
           value={value}
           onChange={onChange}
           onSubmit={(content) => onSubmit(content)}

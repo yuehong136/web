@@ -5,8 +5,6 @@ export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 export const DEFAULT_SEARCH_PARAMS: SearchParams = {
   similarity_threshold: 0.2,
   vector_similarity_weight: 0.3,
-  use_kg: false,
-  toc_enhance: false,
   top_k: 1024,
   rerank_id: null,
   highlight: true,

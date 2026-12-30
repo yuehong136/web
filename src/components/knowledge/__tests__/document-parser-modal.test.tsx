@@ -318,6 +318,22 @@ it('loads the Go canvas catalog, saves its parser ID, and reads the document bac
   expect(stored.parser_id).toBe('qa')
 })
 
+it('only patches the document trigger while keeping the knowledge base grouping controls separate', async () => {
+  await open()
+  await waitForCatalog()
+  const trigger = document.querySelector<HTMLButtonElement>(
+    '[role="switch"][aria-label*="RAPTOR"]',
+  )!
+  expect(trigger.getAttribute('aria-checked')).toBe('false')
+  await act(async () => trigger.click())
+  await save()
+  await waitForState(() => expect(modal.open).toBe(false))
+  expect(calls.map(({ method }) => method)).toEqual(['PATCH', 'GET'])
+  expect(writes()[0].body).toEqual({
+    parser_config: { raptor: { do_raptor: true } },
+  })
+})
+
 it('opens actual nested children and percent units; no-op mounts no defaults into a PATCH', async () => {
   await open()
   const overlap = numeric('Overlap percentage')
@@ -882,11 +898,18 @@ it('previews both delimiter inputs and sends the original unmodified sequences',
     [...document.querySelectorAll<HTMLInputElement>('input')].find(
       (input) => input.value === value,
     )!
-  await input(field('\\n'), '\\n`##`;;')
+  const primary = field('\\n')
+  await input(primary, '\\r\\n#`##`#')
+  expect(preview()).toEqual([
+    ['##', '↵', '#'],
+    ['↵', '#'],
+  ])
+  expect(writes()).toHaveLength(0)
+  await input(primary, '\\n`##`;;')
   await input(field('\\n#'), '\\t`END`🍀')
   expect(preview()).toEqual([
-    ['↵', '##', ';'],
-    ['⇥', 'END', '🍀'],
+    ['##', '↵', ';'],
+    ['END', '⇥', '🍀'],
   ])
   await save()
   await waitForSaveSettled()

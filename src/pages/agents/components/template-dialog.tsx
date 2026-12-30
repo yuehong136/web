@@ -1,15 +1,25 @@
 import { useMemo, useRef, useState } from 'react'
 import lowerFirst from 'lodash/lowerFirst.js'
-import { BookOpen, BrainCircuit, CircleCheck, KeyRound } from 'lucide-react'
+import { BookOpen, CircleCheck, KeyRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CreateDialog } from '@/components/patterns/create-dialog'
 import { ResourceChip } from '@/components/patterns/resource-card'
 import { Input } from '@/components/ui/input'
+import { ModelSelect } from '@/components/models/model-select'
+import { modelOptions } from '@/components/models/model-select-options'
+import { useFetchMyLLMs } from '@/hooks/use-llm-request'
+import { useModelOwner } from '@/hooks/model-owner'
+import { useAuthStore } from '@/stores/auth'
+import {
+  bindTemplateModels,
+  eligibleProviders,
+  type ModelSelection,
+  templateModelRequirements,
+} from '../template-model-binding'
 import { useSetAgent } from '@/hooks/use-agent-request'
 import {
   buildAgentCanvasPath,
-  buildInitialDsl,
   resolveCanvasCategory,
   resolveLocalizedText,
 } from '@/lib/agent'
@@ -67,13 +77,37 @@ function Diagram({
  * What a template contains, and the way to an agent of one's own made from
  * it. Shared by the template gallery and the Studio's template row.
  */
-export function TemplateDialog({
-  template,
-  onClose,
-}: {
+interface DialogProps {
   template: AgentTemplate
   onClose: () => void
-}) {
+}
+
+export function TemplateDialog(props: DialogProps) {
+  const actor = useAuthStore((state) => state.user)
+  const owner = useModelOwner()
+  const key = JSON.stringify([
+    props.template.id,
+    actor?.id,
+    actor?.tenant_id,
+    ...owner.key,
+  ])
+  return templateModelRequirements(props.template.dsl).length ? (
+    <TemplateWithModels key={key} {...props} />
+  ) : (
+    <TemplateCopy key={key} {...props} />
+  )
+}
+
+function TemplateWithModels(props: DialogProps) {
+  const catalog = useFetchMyLLMs({ staleTime: 0, refetchOnWindowFocus: true })
+  return <TemplateCopy {...props} catalog={catalog} />
+}
+
+function TemplateCopy({
+  template,
+  onClose,
+  catalog,
+}: DialogProps & { catalog?: ReturnType<typeof useFetchMyLLMs> }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const setAgent = useSetAgent({
@@ -87,10 +121,33 @@ export function TemplateDialog({
     i18n.language,
   )
   const kind = resolveTemplateKind(template)
-  const { steps, links, needs } = useMemo(
+  const { steps, links, needs, requirements } = useMemo(
     () => templateContents(template),
     [template],
   )
+  const [selection, setSelection] = useState<ModelSelection>({})
+  const pickers = requirements.map((need) => {
+    const { kind } = need
+    const { options, knownOptions } = modelOptions(
+      eligibleProviders(catalog?.myLLMs ?? {}, need),
+    )
+    const choice = selection[kind]
+    const value = options.some((group) =>
+      group.options.some((row) => row.value === choice),
+    )
+      ? choice
+      : ''
+    const label =
+      kind === 'chat'
+        ? t('agents.templatesPage.preview.chat')
+        : t('agents.templatesPage.preview.vision')
+    return { ...need, options, knownOptions, label, value }
+  })
+  const ready =
+    Boolean(template.dsl) &&
+    !catalog?.isLoading &&
+    !catalog?.isError &&
+    pickers.every((p) => p.value)
   const [active, setActive] = useState<string>()
   const { name, setProblem, field } = useAgentName(title)
   const nameField = useRef<HTMLInputElement>(null)
@@ -110,6 +167,7 @@ export function TemplateDialog({
       : operatorName(step.operator)
 
   const submit = async () => {
+    if (!ready || !template.dsl || setAgent.isLoading) return
     setFailed(false)
     if (!name) {
       setProblem('required')
@@ -122,7 +180,7 @@ export function TemplateDialog({
         canvas_category: category,
         avatar: template.avatar,
         description,
-        dsl: template.dsl || buildInitialDsl(kind),
+        dsl: bindTemplateModels(template.dsl, selection),
       })
       onClose()
       navigate(buildAgentCanvasPath(flow.id, category))
@@ -133,14 +191,6 @@ export function TemplateDialog({
   }
 
   const todo = [
-    needs.models
-      ? {
-          icon: <BrainCircuit />,
-          text: t('agents.templatesPage.preview.model', {
-            count: needs.models,
-          }),
-        }
-      : undefined,
     needs.datasets.length
       ? {
           icon: <BookOpen />,
@@ -168,6 +218,7 @@ export function TemplateDialog({
       description={description || t('agents.templateDescriptionFallback')}
       submitLabel={t('agents.createFromTemplate')}
       pending={setAgent.isLoading}
+      submitDisabled={!ready}
       initialFocus={nameField}
       onSubmit={() => void submit()}
       error={failed ? t('agents.createFailed') : undefined}
@@ -231,7 +282,42 @@ export function TemplateDialog({
               />
             ) : null}
           </div>
-          <section>
+          {pickers.map(
+            ({ kind, label, value, count, tools, options, knownOptions }) => (
+              <section key={kind} className="template-model-field">
+                <div className="flex flex-wrap items-baseline justify-between gap-space-xs">
+                  <h3 className="text-sm font-medium text-fg">{label}</h3>
+                  <span className="text-xs text-fg-subtle">
+                    {t('agents.templatesPage.preview.steps', { count })}
+                  </span>
+                </div>
+                <ModelSelect
+                  ariaLabel={label}
+                  value={value ?? ''}
+                  options={options}
+                  knownOptions={knownOptions}
+                  loading={catalog?.isLoading}
+                  error={catalog?.isError}
+                  onRetry={catalog?.refetch}
+                  onChange={(next) =>
+                    setSelection((current) => ({ ...current, [kind]: next }))
+                  }
+                  placeholder={t('agents.templatesPage.preview.chooseModel')}
+                  allowClear
+                />
+                <p className="text-xs text-fg-muted">
+                  {!catalog?.isLoading &&
+                  !catalog?.isError &&
+                  options.length === 0
+                    ? t('agents.templatesPage.preview.noModel')
+                    : tools
+                      ? t('agents.templatesPage.preview.toolModel')
+                      : t('agents.templatesPage.preview.model', { count })}
+                </p>
+              </section>
+            ),
+          )}
+          <section hidden={todo.length === 0 && !ready}>
             <h3 className="mb-space-sm text-sm font-medium text-fg">
               {t('agents.templatesPage.preview.needs')}
             </h3>

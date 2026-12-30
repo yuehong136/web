@@ -9,7 +9,7 @@ const groups = {
   prompt: ['prompts', 'prompt', 'user_prompt', 'sys_prompt', 'system_prompt'],
   message: ['content', 'prologue', 'body_template'],
   model: ['llm_id', 'model_id', 'rerank_id', 'model'],
-  sources: ['dataset_ids', 'kb_ids', 'memory_ids', 'retrieval_from'],
+  sources: ['dataset_ids', 'memory_ids', 'retrieval_from'],
   tools: ['tools', 'mcp'],
   inputs: ['inputs'],
   outputs: ['outputs'],

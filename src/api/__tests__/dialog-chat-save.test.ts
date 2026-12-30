@@ -25,6 +25,8 @@ interface ChatRequestBody {
     system: string
     parameters: { key: string; optional: boolean }[]
     empty_response: string
+    reasoning?: boolean
+    keyword?: boolean
   }
 }
 
@@ -420,6 +422,37 @@ test('explicit saves use one authorized registration for both the ID and modalit
   }
 })
 
+test('chat writes never submit server-resolved model columns, including on clear', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const source = {
+    name: 'Example',
+    llm_id: 'chosen',
+    rerank_id: 'rank',
+    tenant_llm_id: 'old',
+    tenant_rerank_id: 'other',
+  }
+  await dialogAPI.createChat(source)
+  await dialogAPI.updateChat('chat-1', source)
+  await dialogAPI.patchChat('chat-1', {
+    ...source,
+    llm_id: '',
+    rerank_id: null,
+  })
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ['POST', 'PUT', 'PATCH'],
+  )
+  for (const { method, body } of calls) {
+    assert.deepEqual(
+      body,
+      method === 'PATCH'
+        ? { name: 'Example', llm_id: '', rerank_id: null }
+        : { name: 'Example', llm_id: 'chosen', rerank_id: 'rank' },
+    )
+  }
+  assert.equal(source.tenant_llm_id, 'old')
+})
+
 test('saving apps excludes server-managed owner fields and retains the app image', async (t) => {
   const calls = mockChatsEndpoint(t)
   const app = {
@@ -474,4 +507,46 @@ test('create preserves a supplied date definition without mutating editor or upd
   assert.equal('prompt_config' in calls[2].body, false)
   assert.deepEqual(calls[3].body.prompt_config, prompt)
   assert.deepEqual(prompt.parameters, [{ key: 'topic', optional: false }])
+})
+
+test('old app settings never restore retired controls on Studio or Explore updates', async (t) => {
+  const calls = mockChatsEndpoint(t)
+  const prompt = {
+    keyword: true,
+    reasoning: true,
+    toc_enhance: true,
+    use_kg: true,
+    empty_response: 'Nothing found',
+  }
+  const { config } = normalizeDialogConfig({
+    dataset_ids: ['kb-1'],
+    prompt_config: prompt,
+  })
+  assert.ok(!('toc_enhance' in config.prompt_config))
+  assert.ok(!('use_kg' in config.prompt_config))
+  await dialogAPI.updateChat(
+    'chat-1',
+    buildChatSaveRequest(config, knowledgeBlock),
+  )
+  const stale = {
+    ...exploreSettings({
+      kbIds: ['kb-1'],
+      keyword: true,
+      reasoning: true,
+      emptyResponse: '',
+    }),
+    useKnowledgeGraph: true,
+    tocEnhance: true,
+  }
+  await saveExploreSettings(stale)
+  assert.equal(calls.length, 2)
+  for (const { body } of calls) {
+    assert.deepEqual(body.dataset_ids, ['kb-1'])
+    assert.ok(!('use_kg' in body.prompt_config))
+    assert.ok(!('toc_enhance' in body.prompt_config))
+    assert.equal(body.prompt_config.reasoning, true)
+    assert.equal(body.prompt_config.keyword, true)
+  }
+  assert.equal(calls[0].body.prompt_config.empty_response, 'Nothing found')
+  assert.equal(calls[1].body.prompt_config.empty_response, '')
 })

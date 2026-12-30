@@ -3,7 +3,7 @@
   "info": {
     "title": "Cairvo API",
     "summary": "大模型底座接口",
-    "description": "在自己的应用里使用智能体、对话、知识库和检索。每个请求都用 API 密钥鉴权。",
+    "description": "在自己的应用里使用智能体、对话、知识库和检索。请按接口说明选择 API 密钥、登录令牌或分享令牌。",
     "license": {
       "name": "Apache 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0.html"
@@ -55,6 +55,22 @@
               "type": "string",
               "title": "Agent Id"
             }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Release"
+            }
           }
         ],
         "requestBody": {
@@ -63,6 +79,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgentCompletionRequest"
+              },
+              "example": {
+                "query": "What can you do?",
+                "stream": true
               }
             }
           }
@@ -86,7 +106,13 @@
               }
             }
           }
-        }
+        },
+        "description": "使用分享令牌运行智能体。",
+        "security": [
+          {
+            "BetaBearer": []
+          }
+        ]
       }
     },
     "/api/v1/agentbots/{agent_id}/inputs": {
@@ -127,83 +153,29 @@
         }
       }
     },
-    "/api/v1/agents": {
+    "/api/v1/agentbots/{agent_id}/logs/{message_id}": {
       "get": {
-        "tags": ["agent"],
-        "summary": "获取代理列表",
-        "description": "获取代理列表\n\nArgs:\n    id: 代理ID过滤\n    title: 代理标题过滤\n    page: 页码\n    page_size: 每页数量\n    orderby: 排序字段\n    desc: 是否降序\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    代理列表",
-        "operationId": "list_agents_api_v1_agents_get",
+        "tags": ["session"],
+        "summary": "读取共享智能体工具记录",
+        "operationId": "agent_bot_logs_api_v1_agentbots__agent_id__logs__message_id__get",
+        "description": "使用分享令牌查看一次执行中工具的名称、路径和耗时。仅支持普通智能体。",
         "parameters": [
           {
-            "name": "id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Id"
-            }
-          },
-          {
-            "name": "title",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Title"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 30,
-              "title": "Page Size"
-            }
-          },
-          {
-            "name": "orderby",
-            "in": "query",
-            "required": false,
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string",
-              "default": "update_time",
-              "title": "Orderby"
+              "title": "Agent Id"
             }
           },
           {
-            "name": "desc",
-            "in": "query",
-            "required": false,
+            "name": "message_id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "boolean",
-              "default": true,
-              "title": "Desc"
+              "type": "string",
+              "title": "Message Id"
             }
           }
         ],
@@ -226,7 +198,171 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BetaBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/agents": {
+      "get": {
+        "tags": ["agent"],
+        "summary": "获取代理列表",
+        "description": "用登录令牌列出有权访问的智能体和管线。用 keywords 搜索标题，owner_ids 和 tags 接受以逗号分隔的值。",
+        "operationId": "list_canvas_api_v1_agents_get",
+        "parameters": [
+          {
+            "name": "keywords",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "搜索关键词",
+              "default": "",
+              "title": "Keywords"
+            },
+            "description": "搜索关键词"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "页码，从 1 开始"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
+              "default": 30,
+              "title": "Page Size"
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
+          },
+          {
+            "name": "orderby",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "排序字段",
+              "default": "update_time",
+              "title": "Orderby"
+            },
+            "description": "排序字段"
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否降序",
+              "default": true,
+              "title": "Desc"
+            },
+            "description": "是否降序"
+          },
+          {
+            "name": "canvas_category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Canvas类别",
+              "title": "Canvas Category"
+            },
+            "description": "Canvas类别"
+          },
+          {
+            "name": "canvas_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Canvas 类型标签，精确匹配",
+              "title": "Canvas Type"
+            },
+            "description": "Canvas 类型标签，精确匹配"
+          },
+          {
+            "name": "owner_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "所有者ID列表，逗号分隔",
+              "default": "",
+              "title": "Owner Ids"
+            },
+            "description": "所有者ID列表，逗号分隔"
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Exact comma-separated tags, matched with OR",
+              "default": "",
+              "title": "Tags"
+            },
+            "description": "Exact comma-separated tags, matched with OR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功获取Canvas列表",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       },
       "post": {
         "tags": ["agent"],
@@ -263,6 +399,85 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/agents/chat/completions": {
+      "post": {
+        "tags": ["session"],
+        "summary": "运行智能体或预览管线",
+        "operationId": "run_api_v1_agents_chat_completions_post",
+        "description": "用登录令牌运行智能体或管线。普通智能体可用 stream=true 接收事件流。使用 OpenAI 消息格式时传入 openai-compatible=true 和 messages。预览管线时传入文件描述符数组 files 和 stream=false，收到 data.message_id 后读取执行日志。",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Request Body",
+                "required": ["agent_id"],
+                "properties": {
+                  "agent_id": {
+                    "type": "string"
+                  },
+                  "query": {
+                    "type": "string"
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "stream": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "openai-compatible": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "agent_id": "YOUR_AGENT_ID",
+                "query": "What can you do?",
+                "stream": false
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功执行Canvas",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       }
     },
     "/api/v1/agents/{agent_id}": {
@@ -351,35 +566,35 @@
         }
       }
     },
-    "/api/v1/agents/{agent_id}/completions": {
-      "post": {
+    "/api/v1/agents/{canvas_id}/logs/{message_id}": {
+      "get": {
         "tags": ["session"],
-        "summary": "代理补全",
-        "operationId": "agent_completions_api_v1_agents__agent_id__completions_post",
+        "summary": "读取执行日志",
+        "operationId": "trace_api_v1_agents__canvas_id__logs__message_id__get",
+        "description": "使用登录令牌读取本次执行的日志。管线预览使用提交回执中的 message_id。日志未生成或已过期时 data 为空对象。",
         "parameters": [
           {
-            "name": "agent_id",
+            "name": "canvas_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Agent Id"
+              "title": "Canvas Id"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Message Id"
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentCompletionRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "成功获取执行日志",
             "content": {
               "application/json": {
                 "schema": {}
@@ -396,22 +611,85 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       }
     },
-    "/api/v1/agents/{agent_id}/sessions": {
+    "/api/v1/agents/{canvas_id}/sessions": {
       "post": {
         "tags": ["session"],
         "summary": "创建代理会话",
-        "operationId": "create_agent_session_api_v1_agents__agent_id__sessions_post",
+        "operationId": "set_session_api_v1_agents__canvas_id__sessions_post",
         "parameters": [
           {
-            "name": "agent_id",
+            "name": "canvas_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Agent Id"
+              "title": "Canvas Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功创建会话",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "使用登录令牌创建会话。release 指定是否运行已发布版本。首次选择的执行版本随会话保存。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Request Body"
+              },
+              "example": {
+                "name": "Example",
+                "release": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
+      },
+      "get": {
+        "tags": ["session"],
+        "summary": "获取代理会话列表",
+        "operationId": "sessions_api_v1_agents__canvas_id__sessions_get",
+        "parameters": [
+          {
+            "name": "canvas_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Canvas Id"
             }
           },
           {
@@ -419,45 +697,18 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string",
-              "title": "User Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
                 }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": ["session"],
-        "summary": "获取代理会话列表",
-        "operationId": "list_agent_sessions_api_v1_agents__agent_id__sessions_get",
-        "parameters": [
-          {
-            "name": "agent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Agent Id"
-            }
+              ],
+              "description": "用户ID筛选",
+              "title": "User Id"
+            },
+            "description": "用户ID筛选"
           },
           {
             "name": "id",
@@ -472,11 +723,64 @@
                   "type": "null"
                 }
               ],
-              "title": "Id"
-            }
+              "description": "会话 ID 精确筛选",
+              "title": "Session Id"
+            },
+            "description": "会话 ID 精确筛选"
           },
           {
-            "name": "user_id",
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "页码，从 1 开始"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
+              "default": 30,
+              "title": "Page Size"
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
+          },
+          {
+            "name": "orderby",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "排序字段",
+              "default": "update_time",
+              "title": "Orderby"
+            },
+            "description": "排序字段"
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否降序",
+              "default": true,
+              "title": "Desc"
+            },
+            "description": "是否降序"
+          },
+          {
+            "name": "keywords",
             "in": "query",
             "required": false,
             "schema": {
@@ -488,48 +792,46 @@
                   "type": "null"
                 }
               ],
-              "title": "User Id"
-            }
+              "description": "匹配会话 ID 或已保存的标题",
+              "title": "Keywords"
+            },
+            "description": "匹配会话 ID 或已保存的标题"
           },
           {
-            "name": "page",
+            "name": "from_date",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Page"
-            }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "开始日期",
+              "title": "From Date"
+            },
+            "description": "开始日期"
           },
           {
-            "name": "page_size",
+            "name": "to_date",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "default": 30,
-              "title": "Page Size"
-            }
-          },
-          {
-            "name": "orderby",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "update_time",
-              "title": "Orderby"
-            }
-          },
-          {
-            "name": "desc",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": true,
-              "title": "Desc"
-            }
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "结束日期",
+              "title": "To Date"
+            },
+            "description": "结束日期"
           },
           {
             "name": "dsl",
@@ -537,17 +839,64 @@
             "required": false,
             "schema": {
               "type": "boolean",
+              "description": "是否包含DSL",
               "default": true,
               "title": "Dsl"
-            }
+            },
+            "description": "是否包含DSL"
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "成功获取会话列表",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "required": ["code", "message", "total", "data"],
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "符合筛选和权限的会话总数，空页保留总数"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "name"],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "messages": {
+                            "type": "array",
+                            "description": "仅所有者可查看",
+                            "items": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -558,87 +907,47 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["session"],
-        "summary": "批量删除代理会话",
-        "operationId": "delete_agent_sessions_api_v1_agents__agent_id__sessions_delete",
-        "parameters": [
-          {
-            "name": "agent_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Agent Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteSessionsRequest"
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+        "description": "用登录令牌查询会话。按会话 ID、用户 ID、关键词或日期筛选。所有者可以查看详细日志，成员仅能查看本人会话的 ID 和名称。",
+        "security": [
+          {
+            "SessionBearer": []
           }
-        }
+        ]
       }
     },
-    "/api/v1/agents_openai/{agent_id}/chat/completions": {
-      "post": {
+    "/api/v1/agents/{canvas_id}/sessions/{session_id}": {
+      "delete": {
         "tags": ["session"],
-        "summary": "代理OpenAI兼容补全",
-        "operationId": "agents_completion_openai_compatibility_api_v1_agents_openai__agent_id__chat_completions_post",
+        "summary": "删除智能体会话",
+        "operationId": "del_session_api_v1_agents__canvas_id__sessions__session_id__delete",
+        "description": "使用登录令牌删除指定智能体的一条会话。",
         "parameters": [
           {
-            "name": "agent_id",
+            "name": "canvas_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Agent Id"
+              "title": "Canvas Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChatCompletionOpenAIRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "成功删除会话",
             "content": {
               "application/json": {
                 "schema": {}
@@ -655,7 +964,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       }
     },
     "/api/v1/chatbots/{dialog_id}/completions": {
@@ -818,7 +1132,7 @@
       "get": {
         "tags": ["chat"],
         "summary": "获取聊天列表",
-        "operationId": "list_chat_api_v1_chats_get",
+        "operationId": "list_chats_api_v1_chats_get",
         "parameters": [
           {
             "name": "id",
@@ -833,8 +1147,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Chat ID filter",
               "title": "Id"
-            }
+            },
+            "description": "Chat ID filter"
           },
           {
             "name": "name",
@@ -849,8 +1165,29 @@
                   "type": "null"
                 }
               ],
+              "description": "Chat name filter",
               "title": "Name"
-            }
+            },
+            "description": "Chat name filter"
+          },
+          {
+            "name": "keywords",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keyword filter",
+              "default": "",
+              "title": "Keywords"
+            },
+            "description": "Keyword filter"
           },
           {
             "name": "page",
@@ -858,9 +1195,12 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -868,9 +1208,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
               "default": 30,
               "title": "Page Size"
-            }
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "orderby",
@@ -878,9 +1222,11 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "Sort field",
               "default": "create_time",
               "title": "Orderby"
-            }
+            },
+            "description": "Sort field"
           },
           {
             "name": "desc",
@@ -888,9 +1234,32 @@
             "required": false,
             "schema": {
               "type": "boolean",
+              "description": "Sort descending",
               "default": true,
               "title": "Desc"
-            }
+            },
+            "description": "Sort descending"
+          },
+          {
+            "name": "owner_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter active member tenant IDs; omitted selects all authorized tenants",
+              "title": "Owner Ids"
+            },
+            "description": "Filter active member tenant IDs; omitted selects all authorized tenants"
           }
         ],
         "responses": {
@@ -912,7 +1281,13 @@
               }
             }
           }
-        }
+        },
+        "description": "用登录令牌列出有权访问的对话助手。可重复传入 owner_ids 筛选所属租户。",
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       }
     },
     "/api/v1/chats/{chat_id}": {
@@ -1085,8 +1460,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Session ID filter",
               "title": "Id"
-            }
+            },
+            "description": "Session ID filter"
           },
           {
             "name": "name",
@@ -1101,8 +1478,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Session name filter",
               "title": "Name"
-            }
+            },
+            "description": "Session name filter"
           },
           {
             "name": "page",
@@ -1110,9 +1489,12 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -1120,9 +1502,13 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
               "default": 30,
               "title": "Page Size"
-            }
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "orderby",
@@ -1130,9 +1516,11 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "Sort field",
               "default": "create_time",
               "title": "Orderby"
-            }
+            },
+            "description": "Sort field"
           },
           {
             "name": "desc",
@@ -1140,9 +1528,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
+              "description": "Sort descending",
               "default": true,
               "title": "Desc"
-            }
+            },
+            "description": "Sort descending"
           },
           {
             "name": "user_id",
@@ -1157,8 +1547,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Session user ID filter",
               "title": "User Id"
-            }
+            },
+            "description": "Session user ID filter"
           }
         ],
         "responses": {
@@ -1180,7 +1572,8 @@
               }
             }
           }
-        }
+        },
+        "description": "列出指定对话助手的会话，支持按会话 ID、名称或用户筛选。"
       },
       "delete": {
         "tags": ["session"],
@@ -1362,7 +1755,7 @@
       "get": {
         "tags": ["dataset"],
         "summary": "获取数据集列表",
-        "description": "获取数据集列表\n\nArgs:\n    id: 数据集ID过滤（可选）\n    name: 数据集名称过滤（可选）\n    page: 页码\n    page_size: 每页数量\n    orderby: 排序字段\n    desc: 是否降序\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    数据集列表",
+        "description": "传入 type=filter 可获取所有可见知识库的所有者统计，返回 data.filter.owner 和 data.total。ids 可重复传入，也可用逗号分隔。ids 与 id 或 type=filter 互斥。",
         "operationId": "list_datasets_api_v1_datasets_get",
         "parameters": [
           {
@@ -1382,6 +1775,27 @@
               "title": "Id"
             },
             "description": "数据集ID过滤"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "数据集 ID 列表，可重复传入或使用逗号分隔。不可与 id 或 type=filter 同用。",
+              "title": "Ids"
+            },
+            "description": "数据集 ID 列表，可重复传入或使用逗号分隔。不可与 id 或 type=filter 同用。"
           },
           {
             "name": "name",
@@ -1407,11 +1821,12 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "页码",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
             },
-            "description": "页码"
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -1419,11 +1834,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "description": "每页数量",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
               "default": 30,
               "title": "Page Size"
             },
-            "description": "每页数量"
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "orderby",
@@ -1448,6 +1865,93 @@
               "title": "Desc"
             },
             "description": "是否降序"
+          },
+          {
+            "name": "keywords",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按名称模糊搜索",
+              "title": "Keywords"
+            },
+            "description": "按名称模糊搜索"
+          },
+          {
+            "name": "parser_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按 chunk_method(parser_id) 过滤",
+              "title": "Parser Id"
+            },
+            "description": "按 chunk_method(parser_id) 过滤"
+          },
+          {
+            "name": "owner_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按所属租户过滤，可重复传入",
+              "title": "Owner Ids"
+            },
+            "description": "按所属租户过滤，可重复传入"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "设为 filter 返回当前用户可见的所有者及知识库数量，不受分页范围限制。",
+              "title": "Type"
+            },
+            "description": "设为 filter 返回当前用户可见的所有者及知识库数量，不受分页范围限制。"
+          },
+          {
+            "name": "include_parsing_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否包含文档解析状态计数",
+              "default": false,
+              "title": "Include Parsing Status"
+            },
+            "description": "是否包含文档解析状态计数"
           }
         ],
         "responses": {
@@ -1668,7 +2172,7 @@
       "get": {
         "tags": ["doc"],
         "summary": "获取文档列表",
-        "description": "获取数据集中的文档列表\n\nArgs:\n    dataset_id: 数据集ID\n    page: 页码\n    page_size: 每页数量\n    orderby: 排序字段\n    desc: 是否降序\n    keywords: 关键词搜索\n    id: 文档ID过滤\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    文档列表",
+        "description": "列出知识库文档。传入 type=filter 获取过滤条件的统计数据。id 和 ids 互斥。",
         "operationId": "list_documents_api_v1_datasets__dataset_id__documents_get",
         "parameters": [
           {
@@ -1687,9 +2191,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -1699,9 +2205,11 @@
               "type": "integer",
               "maximum": 100,
               "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
               "default": 30,
               "title": "Page Size"
-            }
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "orderby",
@@ -1722,6 +2230,24 @@
               "default": true,
               "title": "Desc"
             }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "filter=返回过滤面板聚合统计（忽略分页）",
+              "title": "Type"
+            },
+            "description": "filter=返回过滤面板聚合统计（忽略分页）"
           },
           {
             "name": "keywords",
@@ -1754,6 +2280,150 @@
               ],
               "title": "Id"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按文档 ID 批量过滤（与 id 互斥）",
+              "title": "Ids"
+            },
+            "description": "按文档 ID 批量过滤（与 id 互斥）"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Name"
+            }
+          },
+          {
+            "name": "suffix",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Suffix"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Types"
+            }
+          },
+          {
+            "name": "run_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Status"
+            }
+          },
+          {
+            "name": "create_time_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Create Time From"
+            }
+          },
+          {
+            "name": "create_time_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Create Time To"
+            }
+          },
+          {
+            "name": "metadata_condition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "元数据复合过滤条件（JSON 对象）",
+              "title": "Metadata Condition"
+            },
+            "description": "元数据复合过滤条件（JSON 对象）"
+          },
+          {
+            "name": "return_empty_metadata",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "仅返回无元数据文档",
+              "default": false,
+              "title": "Return Empty Metadata"
+            },
+            "description": "仅返回无元数据文档"
           }
         ],
         "responses": {
@@ -1933,8 +2603,8 @@
       "get": {
         "tags": ["doc"],
         "summary": "获取文档分块列表",
-        "description": "获取文档的分块列表\n\nArgs:\n    dataset_id: 数据集ID\n    document_id: 文档ID\n    page: 页码\n    page_size: 每页数量\n    keywords: 关键词搜索\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    文档分块列表",
-        "operationId": "list_document_chunks_api_v1_datasets__dataset_id__documents__document_id__chunks_get",
+        "description": "列出文档分块，支持按关键词、分块 ID 和可用状态筛选。",
+        "operationId": "list_chunks_api_v1_datasets__dataset_id__documents__document_id__chunks_get",
         "parameters": [
           {
             "name": "dataset_id",
@@ -1961,9 +2631,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -1973,9 +2645,11 @@
               "type": "integer",
               "maximum": 100,
               "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
               "default": 30,
               "title": "Page Size"
-            }
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "keywords",
@@ -1991,6 +2665,59 @@
                 }
               ],
               "title": "Keywords"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Chunk ID to retrieve a specific chunk",
+              "title": "Id"
+            },
+            "description": "Chunk ID to retrieve a specific chunk"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Available"
+            }
+          },
+          {
+            "name": "chunk_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chunk Ids"
             }
           }
         ],
@@ -2311,7 +3038,7 @@
       "get": {
         "tags": ["files"],
         "summary": "获取文件列表",
-        "description": "列出指定文件夹下的文件\n\nArgs:\n    parent_id: 父文件夹ID\n    keywords: 搜索关键词\n    page: 页码\n    page_size: 每页数量\n    orderby: 排序字段\n    desc: 是否降序\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    文件列表",
+        "description": "分页列出文件夹中的文件。",
         "operationId": "list_files_api_v1_files_get",
         "parameters": [
           {
@@ -2327,25 +3054,22 @@
                   "type": "null"
                 }
               ],
+              "description": "父文件夹ID",
               "title": "Parent Id"
-            }
+            },
+            "description": "父文件夹ID"
           },
           {
             "name": "keywords",
             "in": "query",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
+              "description": "搜索关键字",
               "default": "",
               "title": "Keywords"
-            }
+            },
+            "description": "搜索关键字"
           },
           {
             "name": "page",
@@ -2353,9 +3077,12 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 1,
+              "description": "页码，从 1 开始",
               "default": 1,
               "title": "Page"
-            }
+            },
+            "description": "页码，从 1 开始"
           },
           {
             "name": "page_size",
@@ -2363,9 +3090,13 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "default": 15,
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页 1 至 100 条，默认 30 条",
+              "default": 30,
               "title": "Page Size"
-            }
+            },
+            "description": "每页 1 至 100 条，默认 30 条"
           },
           {
             "name": "orderby",
@@ -2373,9 +3104,11 @@
             "required": false,
             "schema": {
               "type": "string",
+              "description": "排序字段",
               "default": "create_time",
               "title": "Orderby"
-            }
+            },
+            "description": "排序字段"
           },
           {
             "name": "desc",
@@ -2383,9 +3116,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
+              "description": "是否降序",
               "default": true,
               "title": "Desc"
-            }
+            },
+            "description": "是否降序"
           }
         ],
         "responses": {
@@ -2711,14 +3446,14 @@
     "/api/v1/retrieval": {
       "post": {
         "tags": ["doc"],
-        "summary": "检索测试",
-        "description": "测试检索功能\n\nArgs:\n    request: 检索测试请求参数\n    db: 数据库会话\n    tenant_id: 租户ID\n\nReturns:\n    检索结果",
+        "summary": "知识库检索",
+        "description": "用登录令牌在指定知识库中检索文档。通过 page 和 page_size 设置分页范围。",
         "operationId": "retrieval_test_api_v1_retrieval_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/api__apps__sdk__doc__RetrievalTestRequest"
+                "$ref": "#/components/schemas/RetrievalTestRequest"
               }
             }
           },
@@ -2743,7 +3478,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "SessionBearer": []
+          }
+        ]
       }
     },
     "/api/v1/searchbots/ask": {
@@ -2895,11 +3635,11 @@
         }
       }
     },
-    "/api/v1/searchbots/retrieval_test": {
+    "/api/v1/searchbots/retrieval": {
       "post": {
         "tags": ["session"],
-        "summary": "搜索机器人检索测试",
-        "operationId": "retrieval_test_searchbot_api_v1_searchbots_retrieval_test_post",
+        "summary": "共享检索",
+        "operationId": "retrieval_test_embedded_api_v1_searchbots_retrieval_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2929,7 +3669,13 @@
               }
             }
           }
-        }
+        },
+        "description": "使用未绑定对话或智能体的分享令牌检索授权知识库。每页数量通过 size 指定，范围为 1 至 100。",
+        "security": [
+          {
+            "BetaBearer": []
+          }
+        ]
       }
     },
     "/api/v1/sessions/ask": {
@@ -3041,6 +3787,18 @@
             "title": "Question",
             "default": ""
           },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query",
+            "default": ""
+          },
           "stream": {
             "anyOf": [
               {
@@ -3052,8 +3810,127 @@
             ],
             "title": "Stream",
             "default": true
+          },
+          "return_trace": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Trace",
+            "default": false
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inputs"
+          },
+          "a2ui": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A2Ui"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "default": ""
+          },
+          "custom_header": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Header",
+            "default": ""
+          },
+          "audio_output": {
+            "type": "string",
+            "enum": ["configured", "none"],
+            "title": "Audio Output",
+            "default": "configured"
           }
         },
+        "additionalProperties": true,
         "type": "object",
         "title": "AgentCompletionRequest"
       },
@@ -3115,48 +3992,6 @@
         "type": "object",
         "required": ["files"],
         "title": "Body_upload_files_api_v1_files_upload_post"
-      },
-      "ChatCompletionOpenAIRequest": {
-        "properties": {
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "messages": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array",
-            "title": "Messages"
-          },
-          "stream": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stream",
-            "default": true
-          },
-          "reference": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": ["model", "messages"],
-        "title": "ChatCompletionOpenAIRequest"
       },
       "ChatCompletionRequest": {
         "properties": {
@@ -3762,6 +4597,16 @@
       },
       "SearchBotRetrievalTestRequest": {
         "properties": {
+          "reference_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kb_id": {
             "anyOf": [
               {
@@ -3781,26 +4626,15 @@
             "title": "Question"
           },
           "page": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 1.0,
             "title": "Page",
             "default": 1
           },
           "size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
             "title": "Size",
             "default": 30
           },
@@ -3841,14 +4675,8 @@
             "default": false
           },
           "top_k": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 1.0,
             "title": "Top K",
             "default": 1024
           },
@@ -3891,8 +4719,7 @@
                 "type": "null"
               }
             ],
-            "title": "Doc Ids",
-            "default": []
+            "title": "Doc Ids"
           },
           "rerank_id": {
             "anyOf": [
@@ -3904,6 +4731,18 @@
               }
             ],
             "title": "Rerank Id"
+          },
+          "tenant_rerank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Rerank Id"
           },
           "keyword": {
             "anyOf": [
@@ -4341,25 +5180,84 @@
         "required": ["loc", "msg", "type"],
         "title": "ValidationError"
       },
-      "api__apps__sdk__doc__RetrievalTestRequest": {
+      "api__apps__sdk__session__RelatedQuestionsRequest": {
         "properties": {
           "question": {
             "type": "string",
             "title": "Question"
           },
-          "datasets": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Datasets"
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": ["question"],
+        "title": "RelatedQuestionsRequest"
+      },
+      "ReferenceMetadata": {
+        "properties": {
+          "include": {
+            "type": "boolean",
+            "title": "Include",
+            "default": false
           },
-          "documents": {
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReferenceMetadata"
+      },
+      "RetrievalTestRequest": {
+        "properties": {
+          "reference_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "dataset_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Documents"
+            "title": "Dataset Ids"
+          },
+          "document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Document Ids"
           },
           "page": {
             "type": "integer",
@@ -4379,7 +5277,7 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Similarity Threshold",
-            "default": 0.0
+            "default": 0.2
           },
           "vector_similarity_weight": {
             "type": "number",
@@ -4405,6 +5303,18 @@
             ],
             "title": "Rerank Id"
           },
+          "tenant_rerank_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Rerank Id"
+          },
           "keyword": {
             "type": "boolean",
             "title": "Keyword",
@@ -4414,34 +5324,146 @@
             "type": "boolean",
             "title": "Highlight",
             "default": false
-          }
-        },
-        "type": "object",
-        "required": ["question", "datasets"],
-        "title": "RetrievalTestRequest"
-      },
-      "api__apps__sdk__session__RelatedQuestionsRequest": {
-        "properties": {
-          "question": {
-            "type": "string",
-            "title": "Question"
           },
-          "industry": {
+          "use_kg": {
+            "type": "boolean",
+            "title": "Use Kg",
+            "default": false
+          },
+          "toc_enhance": {
+            "type": "boolean",
+            "title": "Toc Enhance",
+            "default": false
+          },
+          "cross_languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cross Languages"
+          },
+          "metadata_condition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata Condition"
+          },
+          "search_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ChunkSparseSearchMode"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChunkDenseSearchMode"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChunkHybridSearchMode"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ChunkFusionSearchMode"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "dense": "#/components/schemas/ChunkDenseSearchMode",
+                    "fusion": "#/components/schemas/ChunkFusionSearchMode",
+                    "hybrid": "#/components/schemas/ChunkHybridSearchMode",
+                    "sparse": "#/components/schemas/ChunkSparseSearchMode"
+                  }
+                }
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Industry",
-            "default": ""
+            "title": "Search Mode"
           }
         },
         "type": "object",
-        "required": ["question"],
-        "title": "RelatedQuestionsRequest"
+        "required": ["question", "dataset_ids"],
+        "title": "RetrievalTestRequest"
+      },
+      "ChunkDenseSearchMode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "dense",
+            "title": "Type",
+            "default": "dense"
+          }
+        },
+        "type": "object",
+        "title": "DenseSearchMode"
+      },
+      "ChunkFusionSearchMode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "fusion",
+            "title": "Type",
+            "default": "fusion"
+          },
+          "weights": {
+            "type": "string",
+            "title": "Weights",
+            "default": "0.001,1"
+          }
+        },
+        "type": "object",
+        "title": "FusionSearchMode"
+      },
+      "ChunkHybridSearchMode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "hybrid",
+            "title": "Type",
+            "default": "hybrid"
+          },
+          "weight_dense": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Weight Dense",
+            "default": 0.7
+          },
+          "weight_sparse": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Weight Sparse",
+            "default": 0.3
+          }
+        },
+        "type": "object",
+        "title": "HybridSearchMode"
+      },
+      "ChunkSparseSearchMode": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "sparse",
+            "title": "Type",
+            "default": "sparse"
+          }
+        },
+        "type": "object",
+        "title": "SparseSearchMode"
+      }
+    },
+    "securitySchemes": {
+      "BetaBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "分享链接的 Beta 令牌"
+      },
+      "SessionBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "已登录用户的会话令牌"
       }
     }
   },

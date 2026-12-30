@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/auth'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AgentRuntimeStatus } from '../../features/runtime-workbench/types'
@@ -373,4 +374,33 @@ describe('Explore selected session and creation ownership', () => {
     ])
     await waitForState(() => expect(harness.chat.canSend).toBe(true))
   })
+})
+
+it('clears local turns and refetches the same session after switching accounts', async () => {
+  const previous = useAuthStore.getState().user
+  try {
+    harness = await mountChat()
+    const body = stream()
+    api.runAgentSession.mockResolvedValueOnce(body.response)
+    const turn = await harness.start('owner-only')
+    expect(harness.chat.rows.getMessages().map((row) => row.content)).toContain(
+      'owner-only',
+    )
+    api.fetchSession.mockRejectedValueOnce(new Error('no access'))
+    await act(async () => {
+      useAuthStore.setState({
+        user: { ...previous, id: 'different' } as NonNullable<typeof previous>,
+      })
+    })
+    await waitForState(() => expect(harness.chat.sessionError).toBe(true))
+    expect(harness.chat.rows.getMessages()).toEqual([])
+    expect(harness.chat.canSend).toBe(false)
+    body.end()
+    await act(async () => turn.pending)
+    expect(harness.chat.rows.getMessages()).toEqual([])
+  } finally {
+    await act(async () => {
+      useAuthStore.setState({ user: previous })
+    })
+  }
 })

@@ -55,7 +55,24 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
   ) => {
     actions.invalidate()
     if (name === 'isTools') setToolsChanged(true)
-    setDraft((current) => changeProviderDraft(current, name, value))
+    if (provider === 'StepFun' && name === 'baseUrl') setShowKey(false)
+    setDraft((current) => {
+      const next = changeProviderDraft(current, name, value)
+      if (
+        (provider === 'SoMark' ||
+          provider === 'XunFei Spark' ||
+          provider === 'StepFun') &&
+        name === 'baseUrl' &&
+        value !== current.baseUrl
+      ) {
+        next.apiKey = ''
+        if (provider === 'XunFei Spark') {
+          next.sparkApiKey = ''
+          next.sparkApiSecret = ''
+        }
+      }
+      return next
+    })
   }
   const { docs } = providerLinks(provider)
   const paddle = provider === 'PaddleOCR'
@@ -110,7 +127,12 @@ function ApiKeyModalForm(props: ApiKeyModalProps) {
             change={change}
           />
           {typeof props.children === 'function'
-            ? props.children(actions.invalidate)
+            ? props.children(() => {
+                if (provider === 'StepFun') {
+                  setShowKey(false)
+                  change('apiKey', '')
+                } else actions.invalidate()
+              }, draft.baseUrl)
             : props.children}
           {provider === 'Kling' && (
             <p className="text-sm leading-relaxed text-fg-muted">

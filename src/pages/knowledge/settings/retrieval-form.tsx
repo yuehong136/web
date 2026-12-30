@@ -15,10 +15,6 @@ import { AdvancedOptions } from './advanced-options'
 import { LLMModelItem } from './configuration/common-item'
 import { TagSetItem } from './tag-item'
 
-/** What the service writes into a new knowledge base. */
-const SERVICE_PROMPT =
-  'Please summarize the following paragraphs. Be careful with the numbers, do not make things up. Paragraphs as following:\n      {cluster_content}\nThe above is the content you need to summarize.'
-
 const RAPTOR = 'parser_config.raptor'
 
 /** How the chunks are found again. */
@@ -66,19 +62,12 @@ export function RetrievalForm({
             standard: [
               '',
               DefaultRaptorPrompt,
-              SERVICE_PROMPT,
               t('knowledge.settings.raptor.defaultPrompt'),
             ],
           },
           raptor('max_token', 'maxToken'),
-          raptor('threshold', 'threshold'),
-          {
-            ...raptor('ext.clustering_method', 'clusteringMethod'),
-            standard: ['gmm'],
-            show: (value) => String(value).toUpperCase(),
-          },
-          raptor('max_cluster', 'maxCluster'),
-          raptor('random_seed', 'randomSeed'),
+          raptor('clustering_threshold', 'clusteringThreshold'),
+          raptor('clustering_ratio', 'clusteringRatio'),
         ]}
       >
         <TagSetItem />

@@ -26,16 +26,19 @@ it('lets templates pick their model until a compiler explicitly overrides it', a
   }
   await harness.render(<Capture />)
   expect(seen).toHaveBeenCalledWith(
-    expect.objectContaining({ llm_id: '', compilation_template_group_ids: [] }),
+    expect.objectContaining({ llm_id: '' }),
     expect.objectContaining({ llm_id: 'personal-chat' }),
+  )
+  expect(seen.mock.calls[0]?.[0]).not.toHaveProperty(
+    'compilation_template_group_ids',
   )
   expect(
     mergeOperatorFormWithDefaults(Operator.Compiler, {
       llm_id: 'existing',
-      compilation_template_group_ids: ['group'],
+      compilation_template_group_id: 'group',
     }),
   ).toMatchObject({
     llm_id: 'existing',
-    compilation_template_group_ids: ['group'],
+    compilation_template_group_id: 'group',
   })
 })

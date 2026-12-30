@@ -30,13 +30,21 @@ it('preserves saved child identities when adding a built-in to a group', async (
     kind: 'timeline',
     config: {},
   }
-  const builtin = { id: 'builtin', name: 'New tree', kind: 'tree', config: {} }
+  const builtin = {
+    id: 'builtin',
+    name: 'New tree',
+    kind: 'tree',
+    config: { raptor: { clustering_threshold: 0.3, clustering_ratio: 0.5 } },
+  }
   const payloads: unknown[] = []
   const fetch = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (_, init) => {
       payloads.push(JSON.parse(String(init?.body)))
-      return Response.json({ code: 0, data: {} })
+      return Response.json({
+        code: 0,
+        data: { id: 'group', ...JSON.parse(String(init?.body)) },
+      })
     })
   const client = new QueryClient()
   client.setQueryData(compilationKeys.templates(), [
@@ -48,7 +56,7 @@ it('preserves saved child identities when adding a built-in to a group', async (
       name: 'Another timeline',
       config: {},
     },
-    { id: 'wiki', kind: 'artifacts', name: 'Wiki', config: {} },
+    { id: 'wiki', kind: 'wiki', name: 'Wiki', config: {} },
   ])
   const done = vi.fn()
   function Editor() {
@@ -96,6 +104,29 @@ it('preserves saved child identities when adding a built-in to a group', async (
         )!
         .click(),
     )
+    const threshold = container.querySelector<HTMLInputElement>(
+      'input[id$="-clustering_threshold"]',
+    )!
+    const ratio = container.querySelector<HTMLInputElement>(
+      'input[id$="-clustering_ratio"]',
+    )!
+    expect(threshold.value).toBe('0.3')
+    expect(ratio.value).toBe('0.5')
+    const change = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )!.set!.call(ratio, value)
+        ratio.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    await change('1.2')
+    expect(ratio.getAttribute('aria-invalid')).toBe('true')
+    await act(async () => submit())
+    expect(payloads).toHaveLength(0)
+    expect(ratio.validity.rangeOverflow).toBe(true)
+    await change('0')
+    expect(ratio.value).toBe('0')
     await act(async () => submit())
     expect(payloads).toEqual([
       {
@@ -103,7 +134,20 @@ it('preserves saved child identities when adding a built-in to a group', async (
         description: '',
         templates: [
           { ...saved, description: '' },
-          { name: 'New tree', kind: 'tree', config: {}, description: '' },
+          {
+            name: 'New tree',
+            kind: 'tree',
+            config: {
+              raptor: {
+                clustering_threshold: 0.3,
+                clustering_ratio: 0,
+                max_token: 512,
+                rechunk: false,
+                max_errors: 3,
+              },
+            },
+            description: '',
+          },
         ],
       },
     ])
@@ -117,11 +161,11 @@ it('preserves saved child identities when adding a built-in to a group', async (
   }
 })
 
-it.each(['session_graph', 'session_essence', 'artifacts'])(
+it.each(['session_graph', 'session_essence', 'wiki'])(
   'preserves child fields and saves the active %s options only',
   async (kind) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const wiki = kind === 'artifacts'
+    const wiki = kind === 'wiki'
     const synthesis = {
       enabled: true,
       compile_kwd: kind === 'session_graph' ? 'artifact_page' : 'essence',
@@ -129,7 +173,12 @@ it.each(['session_graph', 'session_essence', 'artifacts'])(
       other: 'private',
     }
     const config = wiki
-      ? { kind, example: 'Instructions\n\nPage body', global_rules: 'Keep me' }
+      ? {
+          kind,
+          instruction: 'Instructions\n\nKeep details',
+          example: 'Page body',
+          global_rules: 'Keep me',
+        }
       : { kind: 'knowledge_graph', synthesis }
     const saved = { id: 'saved', name: 'Record', kind, config }
     const client = new QueryClient({
@@ -143,7 +192,10 @@ it.each(['session_graph', 'session_essence', 'artifacts'])(
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (_, init) => {
         writes.push(JSON.parse(String(init?.body)))
-        return Response.json({ code: 0, data: {} })
+        return Response.json({
+          code: 0,
+          data: { id: 'group', ...JSON.parse(String(init?.body)) },
+        })
       })
     function Editor() {
       const editor = useTemplateGroups(false)
@@ -176,7 +228,21 @@ it.each(['session_graph', 'session_essence', 'artifacts'])(
         ),
       )
       await click('button[type="submit"]')
-      if (wiki) await click('button[type="submit"]')
+      if (wiki) {
+        await click('button[type="submit"]')
+        expect(
+          container
+            .querySelector('[role=radio][value=entity]')
+            ?.getAttribute('aria-checked'),
+        ).toBe('true')
+        await click('[role=radio][value=topic]')
+        expect(
+          container
+            .querySelector('[role=radio][value=topic]')
+            ?.getAttribute('aria-checked'),
+        ).toBe('true')
+        expect(container.querySelector('[role=status]')).not.toBeNull()
+      }
       const toggle = '[role=checkbox]:not([aria-label])'
       const sample = () =>
         container.querySelector<HTMLTextAreaElement>(
@@ -199,7 +265,7 @@ it.each(['session_graph', 'session_essence', 'artifacts'])(
               ...saved,
               description: '',
               config: wiki
-                ? { ...config, example: '' }
+                ? { ...config, mode: 'topic', instruction: '', example: '' }
                 : { ...config, synthesis: { ...synthesis, enabled: false } },
             },
           ],

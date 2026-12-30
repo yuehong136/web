@@ -24,6 +24,10 @@ export enum SearchSourceMode {
 }
 
 export interface LLMSetting {
+  temperature_enabled?: boolean
+  top_p_enabled?: boolean
+  presence_penalty_enabled?: boolean
+  frequency_penalty_enabled?: boolean
   temperature?: number
   top_p?: number
   presence_penalty?: number
@@ -38,10 +42,7 @@ export interface SearchConfig {
   vector_similarity_weight: number
   top_k: number
   summary: boolean
-  /** 当前搜索模块主用字段（保留） */
   chat_id?: string
-  /** 兼容部分后端分支使用 llm_id 的场景 */
-  llm_id?: string
   llm_setting?: LLMSetting
   related_search: boolean
   use_rerank: boolean

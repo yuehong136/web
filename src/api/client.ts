@@ -298,7 +298,10 @@ class APIClient {
       if (withEnvelope) {
         return {
           data: data.data,
-          total: rawData.total_datasets ?? rawData.total,
+          total:
+            withEnvelope === 'total_datasets'
+              ? rawData.total_datasets
+              : rawData.total,
           retcode: data.retcode,
           retmsg: data.retmsg,
         } as T

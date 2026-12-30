@@ -113,6 +113,52 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('uses the selected Spark ID and requires a fresh key after an endpoint edit', async () => {
+  await render(true, 'XunFei Spark')
+  expect(field('Model name').value).toBe('spark-x2.5-1.7b')
+  expect(field('Base URL').value).toBe(
+    'https://maas-api.cn-huabei-1.xf-yun.com/v2',
+  )
+  await change(field('API Key'), 'private')
+  await change(field('Base URL'), 'https://endpoint.example/v2')
+  expect(field('API Key').value).toBe('')
+  await act(async () => button('Test connection').click())
+  expect(verify).not.toHaveBeenCalled()
+  await change(field('API Key'), 'selected')
+  await act(async () => button('Test connection').click())
+  expect(verify).toHaveBeenCalledExactlyOnceWith(
+    'selected',
+    'https://endpoint.example/v2',
+    expect.objectContaining({
+      llm_name: 'spark-x2.5-1.7b',
+      is_tools: true,
+      max_tokens: 128000,
+    }),
+  )
+})
+
+it('keeps Spark speech keys through edits and clears them on endpoint changes', async () => {
+  await render(true, 'XunFei Spark')
+  const speech = [...document.querySelectorAll('label')].find(
+    (item) => item.textContent === 'Speech',
+  )!
+  await act(async () =>
+    speech.querySelector<HTMLElement>('[role=checkbox]')!.click(),
+  )
+  await change(field('API password'), 'chat')
+  await change(field('Application ID'), 'app')
+  await change(field('API Key'), 'voice')
+  await change(field('API secret'), 'secret')
+  await change(field('Model name'), 'bound-chat')
+  expect(field('API Key').value).toBe('voice')
+  expect(field('API secret').value).toBe('secret')
+  expect(field('API password').value).toBe('chat')
+  await change(field('Base URL'), 'https://endpoint.example/v2')
+  expect(field('API Key').value).toBe('')
+  expect(field('API secret').value).toBe('')
+  expect(field('API password').value).toBe('')
+})
+
 it('checks only video metadata when switching Google Cloud away from the default chat type', async () => {
   await render(true, 'Google Cloud')
   const option = [...document.querySelectorAll('label')].find(

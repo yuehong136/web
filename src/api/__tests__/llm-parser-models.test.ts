@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { APIError, apiClient } from '@/api/client'
 import { modelProvidersAPI } from '@/api/llm-providers'
+import { tenantModelSchema } from '@/api/llm-provider-types'
 
 const fixtureId = (index: number) => index.toString(16).padStart(32, 'a')
 const model = (index: number) => ({
@@ -586,14 +587,16 @@ test('reads the static catalog without tenant IDs, encoding an exact UTF-8 alias
     name: 'org/model',
     alias: [alias],
     model_types: ['audio_generation'],
-    max_tokens: 0,
+    context_length: 0,
+    max_output: 0,
     providers: [
       {
         provider_name: 'SILICONFLOW',
         region: 'intl',
         model_name: alias,
         model_types: ['audio_generation'],
-        max_tokens: 0,
+        context_length: 0,
+        max_output: 0,
         is_tools: false,
       },
     ],
@@ -635,7 +638,8 @@ test('rejects partial catalogs, conflicting aliases and wrong scopes before show
       ...row,
       provider_name: 'SILICONFLOW',
       region: 'cn',
-      max_tokens: 0,
+      context_length: 0,
+      max_output: 0,
       is_tools: false,
     }),
   ]
@@ -650,6 +654,43 @@ test('rejects partial catalogs, conflicting aliases and wrong scopes before show
     modelProvidersAPI.catalogDetail('SILICONFLOW', 'intl', 'one'),
     APIError,
   )
+})
+
+test('catalog requests use provider windows and output ceilings without old spellings', async (t) => {
+  const provider = 'SILICONFLOW'
+  const name = 'org/Model'
+  const preset = {
+    model_name: name,
+    model_types: ['chat'],
+    is_tools: true,
+    context_length: 200000,
+    max_output: 64000,
+  }
+  const row = {
+    name,
+    alias: [],
+    model_types: ['chat'],
+    is_tools: true,
+    context_length: 200000,
+    max_output: 64000,
+  }
+  const detail = { ...row, provider_name: provider, region: 'cn' }
+  const replies = [
+    response({ items: [preset], total: 1, page: 1, page_size: 100 }),
+    response(detail),
+    ...['max_tokens', 'max_completion_tokens', 'content_length'].map((key) =>
+      Response.json({ code: 0, data: [{ ...row, [key]: 2048 }], total: 1 }),
+    ),
+  ]
+  t.mock.method(globalThis, 'fetch', async () => replies.shift())
+  assert.deepEqual(await modelProvidersAPI.catalog(provider, 'cn'), [row])
+  assert.deepEqual(
+    await modelProvidersAPI.catalogDetail(provider, 'cn', name),
+    detail,
+  )
+  for (let index = 0; index < 3; index++)
+    await assert.rejects(modelProvidersAPI.catalog('', ''), APIError)
+  assert.equal(replies.length, 0)
 })
 
 test('instance tasks use the encoded stable identity and only return validated task summaries', async (t) => {
@@ -968,4 +1009,92 @@ test('binds same-name connection checks to the selected registration with no cre
     `/api/v1/providers/Provider/instances/${second}/connection?model_id=${fixtureId(32)}`,
     `/api/v1/providers/Provider/instances/${second}/connection?model_id=${fixtureId(32)}`,
   ])
+})
+
+test('registered OCR models send only selected settings and require confirmed values', async (t) => {
+  const extra = {
+    somark_enable_table_image: false,
+    somark_enable_image_understanding: false,
+    somark_image_format: 'base64' as const,
+  }
+  const payload = {
+    ...extra,
+    verify: 'success',
+    somark_api_key: 'must-never-be-sent',
+    opaque: 'ignore',
+  }
+  const registered = {
+    ...model(12),
+    provider_name: 'SoMark',
+    model_types: ['ocr'],
+    extra: { ...payload, is_tools: false },
+  }
+  const declaration = {
+    model_name: registered.name,
+    model_types: ['ocr' as const],
+    max_tokens: 0,
+    is_tools: false,
+    extra: payload,
+  }
+  const calls: Record<string, unknown>[] = []
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_input: string | Request | URL, init?: RequestInit) => {
+      calls.push(JSON.parse(String(init?.body)))
+      return response(registered)
+    },
+  )
+  const created = await modelProvidersAPI.addModel(
+    'SoMark',
+    registered.instance_id,
+    declaration,
+  )
+  assert.deepEqual(created.extra, {
+    ...extra,
+    is_tools: false,
+    verify: 'success',
+  })
+  const edited = await modelProvidersAPI.editModel(
+    'SoMark',
+    registered.instance_id,
+    created.id,
+    declaration,
+  )
+  assert.deepEqual(edited.extra, created.extra)
+  assert.equal(calls.length, 2)
+  for (const call of calls)
+    assert.deepEqual(call.extra, { ...extra, is_tools: false })
+  registered.extra.somark_enable_table_image = true
+  await assert.rejects(
+    modelProvidersAPI.editModel(
+      'SoMark',
+      registered.instance_id,
+      created.id,
+      declaration,
+    ),
+  )
+})
+
+test('only accepts inactive unclassified inventory rows and never projects them as selectable models', () => {
+  const candidate = { ...model(7), model_types: [] }
+  assert.equal(tenantModelSchema.safeParse(candidate).success, false)
+  const unclassified = tenantModelSchema.parse({
+    ...candidate,
+    effective_status: 'inactive',
+  })
+  const active = tenantModelSchema.parse(model(8))
+  assert.deepEqual(
+    projectTenantModels([unclassified, active]).Provider.llm.map(
+      (item) => item.id,
+    ),
+    [active.id, active.id],
+  )
+  assert.equal(
+    tenantModelSchema.safeParse({
+      ...unclassified,
+      model_types: ['chat', 'future'],
+    }).success,
+    false,
+  )
 })

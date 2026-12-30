@@ -203,17 +203,17 @@ export function EmptyResults({
     !trace.isError &&
     !build.changes?.isError &&
     !build.changes?.isPending &&
-    !(kind === 'artifact' && build.noSources)
+    !(kind === 'wiki' && build.noSources)
   return (
     <PageEmptyState
       icon={<BookOpenText aria-hidden className="size-icon-lg" />}
       title={t(
-        kind === 'artifact'
+        kind === 'wiki'
           ? 'knowledge.compilation.emptyWiki'
           : 'knowledge.compilation.emptySkills',
       )}
       description={t(
-        kind === 'artifact'
+        kind === 'wiki'
           ? 'knowledge.compilation.wikiNote'
           : 'knowledge.compilation.skillNote',
       )}
@@ -226,12 +226,12 @@ export function EmptyResults({
               onClick={() => submit.mutate('run')}
             >
               {t(
-                kind === 'artifact'
+                kind === 'wiki'
                   ? 'knowledge.compilation.runWiki'
                   : 'knowledge.compilation.runSkills',
               )}
             </Button>
-            {kind === 'artifact' && (
+            {kind === 'wiki' && (
               <Button asChild variant="outline">
                 <Link to={address.to({ view: 'setup' })}>
                   {t('knowledge.compilation.openRules')}
@@ -293,12 +293,14 @@ function PageGraph({ id, address }: { id: string; address: ReadingAddress }) {
                       })}
                       className="wiki-read-link"
                     />
-                    {filter.node !== slug && (
+                    {filter.node !== pageKey({ page_type: type, slug }) && (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        onClick={() => filter.focus(slug, name)}
+                        onClick={() =>
+                          filter.focus(pageKey({ page_type: type, slug }), name)
+                        }
                       >
                         {t('knowledge.compilation.graphNeighbours')}
                       </Button>

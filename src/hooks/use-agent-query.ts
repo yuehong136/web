@@ -1,6 +1,7 @@
 import { COMPILATION_GROUP } from '@/types/agent'
 import { queryOptions, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useParams } from 'react-router'
+import { useAuthStore } from '@/stores/auth'
 import { agentAPI } from '@/api/agent'
 import { isOutage } from '@/lib/is-outage'
 import { agentQueryKeys } from './agent-query-keys'
@@ -77,7 +78,7 @@ export const agentListQueryOptions = (params: AgentListParams = {}) => {
     page_size: params.page_size ?? 12,
     orderby: params.orderby ?? 'update_time',
     desc: params.desc ?? true,
-    keywords: params.keywords || params.name || '',
+    keywords: params.keywords || '',
     canvas_type: params.canvas_type,
     canvas_category: params.canvas_category,
     owner_ids: params.owner_ids,
@@ -222,8 +223,12 @@ export const useFetchAgentAvatar = (id?: string) => {
 }
 
 export const useFetchMessageTrace = (canvasId?: string, messageId?: string) => {
+  const actor = useAuthStore((state) => state.user?.id)
   const query = useQuery({
-    queryKey: agentQueryKeys.trace(canvasId || '', messageId || ''),
+    queryKey: [
+      ...agentQueryKeys.trace(canvasId || '', messageId || ''),
+      ...(actor ? [actor] : []),
+    ],
     enabled: Boolean(canvasId) && Boolean(messageId),
     queryFn: async ({ signal }) => {
       // A tab that unmounts during this commit (including a StrictMode
@@ -271,6 +276,7 @@ export const useFetchAgentSessions = (
   canvasId?: string,
   params: AgentSessionListParams = {},
 ) => {
+  const actor = useAuthStore((state) => state.user?.id)
   const resolvedCanvasId = useResolvedAgentId(canvasId)
   const queryParams: AgentSessionListParams = {
     page: params.page ?? 1,
@@ -280,10 +286,15 @@ export const useFetchAgentSessions = (
     keywords: params.keywords || '',
     from_date: params.from_date || '',
     to_date: params.to_date || '',
-    exp_user_id: params.exp_user_id || '',
+    id: params.id,
+    user_id: params.user_id,
+    dsl: params.dsl,
   }
   const query = useQuery({
-    queryKey: agentQueryKeys.sessions(resolvedCanvasId, queryParams),
+    queryKey: [
+      ...agentQueryKeys.sessions(resolvedCanvasId, queryParams),
+      ...(actor ? [actor] : []),
+    ],
     enabled: Boolean(resolvedCanvasId),
     queryFn: async () =>
       adaptAgentSessionList(
@@ -307,8 +318,12 @@ export const useFetchAgentSessions = (
 
 export const useFetchAgentSession = (canvasId?: string, sessionId?: string) => {
   const resolvedCanvasId = useResolvedAgentId(canvasId)
+  const actor = useAuthStore((state) => state.user?.id)
   const query = useQuery({
-    queryKey: agentQueryKeys.session(resolvedCanvasId, sessionId || ''),
+    queryKey: [
+      ...agentQueryKeys.session(resolvedCanvasId, sessionId || ''),
+      ...(actor ? [actor] : []),
+    ],
     enabled: Boolean(resolvedCanvasId) && Boolean(sessionId),
     queryFn: async () =>
       adaptAgentSession(

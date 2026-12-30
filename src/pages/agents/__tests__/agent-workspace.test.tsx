@@ -105,7 +105,19 @@ async function render(address = '/agents') {
   await settle()
   return router
 }
+const originalUser = useAuthStore.getState().user
+const owner = {
+  id: 'user-one',
+  tenant_id: 'user-one',
+  email: '',
+  username: 'user-one',
+  is_active: true,
+  created_at: '',
+  updated_at: '',
+}
+
 beforeEach(async () => {
+  useAuthStore.setState({ user: owner })
   nativeDialog = stubNativeDialog()
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   vi.stubGlobal('matchMedia', () =>
@@ -137,6 +149,7 @@ afterEach(async () => {
   container.remove()
   vi.unstubAllGlobals()
   nativeDialog.restore()
+  useAuthStore.setState({ user: originalUser })
 })
 it('shows real totals without page-derived KPI cards and retries a true load failure', async () => {
   mock.list.mockReturnValue({
@@ -264,11 +277,13 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
     const file = new File([content], 'workflow.json', {
       type: 'application/json',
     })
-    Object.defineProperty(file, 'text', { value: async () => content })
+    const read = vi.fn(async () => content)
+    Object.defineProperty(file, 'text', { value: read })
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () =>
       input.dispatchEvent(new Event('change', { bubbles: true })),
     )
+    return read
   }
   const name = document.querySelector<HTMLInputElement>('#import-agent-name')!
   await click(button('Import and open'))
@@ -280,12 +295,19 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
   await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).not.toHaveBeenCalled()
-  await choose(JSON.stringify({ graph: { nodes: [], edges: [] } }))
+  await choose(JSON.stringify({ graph: { nodes: [] } }))
+  await settle()
+  await click(button('Import and open'))
+  await settle()
+  expect(mock.setAgent).not.toHaveBeenCalled()
+  const read = await choose(JSON.stringify({ graph: { nodes: [], edges: [] } }))
   await settle()
   expect(name.value).toBe('workflow')
   await click(button('Import and open'))
   await settle()
   expect(mock.setAgent).toHaveBeenCalledOnce()
+  expect(read).toHaveBeenCalledOnce()
+  expect(mock.setAgent.mock.calls[0][0].dsl.components).toEqual({})
   expect(mock.setAgent.mock.calls[0][0].dsl.graph).toEqual({
     nodes: [],
     edges: [],
@@ -299,20 +321,13 @@ it('rejects unrecognized JSON without creating a blank asset, and accepts a vali
 it.each([
   ['user-one', true],
   ['team-reader', false],
+  [null, false],
 ] as const)(
   'limits shared agent changes to its owner (%s)',
   async (id, mayEdit) => {
     const before = useAuthStore.getState().user
     useAuthStore.setState({
-      user: {
-        id,
-        tenant_id: id,
-        email: '',
-        username: id,
-        is_active: true,
-        created_at: '',
-        updated_at: '',
-      },
+      user: id ? { ...owner, id, tenant_id: id } : null,
     })
     try {
       mock.list.mockReturnValue({
@@ -723,3 +738,46 @@ it.each(['isFetching', 'isLoading', 'isError'])(
     expect(router.state.location.search).toBe('?page=2')
   },
 )
+
+it('changes the page size from page two and restores the filtered URL on back', async () => {
+  mock.list.mockReturnValue({
+    agents: [flow],
+    total: 72,
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+  })
+  const router = await render('/agents?q=cv&tag=ops&size=12&page=2&from=team')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 2, page_size: 12 }),
+  )
+  const change = button('12 / page')
+  await act(async () =>
+    change.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    ),
+  )
+  await settle()
+  const choice = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+  ].find((el) => el.textContent?.includes('48 / page'))!
+  await click(choice)
+  await settle()
+  const search = new URLSearchParams(router.state.location.search)
+  expect(search.get('page') ?? '1').toBe('1')
+  expect(search.get('size')).toBe('48')
+  expect(search.get('q')).toBe('cv')
+  expect(search.get('tag')).toBe('ops')
+  expect(search.get('from')).toBe('team')
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, page_size: 48 }),
+  )
+  await act(async () => router.navigate(-1))
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 2, page_size: 12 }),
+  )
+  await act(async () => router.navigate(1))
+  expect(mock.list).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, page_size: 48 }),
+  )
+})

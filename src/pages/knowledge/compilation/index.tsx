@@ -38,14 +38,14 @@ function Compilation({ id }: { id: string }) {
   const navigate = useNavigate()
   const address = useReadingAddress()
   const { view } = address
-  const kind = view === 'skills' ? 'skill' : 'artifact'
+  const kind = view === 'skills' ? 'skill' : 'wiki'
   const articles = useArticles(id)
   const skills = useSkills(id, kind === 'skill')
   const build = useBuild(
     id,
     kind,
     kind === 'skill'
-      ? skills.isSuccess && !skills.data?.skill_with_weight.length
+      ? skills.isSuccess && !skills.data?.tree.length
       : articles.data?.length === 0,
   )
   // Once opened it stays, and with it a template that is still being written.

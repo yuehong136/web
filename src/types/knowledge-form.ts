@@ -1,24 +1,16 @@
 import { z } from 'zod'
 import {
+  DefaultRaptorPrompt,
+  raptorSchema,
+} from '@/lib/knowledge/raptor-config'
+import {
   getKnowledgeNameError,
   KNOWLEDGE_NAME_MAX_BYTES,
 } from '@/lib/knowledge/name'
 
-const numericField = () => z.coerce.number()
+export { DefaultRaptorPrompt, raptorSchema }
 
-// RAPTOR 配置 Schema
-export const raptorSchema = z.looseObject({
-  use_raptor: z.boolean().default(false),
-  prompt: z.string().optional(),
-  max_token: numericField().min(0).max(2048).default(256),
-  threshold: numericField().min(0).max(1).default(0.1),
-  max_cluster: numericField().min(1).max(1024).default(64),
-  random_seed: numericField().default(0),
-  scope: z.enum(['dataset', 'file']).default('file'),
-  clustering_method: z.enum(['gmm', 'ahc']).optional(),
-  tree_builder: z.enum(['raptor', 'psi']).optional(),
-  ext: z.record(z.string(), z.unknown()).optional(),
-})
+const numericField = () => z.coerce.number()
 
 // GraphRAG 配置 Schema
 export const graphragSchema = z.looseObject({
@@ -74,7 +66,7 @@ export const parserConfigSchema = z.looseObject({
   table_context_size: numericField().min(0).max(256).default(0),
   tag_kb_ids: z.array(z.string()).nullish(),
   topn_tags: numericField().min(1).max(10).default(3),
-  raptor: raptorSchema.optional(),
+  raptor: z.optional(raptorSchema),
   graphrag: graphragSchema.optional(),
   // MinerU 特定配置选项
   mineru_parse_method: z.enum(['auto', 'txt', 'ocr']).default('auto'),
@@ -178,13 +170,6 @@ export const DefaultEntityTypes = [
   'category',
 ]
 
-// 默认 RAPTOR 提示词
-export const DefaultRaptorPrompt = `请总结以下内容的核心要点。保持简洁、准确，突出关键信息。
-
-{cluster_content}
-
-总结：`
-
 // 解析类型选项
 export const ParseTypeOptions = [
   { label: '内置', value: 1 },
@@ -230,15 +215,7 @@ export const getDefaultFormValues = (): Partial<KnowledgeSettingsFormData> => ({
     built_in_metadata: [],
     enable_metadata: false,
     entity_types: [],
-    raptor: {
-      use_raptor: false,
-      max_token: 256,
-      threshold: 0.1,
-      max_cluster: 64,
-      random_seed: 0,
-      scope: 'file',
-      prompt: DefaultRaptorPrompt,
-    },
+    raptor: raptorSchema.parse({ prompt: DefaultRaptorPrompt }),
     graphrag: {
       use_graphrag: false,
       entity_types: DefaultEntityTypes,

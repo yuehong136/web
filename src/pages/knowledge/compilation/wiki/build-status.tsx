@@ -209,12 +209,12 @@ function RegenerateDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t(
-        kind === 'artifact'
+        kind === 'wiki'
           ? 'knowledge.compilation.regenerateTitle'
           : 'knowledge.compilation.regenerateSkillsTitle',
       )}
       description={t(
-        kind === 'artifact'
+        kind === 'wiki'
           ? 'knowledge.compilation.regenerateNote'
           : 'knowledge.compilation.regenerateSkillsNote',
       )}
@@ -246,7 +246,7 @@ export function BuildMenu({
   const busy =
     trace.isPending || trace.isError || submit.isPending || state === 'running'
   const clearLabel = t(
-    kind === 'artifact'
+    kind === 'wiki'
       ? 'knowledge.compilation.clear'
       : 'knowledge.compilation.deleteSkillTree',
   )
@@ -326,7 +326,7 @@ export function BuildMenu({
         onOpenChange={(open) => ask(open ? 'clear' : null)}
         title={clearLabel}
         description={t(
-          kind === 'artifact'
+          kind === 'wiki'
             ? 'knowledge.compilation.clearNote'
             : 'knowledge.compilation.deleteSkillTreeNote',
         )}

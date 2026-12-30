@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { stepFunEndpointError, stepFunEndpoints } from './instance-payload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -15,12 +16,14 @@ export function ProviderRegionField({
   value,
   onChange,
   urls,
+  baseUrl,
 }: {
   provider: string
   id?: string
   value: string
   onChange: (value: string) => void
   urls?: Record<string, string>
+  baseUrl?: string
 }) {
   const { t } = useTranslation()
   // Google Cloud has a required location beside its service account.
@@ -37,9 +40,22 @@ export function ProviderRegionField({
         : 'cn'
   const international = stepFun ? 'default' : huawei ? 'ap-southeast-1' : 'intl'
   const region = !value || (!stepFun && value === 'default') ? domestic : value
+  const plan = stepFun && region === 'plan'
+  const endpoint =
+    urls?.[region] ?? (stepFun ? stepFunEndpoints[region] : undefined)
+  const error =
+    stepFun &&
+    baseUrl !== undefined &&
+    stepFunEndpointError(baseUrl.trim(), region)
   return (
     <>
-      <Label htmlFor={id}>{t('settings.models.instances.region')}</Label>
+      <Label htmlFor={id}>
+        {t(
+          stepFun
+            ? 'settings.models.regions.stepTarget'
+            : 'settings.models.instances.region',
+        )}
+      </Label>
       {provider === 'Tongyi-Qianwen' || huawei || hunyuan || stepFun ? (
         <>
           <Select value={region} onValueChange={onChange}>
@@ -47,9 +63,12 @@ export function ProviderRegionField({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {stepFun && region !== domestic && region !== international && (
-                <SelectItem value={region}>{region}</SelectItem>
-              )}
+              {stepFun &&
+                !plan &&
+                region !== domestic &&
+                region !== international && (
+                  <SelectItem value={region}>{region}</SelectItem>
+                )}
               <SelectItem value={domestic}>
                 {t('settings.models.regions.cn')}
                 {huawei && ' · ' + domestic}
@@ -63,6 +82,11 @@ export function ProviderRegionField({
                 {t('settings.models.regions.intl')}
                 {huawei && ' · ' + international}
               </SelectItem>
+              {stepFun && (
+                <SelectItem value="plan">
+                  {t('settings.models.regions.stepPlan')}
+                </SelectItem>
+              )}
               {hunyuan && (
                 <SelectItem value="intl-backup">
                   {t('settings.models.regions.intlBackup')}
@@ -70,12 +94,26 @@ export function ProviderRegionField({
               )}
             </SelectContent>
           </Select>
-          <p id={`${id}-hint`} className="text-xs break-words text-fg-muted">
-            {t('settings.models.regions.endpointHint')}
-            {urls?.[region] && (
-              <span className="block break-all">{urls[region]}</span>
+          <div
+            id={`${id}-hint`}
+            className="space-y-space-xs text-xs break-words text-fg-muted"
+          >
+            <p>
+              {t(
+                plan
+                  ? 'settings.models.regions.stepPlanHint'
+                  : 'settings.models.regions.endpointHint',
+              )}
+            </p>
+            {endpoint && (
+              <span className="block font-mono break-all">{endpoint}</span>
             )}
-          </p>
+            {error && (
+              <p role="alert" className="text-danger-fg">
+                {t('settings.models.regions.stepConflict')}
+              </p>
+            )}
+          </div>
         </>
       ) : (
         <Input
@@ -100,6 +138,7 @@ export function ProviderRegionName({
   if (provider === 'StepFun') {
     if (region === 'default') return <>{t('settings.models.regions.intl')}</>
     if (region === 'china') return <>{t('settings.models.regions.cn')}</>
+    if (region === 'plan') return <>{t('settings.models.regions.stepPlan')}</>
   }
   return <>{region}</>
 }

@@ -1,3 +1,4 @@
+import type { AgentGraphNode } from '@/types/agent'
 import { buildCategorizeListFromObject } from '../utils'
 import {
   AgentDialogueMode,
@@ -25,6 +26,7 @@ import {
   restoreParserForm,
 } from '../form/parser/families'
 import {
+  cleanRetrievalParams,
   normalizeRetrievalFormForStore,
   serializeRetrievalFormForDsl,
 } from '../form/retrieval/utils'
@@ -149,7 +151,9 @@ function normalizeWikipedia(form: FormRecord = {}) {
   return form.language === 'no' ? { ...form, language: 'nb' } : form
 }
 
-function normalizeWikipediaTool(tool: AgentToolEntry) {
+function normalizeAgentTool(tool: AgentToolEntry) {
+  if (tool?.component_name === Operator.Retrieval && tool.params)
+    return { ...tool, params: cleanRetrievalParams(tool.params) }
   return tool?.component_name === Operator.Wikipedia && tool.params
     ? { ...tool, params: normalizeWikipedia(tool.params) }
     : tool
@@ -188,16 +192,51 @@ function restoreOperatorForm(
   return restored
 }
 
+// Migrate persisted selections before applying editor defaults. An explicit
+// empty selection must win even when a stale snapshot has both fields.
+function restoreDatasetSelection(form: FormRecord): FormRecord {
+  if (!('kb_ids' in form)) return form
+  const { kb_ids, ...current } = form
+  if (!('dataset_ids' in current)) current.dataset_ids = kb_ids
+  return current
+}
+
+function restoreAgentTools(owner: string, entries: AgentToolEntry[]) {
+  const ids = new Set(entries.map((tool) => tool?.id))
+  return entries
+    .filter((tool) => tool?.component_name !== Operator.Agent)
+    .map((tool, index) => {
+      if (!tool?.component_name) return tool
+      let restored = tool
+      if (!tool.id) {
+        // Old copies of built-ins had no tool IDs. Derive one only on
+        // hydration, so reordering or removing other tools never renames it.
+        const base = `${tool.component_name}:${owner.replace(/^Agent:/, '')}_${index + 1}`
+        let id = base
+        for (let i = 2; ids.has(id); i++) id = `${base}_${i}`
+        ids.add(id)
+        restored = { ...tool, id }
+      }
+      return tool.component_name === Operator.Retrieval && tool.params
+        ? { ...restored, params: restoreDatasetSelection(tool.params) }
+        : restored
+    })
+}
+
 export function normalizeComponentFormForGraph(
+  owner: string,
   operator: OperatorType,
   form?: FormRecord,
   component?: FormRecord,
 ): FormRecord {
   const nextForm = { ...restoreOperatorForm(operator, form, component) }
 
+  if (operator === Operator.Retrieval) return restoreDatasetSelection(nextForm)
+
   if (operator === Operator.Agent && Array.isArray(nextForm.tools)) {
-    nextForm.tools = (nextForm.tools as AgentToolEntry[]).filter(
-      (tool) => tool?.component_name !== Operator.Agent,
+    nextForm.tools = restoreAgentTools(
+      owner,
+      nextForm.tools as AgentToolEntry[],
     )
   }
 
@@ -222,7 +261,7 @@ const storeNormalizers: Partial<
   [Operator.Wikipedia]: normalizeWikipedia,
   [Operator.Agent]: (form = {}) =>
     Array.isArray(form.tools)
-      ? { ...form, tools: form.tools.map(normalizeWikipediaTool) }
+      ? { ...form, tools: form.tools.map(normalizeAgentTool) }
       : form,
   [Operator.Retrieval]: normalizeRetrievalFormForStore,
   [Operator.Iteration]: normalizeIterationFormForStore,
@@ -251,10 +290,27 @@ export type AgentToolEntry = {
   params?: FormRecord
 }
 
-export function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
+// A saved canvas carries both the editable graph and executable components.
+// The same normalization must apply even if the user never opened the form.
+export function normalizePersistedNode(node: AgentGraphNode): AgentGraphNode {
+  const { label, form } = node.data
+  if (!form || (label !== Operator.Retrieval && label !== Operator.Agent))
+    return node
+  const current = normalizeOperatorFormForStore(label, form as FormRecord)
+  return { ...node, data: { ...node.data, form: current } }
+}
+
+export function serializeAgentTools(tools: unknown): AgentToolEntry[] {
+  if (!Array.isArray(tools)) return []
+  return (tools as AgentToolEntry[])
+    .filter((tool) => tool?.component_name !== Operator.Agent)
+    .map(serializeAgentTool)
+}
+
+function serializeAgentTool(tool: AgentToolEntry): AgentToolEntry {
   return tool?.component_name === Operator.PubMed && tool.params
     ? { ...tool, params: serializePubMedForm(tool.params) }
-    : normalizeWikipediaTool(tool)
+    : normalizeAgentTool(tool)
 }
 
 function serializeDocument(form: FormRecord = {}) {

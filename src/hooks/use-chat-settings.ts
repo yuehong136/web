@@ -36,9 +36,7 @@ export function dialogToSettings(
     quote?: boolean
     keyword?: boolean
     tts?: boolean
-    toc_enhance?: boolean
     refine_multiturn?: boolean
-    use_kg?: boolean
     cross_languages?: string[]
     reference_metadata?: ReferenceMetadataConfig
   }
@@ -46,6 +44,21 @@ export function dialogToSettings(
   const metadataFilter = structuredClone(
     (dialog as DialogApp & { meta_data_filter?: ChatFilter }).meta_data_filter,
   )
+
+  const generation = {
+    // 参数值
+    temperature: dialog.llm_setting?.temperature ?? 0.5,
+    topP: dialog.llm_setting?.top_p ?? 0.85,
+    presencePenalty: dialog.llm_setting?.presence_penalty ?? 0.2,
+    frequencyPenalty: dialog.llm_setting?.frequency_penalty ?? 0.3,
+    maxTokens: dialog.llm_setting?.max_tokens ?? 4096,
+    // 参数是否启用由持久化字段是否存在决定，合法 0 仍然启用。
+    temperatureEnabled: dialog.llm_setting?.temperature != null,
+    topPEnabled: dialog.llm_setting?.top_p != null,
+    presencePenaltyEnabled: dialog.llm_setting?.presence_penalty != null,
+    frequencyPenaltyEnabled: dialog.llm_setting?.frequency_penalty != null,
+    maxTokensEnabled: dialog.llm_setting?.max_tokens != null,
+  }
 
   return {
     // 聊天设置
@@ -59,9 +72,7 @@ export function dialogToSettings(
     quote: dialog.do_refer !== '0' && promptConfig.quote !== false,
     keyword: promptConfig.keyword || false,
     tts: promptConfig.tts || false,
-    tocEnhance: promptConfig.toc_enhance || false,
     refineMultiturn: promptConfig.refine_multiturn !== false, // 默认 true
-    useKnowledgeGraph: promptConfig.use_kg || false,
     reasoning: promptConfig.reasoning || false,
 
     // API Key
@@ -93,19 +104,7 @@ export function dialogToSettings(
 
     // LLM 设置
     llmId: dialog.llm_id || '',
-    // 参数值
-    temperature: dialog.llm_setting?.temperature ?? 0.5,
-    topP: dialog.llm_setting?.top_p ?? 0.85,
-    presencePenalty: dialog.llm_setting?.presence_penalty ?? 0.2,
-    frequencyPenalty: dialog.llm_setting?.frequency_penalty ?? 0.3,
-    maxTokens: dialog.llm_setting?.max_tokens ?? 4096,
-    // 参数是否启用由持久化字段是否存在决定，合法 0 仍然启用。
-    temperatureEnabled: dialog.llm_setting?.temperature !== undefined,
-    topPEnabled: dialog.llm_setting?.top_p !== undefined,
-    presencePenaltyEnabled: dialog.llm_setting?.presence_penalty !== undefined,
-    frequencyPenaltyEnabled:
-      dialog.llm_setting?.frequency_penalty !== undefined,
-    maxTokensEnabled: dialog.llm_setting?.max_tokens !== undefined,
+    ...generation,
     // 生成多样性预设 - 根据参数值自动检测
     generationParameter:
       typeof dialog.llm_setting?.parameter === 'string'
@@ -113,20 +112,7 @@ export function dialogToSettings(
         : undefined,
     generationPreset: resolveGenerationPreset(
       dialog.llm_setting?.parameter,
-      detectMatchingPreset({
-        temperature: dialog.llm_setting?.temperature ?? 0.5,
-        topP: dialog.llm_setting?.top_p ?? 0.85,
-        presencePenalty: dialog.llm_setting?.presence_penalty ?? 0.2,
-        frequencyPenalty: dialog.llm_setting?.frequency_penalty ?? 0.3,
-        maxTokens: dialog.llm_setting?.max_tokens ?? 4096,
-        temperatureEnabled: dialog.llm_setting?.temperature !== undefined,
-        topPEnabled: dialog.llm_setting?.top_p !== undefined,
-        presencePenaltyEnabled:
-          dialog.llm_setting?.presence_penalty !== undefined,
-        frequencyPenaltyEnabled:
-          dialog.llm_setting?.frequency_penalty !== undefined,
-        maxTokensEnabled: dialog.llm_setting?.max_tokens !== undefined,
-      }),
+      detectMatchingPreset(generation),
     ),
   }
 }

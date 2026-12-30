@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select'
 import { LocalModelFields } from './local-model-fields'
 import { MistralOcrFields } from './mistral-ocr-fields'
-import { SoMarkFields } from './somark-fields'
+import { SoMarkRegion, SoMarkModelOptions } from './somark-fields'
 import { PaddleOCRFields } from './paddleocr-fields'
 import { OpenDataLoaderFields } from './opendataloader-fields'
 import {
@@ -49,7 +49,6 @@ export function ProviderFormFields({
   const prefix = useId()
   if (provider === 'Mistral OCR')
     return <MistralOcrFields draft={d} change={change} />
-  if (provider === 'SoMark') return <SoMarkFields draft={d} change={change} />
   if (provider === 'PaddleOCR')
     return (
       <PaddleOCRFields
@@ -122,11 +121,13 @@ export function ProviderFormFields({
         const id = field.id ?? `${prefix}-${field.name}`
         const label = t(`settings.models.form.${field.label}`)
         const hint =
-          field.name === 'googleRegion'
-            ? t('settings.models.form.vertexRegionHint')
-            : field.name === 'googleServiceAccountKey'
-              ? t('settings.models.form.vertexKeyHint')
-              : undefined
+          provider === 'SoMark' && field.name === 'apiKey'
+            ? t('settings.models.somark.keyHint')
+            : field.name === 'googleRegion'
+              ? t('settings.models.form.vertexRegionHint')
+              : field.name === 'googleServiceAccountKey'
+                ? t('settings.models.form.vertexKeyHint')
+                : undefined
         return (
           <div className="space-y-space-sm" key={field.name}>
             <Label htmlFor={id}>{label}</Label>
@@ -199,8 +200,14 @@ export function ProviderFormFields({
             ) : (
               <Input
                 id={id}
-                type={field.kind === 'secret' ? 'password' : 'text'}
-                autoComplete="off"
+                type={
+                  field.kind === 'secret'
+                    ? 'password'
+                    : provider === 'SoMark' && field.name === 'baseUrl'
+                      ? 'url'
+                      : 'text'
+                }
+                autoComplete={field.autoComplete}
                 aria-describedby={hint ? `${id}-hint` : undefined}
                 required={field.required}
                 value={d[field.name]}
@@ -210,6 +217,9 @@ export function ProviderFormFields({
                 }
               />
             )}
+            {provider === 'SoMark' && field.name === 'baseUrl' && (
+              <SoMarkRegion draft={d} change={change} />
+            )}
             {hint && (
               <p id={`${id}-hint`} className="text-sm text-fg-muted">
                 {hint}
@@ -218,6 +228,12 @@ export function ProviderFormFields({
           </div>
         )
       })}
+      {provider === 'SoMark' && (
+        <SoMarkModelOptions
+          options={d.somark}
+          onChange={(options) => change('somark', options)}
+        />
+      )}
       {provider === 'Bedrock' && d.bedrockAuthMode === 'assume_role' && (
         <p className="text-sm text-fg-muted">
           {t('settings.models.form.assumeRoleHint')}

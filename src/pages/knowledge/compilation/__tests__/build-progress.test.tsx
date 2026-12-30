@@ -4,9 +4,9 @@ import { buildEvents, progressPercent } from '../wiki/build-progress'
 it('keeps times and measured work without exposing provider or document text', () => {
   const trace = buildEvents(
     [
-      'created task artifact',
+      'created task wiki',
       '',
-      '09:48:59 Compiling artifact',
+      '09:48:59 Compiling wiki',
       '09:49:00 wiki MAP: file secret.pdf',
       'wiki REDUCE: dedup',
       'wiki PLAN: KB reconciliation',
@@ -57,4 +57,18 @@ it('keeps a bounded tail even if the provider repeats exceptionally long lines',
   expect([-1, 0, NaN, 0.1, 0.996, 1, 1.01].map(progressPercent)).toEqual([
     0, 0, 0, 10, 99, 100, 100,
   ])
+})
+
+it('classifies structure tasks and never includes untrusted log text', () => {
+  const rows = buildEvents(
+    'Queued structure rebuild\nReading compiled document structures\nPublished 30 structure records.\nStructure build failed. Check sources and retry.\nPublished 7 structure records. EXTRA',
+  )
+  expect(rows.map((row) => row.key)).toEqual([
+    'queued',
+    'running',
+    'complete',
+    'failed',
+    'logHidden',
+  ])
+  expect(JSON.stringify(rows)).not.toContain('EXTRA')
 })

@@ -21,7 +21,7 @@ export function useWatchFormChange(
 
       updateNodeForm(id, {
         ...value,
-        items: value.items?.slice() || [],
+        items: value.items ?? [],
       })
     })
 

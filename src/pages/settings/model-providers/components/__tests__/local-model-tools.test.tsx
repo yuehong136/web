@@ -408,18 +408,23 @@ it('registers a manual FunASR deployment as speech only without a stored key', a
       />,
     ),
   )
-  expect(field('local-model-url').value).toBe('http://localhost:8000/v1')
+  expect(field('local-model-url').value).toBe('')
+  expect(field('local-model-url').placeholder).toBe('')
+  expect(field('local-model-url').autocomplete).toBe('new-password')
   expect(
     document.querySelectorAll('#local-model-type [role="checkbox"]'),
   ).toHaveLength(1)
   expect(tools()).toBeNull()
   await change(field('local-model-name'), 'custom/sensevoice')
   await submit()
+  expect(save).not.toHaveBeenCalled()
+  await change(field('local-model-url'), 'https://speech.invalid/proxy/v1')
+  await submit()
   expect(save.mock.calls[0][2]).toMatchObject({
     llm_factory: 'FunASR',
     llm_name: 'custom/sensevoice',
     mdl_type: 'speech2text',
-    base_url: 'http://localhost:8000/v1',
+    base_url: 'https://speech.invalid/proxy/v1',
   })
   expect(save.mock.calls[0][2]).not.toHaveProperty('api_key')
 })

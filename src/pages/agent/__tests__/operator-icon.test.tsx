@@ -38,3 +38,29 @@ it('no longer renders A2UI and Note blank', async () => {
     expect(tile.querySelector('svg.lucide'), operator).not.toBeNull()
   }
 })
+
+it.each([
+  Operator.File,
+  Operator.Parser,
+  Operator.Tokenizer,
+  Operator.TokenChunker,
+  Operator.TitleChunker,
+  Operator.Extractor,
+  Operator.Compiler,
+  Operator.QueritSearch,
+])(
+  'uses the same visible glyph for %s on the canvas and in menus',
+  async (name) => {
+    await act(async () =>
+      root.render(
+        <>
+          <OperatorIcon name={name} />
+          <OperatorTile name={name} />
+        </>,
+      ),
+    )
+    const icons = host.querySelectorAll('svg.lucide')
+    expect(icons).toHaveLength(2)
+    expect(icons[0].innerHTML).toBe(icons[1].innerHTML)
+  },
+)

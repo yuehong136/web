@@ -94,7 +94,7 @@ test('setAgent does not backfill agent_canvas during graph-only updates', async 
 
   apiClient.put = (async (endpoint: string, data?: unknown) => {
     calls.push({ endpoint, data })
-    return { id: 'pipeline-1' }
+    return { update_time: 1234 }
   }) as typeof apiClient.put
 
   try {
@@ -133,7 +133,7 @@ test('updateSetting maps basic settings to the RESTful agent update contract', a
     config?: { baseURL?: string },
   ) => {
     calls.push({ endpoint, data, baseURL: config?.baseURL })
-    return true
+    return { update_time: 1234 }
   }) as typeof apiClient.put
 
   try {
@@ -195,6 +195,42 @@ test('runAgent uses the RESTful agent completion endpoint', async () => {
   assert.equal(calls[0]?.body.agent_id, 'agent-1')
   assert.equal(calls[0]?.body.query, 'hello')
   assert.equal(calls[0]?.body.session_id, 'session-1')
+})
+
+test('runPipeline queues the saved graph and uploads once without Agent session fields', async () => {
+  const originalFetch = globalThis.fetch
+  const controller = new AbortController()
+  const files = [{ id: 'upload' }]
+  const receipt = Response.json({
+    retcode: 0,
+    retmsg: 'success',
+    data: { message_id: 'queued' },
+  })
+  let requests = 0
+  globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+    requests++
+    assert.equal(
+      String(url),
+      'http://localhost:8000/api/v1/agents/chat/completions',
+    )
+    assert.equal(init?.method, 'POST')
+    assert.equal(init?.signal, controller.signal)
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      agent_id: 'graph',
+      stream: false,
+      files,
+    })
+    return receipt
+  }) as typeof fetch
+  try {
+    assert.equal(
+      await agentAPI.runPipeline('graph', files, controller.signal),
+      receipt,
+    )
+    assert.equal(requests, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test('runAgentSession uses the consolidated RESTful completion endpoint', async () => {
@@ -306,7 +342,7 @@ test('agent tag APIs preserve tokens and REST envelopes through the domain clien
   const calls: unknown[] = []
   apiClient.get = (async (endpoint: string, config: unknown) => {
     calls.push({ endpoint, config })
-    return []
+    return endpoint === '/agents' ? { canvas: [], total: 0 } : []
   }) as typeof apiClient.get
   apiClient.put = (async (endpoint: string, body: unknown) => {
     calls.push({ endpoint, body })
@@ -494,7 +530,7 @@ test('setAgent forwards classification labels without changing execution categor
   const calls: Record<string, unknown>[] = []
   apiClient.put = (async (_endpoint: string, data: Record<string, unknown>) => {
     calls.push(data)
-    return { id: 'agent' }
+    return { update_time: 1234 }
   }) as typeof apiClient.put
   try {
     await agentAPI.setAgent({
@@ -531,15 +567,17 @@ test('fetchSessions exports all matching pages within the REST limit', async (t)
         page_size: number
         keywords: string
       }
+      assert.equal(config?.withEnvelope, true)
       assert.equal(query.page_size, 100)
       const total = query.keywords === 'empty' ? 0 : 201
       const offset = (query.page - 1) * 100
       return {
         total,
-        sessions: Array.from(
+        data: Array.from(
           { length: Math.max(0, Math.min(100, total - offset)) },
           (_, index) => ({
             id: String(offset + index + 1),
+            name: 'Session',
           }),
         ),
       }
@@ -587,11 +625,55 @@ test('shared tool traces use the beta header and never the signed-in trace route
       assert.equal(options.signal, controller.signal)
       assert.deepEqual(options.headers, { Authorization: 'Bearer shared' })
       assert.equal(options.baseURL, agentAPI.externalApiBase.baseURL)
-      return []
+      assert.equal(options.responseContract, 'rest200')
+      assert.equal(options.withEnvelope, true)
+      return { retcode: 0, data: {} }
     },
   )
   await agentAPI.fetchSharedTrace('a/b', 'm/1', 'shared', controller.signal)
   assert.equal(get.mock.callCount(), 1)
+})
+
+test('a log reader distinguishes expiry from malformed data and never follows old trace envelopes', async (t) => {
+  const call = { tool_name: 'lookup', path: 'Agent', elapsed_time: 0.5 }
+  const step = { component_id: 'agent', trace: [call] }
+  let data: unknown = {}
+  const get = t.mock.method(apiClient, 'get', async () => ({
+    retcode: 0,
+    data,
+  }))
+  const read = () => agentAPI.fetchTrace('agent', 'message')
+  const shared = () => agentAPI.fetchSharedTrace('agent', 'message', 'beta')
+  assert.deepEqual(await read(), [])
+  assert.deepEqual(await shared(), [])
+  data = [step]
+  assert.deepEqual(await read(), data)
+  assert.deepEqual(await shared(), ['lookup'])
+  for (const malformed of [
+    null,
+    [],
+    { trace: [step] },
+    { data: [step] },
+    { traces: [step] },
+    [{ trace: [] }],
+    [{ ...step, trace: [null] }],
+  ]) {
+    data = malformed
+    const before = get.mock.callCount()
+    await assert.rejects(read(), { code: 'INVALID_TRACE' })
+    await assert.rejects(shared(), { code: 'INVALID_TRACE' })
+    assert.equal(get.mock.callCount(), before + 2)
+  }
+  for (const illegal of [
+    { ...call, arguments: { secret: 'private' } },
+    { ...call, result: 'private' },
+    { tool_name: 'alone' },
+    { ...call, tool_name: '' },
+    { ...call, elapsed_time: -1 },
+  ]) {
+    data = [{ ...step, trace: [illegal] }]
+    await assert.rejects(shared(), { code: 'INVALID_TRACE' })
+  }
 })
 
 test('a shared agent is asked for the version its link names', async (t) => {
@@ -661,4 +743,90 @@ test('copies keep the category and surface scoped conflicts without retrying ano
     await assert.rejects(agentAPI.createAgentCopy('Copy', dsl, source))
   }
   assert.equal(transport.mock.calls.length, 5)
+})
+
+test('save receipts require a valid server timestamp and never synthesize a canvas', async () => {
+  const original = apiClient.put
+  const request = { id: 'a1', title: 'Saved' }
+  try {
+    for (const data of [
+      true,
+      false,
+      null,
+      {},
+      { update_time: 0 },
+      { update_time: '1234' },
+      { update_time: -1 },
+      { update_time: Infinity },
+    ]) {
+      apiClient.put = (async () => data) as typeof apiClient.put
+      await assert.rejects(agentAPI.setAgent(request), {
+        code: 'INVALID_AGENT_RECEIPT',
+      })
+      await assert.rejects(agentAPI.updateSetting(request), {
+        code: 'INVALID_AGENT_RECEIPT',
+      })
+    }
+    apiClient.put = (async () => ({
+      update_time: 1789012345678,
+    })) as typeof apiClient.put
+    assert.deepEqual(await agentAPI.setAgent(request), {
+      update_time: 1789012345678,
+    })
+  } finally {
+    apiClient.put = original
+  }
+})
+
+test('Agent pages distinguish empty collections from retired or incomplete replies', async (t) => {
+  let payload: unknown
+  const get = t.mock.method(apiClient, 'get', async () => payload)
+  for (const data of [
+    null,
+    [],
+    { canvas: [] },
+    { canvas: [{ id: 'a' }], total: 0 },
+    { canvas: [], total: '0' },
+  ]) {
+    payload = data
+    await assert.rejects(agentAPI.listAgents(), {
+      code: 'INVALID_LIST_RESPONSE',
+    })
+  }
+  for (const data of [
+    [],
+    null,
+    { sessions: [], total: 0 },
+    { data: { sessions: [], total: 0 }, total: 0 },
+    { data: [] },
+    { data: [{ id: 'a' }], total: 1 },
+    { data: [{ id: 'a', name: 'n', user_id: 'u' }], total: 1 },
+    { data: [{ id: 'a', message: [] }], total: 1 },
+    { data: [{ id: 'a', messages: false }], total: 1 },
+  ]) {
+    payload = data
+    await assert.rejects(agentAPI.fetchSessions('demo'), {
+      code: 'INVALID_LIST_RESPONSE',
+    })
+  }
+  payload = { canvas: [], total: 0 }
+  assert.deepEqual(await agentAPI.listAgents(), payload)
+  payload = { data: [], total: 7 }
+  assert.deepEqual(await agentAPI.fetchSessions('demo'), {
+    sessions: [],
+    total: 7,
+  })
+  const sessions = [{ id: 'external', name: 'Short summary' }]
+  payload = { data: sessions, total: 1 }
+  const params = { id: 'external', user_id: 'reader', dsl: false }
+  assert.deepEqual(await agentAPI.fetchSessions('demo', params), {
+    sessions,
+    total: 1,
+  })
+  const config = (
+    get.mock.calls.at(-1)?.arguments as unknown[]
+  )[1] as RequestConfig
+  assert.equal(config.withEnvelope, true)
+  assert.deepEqual(config.params, params)
+  assert.equal(get.mock.calls.length, 17)
 })

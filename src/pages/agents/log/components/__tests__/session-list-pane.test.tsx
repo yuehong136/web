@@ -18,9 +18,16 @@ const params: AgentLogParams = {
   pageSize: 12,
 }
 const sessions = [
-  { id: 's1', status: 'success', update_time: 2000, round: 2 },
-  { id: 's2', status: 'failed', update_time: 1000, round: 1 },
-  { id: 's3', status: 'running', update_time: 500 },
+  {
+    id: 's1',
+    name: 'Stored title',
+    messages: [{ role: 'user', content: 'Question body' }],
+    status: 'success',
+    update_time: 2000,
+    round: 2,
+  },
+  { id: 's2', messages: [], status: 'failed', update_time: 1000, round: 1 },
+  { id: 's3', messages: [], status: 'running', update_time: 500 },
 ] as AgentSession[]
 let root: Root
 let container: HTMLDivElement
@@ -68,6 +75,8 @@ it('summarises only the current server page', () => {
 it('labels page-scoped counts and pages with the shared pager over the server total', async () => {
   const onChange = await renderPane()
   expect(container.querySelectorAll('li')).toHaveLength(3)
+  expect(container.textContent).toContain('Stored title')
+  expect(container.textContent).not.toContain('Question body')
   expect(container.textContent).toContain(
     'This page: 1 succeeded · 1 failed · 1 running',
   )
@@ -84,10 +93,12 @@ it('labels page-scoped counts and pages with the shared pager over the server to
   expect(onChange).toHaveBeenCalledWith({ sessionId: 's1' })
 })
 
-it('keeps the pager when a page-scoped filter leaves no rows', async () => {
+it('keeps the pager when a filter leaves no rows', async () => {
   await renderPane({ sessions: [], isFiltered: true })
   expect(container.textContent).toContain('No runs yet')
-  expect(container.textContent).toContain('Status filters apply to this page.')
+  expect(container.textContent).toContain(
+    'Filters apply to all matching sessions.',
+  )
   expect(container.textContent).toContain('1–12 / 40')
 })
 
@@ -161,4 +172,21 @@ it('shows each stored reply with its own citations after traces expire, then cle
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
   }
+})
+
+it('renders a personal session summary without inventing telemetry', async () => {
+  const rows = [{ id: 'mine', name: 'My session' }]
+  const onChange = await renderPane({
+    sessions: rows,
+    pageSessions: rows,
+    total: 1,
+  })
+  expect(container.textContent).toContain('My session')
+  expect(container.textContent).not.toMatch(
+    /succeeded|rounds|Warning|Duration/i,
+  )
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('li button')!.click(),
+  )
+  expect(onChange).toHaveBeenCalledWith({ sessionId: 'mine' })
 })

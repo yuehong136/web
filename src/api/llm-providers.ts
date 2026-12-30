@@ -19,6 +19,7 @@ import {
   modelImportResultSchema,
   type ModelImport,
   tenantModelSchema,
+  soMarkOptionsSchema,
   discoveredModelSchema,
   type InstanceInput,
   type ConnectionCandidate,
@@ -116,6 +117,12 @@ function confirmedModel(
     row.data.name !== input.model_name ||
     row.data.max_tokens !== input.max_tokens ||
     row.data.is_tools !== input.is_tools ||
+    Object.entries(soMarkOptionsSchema.parse(input.extra ?? {})).some(
+      ([key, value]) =>
+        row.data.extra?.[
+          key as keyof NonNullable<InstanceModelInput['extra']>
+        ] !== value,
+    ) ||
     row.data.model_types.length !== input.model_types.length ||
     !input.model_types.every((type) => row.data.model_types.includes(type))
   )
@@ -255,7 +262,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             region: z.literal(region),
             name: z.literal(name),
             is_tools: z.boolean(),
-            max_tokens: count,
+            context_length: count,
           })
           .safeParse(response)
         if (!parsed.success) invalid()
@@ -365,7 +372,7 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       )
       const parsed = modelImportResultSchema(
         instance,
-        input.model_names,
+        input.models.map((model) => model.model_name),
       ).safeParse(response)
       if (!parsed.success) invalid()
       return parsed.data
@@ -452,10 +459,12 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
       provider: string,
       instance: string,
       model?: Pick<TenantModel, 'id' | 'name' | 'model_types'>,
+      signal?: AbortSignal,
     ) => {
       const result = verifiedModel(
         await apiClient.get(`${instancePath(provider, instance)}/connection`, {
           ...rest,
+          signal,
           ...(model && { params: { model_id: modelIdSchema.parse(model.id) } }),
           cache: 'no-store',
         }),
@@ -527,7 +536,10 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             model_name: input.model_name,
             model_type: input.model_types,
             max_tokens: input.max_tokens,
-            extra: { is_tools: input.is_tools },
+            extra: {
+              ...soMarkOptionsSchema.parse(input.extra ?? {}),
+              is_tools: input.is_tools,
+            },
           },
           rest,
         ),
@@ -547,7 +559,10 @@ export function createModelProvidersAPI(origin = API_BASE_URL) {
             model_id: modelIdSchema.parse(id),
             model_type: input.model_types,
             max_tokens: input.max_tokens,
-            extra: { is_tools: input.is_tools },
+            extra: {
+              ...soMarkOptionsSchema.parse(input.extra ?? {}),
+              is_tools: input.is_tools,
+            },
           },
           rest,
         ),

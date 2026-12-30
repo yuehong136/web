@@ -97,3 +97,36 @@ test('node contents change with configuration, not with position', () => {
   state().setNodes([...state().nodes, node('c')])
   assert.equal(selectNodeContents(state()).length, 3)
 })
+
+test('form drafts stay editable without changing saved nodes or previous edits', () => {
+  const neighbor = node('b')
+  useGraphStore.setState({ nodes: [node('a'), neighbor], edges: [] })
+  const draft = {
+    tools: [{ params: { dataset_ids: ['first'] } }],
+    items: [{ examples: ['one'] }],
+  }
+  state().updateNodeForm('a', draft)
+  const first = state().nodes[0]
+  const selected = draft.tools[0].params.dataset_ids
+  selected.splice(0, 1, 'second')
+  draft.items[0].examples.push('two')
+  assert.deepEqual(first.data.form, {
+    tools: [{ params: { dataset_ids: ['first'] } }],
+    items: [{ examples: ['one'] }],
+  })
+
+  state().updateNodeForm('a', selected, ['tools', 0, 'params', 'dataset_ids'])
+  const second = state().nodes[0]
+  selected.length = 0
+  state().updateNodeForm('a', selected, ['tools', 0, 'params', 'dataset_ids'])
+  assert.deepEqual((first.data.form as typeof draft).tools, [
+    { params: { dataset_ids: ['first'] } },
+  ])
+  assert.deepEqual((second.data.form as typeof draft).tools, [
+    { params: { dataset_ids: ['second'] } },
+  ])
+  assert.deepEqual((state().nodes[0].data.form as typeof draft).tools, [
+    { params: { dataset_ids: [] } },
+  ])
+  assert.equal(state().nodes[1], neighbor)
+})

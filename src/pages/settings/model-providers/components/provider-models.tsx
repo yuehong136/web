@@ -31,7 +31,9 @@ import {
 import { formatCount } from '@/pages/settings/model-gateway/utils'
 import { sortProviderTags } from './available-model-filters'
 import { ModelMutationError } from './model-mutation-error'
-import { ModelRowActions } from './model-row-actions'
+import { ModelBatchVerification } from './model-batch-verification'
+import { useModelVerification } from './use-model-verification'
+import { ModelProbeStatus, ModelRowActions } from './model-row-actions'
 import {
   contextLabel,
   providerModelStatus,
@@ -122,6 +124,8 @@ export function ProviderModels({
         model.name.toLowerCase().includes(term) ||
         model.instance_name.toLowerCase().includes(term)),
   )
+  const verification = useModelVerification(shown)
+  const [checking, setChecking] = useState(false)
   const usesOf = (model: TenantModel) =>
     defaults
       .filter((row) => row.enable && row.model_id === model.id)
@@ -193,6 +197,12 @@ export function ProviderModels({
               ))
             : null}
         </fieldset>
+        {models.length > 1 && (
+          <ModelBatchVerification
+            verification={verification}
+            disabled={mutation.isPending || checking}
+          />
+        )}
         <Input
           type="search"
           inputSize="sm"
@@ -241,6 +251,7 @@ export function ProviderModels({
               const entry = index.get(model.id)
               const uses = usesOf(model)
               const on = model.status === 'active'
+              const needsType = !model.model_types.length
               const facts = [
                 model.instance_name === 'default'
                   ? t('common.modelPicker.defaultConnection')
@@ -265,6 +276,14 @@ export function ProviderModels({
                       >
                         {model.name}
                       </span>
+                      {!needsType && (
+                        <ModelProbeStatus
+                          status={
+                            verification.statuses[model.id] ??
+                            model.extra?.verify
+                          }
+                        />
+                      )}
                     </span>
                     <span className="flex min-w-0 items-center gap-space-xs">
                       {uses.length ? (
@@ -284,11 +303,21 @@ export function ProviderModels({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <ModelCapabilities
-                      types={model.model_types}
-                      visibleTypes={3}
-                      tools={model.is_tools}
-                    />
+                    {needsType ? (
+                      <Badge
+                        tone="warning"
+                        variant="soft"
+                        className="whitespace-nowrap"
+                      >
+                        {t('settings.models.instances.needsType')}
+                      </Badge>
+                    ) : (
+                      <ModelCapabilities
+                        types={model.model_types}
+                        visibleTypes={3}
+                        tools={model.is_tools}
+                      />
+                    )}
                   </TableCell>
                   <TableCell className="text-right text-xs whitespace-nowrap text-fg-muted tabular-nums">
                     {contextLabel(model, entry) ?? '—'}
@@ -317,7 +346,13 @@ export function ProviderModels({
                   <TableCell>
                     <ModelRowActions
                       model={model}
-                      pending={mutation.isPending}
+                      pending={
+                        mutation.isPending || verification.busy || checking
+                      }
+                      onChecking={(next) => {
+                        if (next) verification.clear()
+                        setChecking(next)
+                      }}
                       onToggle={(next) => {
                         // Turning off a default model breaks that use, so
                         // say which one before doing it.

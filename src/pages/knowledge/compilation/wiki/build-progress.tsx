@@ -15,10 +15,21 @@ import {
 /** Worker output may include document names, provider responses and stack traces.
  * Only translate known events and display bounded counters, never the raw line. */
 function event(line: string) {
-  if (/^created task \w+$/i.test(line)) return { key: 'queued' } as const
-  if (/^Compiling (artifact|skill|structure)$/i.test(line))
+  if (line === 'Queued structure rebuild') return { key: 'queued' } as const
+  if (line === 'Reading compiled document structures')
     return { key: 'running' } as const
-  if (/^Compiled (artifact|skill|structure)$/i.test(line))
+  if (/^Published \d{1,9} structure records\.$/.test(line))
+    return { key: 'complete' } as const
+  if (
+    /^(Structure build failed|Compiled structures changed before admission)/.test(
+      line,
+    )
+  )
+    return { key: 'failed' } as const
+  if (/^created task \w+$/i.test(line)) return { key: 'queued' } as const
+  if (/^Compiling (wiki|artifact|skill|structure)$/i.test(line))
+    return { key: 'running' } as const
+  if (/^Compiled (wiki|artifact|skill|structure)$/i.test(line))
     return { key: 'complete' } as const
   if (/^Pause requested|\[Canceled\]$/i.test(line))
     return { key: 'buildStopped' } as const
@@ -83,15 +94,19 @@ export function BuildProgress({
         <strong className="min-w-0 flex-1 text-base font-medium">
           {title}
         </strong>
-        <span className="text-sm text-fg-muted tabular-nums">{percent}%</span>
+        {progress >= 0 && (
+          <span className="text-sm text-fg-muted tabular-nums">{percent}%</span>
+        )}
         {action}
       </div>
-      <TaskProgress
-        value={percent}
-        max={100}
-        label={title}
-        description={`${percent}%`}
-      />
+      {progress >= 0 && (
+        <TaskProgress
+          value={percent}
+          max={100}
+          label={title}
+          description={`${percent}%`}
+        />
+      )}
       {!inSheet && (
         <h3 className="text-xs font-medium text-fg-muted">{label}</h3>
       )}
@@ -152,7 +167,15 @@ export function BuildLogSheet({
         <BuildProgress
           {...props}
           inSheet
-          title={t('knowledge.compilation.running')}
+          title={
+            props.progress >= 1
+              ? t('knowledge.compilation.complete')
+              : props.progress < 0
+                ? props.message.startsWith('Pause requested')
+                  ? t('knowledge.compilation.buildStopped')
+                  : t('knowledge.compilation.buildFailed')
+                : t('knowledge.compilation.running')
+          }
         />
       </SheetContent>
     </Sheet>

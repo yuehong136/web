@@ -1,5 +1,15 @@
 export default {
   chat: {
+    turnThinking: {
+      label: 'Thinking',
+      useAppThinking: 'Use app setting',
+      appThinkingHelp: 'Off unless the app enables thinking.',
+      systemThinking: 'System default',
+      systemThinkingHelp: 'Use the system setting, currently off.',
+      nextThinking: 'Thinking for the next question',
+      on: 'On',
+      off: 'Off',
+    },
     retrievalDepth: {
       pin: 'Remember this depth for this app',
       unpin: 'Use this depth for the next question only',
@@ -180,6 +190,10 @@ export default {
       openFailed: 'Failed to open artifact',
     },
     composer: {
+      resize: 'Resize message input',
+      resizeHint:
+        'Drag or use the arrow keys to resize. Double-click or press Enter to fit the draft.',
+      autoHeight: 'Fits the draft',
       startRecording: 'Start voice input',
       stopRecording: 'Stop and transcribe',
       cancelRecording: 'Cancel voice input',
@@ -493,7 +507,8 @@ export default {
       description: 'Assistant description',
       descriptionPlaceholder: 'Enter a description',
       emptyResponse: 'Empty response',
-      emptyResponseTip: 'Returned when nothing relevant is retrieved',
+      emptyResponseTip:
+        'Show this reply when a standard or deep search finds no relevant results and there is no attachment to use. Leave it blank to let the model answer.',
       emptyResponsePlaceholder: "e.g. Sorry, I couldn't find anything relevant",
       prologue: 'Opening message',
       prologueTip: 'Greeting shown when a conversation starts',
@@ -505,9 +520,6 @@ export default {
       tts: 'Read answers aloud automatically',
       ttsTip:
         'Reads each answer aloud once it is complete. Every reading calls the speech model and is billed.',
-      tocEnhance: 'TOC enhancement',
-      tocEnhanceTip:
-        "Use the documents' table of contents to improve retrieval",
       tavilyTip: 'Adds web search results to answers',
       tavilyKey: 'Tavily API key',
       tavilyHelp: 'How to get one?',
@@ -525,9 +537,6 @@ export default {
       topNTip: 'Maximum number of chunks returned by retrieval',
       refineMultiturn: 'Multi-turn optimization',
       refineMultiturnTip: 'Use the conversation context to refine follow-ups',
-      useKnowledgeGraph: 'Use knowledge graph',
-      useKnowledgeGraphTip:
-        'Look up entities and relationships in the knowledge graph to answer questions that require multiple steps. The extra searches may take longer.',
       reasoning: 'Deep knowledge search',
       reasoningTip:
         'By default, search the knowledge base in multiple rounds for each question.',

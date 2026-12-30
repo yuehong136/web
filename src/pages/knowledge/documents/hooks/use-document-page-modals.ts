@@ -1,4 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from '@/lib/toast'
+import { TaskStatus } from '../constants'
 import type { ReparseOptions } from '@/api/knowledge-document-ingest'
 import { DocumentCreationMode } from '@/api/knowledge-rest'
 import { useConsumedSearchFlag } from '@/hooks/use-consumed-search-flag'
@@ -38,7 +41,12 @@ export function useDocumentPageModals({
   const [newDocName, setNewDocName] = useState('')
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deletingDocId, setDeletingDocId] = useState('')
-  const [bulkDeleteIds, setBulkDeleteIds] = useState<string[] | null>(null)
+  const { t } = useTranslation()
+  const [bulkDelete, setBulkDelete] = useState<{
+    ids: string[]
+    skipped: number
+  } | null>(null)
+  const deletePending = useRef(false)
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const [reparseModalOpen, setReparseModalOpen] = useState(false)
   const [reparsingDocs, setReparsingDocs] = useState<Document[]>([])
@@ -183,28 +191,74 @@ export function useDocumentPageModals({
     setDeletingDocId('')
   }, [deletingDocId, actions, onDeleted])
 
+  const deletable = useCallback(
+    (candidates?: string[]) => {
+      const allowed = candidates && new Set(candidates)
+      return listState.selectedDocuments
+        .filter(
+          ({ id, run }) =>
+            (!allowed || allowed.has(id)) &&
+            run !== TaskStatus.RUNNING &&
+            run !== TaskStatus.SCHEDULE,
+        )
+        .map(({ id }) => id)
+    },
+    [listState.selectedDocuments],
+  )
+
   const handleBulkDelete = useCallback(() => {
-    const docIds = listState.selectedDocuments.map((doc) => doc.id)
-    if (docIds.length) setBulkDeleteIds(docIds)
-  }, [listState.selectedDocuments])
+    if (deletePending.current || !listState.selectedDocuments.length) return
+    const ids = deletable()
+    if (!ids.length) {
+      toast.warning(t('knowledge.documents.bulkDeleteProcessing'))
+      return
+    }
+    setBulkDelete({
+      ids,
+      skipped: listState.selectedDocuments.length - ids.length,
+    })
+  }, [deletable, listState.selectedDocuments.length, t])
 
   const cancelBulkDelete = useCallback(() => {
-    if (!isBulkDeleting) setBulkDeleteIds(null)
-  }, [isBulkDeleting])
+    if (!deletePending.current) setBulkDelete(null)
+  }, [])
 
   const confirmBulkDelete = useCallback(async () => {
-    if (!bulkDeleteIds || isBulkDeleting) return
-    const docIds = bulkDeleteIds
+    if (!bulkDelete || deletePending.current) return
+    // A poll can change the rows under an open confirmation. Never add a
+    // newly eligible document or submit a different count without review.
+    const ids = deletable(bulkDelete.ids)
+    if (!ids.length) {
+      setBulkDelete(null)
+      if (listState.selectedDocuments.length)
+        toast.warning(t('knowledge.documents.bulkDeleteProcessing'))
+      return
+    }
+    if (ids.length !== bulkDelete.ids.length) {
+      setBulkDelete({
+        ids,
+        skipped: listState.selectedDocuments.length - ids.length,
+      })
+      return
+    }
+    deletePending.current = true
     setIsBulkDeleting(true)
     try {
-      if (!(await actions.handleDelete(docIds))) return
-      onDeleted?.(docIds)
-      listState.clearSelection()
-      setBulkDeleteIds(null)
+      if (!(await actions.handleDelete(ids))) return
+      onDeleted?.(ids)
+      setBulkDelete(null)
     } finally {
+      deletePending.current = false
       setIsBulkDeleting(false)
     }
-  }, [actions, bulkDeleteIds, isBulkDeleting, listState, onDeleted])
+  }, [
+    actions,
+    bulkDelete,
+    deletable,
+    listState.selectedDocuments.length,
+    onDeleted,
+    t,
+  ])
 
   const handleShowChunkMethodModal = useCallback(
     (doc: Document) => {
@@ -279,7 +333,8 @@ export function useDocumentPageModals({
     requestDelete,
     handleDelete,
     handleBulkDelete,
-    bulkDeleteIds,
+    bulkDeleteIds: bulkDelete?.ids ?? null,
+    bulkDeleteSkipped: bulkDelete?.skipped ?? 0,
     isBulkDeleting,
     cancelBulkDelete,
     confirmBulkDelete,

@@ -7,14 +7,11 @@ import { CompilerSummary } from './compiler-summary'
 import { RagNode } from './index'
 
 function InnerExtractorNode({ data, ...props }: NodeProps<IRagNode>) {
-  const form = data.form as
-    { llm_id?: string; compilation_template_group_ids?: unknown } | undefined
+  const form = data.form as { llm_id?: string } | undefined
   return (
     <RagNode {...props} data={data}>
       <LLMLabelCard llmId={form?.llm_id} hasDefault />
-      {data.label === Operator.Compiler && (
-        <CompilerSummary value={form?.compilation_template_group_ids} />
-      )}
+      {data.label === Operator.Compiler && <CompilerSummary value={form} />}
     </RagNode>
   )
 }

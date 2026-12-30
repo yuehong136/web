@@ -151,9 +151,13 @@ async function owner(): Promise<OwnerReadback> {
   const forms: FormReadback[] = []
   for (const input of inputs) {
     assert.ok(
-      ['VolcEngine', 'PaddleOCR', 'OpenRouter', 'SoMark'].includes(
-        input.provider,
-      ),
+      [
+        'VolcEngine',
+        'PaddleOCR',
+        'OpenRouter',
+        'SoMark',
+        'XunFei Spark',
+      ].includes(input.provider),
     )
     const draft = { ...createProviderDraft(input.provider), ...input.values }
     loopback(
@@ -174,6 +178,15 @@ async function owner(): Promise<OwnerReadback> {
       '',
     )
     assert.ok(candidate.custom_model)
+    if (input.provider === 'XunFei Spark') {
+      assert.equal(candidate.custom_model.model_name, 'spark-x2.5-1.7b')
+      assert.equal(candidate.custom_model.max_tokens, 128000)
+      assert.equal(candidate.custom_model.is_tools, true)
+      assert.ok(
+        candidate.api_key === draft.apiKey &&
+          !candidate.api_key.startsWith('{'),
+      )
+    }
     const before = await inventory()
     const verified = await api.verifyConnection(input.provider, candidate)
     assert.equal(verified.verified, true)
@@ -207,8 +220,20 @@ async function owner(): Promise<OwnerReadback> {
     assert.equal(
       instances.find((row) => row.instance_name === input.instanceName)
         ?.has_api_key,
-      true,
+      Boolean(candidate.api_key),
     )
+    if (input.provider === 'SoMark') {
+      assert.equal(candidate.api_key, '')
+      assert.deepEqual(candidate.custom_model.extra, {
+        ...draft.somark,
+        somark_cs_format: 'image',
+      })
+      assert.deepEqual(model.extra, {
+        ...candidate.custom_model.extra,
+        verify: 'success',
+        is_tools: false,
+      })
+    }
     forms.push({
       provider: input.provider,
       instanceName: input.instanceName,
@@ -243,7 +268,7 @@ async function owner(): Promise<OwnerReadback> {
     const instance = (await api.instances(form.provider)).find(
       (row) => row.instance_name === form.instanceName,
     )!
-    assert.equal(instance.has_api_key, true)
+    assert.equal(instance.has_api_key, form.provider !== 'SoMark')
     assert.equal(instance.base_url, form.candidate.base_url)
   }
   for (const item of defaults)

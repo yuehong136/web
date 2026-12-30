@@ -7,7 +7,8 @@ import { useRef, type ChangeEvent, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PenLine, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import { MAX_AVATAR_BYTES, takeAvatarFile } from '@/components/ui/avatar-file'
 import { EntityAvatar } from '@/components/patterns/entity-avatar'
 
 interface AvatarUploadProps {
@@ -64,7 +65,7 @@ export function AvatarUpload({
   }
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = takeAvatarFile(e.currentTarget)
     if (!file) return
 
     // 验证文件类型
@@ -73,8 +74,7 @@ export function AvatarUpload({
       return
     }
 
-    // 验证文件大小 (5MB)
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_AVATAR_BYTES) {
       toast.error(t('memory.upload.tooLarge'))
       return
     }
@@ -89,9 +89,6 @@ export function AvatarUpload({
       toast.error(t('memory.upload.readFailed'))
     }
     reader.readAsDataURL(file)
-
-    // 清空 input 以支持重复选择同一文件
-    e.target.value = ''
   }
 
   const handleRemove = (e: MouseEvent) => {

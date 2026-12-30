@@ -98,7 +98,12 @@ export const HomePage = () => {
   const goToNewChat = useNewChat()
   const visit = useLocation()
   const isLeaving = useIsLeaving()
-  const { retrievalDepth: depth, setRetrievalDepth } = useHomeStore()
+  const {
+    thinkingMode,
+    setThinkingMode,
+    retrievalDepth: depth,
+    setRetrievalDepth,
+  } = useHomeStore()
 
   // 打开的会话由地址决定；新会话用什么来回答，由输入框里的选择决定
   const selection = useHomeSelection()
@@ -285,13 +290,19 @@ export const HomePage = () => {
     const accepted = sendFromWelcome(() => {
       if (methods.choices.length)
         return sendMessage(question, [], { methods: methods.choices })
-      if (appId) return sendMessage(question, [], { retrievalDepth, docIds })
+      if (appId)
+        return sendMessage(question, [], {
+          thinkingMode,
+          retrievalDepth,
+          docIds,
+        })
       return sendMessage(
         question,
         attachments.enabled ? attachments.readyFiles() : [],
       )
     })
     if (accepted === false) return
+    if (thinkingMode !== undefined) setThinkingMode(undefined)
     if (depth !== undefined) setRetrievalDepth(undefined)
     if (methods.choices.length) methods.clear()
     clearDraft(draftKey, inputValue)
@@ -300,7 +311,12 @@ export const HomePage = () => {
   }
   // 回答生成期间写下的下一条：排队的内容离开输入框，回答完成后自动发出
   const queueDraft = (text: string) => {
-    queue.add(withQuote(quote, text.trim()), { retrievalDepth, docIds })
+    queue.add(withQuote(quote, text.trim()), {
+      thinkingMode,
+      retrievalDepth,
+      docIds,
+    })
+    setThinkingMode(undefined)
     setRetrievalDepth(undefined)
     clearDraft(draftKey, text)
     clearQuote(draftKey, quote)
@@ -309,6 +325,7 @@ export const HomePage = () => {
   const editQueued = (id: string) => {
     const message = queue.take(id)
     if (message) {
+      setThinkingMode(message.options.thinkingMode)
       setRetrievalDepth(message.options.retrievalDepth ?? null)
       documents?.setDocIds(message.options.docIds ?? [])
       reopenMessage(message.text)

@@ -13,7 +13,10 @@ export const namespacesForPath = (pathname: string): LocaleNamespace[] => {
       pathname,
     )
   ) {
-    domains.push('agent', 'flow', 'chat', 'knowledge', 'mcp')
+    domains.push('agent', 'flow', 'chat', 'mcp')
+    // A bare canvas uses the knowledge catalog only inside node forms and
+    // the run workbench. Other agent pages have their own consumers.
+    if (!/^\/agent\/[^/]+\/?$/.test(pathname)) domains.push('knowledge')
     // One agent's own pages carry no list of agents.
     if (!/^\/agent\//.test(pathname)) domains.push('agents')
     if (/^\/agent\/[^/]+\/runs(\/|$)/.test(pathname)) domains.push('runs')

@@ -24,6 +24,31 @@ export default {
       queued:
         'Request submitted. Refresh to check which files have been added.',
       add: 'Add ({{count}})',
+      manage: 'Manage knowledge base links',
+      manageFile: 'Manage links for {{name}}',
+      links: 'Links',
+      chooseFolder: 'Add all files in {{name}}',
+      folderHint:
+        'All files in the selected folders and their subfolders will be added. Existing links will stay in place.',
+      review: 'Review link changes',
+      selection: 'Linked and selected knowledge bases',
+      search: 'Search knowledge bases',
+      noMatches: 'No matching knowledge bases.',
+      linkTarget: 'Link to {{name}}',
+      adding: 'Add',
+      removing: 'Remove',
+      kept: 'Linked',
+      apply: 'Apply changes',
+      reviewCount: 'Review changes ({{count}})',
+      impact:
+        'Removing links will delete this document and its parsing results from the marked knowledge bases ({{count}}). The original file will stay in your library.',
+      back: 'Back',
+      saved: 'Knowledge base links updated.',
+      reload: 'Check current links',
+      checkAgain:
+        'The changes could not be confirmed. Check the current links before trying again.',
+      unavailable:
+        'The file or its links are unavailable. Refresh the file list or check your access.',
       unselect: 'Deselect {{name}}',
     },
     nameValidation: {
@@ -254,6 +279,8 @@ export default {
         namePlaceholder: 'For example: Product manuals',
         description: 'Description',
         descriptionPlaceholder: 'What it holds and what it is for',
+        descriptionAfterCreate:
+          'You can add a description in Settings after creating the knowledge base.',
         language: 'Language',
         languageHint:
           'The main language of your documents. It affects how words are recognized and found.',
@@ -751,9 +778,6 @@ export default {
       raptor: {
         options: 'RAPTOR summaries',
         afterParsing: 'Run RAPTOR after parsing this document',
-        clusteringMethod: 'Clustering method',
-        clusteringMethodTooltip:
-          'GMM uses Gaussian mixture clustering; AHC uses hierarchical clustering. Changes apply on the next RAPTOR run.',
         enable: 'Improve retrieval with RAPTOR',
         enableHint:
           'Summarizes related content, for questions that draw on several places',
@@ -766,19 +790,16 @@ export default {
         promptHint:
           'Tells the model how to summarize. {cluster_content} is replaced with the content',
         promptPlaceholder: 'Enter a summarization prompt',
+        clusteringThreshold: 'Split percentile',
+        clusteringThresholdHint:
+          'The least similar neighbors split first. Higher values allow more potential splits.',
+        clusteringRatio: 'Group ratio limit',
+        clusteringRatioHint:
+          'Limits groups per level. At 0.5, ten chunks form up to five groups. At 0, they form one.',
         defaultPrompt:
-          'Summarize the key points of the following content. Be concise, accurate, and highlight the important information.\n\n{cluster_content}\n\nSummary:',
-        maxToken: 'Max tokens',
-        maxTokenHint: 'The longest a summary can be',
-        threshold: 'Clustering threshold',
-        thresholdHint: 'The higher, the smaller and more alike each group',
-        thresholdTooltip:
-          'In RAPTOR, chunks are clustered by semantic similarity. Higher thresholds create fewer chunks in each cluster; lower thresholds create larger clusters.',
-        maxCluster: 'Max clusters',
-        maxClusterHint: 'The most groups the content is divided into',
-        randomSeed: 'Random seed',
-        randomSeedHint: 'The same number gives the same groups when run again',
-        randomSeedTitle: 'Generate random seed',
+          'Write a short title on the first line and a summary below it. Keep the source language, facts and numbers.\n\n{cluster_content}',
+        maxToken: 'Maximum summary tokens',
+        maxTokenHint: 'Choose 512–2048 tokens per summary',
       },
       configuration: {
         selectParser: 'Choose a chunk method first',
@@ -909,7 +930,7 @@ export default {
         newest: 'Newest uploads first',
         oldest: 'Oldest uploads first',
         name: 'Name',
-        largest: 'Largest files first',
+        updated: 'Recently modified first',
       },
       inspector: {
         testRetrieval: 'Test retrieval in this document',
@@ -948,6 +969,12 @@ export default {
       confirm: 'Confirm',
       deleteTitle: 'Confirm deletion',
       deleteDescription: 'Delete this document? This action cannot be undone.',
+      bulkDeleteProcessing:
+        'All selected documents are queued or parsing. Try again when processing finishes.',
+      bulkDeletePartial_one:
+        'Delete {{count}} document? {{skipped}} queued or parsing will stay selected.',
+      bulkDeletePartial_other:
+        'Delete {{count}} documents? {{skipped}} queued or parsing will stay selected.',
       bulkDeleteConfirm_one: 'Delete {{count}} selected document?',
       bulkDeleteConfirm_other: 'Delete {{count}} selected documents?',
       time: {
@@ -1065,6 +1092,7 @@ export default {
         statusFallback: 'Status {{status}}',
       },
       taskStatus: {
+        scheduled: 'Queued',
         runningPercent: 'Parsing {{percent}}%',
         unstart: 'Not started',
         running: 'Running',
@@ -1300,8 +1328,6 @@ export default {
         title: 'Search failed',
         scopeMismatch:
           'The returned passages fall outside the selected document scope. Check the source and retry.',
-        graphScope:
-          'Knowledge graph search does not support document or metadata restrictions yet. Turn it off in settings, or clear both restrictions before retrying.',
         reviewConfig: 'Review search settings',
         failed:
           'The search request did not complete. Check the filter settings and model availability, then retry.',
@@ -1315,7 +1341,6 @@ export default {
         threshold: 'Threshold {{value}}',
         vectorWeight: 'Vector weight {{value}}',
         topK: 'Top-K {{value}}',
-        knowledgeGraph: 'Knowledge graph',
         keyword: 'Keyword boost',
         crossLanguages: '{{count}} cross-language',
         metadataAuto: 'Auto metadata filter',
@@ -1347,7 +1372,6 @@ export default {
           'Used to combine keyword similarity with vector similarity or rerank score.',
         topKTooltip:
           'Number of chunks initially recalled or sent into the rerank model.',
-        useKg: 'Use knowledge graph',
         highlight: 'Highlight matching text',
         keyword: 'Keyword boost',
         crossLanguage: 'Cross-language translation',
@@ -1806,9 +1830,6 @@ export default {
         singleFile: 'Single file',
         global: 'Global',
         maxToken: 'Max token',
-        threshold: 'Clustering threshold',
-        maxCluster: 'Max clusters',
-        randomSeed: 'Random seed',
         prompt: 'Prompt',
         graphRagEnhancement: 'GraphRAG enhancement',
         method: 'Method',

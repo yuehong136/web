@@ -92,7 +92,10 @@ const fill = async () => {
 }
 
 it('shows successful creation immediately as a toast and runs the success callback', async () => {
-  createKnowledge.mockResolvedValue({ kb_id: 'created-id' })
+  createKnowledge.mockResolvedValue({
+    kb_id: 'created-id',
+    name: 'my_knowledge (1)',
+  })
   await fill()
   await act(async () => {
     await form.submit()
@@ -101,6 +104,7 @@ it('shows successful creation immediately as a toast and runs the success callba
   expect(
     container.querySelector('[data-sonner-toast][data-type="success"]'),
   ).toBeTruthy()
+  expect(container.textContent).toContain('my_knowledge (1)')
   expect(created).toHaveBeenCalledExactlyOnceWith('created-id')
   expect(form.formData.name).toBe('')
 })

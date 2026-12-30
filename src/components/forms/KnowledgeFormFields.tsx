@@ -2,6 +2,7 @@
 
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLanguageOptions } from '@/hooks/use-language-options'
 import { useFormContext } from 'react-hook-form'
 import { LockKeyhole, SlidersHorizontal, UsersRound } from 'lucide-react'
 import { DelimiterPreview } from './delimiter-preview'
@@ -29,6 +30,7 @@ export { LayoutRecognizeFormField } from './layout-recognize-form-field'
 export function NumberField({
   copy,
   details = true,
+  compact = false,
   ...props
 }: Omit<
   ComponentProps<typeof SliderInputFormField>,
@@ -38,12 +40,13 @@ export function NumberField({
   copy: string
   /** Whether there is more to say than the hint. */
   details?: boolean
+  compact?: boolean
 }) {
   const { t } = useTranslation()
   const label = t(`knowledge.settings.${copy}`)
   return (
     <SliderInputFormField
-      layout="stacked"
+      layout={compact ? 'compact' : 'stacked'}
       label={label}
       help={
         <FieldHelp
@@ -83,6 +86,9 @@ function DelimiterField({ name, copy }: { name: string; copy: string }) {
             details={t(`knowledge.settings.fields.${copy}Tooltip`)}
           >
             <Input
+              ref={field.ref}
+              aria-required
+              onBlur={field.onBlur}
               value={showEscapes(field.value)}
               onChange={(event) =>
                 field.onChange(readEscapes(event.target.value))
@@ -123,6 +129,7 @@ export const DelimiterFormField = () => (
 
 export const AutoKeywordsFormField = () => (
   <NumberField
+    compact
     name="parser_config.auto_keywords"
     copy="fields.autoKeywords"
     max={30}
@@ -131,6 +138,7 @@ export const AutoKeywordsFormField = () => (
 
 export const AutoQuestionsFormField = () => (
   <NumberField
+    compact
     name="parser_config.auto_questions"
     copy="fields.autoQuestions"
     max={10}
@@ -233,6 +241,10 @@ export function MinerUOptionsFormField() {
   const { t } = useTranslation()
   const form = useFormContext()
   const documentScope = useDocumentParserFields()
+  const languageOptions = useLanguageOptions(
+    mineruLanguageOptions(documentScope),
+    form.watch('parser_config.mineru_lang'),
+  )
   const layoutRecognize = form.watch('parser_config.layout_recognize')
   if (!layoutRecognize?.toLowerCase().includes('mineru')) return null
 
@@ -270,7 +282,7 @@ export function MinerUOptionsFormField() {
             <SelectWithSearch
               value={field.value || 'English'}
               onChange={field.onChange}
-              options={mineruLanguageOptions(documentScope)}
+              options={languageOptions}
               placeholder={t(`${copy}LanguagePlaceholder`)}
             />
           </StackedField>

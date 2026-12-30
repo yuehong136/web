@@ -667,3 +667,44 @@ it('settles a reasoning step while the same answer is still streaming', async ()
   ).toContain('Current answer')
   expect(host.querySelector('[data-reasoning="thinking"]')).toBeNull()
 })
+
+it('keeps literal fallback answers visible across streaming, completion and history without turning tags into DOM', async () => {
+  for (const phase of ['running', 'completed', undefined] as const) {
+    for (const content of [
+      '<abc>',
+      '<b title="a > b">none</b>',
+      '<img src="missing" alt="none">',
+      '<span></span>',
+      '2 < 3 & 4 > 1',
+    ]) {
+      await act(async () =>
+        root.render(
+          <MessageParts
+            key={content}
+            content={content}
+            run={{ phase }}
+            onViewReference={() => {}}
+          />,
+        ),
+      )
+      expect(host.textContent).toContain(content)
+      expect(host.querySelector('abc, b[title], img[src="missing"]')).toBeNull()
+    }
+  }
+  await act(async () =>
+    root.render(
+      <MessageParts
+        content={'**Evidence** &lt; `<abc>`\n\nMeaning <abc> [ID:0]'}
+        references={[
+          { id: 'a', content: 'first', document_name: 'Evidence.md' },
+        ]}
+        run={{ phase: 'completed' }}
+        onViewReference={() => {}}
+      />,
+    ),
+  )
+  expect(host.querySelector('strong')?.textContent).toBe('Evidence')
+  expect(host.querySelector('code')?.textContent).toBe('<abc>')
+  expect(host.textContent).toContain('Evidence <')
+  expect(host.querySelectorAll('[data-citation-chip]')).toHaveLength(1)
+})

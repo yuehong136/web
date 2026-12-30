@@ -134,13 +134,7 @@ export function ToggleField({
   hint,
 }: ConfigBindings & {
   hint?: string
-  field:
-    | 'keyword'
-    | 'tts'
-    | 'toc_enhance'
-    | 'refine_multiturn'
-    | 'use_kg'
-    | 'reasoning'
+  field: 'keyword' | 'tts' | 'refine_multiturn' | 'reasoning'
 }) {
   const { t } = useTranslation()
   const id = useId()

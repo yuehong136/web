@@ -433,3 +433,48 @@ it('keeps a refused field and its message when the settings are read again', asy
   expect(nameField().value).toBe('Support memory')
   expect(byText('Save')!.disabled).toBe(true)
 })
+
+it('keeps extraction prompt sizing local to each editor and saves only the text', async () => {
+  const starting = {
+    ...memory,
+    system_prompt: 'Initial rules',
+    user_prompt: 'An example',
+  }
+  const changed = {
+    system_prompt: 'Rules\n  Preserve {source}',
+    user_prompt: 'Prompt\n  {{ input }}',
+  }
+  mock.config.mockReturnValue(starting)
+  const saved = Promise.withResolvers<Memory>()
+  mock.save.mockReturnValue(saved.promise)
+  listMessages([source])
+  await render('/memory/m1/settings')
+  expect(
+    container.querySelector('textarea[name="description"]')?.classList,
+  ).not.toContain('resize-y')
+  await act(async () => byText('Extraction')!.click())
+  const editor = (name: string) =>
+    container.querySelector<HTMLTextAreaElement>(`textarea[name="${name}"]`)!
+  for (const [name, rows] of [
+    ['system_prompt', 8],
+    ['user_prompt', 6],
+  ] as const) {
+    const field = editor(name)
+    expect(field.value).toBe(starting[name])
+    expect(field.rows).toBe(rows)
+    expect(field.classList).toContain('resize-y')
+    expect(field.classList).not.toContain('resize-none')
+    await type(field, changed[name])
+  }
+  await act(async () => byText('Save')!.click())
+  await vi.waitFor(() => expect(mock.save).toHaveBeenCalledOnce())
+  const [{ data }] = mock.save.mock.calls[0]
+  expect(data).toMatchObject(changed)
+  expect(Object.keys(data).filter((key) => /height|rows/i.test(key))).toEqual(
+    [],
+  )
+  await type(editor('system_prompt'), 'A newer draft')
+  await act(async () => saved.resolve({ ...starting, ...changed }))
+  expect(editor('system_prompt').value).toBe('A newer draft')
+  expect(editor('user_prompt').value).toBe(changed.user_prompt)
+})

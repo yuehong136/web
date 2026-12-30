@@ -152,7 +152,13 @@ beforeEach(async () => {
           data: {
             total: chunks.length,
             chunks,
-            doc: { id: 'doc-1', dataset_id: 'kb-1' },
+            doc: {
+              id: 'doc-1',
+              dataset_id: 'kb-1',
+              chunk_method: 'naive',
+              chunk_count: rows.length,
+              token_count: 4,
+            },
           },
         }),
         { headers: { 'content-type': 'application/json' } },

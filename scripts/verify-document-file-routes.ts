@@ -7,6 +7,7 @@ import { knowledgeAPI } from '../src/api/knowledge'
 import { downloadGeneratedAttachment } from '../src/api/document-files'
 import {
   assertPreviewResponse,
+  getPreviewErrorCategory,
   fetchPreviewResource,
   getDocumentUrl,
 } from '../src/lib/knowledge/preview-resource'
@@ -83,7 +84,11 @@ assert.equal(sha256, process.env.DOCUMENT_FILES_SHA256)
 apiClient.setAuthToken(null)
 if (!downloadOnly) {
   const anonymous = await fetchPreviewResource(getDocumentUrl(docId))
-  await assert.rejects(assertPreviewResponse(anonymous))
+  assert.equal(anonymous.status, 401)
+  await assert.rejects(
+    assertPreviewResponse(anonymous),
+    (error: unknown) => getPreviewErrorCategory(error) === 'session-expired',
+  )
 }
 await assert.rejects(download())
 const prefix = generated

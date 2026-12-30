@@ -1,3 +1,4 @@
+import type { ThinkingMode } from '@/api/conversation'
 import { useExploreConversation } from '@/pages/explore/hooks/use-explore-conversation'
 import { useExploreConversationChanges } from '@/pages/explore/hooks/use-explore-conversation-changes'
 import { useExploreSend } from '@/pages/explore/hooks/use-explore-send'
@@ -142,6 +143,7 @@ function ExploreWorkspace({
   }
 
   const uploads = useExploreUploads()
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>()
   const [enableInternet, setEnableInternet] = useState(false)
 
   // 获取选中应用的详情和设置
@@ -160,13 +162,17 @@ function ExploreWorkspace({
   const clearAdditions = useCallback(() => {
     clearUploadFiles()
     setQuote('')
+    setThinkingMode(undefined)
     chooseDepth(undefined)
   }, [clearUploadFiles, setQuote, chooseDepth])
   // The documents are for the conversation.
-  const leaveConversation = useCallback(() => {
-    clearAdditions()
-    clearDocuments()
-  }, [clearAdditions, clearDocuments])
+  const leaveConversation = useCallback(
+    (keepUnassignedFiles: boolean) => {
+      if (!keepUnassignedFiles) clearAdditions()
+      clearDocuments()
+    },
+    [clearAdditions, clearDocuments],
+  )
   const openConversation = useExploreAddress({
     conversation,
     selectedApp,
@@ -189,7 +195,9 @@ function ExploreWorkspace({
     selectedConversationDetail,
   )
   const { isPending: editing, run: runEdit } = useSubmitGate()
+  const filesNeedApp = !selectedApp && uploads.ready.length > 0
   const canSend =
+    !filesNeedApp &&
     !editing &&
     !isStreaming &&
     !isLoadingConversation &&
@@ -216,6 +224,7 @@ function ExploreWorkspace({
     selectedModel,
     settings: appSettings.saved,
     canSearch,
+    thinkingMode,
     retrievalDepth,
     docIds: documents?.docIds,
     enableInternet: enableInternet && internetAvailable,
@@ -254,6 +263,7 @@ function ExploreWorkspace({
   const askDocument = useAskDocument(documents, focusComposer)
   const editQueued = (id: string) => {
     const chosen = queue.editInDraft(id)
+    setThinkingMode(chosen?.thinkingMode)
     chooseDepth(chosen?.retrievalDepth ?? null)
     documents?.setDocIds(chosen?.docIds ?? [])
     // After the draft has been drawn, at its end.
@@ -343,15 +353,18 @@ function ExploreWorkspace({
       placement={isEmptyThread ? 'empty' : 'thread'}
       draft={draft}
       canSend={canSend}
+      filesNeedApp={filesNeedApp}
       quote={quote}
       onQuoteRemove={() => setQuote('')}
       onSubmit={handleSubmit}
       onStop={abortChat}
       onQueue={(message) => {
         queue.addDraft(message, {
+          thinkingMode,
           retrievalDepth,
           docIds: documents?.docIds,
         })
+        setThinkingMode(undefined)
         chooseDepth(undefined)
       }}
       isStreaming={isStreaming}
@@ -360,6 +373,8 @@ function ExploreWorkspace({
       attachmentsOpen={uploads.trayOpen}
       onAttachmentsOpenChange={uploads.setTrayOpen}
       dragging={isDragging}
+      thinkingMode={thinkingMode}
+      onThinkingChange={currentApp ? setThinkingMode : undefined}
       retrievalDepth={retrievalDepth}
       onRetrievalDepthChange={
         canSearch ? (value) => chooseDepth(value ?? null) : undefined

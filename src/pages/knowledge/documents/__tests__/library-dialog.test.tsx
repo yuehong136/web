@@ -31,11 +31,25 @@ const action = (name: string) =>
   Array.from(document.querySelectorAll('button')).find(
     (element) => element.textContent === name,
   )!
-const click = async (element: HTMLElement) => {
+const settle = async () => {
+  // Flush each notification after React has mounted the query observer.
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      expect(client.isFetching()).toBe(0)
+      expect(client.isMutating()).toBe(0)
+    },
+    { interval: 10, timeout: 2000 },
+  )
   await act(async () => {
-    element.click()
-    await new Promise((resolve) => setTimeout(resolve, 12))
+    await new Promise((done) => setTimeout(done, 0))
   })
+}
+const click = async (element: HTMLElement) => {
+  await act(async () => element.click())
+  await settle()
 }
 const render = async (datasetId = 'kb') => {
   await act(async () =>
@@ -49,9 +63,7 @@ const render = async (datasetId = 'kb') => {
       </QueryClientProvider>,
     ),
   )
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 12))
-  })
+  await settle()
 }
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -73,7 +85,10 @@ afterEach(async () => {
 
 it('keeps failed selections, distinguishes the receipt from readback and disables duplicate links', async () => {
   const row = file('Report.pdf')
-  const linked = { ...file('First.pdf'), kbs_info: [{ kb_id: 'kb' }] }
+  const linked = {
+    ...file('First.pdf'),
+    kbs_info: [{ kb_id: 'kb', document_id: 'doc-kb' }],
+  }
   const list = vi
     .spyOn(knowledgeFiles, 'list')
     .mockResolvedValue(contents(row, linked))
@@ -90,10 +105,16 @@ it('keeps failed selections, distinguishes the receipt from readback and disable
     'do not have access',
   )
   await click(action('Add (1)'))
-  expect(link).toHaveBeenLastCalledWith(['Report.pdf'], 'kb')
+  expect(link).toHaveBeenLastCalledWith({
+    mode: 'add',
+    fileIds: ['Report.pdf'],
+    datasetIds: ['kb'],
+  })
   expect(document.body.textContent).toContain('Submitted')
   expect(named('Report.pdf').hasAttribute('disabled')).toBe(true)
-  list.mockResolvedValue(contents({ ...row, kbs_info: [{ kb_id: 'kb' }] }))
+  list.mockResolvedValue(
+    contents({ ...row, kbs_info: [{ kb_id: 'kb', document_id: 'doc-kb' }] }),
+  )
   await click(action('Refresh'))
   expect(document.body.textContent).toContain('Already added')
   expect(document.body.textContent).not.toContain('Submitted')
@@ -106,7 +127,10 @@ it('only moves unlinked files to a different ordinary folder', async () => {
     row,
     file('.knowledgebase', 'folder'),
     file('Archive', 'folder'),
-    { ...file('Linked.pdf'), kbs_info: [{ kb_id: 'other' }] },
+    {
+      ...file('Linked.pdf'),
+      kbs_info: [{ kb_id: 'other', document_id: 'doc-other' }],
+    },
   )
   vi.spyOn(knowledgeFiles, 'list').mockImplementation(async (parent) =>
     parent === 'Archive' ? { ...contents(), folder: 'Archive' } : source,
@@ -120,9 +144,7 @@ it('only moves unlinked files to a different ordinary folder', async () => {
   expect(destination()).toBeNull()
   expect(action('Move here').disabled).toBe(true)
   await click(action('Archive'))
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 12))
-  })
+  await settle()
   expect(destination()?.textContent).toBe('Archive')
   expect(destination()?.className).toContain(
     'aria-[current=location]:bg-sunken',
@@ -131,9 +153,7 @@ it('only moves unlinked files to a different ordinary folder', async () => {
   expect(action('Move here').disabled).toBe(true)
   expect(destination()).toBeNull()
   await click(action('Archive'))
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 12))
-  })
+  await settle()
   expect(destination()?.textContent).toBe('Archive')
   await click(action('Move here'))
   expect(move).toHaveBeenCalledExactlyOnceWith('Report.pdf', 'Archive')
@@ -141,17 +161,44 @@ it('only moves unlinked files to a different ordinary folder', async () => {
 })
 
 it('links to the open dataset beyond the first hundred without replacing another link', async () => {
-  const row = { ...file('shared.pdf'), kbs_info: [{ kb_id: 'other' }] }
+  const row = {
+    ...file('shared.pdf'),
+    kbs_info: [{ kb_id: 'other', document_id: 'doc-other' }],
+  }
   const list = vi.spyOn(knowledgeFiles, 'list').mockResolvedValue(contents(row))
   const link = vi.spyOn(knowledgeFiles, 'link').mockResolvedValue()
   await render('kb101')
   await click(named('shared.pdf'))
   await click(action('Add (1)'))
-  expect(link).toHaveBeenCalledExactlyOnceWith(['shared.pdf'], 'kb101')
+  expect(link).toHaveBeenCalledExactlyOnceWith({
+    mode: 'add',
+    fileIds: ['shared.pdf'],
+    datasetIds: ['kb101'],
+  })
   list.mockResolvedValue(
-    contents({ ...row, kbs_info: [...row.kbs_info, { kb_id: 'kb101' }] }),
+    contents({
+      ...row,
+      kbs_info: [...row.kbs_info, { kb_id: 'kb101', document_id: 'doc-kb101' }],
+    }),
   )
   await click(action('Refresh'))
   expect(named('shared.pdf').hasAttribute('disabled')).toBe(true)
   expect(document.body.textContent).toContain('Already added')
+})
+
+it('appends folders and files together without replacing any existing links', async () => {
+  vi.spyOn(knowledgeFiles, 'list').mockResolvedValue(
+    contents(file('Archive', 'folder'), file('Report.pdf')),
+  )
+  const link = vi.spyOn(knowledgeFiles, 'link').mockResolvedValue()
+  await render()
+  await click(named('Add all files in Archive'))
+  await click(named('Report.pdf'))
+  expect(document.body.textContent).toContain('subfolders')
+  await click(action('Add (2)'))
+  expect(link).toHaveBeenCalledExactlyOnceWith({
+    mode: 'add',
+    fileIds: ['Archive', 'Report.pdf'],
+    datasetIds: ['kb'],
+  })
 })

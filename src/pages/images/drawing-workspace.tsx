@@ -17,7 +17,6 @@ import { References } from '@/pages/images/references'
 import { useDrawing, type Drawing } from '@/pages/images/use-drawing'
 import { imageTypes } from '@/pages/images/use-reference-uploads'
 import '@/components/patterns/chat/prompt-input.css'
-import '@/components/patterns/chat/tide-composer.css'
 import '@/pages/images/drawing.css'
 
 const VersionStudio = lazyPanel(async () => ({

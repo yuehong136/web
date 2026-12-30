@@ -14,6 +14,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   runAgent: vi.fn(),
+  runPipeline: vi.fn(),
   cancelTask: vi.fn(),
   cancelDataflow: vi.fn(),
   fetchTrace: vi.fn(),
@@ -100,7 +101,6 @@ beforeEach(async () => {
   autoRead.read.mockReset()
   autoRead.prepare.mockReset().mockReturnValue({ read: autoRead.read })
   mocks.saveGraph.mockResolvedValue(true)
-  mocks.cancelTask.mockResolvedValue(true)
   mocks.cancelDataflow.mockResolvedValue(true)
   mocks.fetchTrace.mockResolvedValue([])
   await setProductLanguage('en-US')
@@ -254,28 +254,54 @@ it('completed runtime wins over stop, while pipeline stop before the response on
   expect(mocks.cancelTask).not.toHaveBeenCalled()
   const pipeline = await mountWorkbench(true)
   const response = deferred<Response>()
-  mocks.runAgent.mockReturnValueOnce(response.promise)
+  mocks.runPipeline.mockReturnValueOnce(response.promise)
   const queued = await pipeline.start()
   await act(async () => pipeline.pipeline.handleCancel())
   expect(pipeline.pipeline.status).toBe(PipelineRuntimeStatus.STOPPED)
   expect(mocks.cancelDataflow).not.toHaveBeenCalled()
   await act(async () => {
-    response.resolve(Response.json({ data: { message_id: 'late-queue-task' } }))
+    response.resolve(
+      Response.json({
+        retcode: 0,
+        retmsg: 'success',
+        data: { message_id: 'late-queue-task' },
+      }),
+    )
     await queued.pending
   })
   expect(pipeline.pipeline.lastTaskId).toBeUndefined()
   expect(pipeline.pipeline.status).toBe(PipelineRuntimeStatus.STOPPED)
 })
 
+it('does not poll or cancel an unconfirmed task after an invalid pipeline acknowledgement', async () => {
+  const hook = await mountWorkbench(true)
+  mocks.runPipeline.mockResolvedValueOnce(
+    Response.json({ code: 0, data: { message_id: 'untrusted' } }),
+  )
+  const run = await hook.start()
+  await act(async () => run.pending)
+  expect(hook.pipeline.status).toBe(PipelineRuntimeStatus.ERROR)
+  expect(hook.pipeline.lastTaskId).toBeUndefined()
+  expect(mocks.runPipeline).toHaveBeenCalledTimes(1)
+  expect(mocks.runAgent).not.toHaveBeenCalled()
+  expect(mocks.fetchTrace).not.toHaveBeenCalled()
+  await act(async () => hook.pipeline.handleCancel())
+  expect(mocks.cancelDataflow).not.toHaveBeenCalled()
+})
+
 it.each(['runtime', 'pipeline'] as const)(
-  '%s uses its actual task ID and shows a safe cancel error only once',
+  '%s detaches the run and sends a task cancellation only for a pipeline',
   async (kind) => {
     const pipeline = kind === 'pipeline'
     const hook = await mountWorkbench(pipeline)
     const body = stream()
-    mocks.runAgent.mockResolvedValueOnce(
+    ;(pipeline ? mocks.runPipeline : mocks.runAgent).mockResolvedValueOnce(
       pipeline
-        ? Response.json({ data: { message_id: 'queue-task' } })
+        ? Response.json({
+            retcode: 0,
+            retmsg: 'success',
+            data: { message_id: 'queue-task' },
+          })
         : body.response,
     )
     const run = await hook.start()
@@ -289,24 +315,30 @@ it.each(['runtime', 'pipeline'] as const)(
           data: { content: 'prefix' },
         }),
       )
-    const cancel = pipeline ? mocks.cancelDataflow : mocks.cancelTask
-    cancel.mockRejectedValue(new Error('private provider/redis details'))
+    mocks.cancelDataflow.mockRejectedValue(
+      new Error('private provider/redis details'),
+    )
     const stop = () =>
       pipeline ? hook.pipeline.handleCancel() : hook.runtime.handleStop()
     await act(async () => {
       await stop()
       await stop()
     })
-    expect(cancel).toHaveBeenCalledExactlyOnceWith(
-      pipeline ? 'queue-task' : 'sse-task',
-    )
-    expect(pipeline ? hook.pipeline.lastError : hook.runtime.lastError).toBe(
-      'Stopped receiving output. The cancellation request failed. Try again later.',
-    )
-    expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
-      'Stopped receiving output. The cancellation request failed. Try again later.',
-    )
-    if (!pipeline) {
+    expect(mocks.cancelTask).not.toHaveBeenCalled()
+    if (pipeline) {
+      expect(mocks.cancelDataflow).toHaveBeenCalledExactlyOnceWith('queue-task')
+      expect(hook.pipeline.lastError).toBe(
+        'Stopped receiving output. The cancellation request failed. Try again later.',
+      )
+      expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
+        'Stopped receiving output. The cancellation request failed. Try again later.',
+      )
+    } else {
+      expect(mocks.cancelDataflow).not.toHaveBeenCalled()
+      expect(hook.runtime.lastError).toBe(
+        'Stopped receiving output for this run.',
+      )
+      expect(mocks.error).not.toHaveBeenCalled()
       await act(async () => {
         body.end()
         await run.pending
@@ -322,16 +354,20 @@ it.each(['runtime', 'pipeline'] as const)(
 )
 
 it.each(['runtime', 'pipeline'] as const)(
-  '%s late cancellation success/failure cannot change a new run, reset or canvas',
+  '%s late responses cannot change a new run, reset or canvas',
   async (kind) => {
     for (const outcome of ['resolve', 'reject'] as const)
       for (const change of ['new', 'reset', 'canvas'] as const) {
         const pipeline = kind === 'pipeline'
         const hook = await mountWorkbench(pipeline)
         const old = stream()
-        mocks.runAgent.mockResolvedValueOnce(
+        ;(pipeline ? mocks.runPipeline : mocks.runAgent).mockResolvedValueOnce(
           pipeline
-            ? Response.json({ data: { message_id: 'old-task' } })
+            ? Response.json({
+                retcode: 0,
+                retmsg: 'success',
+                data: { message_id: 'old-task' },
+              })
             : old.response,
         )
         const run = await hook.start()
@@ -345,10 +381,7 @@ it.each(['runtime', 'pipeline'] as const)(
             }),
           )
         const ack = deferred<boolean>()
-        ;(pipeline
-          ? mocks.cancelDataflow
-          : mocks.cancelTask
-        ).mockReturnValueOnce(ack.promise)
+        if (pipeline) mocks.cancelDataflow.mockReturnValueOnce(ack.promise)
         let stopped!: Promise<void>
         await act(async () => {
           stopped = pipeline
@@ -359,9 +392,16 @@ it.each(['runtime', 'pipeline'] as const)(
         let next: Awaited<ReturnType<typeof hook.start>> | undefined
         const current = stream()
         if (change === 'new') {
-          mocks.runAgent.mockResolvedValueOnce(
+          ;(pipeline
+            ? mocks.runPipeline
+            : mocks.runAgent
+          ).mockResolvedValueOnce(
             pipeline
-              ? Response.json({ data: { message_id: 'new-task' } })
+              ? Response.json({
+                  retcode: 0,
+                  retmsg: 'success',
+                  data: { message_id: 'new-task' },
+                })
               : current.response,
           )
           next = await hook.start()
@@ -378,8 +418,10 @@ it.each(['runtime', 'pipeline'] as const)(
           ? hook.pipeline.lastError
           : hook.runtime.lastError
         await act(async () => {
-          if (outcome === 'resolve') ack.resolve(true)
-          else ack.reject(new Error('private late'))
+          if (pipeline) {
+            if (outcome === 'resolve') ack.resolve(true)
+            else ack.reject(new Error('private late'))
+          } else expect(mocks.cancelTask).not.toHaveBeenCalled()
           await stopped
           if (!pipeline) {
             old.end()

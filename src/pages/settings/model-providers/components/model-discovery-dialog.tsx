@@ -38,7 +38,10 @@ import {
 } from '@/components/patterns/page-states'
 
 import type { NewConnection, DiscoveredSelection } from './connection-batch'
-import { discoveredModelRegistration } from './instance-payload'
+import {
+  discoveredModelRegistration,
+  discoveryRequirements,
+} from './instance-payload'
 export {
   discoveredModelRegistration,
   supportsModelDiscovery,
@@ -88,42 +91,11 @@ function ModelDiscoveryForm({
         ? 'http://127.0.0.1:11434'
         : (DEFAULT_BASE_URLS[provider] ?? '')),
   )
-  const gateway = provider === 'New API'
-  const aimlapi = provider === 'aimlapi.com'
+  const { gateway, aimlapi, requiresKey, requiresUrl, ready, canVerify } =
+    discoveryRequirements(provider, url, key)
   const officialAimlapi =
     aimlapi && url.trim().replace(/\/+$/, '') === DEFAULT_BASE_URLS[provider]
   const [connected, setConnected] = useState(false)
-
-  const hostedNvidia =
-    provider === 'NVIDIA' &&
-    (!url.trim() ||
-      !URL.canParse(url) ||
-      new URL(url).hostname === 'integrate.api.nvidia.com')
-  const requiresKey =
-    gateway ||
-    hostedNvidia ||
-    aimlapi ||
-    provider === 'GreenPT' ||
-    provider === 'RAGcon' ||
-    provider === 'VolcEngine'
-  const optionalKeyEndpoint = [
-    'Ollama',
-    'FunASR',
-    'LocalAI',
-    'LM-Studio',
-    'Xinference',
-    'VLLM',
-  ].includes(provider)
-  const requiresUrl =
-    optionalKeyEndpoint ||
-    provider === 'HuggingFace' ||
-    gateway ||
-    provider === 'RAGcon' ||
-    provider === 'OpenAI-API-Compatible'
-  const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
-  // Public catalogs can still be discovered without the credential required for an actual probe.
-  const canVerify =
-    ready && (!!key.trim() || optionalKeyEndpoint || provider === 'MinerU')
   const [edits, setEdits] = useState(
     restored?.edits ?? new Map<string, InstanceModelInput>(),
   )
@@ -175,7 +147,16 @@ function ModelDiscoveryForm({
     controller.current?.abort()
     if (aimlapi) setConnected(false)
     // Re-enter credentials when switching between hosted and private endpoints.
-    if (setter === setUrl && (aimlapi || provider === 'NVIDIA')) setKey('')
+    const discoveryProvider =
+      provider === 'Jina' ||
+      provider === 'Tongyi-Qianwen' ||
+      provider === 'Gemini'
+    if (
+      (setter === setUrl &&
+        (aimlapi || provider === 'NVIDIA' || discoveryProvider)) ||
+      (setter === setRegion && provider === 'Tongyi-Qianwen' && !url.trim())
+    )
+      setKey('')
     setter(value)
     setPhase('idle')
     setPage(undefined)
@@ -377,7 +358,7 @@ function ModelDiscoveryForm({
               placeholder={
                 provider === 'FunASR'
                   ? t('settings.models.localModel.keyHint')
-                  : undefined
+                  : t('settings.models.form.apiKeyPlaceholder')
               }
               autoComplete="new-password"
               value={key}
@@ -413,6 +394,7 @@ function ModelDiscoveryForm({
             </Label>
             <Input
               id="discovery-instance-name"
+              autoComplete="new-password"
               className="bg-sunken"
               required={!stageOnly}
               value={name}
@@ -487,6 +469,7 @@ function ModelDiscoveryForm({
           ) : page ? (
             <DiscoveredModelPicker
               provider={provider}
+              edits={edits}
               edit={(model) => {
                 setEdits((current) =>
                   new Map(current).set(model.model_name, model),
@@ -500,12 +483,9 @@ function ModelDiscoveryForm({
               }}
               page={{
                 ...page,
-                items: page.items
-                  .filter((model) => !customModels.has(model.model_name))
-                  .map((model) => ({
-                    ...model,
-                    ...edits.get(model.model_name),
-                  })),
+                items: page.items.filter(
+                  (model) => !customModels.has(model.model_name),
+                ),
               }}
               selected={selected}
               pending={pending}

@@ -53,6 +53,14 @@ const data = {
   can_write: true,
   stale: false,
 }
+const changes = {
+  newly_uploaded: 0,
+  removed: 0,
+  newly_uploaded_doc_ids: [],
+  removed_doc_ids: [],
+  involved_doc_ids: [],
+  eligible_doc_ids: [],
+}
 beforeEach(async () => {
   await setProductLanguage('en-US')
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -60,6 +68,7 @@ beforeEach(async () => {
   document.body.appendChild(host)
   root = createRoot(host)
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  vi.spyOn(compilationAPI, 'sourceChanges').mockResolvedValue(changes)
   vi.spyOn(compilationAPI, 'datasetStructure').mockResolvedValue(data)
   vi.spyOn(knowledgeIndexAPI, 'trace').mockResolvedValue({})
   vi.spyOn(knowledgeIndexAPI, 'run').mockResolvedValue({ task_id: 'job' })
@@ -95,6 +104,7 @@ it('keeps a deep-link scoped to a saved template and never offers writer actions
   await wait(() => expect(host.textContent).toContain('Ocean'))
   expect(host.textContent).not.toContain('Land entity')
   expect(knowledgeIndexAPI.trace).not.toHaveBeenCalled()
+  expect(compilationAPI.sourceChanges).not.toHaveBeenCalled()
   expect(button('Generate')).toBeUndefined()
   expect(button('Delete results')).toBeUndefined()
 })
@@ -277,4 +287,97 @@ it('does not reset the next kind when an older deletion completes', async () => 
   expect(router.state.location.search).toBe(
     '?view=structure&kind=timeline&template=Ocean',
   )
+})
+
+it('keeps counts scoped to the active structure and updates only that job', async () => {
+  vi.mocked(compilationAPI.sourceChanges).mockResolvedValueOnce({
+    ...changes,
+    newly_uploaded: 2,
+    newly_uploaded_doc_ids: ['new1', 'new2'],
+    eligible_doc_ids: ['new1', 'new2'],
+    removed: 1,
+    removed_doc_ids: ['old'],
+    involved_doc_ids: ['old'],
+  })
+  await mount()
+  await wait(() =>
+    expect(host.textContent).toContain('Documents added 2 · Removed 1'),
+  )
+  expect(compilationAPI.sourceChanges).toHaveBeenCalledWith(
+    'kb',
+    'graph',
+    expect.any(AbortSignal),
+  )
+  await click('Update')
+  await wait(() =>
+    expect(knowledgeIndexAPI.run).toHaveBeenCalledExactlyOnceWith(
+      'kb',
+      'structure_graph',
+    ),
+  )
+  await wait(() => expect(host.textContent).not.toContain('Documents added'))
+  await act(async () => {
+    await router.navigate('/?view=structure&kind=timeline')
+  })
+  await wait(() =>
+    expect(compilationAPI.sourceChanges).toHaveBeenCalledWith(
+      'kb',
+      'timeline',
+      expect.any(AbortSignal),
+    ),
+  )
+  const count = vi.mocked(compilationAPI.sourceChanges).mock.calls.length
+  await act(async () => {
+    await router.navigate('/?view=structure&kind=session_graph')
+  })
+  await wait(() =>
+    expect(knowledgeIndexAPI.trace).toHaveBeenCalledWith('kb', 'session_graph'),
+  )
+  expect(compilationAPI.sourceChanges).toHaveBeenCalledTimes(count)
+})
+
+it('shows a document preview without dataset deletion and permits a retry on comparison failure', async () => {
+  vi.mocked(compilationAPI.datasetStructure).mockResolvedValue({
+    ...data,
+    templates: [{ ...graph('Land'), document_preview: true }],
+  })
+  vi.mocked(compilationAPI.sourceChanges).mockRejectedValueOnce(
+    new Error('private provider details'),
+  )
+  await mount()
+  await wait(() =>
+    expect(host.textContent).toContain('Could not compare documents'),
+  )
+  expect(host.textContent).toContain('Document preview')
+  expect(host.textContent).not.toContain('private provider details')
+  expect(button('Delete results')).toBeUndefined()
+  await click('Retry')
+  await wait(() =>
+    expect(host.textContent).not.toContain('Could not compare documents'),
+  )
+  expect(button('Generate')?.disabled).toBe(false)
+})
+
+it('reopens the last completed log without submitting a second job', async () => {
+  vi.mocked(knowledgeIndexAPI.trace).mockImplementation(async (_id, kind) =>
+    kind === 'timeline'
+      ? ({
+          id: 'timeline-1',
+          progress: 1,
+          progress_msg: 'Published 30 structure records.\nsecret credentials',
+        } as IndexTrace)
+      : {},
+  )
+  await mount('/?view=structure&kind=timeline')
+  await wait(() => expect(button('View log')).toBeDefined())
+  await click('View log')
+  await wait(() =>
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+      '100%',
+    ),
+  )
+  expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+    'secret credentials',
+  )
+  expect(knowledgeIndexAPI.run).not.toHaveBeenCalled()
 })

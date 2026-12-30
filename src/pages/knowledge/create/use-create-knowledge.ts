@@ -216,7 +216,9 @@ export const useCreateKnowledge = ({
 
       const createData: CreateKBRequest = {
         name,
-        description: formData.description.trim() || undefined,
+        ...(parsers.runtime !== 'go' && {
+          description: formData.description.trim() || undefined,
+        }),
         language: formData.language,
         permission: formData.permission,
         embd_id: formData.embd_id,
@@ -230,12 +232,21 @@ export const useCreateKnowledge = ({
       const show = () => onCreated?.(result.kb_id)
       if (open.current)
         toast.success(t('knowledge.create.success.title'), {
-          description: t('knowledge.create.success.message'),
+          description:
+            result.name === name
+              ? t('knowledge.create.success.message')
+              : result.name,
         })
       else
-        toast.success(t('knowledge.create.success.away', { name }), {
-          action: { label: t('knowledge.create.success.open'), onClick: show },
-        })
+        toast.success(
+          t('knowledge.create.success.away', { name: result.name }),
+          {
+            action: {
+              label: t('knowledge.create.success.open'),
+              onClick: show,
+            },
+          },
+        )
 
       sending.to = result.kb_id
       send(sending, sending.files, sending.rejected)
@@ -263,6 +274,7 @@ export const useCreateKnowledge = ({
     nameError,
     onCreated,
     onNameRefused,
+    parsers.runtime,
     resetForm,
     t,
     validParser,

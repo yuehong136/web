@@ -111,7 +111,7 @@ beforeEach(async () => {
   await setProductLanguage('en-US')
   setAgent
     .mockReset()
-    .mockResolvedValue(true)
+    .mockResolvedValue({ update_time: 1234 })
     .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
   fetchAgent.mockReset().mockImplementation(async (id: string) => agent(id))
   client = createQueryClient()
@@ -150,7 +150,7 @@ it.each(['/agents', '/agent/b2'])(
     // Nothing on the canvas changed, so nothing holds the way out.
     await act(async () => void router.navigate(path))
     expect(router.state.location.pathname).toBe(path)
-    await act(async () => answerFirst(true))
+    await act(async () => answerFirst({ update_time: 1234 }))
     await settle()
     expect(setAgent).toHaveBeenCalledOnce()
     expect(sent(0).id).toBe('a1')
@@ -166,7 +166,7 @@ it('waits its turn, shows that, and sends the open canvas', async () => {
   expect(saveOptions().disabled).toBe(false)
   await act(async () => saveOptions().click())
   expect(saveOptions().disabled).toBe(true)
-  await act(async () => answerFirst(true))
+  await act(async () => answerFirst({ update_time: 1234 }))
   await settle()
   expect(saveOptions().disabled).toBe(false)
   expect(setAgent).toHaveBeenCalledTimes(2)
@@ -197,7 +197,7 @@ it('keeps what is changed back while the options are being saved', async () => {
   await act(async () => saveOptions().click())
   await act(async () => avatar().click())
   fetchAgent.mockResolvedValue(withOptions('a1', { visibleAvatar: false }))
-  await act(async () => answerFirst(true))
+  await act(async () => answerFirst({ update_time: 1234 }))
   await settle()
   expect(avatar().ariaChecked).toBe('true')
 
@@ -215,7 +215,7 @@ it.each(['before', 'after'])(
     let answer!: (flow: unknown) => void
     const read = new Promise((resolve) => (answer = resolve))
     fetchAgent.mockImplementation(() => read)
-    setAgent.mockReset().mockResolvedValue(true)
+    setAgent.mockReset().mockResolvedValue({ update_time: 1234 })
     // The copy of an earlier visit.
     client.setQueryData(
       agentQueryKeys.detail('b2'),

@@ -1,3 +1,6 @@
+/* Ship the opt-in Tide variant with the card it styles. */
+@import './tide-composer.css';
+
 /* The input card: strong hairline, large radius, a soft lift. */
 .prompt-input {
   display: flex;
@@ -80,4 +83,13 @@
   gap: var(--control-gap);
   min-width: 0;
   padding: var(--space-xs) var(--space-sm) var(--space-sm);
+}
+
+/* Only an explicitly resized draft uses a fixed height. Keep a full line
+   readable at the 40px lower limit while preserving normal horizontal padding. */
+.prompt-input-textarea[data-manual-height] {
+  field-sizing: fixed;
+  min-height: 0;
+  max-height: none;
+  padding-block: var(--space-sm) var(--space-xs);
 }

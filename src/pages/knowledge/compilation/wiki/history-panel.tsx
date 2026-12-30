@@ -13,6 +13,8 @@ import { Markdown } from '../markdown'
 
 /** What the server calls a version it wrote itself. */
 const ORIGINS: Record<string, string> = {
+  'Generate Wiki page': 'knowledge.compilation.versionGenerated',
+  'Edit Wiki page': 'knowledge.compilation.versionEdited',
   'Generate artifact': 'knowledge.compilation.versionGenerated',
   'Edit artifact': 'knowledge.compilation.versionEdited',
 }
@@ -28,7 +30,7 @@ export function HistoryPanel({
   /** What the page is called now, for the file of a version. */
   title: string
   /** Continues from this text as a draft; nothing is saved yet. */
-  onRestore: (content: string) => void
+  onRestore?: (content: string) => void
 }) {
   const { t } = useTranslation()
   const [page, change] = useState(1)
@@ -120,7 +122,7 @@ function Version({
   version: string
   savedAt: number
   latest: boolean
-  onRestore: (content: string) => void
+  onRestore?: (content: string) => void
 }) {
   const { t } = useTranslation()
   const [view, setView] = useState<'changes' | 'text'>('changes')
@@ -159,14 +161,16 @@ function Version({
               content={detail.data.content_after}
               savedAt={savedAt}
             />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onRestore(detail.data.content_after)}
-            >
-              {t('knowledge.compilation.editRevision')}
-            </Button>
+            {onRestore && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onRestore(detail.data.content_after)}
+              >
+                {t('knowledge.compilation.editRevision')}
+              </Button>
+            )}
           </div>
         )}
       </div>

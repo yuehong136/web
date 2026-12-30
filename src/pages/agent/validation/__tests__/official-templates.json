@@ -289,12 +289,14 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:GrandLionsJump",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
                     "description": "Retrieve papers, reports",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -1001,6 +1003,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:FairToolsLive",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -1049,6 +1052,7 @@
               "tools": [
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:SlickYearsCough",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 }
@@ -1090,7 +1094,7 @@
           "id": "Tool:FairToolsLive",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Web search tools",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -1137,7 +1141,7 @@
           "id": "Tool:SlickYearsCough",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_1",
+            "name": "Page extraction",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -2856,6 +2860,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:BetterSitesSend",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -2885,7 +2890,7 @@
           "id": "Tool:SharpPensBurn",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Outline research",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -2920,6 +2925,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:EagerNailsRemain",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -2949,7 +2955,7 @@
           "id": "Tool:WickedDeerHeal",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_1",
+            "name": "Body research",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -3202,12 +3208,14 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:NewPumasLick",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
                     "description": "",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -3226,7 +3234,7 @@
           "id": "Tool:AllBirdsNail",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_10",
+            "name": "Knowledge search",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -3334,6 +3342,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:SlickSpidersTurn",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3382,6 +3391,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:IcyPawsRescue",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3438,7 +3448,7 @@
           "id": "Tool:ThreeWallsRing",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Outline research",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -3449,7 +3459,7 @@
           "id": "Tool:FloppyJokesItch",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_1",
+            "name": "Body research",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -3590,7 +3600,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "meta_data_filter": {},
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
@@ -3641,7 +3652,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -3917,6 +3929,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:TinyRiceTell",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -3946,7 +3959,7 @@
           "id": "Tool:AngryRabbitsPlay",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Stock lookup tools",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -4092,12 +4105,14 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:BrightHoursRise",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
                     "description": "A knowledge base of rese",
                     "empty_response": "",
-                    "kb_ids": ["60c53ed89acc11f0bc1e7a2a6d0b2755"],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -4116,7 +4131,7 @@
           "id": "Tool:FullIconsStop",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_1",
+            "name": "Report search tools",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -4150,7 +4165,7 @@
           "id": "Tool:ClearKiwisRoll",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_2",
+            "name": "Extraction tools",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -4269,7 +4284,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4287,7 +4303,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4305,7 +4322,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -4751,6 +4769,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:RichTermsCamp",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -4771,6 +4790,7 @@
                 },
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:RichTermsCamp",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 }
@@ -4840,7 +4860,7 @@
           "id": "Tool:BreezyStreetsHunt",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Travel research",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -4996,12 +5016,14 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:BrightMoonsGlow",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
                     "description": "",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" },
                       "json": { "type": "Array<Object>", "value": [] }
@@ -5022,7 +5044,7 @@
           "id": "Tool:NastyBatsGo",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Knowledge search",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -5143,6 +5165,7 @@
               "tools": [
                 {
                   "component_name": "TavilySearch",
+                  "id": "TavilySearch:WildSheepMarch",
                   "name": "TavilySearch",
                   "params": {
                     "api_key": "",
@@ -5163,16 +5186,19 @@
                 },
                 {
                   "component_name": "TavilyExtract",
+                  "id": "TavilyExtract:GreatToolsSmile",
                   "name": "TavilyExtract",
                   "params": { "api_key": "" }
                 },
                 {
                   "component_name": "Google",
+                  "id": "Google:SafeSongsRead",
                   "name": "Google",
                   "params": { "api_key": "", "country": "us", "language": "en" }
                 },
                 {
                   "component_name": "Bing",
+                  "id": "Bing:SharpMoonsSpin",
                   "name": "Bing",
                   "params": {
                     "api_key": "YOUR_API_KEY (obtained f",
@@ -5183,11 +5209,13 @@
                 },
                 {
                   "component_name": "DuckDuckGo",
+                  "id": "DuckDuckGo:WideDeerHunt",
                   "name": "DuckDuckGo",
                   "params": { "channel": "text" }
                 },
                 {
                   "component_name": "Wikipedia",
+                  "id": "Wikipedia:CoolYearsTell",
                   "name": "Wikipedia",
                   "params": { "language": "en" }
                 }
@@ -5206,7 +5234,8 @@
             "form": {
               "cross_languages": [],
               "empty_response": "",
-              "kb_ids": [],
+              "dataset_ids": [],
+              "retrieval_from": "dataset",
               "outputs": {
                 "formalized_content": { "type": "string", "value": "" }
               },
@@ -5279,7 +5308,7 @@
           "id": "Tool:TrueCrewsTake",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Web search tools",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."
@@ -5377,12 +5406,14 @@
               "tools": [
                 {
                   "component_name": "Retrieval",
+                  "id": "Retrieval:WarmWeeksRead",
                   "name": "Retrieval",
                   "params": {
                     "cross_languages": [],
                     "description": "This is  a technical docs knowledge bases.",
                     "empty_response": "",
-                    "kb_ids": [],
+                    "dataset_ids": [],
+                    "retrieval_from": "dataset",
                     "outputs": {
                       "formalized_content": { "type": "string", "value": "" }
                     },
@@ -5409,7 +5440,7 @@
           "id": "Tool:PrettyMasksFloat",
           "data": {
             "label": "Tool",
-            "name": "flow.tool_0",
+            "name": "Documentation search",
             "form": {
               "description": "This is an agent for a specific task.",
               "user_prompt": "This is the order you need to send to the agent."

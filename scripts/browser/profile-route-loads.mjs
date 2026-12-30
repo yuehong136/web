@@ -4,9 +4,11 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { selectFixtureApp } from './workspace-controls.mjs'
-import { installWorkspaceFixtures } from './workspace-fixtures.mjs'
+import {
+  installWorkspaceFixtures,
+  ownedCanvasResponse,
+} from './workspace-fixtures.mjs'
 
-const apiEnvelope = (data) => JSON.stringify({ code: 0, message: '', data })
 const assetTrackers = new WeakMap()
 const isAsset = (request) =>
   /\.(?:m?js|css|woff2?|ttf|otf)$/.test(new URL(request.url()).pathname)
@@ -83,54 +85,52 @@ export async function installProfileOverrides(context) {
         method: route.request().method(),
         path: url.pathname,
       })
-      let data = []
-      if (/\/agents\/profile-agent$/.test(url.pathname))
-        data = {
-          id: 'profile-agent',
-          title: 'Controlled profile agent',
-          description: 'Resource loading only',
-          tenant_id: 'fixture',
-          canvas_type: 'agent',
-          release: false,
-          dsl: {
-            components: {
-              begin: {
-                obj: {
-                  component_name: 'Begin',
-                  params: { prologue: 'Controlled start', inputs: {} },
-                },
-                upstream: [],
-                downstream: [],
+      const agent = {
+        id: 'profile-agent',
+        title: 'Controlled profile agent',
+        description: 'Resource loading only',
+        tenant_id: 'fixture',
+        canvas_type: 'agent',
+        release: false,
+        dsl: {
+          components: {
+            begin: {
+              obj: {
+                component_name: 'Begin',
+                params: { prologue: 'Controlled start', inputs: {} },
               },
+              upstream: [],
+              downstream: [],
             },
-            graph: {
-              nodes: [
-                {
-                  id: 'begin',
-                  type: 'beginNode',
-                  position: { x: 0, y: 0 },
-                  data: {
-                    label: 'Begin',
-                    name: 'Begin',
-                    form: { prologue: 'Controlled start', inputs: {} },
-                  },
-                },
-              ],
-              edges: [],
-            },
-            history: [],
-            path: [],
-            messages: [],
-            reference: [],
-            globals: {},
-            variables: {},
-            retrieval: [],
           },
-        }
+          graph: {
+            nodes: [
+              {
+                id: 'begin',
+                type: 'beginNode',
+                position: { x: 0, y: 0 },
+                data: {
+                  label: 'Begin',
+                  name: 'Begin',
+                  form: { prologue: 'Controlled start', inputs: {} },
+                },
+              },
+            ],
+            edges: [],
+          },
+          history: [],
+          path: [],
+          messages: [],
+          reference: [],
+          globals: {},
+          variables: {},
+          retrieval: [],
+        },
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: apiEnvelope(data),
+        body: ownedCanvasResponse(url.pathname, agent),
       })
     },
   )

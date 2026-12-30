@@ -72,11 +72,21 @@ test('Dutch is selectable in knowledge creation, chat, search and Agent retrieva
   }
 })
 
-test('knowledge graph help explains the extra retrieval time in each locale', () => {
-  const key = 'chat.settings.useKnowledgeGraphTip'
-  const tip = String(lookup(zhCN, key))
-  assert.match(tip, /实体.*关系.*。.*检索.*时间。$/)
-  assert.doesNotMatch(tip, /[？?]/)
-  assert.match(String(lookup(enUS, key)), /extra searches may take longer/)
-  assert.match(String(lookup(koKR, key)), /추가 검색.*응답 시간/)
+test('retrieval help covers deep search, attachments and a blank reply', () => {
+  for (const resource of [zhCN, enUS, koKR]) {
+    for (const key of [
+      'tocEnhance',
+      'tocEnhanceTip',
+      'useKnowledgeGraph',
+      'useKnowledgeGraphTip',
+    ])
+      assert.equal(lookup(resource, 'chat.settings.' + key), undefined)
+  }
+  const key = 'chat.settings.emptyResponseTip'
+  assert.match(String(lookup(zhCN, key)), /普通.*深度检索.*附件.*留空.*模型/)
+  assert.match(
+    String(lookup(enUS, key)),
+    /standard or deep search.*attachment.*blank.*model/,
+  )
+  assert.match(String(lookup(koKR, key)), /일반 검색.*심층 검색.*첨부.*모델/)
 })

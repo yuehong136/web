@@ -75,7 +75,7 @@ it('saves 20 s after the last change, without rendering on each change', async (
   await wait(16_900)
   expect(saveGraph).not.toHaveBeenCalled()
   await wait(100)
-  expect(saveGraph).toHaveBeenCalledExactlyOnceWith('Agent')
+  expect(saveGraph).toHaveBeenCalledExactlyOnceWith('Agent', { autosave: true })
 })
 
 it('does not save an unchanged graph, nor after leaving the page', async () => {
@@ -93,8 +93,8 @@ function Notes() {
   const { ref, showImage, hideImage, imgVisible } = useMoveNote()
   return (
     <>
-      <button id="note" onClick={showImage} />
-      <button id="place" onClick={hideImage} />
+      <button id="note" aria-label="Show image" onClick={showImage} />
+      <button id="place" aria-label="Hide image" onClick={hideImage} />
       <div ref={ref} data-visible={imgVisible} />
     </>
   )
@@ -142,4 +142,11 @@ it('gives up placing a note on Escape', async () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   })
   expect(icon.dataset.visible).toBe('false')
+})
+
+it('never autosaves the empty graph between canvas hydrations', async () => {
+  await renderCounted(<Editor />)
+  await act(async () => useGraphStore.setState({ nodes: [], edges: [] }))
+  await wait(40_000)
+  expect(saveGraph).not.toHaveBeenCalled()
 })

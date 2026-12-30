@@ -1,6 +1,6 @@
 import { builtinSettings } from './pipeline-parameters'
 import { parserFormId } from '@/types/document-parser'
-import { normalizeRaptorConfig } from '@/lib/knowledge/raptor-config'
+import { directParserConfig, raptorSchema } from '@/lib/knowledge/raptor-config'
 import { sameContent } from '@/lib/rebase-edits'
 import type { KnowledgeBase, UpdateKBRequest } from '@/types/api'
 import {
@@ -31,8 +31,10 @@ export const buildKnowledgeSettingsFormValues = (
   normalizeEmbdId: (value: string) => string,
 ): KnowledgeSettingsFormData => {
   const defaultValues = getDefaultFormValues()
-  const config = currentKnowledgeBase.parser_config
-  const parentChild = config?.parent_child
+  const config =
+    currentKnowledgeBase.parser_config &&
+    directParserConfig(currentKnowledgeBase.parser_config)
+  const parentChild = currentKnowledgeBase.parser_config?.parent_child
   const rawValues = {
     name: currentKnowledgeBase.name || '',
     language: currentKnowledgeBase.language || '',
@@ -50,9 +52,7 @@ export const buildKnowledgeSettingsFormValues = (
         config,
         currentKnowledgeBase.pipeline_id ? parserConfigSchema.shape : undefined,
       ),
-      raptor: normalizeRaptorConfig(
-        config?.raptor ?? defaultValues.parser_config?.raptor,
-      ),
+      raptor: config?.raptor ?? defaultValues.parser_config?.raptor,
       // Older datasets may have only flat fields or an empty parent_child.
       enable_children:
         parentChild?.use_parent_child ?? config?.enable_children ?? false,
@@ -79,8 +79,8 @@ export function buildKnowledgeSettingsParserConfig(
   config: NonNullable<KnowledgeSettingsFormData['parser_config']>,
 ): Record<string, unknown> {
   return {
-    ...config,
-    raptor: normalizeRaptorConfig(config.raptor),
+    ...directParserConfig(config),
+    raptor: raptorSchema.parse(config.raptor ?? {}),
     children_delimiter: config.enable_children ? config.children_delimiter : '',
     parent_child: config.enable_children
       ? {
@@ -104,7 +104,7 @@ const sharedParserConfig = ({
   tag_kb_ids,
 }: NonNullable<KnowledgeSettingsFormData['parser_config']>) => ({
   graphrag,
-  raptor: normalizeRaptorConfig(raptor),
+  raptor: raptorSchema.parse(raptor ?? {}),
   llm_id,
   // The service takes a list or nothing.
   tag_kb_ids: tag_kb_ids ?? undefined,
@@ -179,6 +179,7 @@ export const hasSettingsChanges = (
   values: KnowledgeSettingsFormInput,
   saved: KnowledgeSettingsFormData,
 ) =>
+  !raptorSchema.safeParse(values.parser_config?.raptor ?? {}).success ||
   !sameContent(
     buildKnowledgeSettingsUpdate('', parsed(values)),
     buildKnowledgeSettingsUpdate('', parsed(saved)),

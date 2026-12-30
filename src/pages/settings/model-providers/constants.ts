@@ -111,7 +111,6 @@ export const SPECIAL_FORM_FACTORIES = [
   'VolcEngine', // 火山引擎：EndpointID + ARK API Key
   'Bedrock', // AWS Bedrock：AK + SK + Region
   'MinerU', // MinerU：API Server + Output Dir + Backend + Server URL
-  'SoMark',
   'Mistral OCR',
   'PaddleOCR', // PaddleOCR：API URL + Access Token + Algorithm
   'OpenDataLoader', // OpenDataLoader：API Server + optional API key/timeout
@@ -374,7 +373,6 @@ export const DEFAULT_BASE_URLS: Record<string, string> = {
   Xinference: 'http://localhost:9997',
   LocalAI: 'http://localhost:8080',
   'LM-Studio': 'http://localhost:1234',
-  FunASR: 'http://localhost:8000/v1',
   VLLM: 'http://localhost:8000',
   GPUStack: 'http://localhost:8000',
   RAGcon: 'https://connect.ragcon.com/v1',

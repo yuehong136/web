@@ -146,7 +146,8 @@ it('asks for a model and a knowledge base only where a run needs them', () => {
     node('Extractor:Default', { llm_id: '' }),
     node('Retrieval:Empty', { retrieval_from: 'dataset', dataset_ids: [] }),
     node('Retrieval:Memory', { retrieval_from: 'memory' }),
-    node('Retrieval:Old', { kb_ids: ['kb'] }),
+    node('Retrieval:Bound', { dataset_ids: ['kb'] }),
+    node('Retrieval:Cleared', { dataset_ids: [], kb_ids: ['old'] }),
     reply(),
   ]
   const steps = nodes.filter(({ id }) => id !== 'Tool:Box')
@@ -163,6 +164,7 @@ it('asks for a model and a knowledge base only where a run needs them', () => {
       toolId: 'search',
     },
     { kind: 'noDataset', nodeId: 'Retrieval:Empty', name: 'Empty' },
+    { kind: 'noDataset', nodeId: 'Retrieval:Cleared', name: 'Cleared' },
   ])
 })
 

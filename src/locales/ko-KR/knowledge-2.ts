@@ -4,7 +4,6 @@ export const translations = {
   'knowledge.chunks.edit.tagWeight': '가중치',
   'knowledge.chunks.edit.weightError':
     '중복되지 않는 태그 이름과 0보다 큰 가중치를 입력하세요.',
-  'knowledge.search.config.useKg': '지식 그래프 사용',
   'knowledge.search.rerank.providerOther': '기타',
   'knowledge.search.rerank.label': 'Rerank 모델',
   'knowledge.search.metadataFilter.fieldName': '필드 이름',
@@ -117,7 +116,6 @@ export const translations = {
   'knowledge.chunks.info.enabled': '활성화됨',
   'knowledge.chunks.info.singleFile': '단일 파일',
   'knowledge.chunks.info.maxToken': '최대 토큰',
-  'knowledge.chunks.info.randomSeed': '랜덤 시드',
   'knowledge.chunks.info.prompt': '프롬프트',
   'knowledge.chunks.info.method': '방법',
   'knowledge.chunks.info.entityResolution': '엔티티 해석',

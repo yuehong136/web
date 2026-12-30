@@ -4,7 +4,9 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pencil, X, Loader2 } from 'lucide-react'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { MAX_AVATAR_BYTES, takeAvatarFile } from './avatar-file'
 import { Button } from './button'
 import {
   Dialog,
@@ -119,11 +121,10 @@ export const AvatarUpload = React.forwardRef<
   // 处理文件选择
   const handleChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target?.files?.[0]
+      const file = takeAvatarFile(e.currentTarget)
       if (file && /\.(jpg|jpeg|png|webp|bmp|gif)$/i.test(file.name)) {
-        // 检查文件大小 (4MB)
-        if (file.size > 4 * 1024 * 1024) {
-          alert(t('common.avatarUpload.tooLarge'))
+        if (file.size > MAX_AVATAR_BYTES) {
+          toast.error(t('common.avatarUpload.tooLarge'))
           return
         }
 
@@ -139,7 +140,6 @@ export const AvatarUpload = React.forwardRef<
         setImageToCrop(str)
         setIsCropModalOpen(true)
       }
-      e.target.value = ''
     },
     [t],
   )

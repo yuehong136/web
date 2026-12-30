@@ -23,6 +23,29 @@ export default {
       pending: '已提交',
       queued: '已提交请求。刷新可查看各文件的关联结果。',
       add: '添加（{{count}}）',
+      manage: '管理知识库关联',
+      manageFile: '管理 {{name}} 的关联',
+      links: '管理关联',
+      chooseFolder: '选择 {{name}} 中的所有文件',
+      folderHint:
+        '将添加所选文件夹及其子文件夹中的所有文件，保留已有的知识库关联。',
+      review: '确认关联变更',
+      selection: '已关联和已选择的知识库',
+      search: '搜索知识库',
+      noMatches: '没有找到匹配的知识库。',
+      linkTarget: '关联到 {{name}}',
+      adding: '新增',
+      removing: '解除',
+      kept: '已关联',
+      apply: '确认变更',
+      reviewCount: '查看变更（{{count}}）',
+      impact:
+        '解除关联后，将从标记的 {{count}} 个知识库中删除此文档及其解析结果。文件库中的原文件会保留。',
+      back: '返回',
+      saved: '知识库关联已更新。',
+      reload: '重新核对关联',
+      checkAgain: '未能确认变更结果。请先核对当前关联，再决定是否重试。',
+      unavailable: '无法读取文件或关联，请刷新文件列表或检查访问权限。',
       unselect: '取消选择 {{name}}',
     },
     nameValidation: {
@@ -247,6 +270,7 @@ export default {
         namePlaceholder: '例如：产品手册',
         description: '描述',
         descriptionPlaceholder: '里面有哪些内容，用来做什么',
+        descriptionAfterCreate: '创建后可在知识库设置中添加描述。',
         language: '语言',
         languageHint: '文档的主要语言，影响分词和检索',
         languagePlaceholder: '请选择语言',
@@ -715,9 +739,6 @@ export default {
       raptor: {
         options: 'RAPTOR 摘要',
         afterParsing: '解析此文档后自动运行 RAPTOR',
-        clusteringMethod: '聚类方法',
-        clusteringMethodTooltip:
-          'GMM 使用高斯混合聚类，AHC 使用层次聚类。修改将在下次 RAPTOR 任务中生效。',
         enable: '用 RAPTOR 增强检索',
         enableHint: '为相近的内容写摘要，帮助回答需要综合多处内容的问题',
         enableTooltip:
@@ -728,19 +749,16 @@ export default {
         promptHint:
           '告诉模型怎样写摘要。生成时 {cluster_content} 会换成要总结的内容',
         promptPlaceholder: '请输入摘要生成提示词',
+        clusteringThreshold: '切分分位数',
+        clusteringThresholdHint:
+          '相邻分块越不相似，越容易在此处切分。调高数值会产生更多候选切分点。',
+        clusteringRatio: '分组比例上限',
+        clusteringRatioHint:
+          '每层最多生成多少组摘要。0.5 表示每 10 个分块最多分成 5 组，0 表示只生成 1 组。',
         defaultPrompt:
-          '请总结以下内容的核心要点。保持简洁、准确，突出关键信息。\n\n{cluster_content}\n\n总结：',
-        maxToken: '最大 Token',
-        maxTokenHint: '每份摘要的长度上限',
-        threshold: '聚类阈值',
-        thresholdHint: '越高，每组内容越少、越相近',
-        thresholdTooltip:
-          '在 RAPTOR 中，数据块会根据语义相似性进行聚类。阈值越高，每个聚类中的数据块越少；阈值越低，则每个聚类中的数据块越多。',
-        maxCluster: '最大聚类数',
-        maxClusterHint: '最多把内容分成多少组',
-        randomSeed: '随机种子',
-        randomSeedHint: '用同一个数字，重新生成时分组保持一致',
-        randomSeedTitle: '生成随机种子',
+          '请用原文语言生成简明标题和摘要，保留事实和数字。第一行只写标题，后续写摘要。\n\n{cluster_content}',
+        maxToken: '摘要长度上限',
+        maxTokenHint: '每组摘要可使用 512–2048 个 Token',
       },
       configuration: {
         selectParser: '先选择分块方法',
@@ -858,7 +876,7 @@ export default {
         newest: '最新上传优先',
         oldest: '最早上传优先',
         name: '按名称',
-        largest: '文件最大优先',
+        updated: '最近修改优先',
       },
       inspector: {
         testRetrieval: '在这份文档中测试检索',
@@ -895,6 +913,11 @@ export default {
       confirm: '确定',
       deleteTitle: '确认删除',
       deleteDescription: '确定要删除这个文档吗？此操作不可逆。',
+      bulkDeleteProcessing: '所选文档均在排队或解析中，处理结束后可删除。',
+      bulkDeletePartial_one:
+        '将删除 {{count}} 个文档。已跳过 {{skipped}} 个排队或解析中的文档。',
+      bulkDeletePartial_other:
+        '将删除 {{count}} 个文档。已跳过 {{skipped}} 个排队或解析中的文档。',
       bulkDeleteConfirm_one: '确定要删除选中的 {{count}} 个文档吗？',
       bulkDeleteConfirm_other: '确定要删除选中的 {{count}} 个文档吗？',
       time: {
@@ -1006,6 +1029,7 @@ export default {
         statusFallback: '状态{{status}}',
       },
       taskStatus: {
+        scheduled: '排队中',
         runningPercent: '解析中 {{percent}}%',
         unstart: '未开始',
         running: '运行中',
@@ -1225,8 +1249,6 @@ export default {
       errors: {
         title: '检索失败',
         scopeMismatch: '返回的片段超出了已选文档范围，请核对来源后重试。',
-        graphScope:
-          '知识图谱检索暂不支持文档范围或元数据过滤。请在配置中关闭知识图谱，或清除范围和过滤后重试。',
         reviewConfig: '修改检索配置',
         failed: '检索请求未完成。请检查筛选配置及模型是否可用，然后重试。',
         access: '无法访问所选知识库。请检查登录状态和访问权限。',
@@ -1237,7 +1259,6 @@ export default {
         threshold: '阈值 {{value}}',
         vectorWeight: '向量权重 {{value}}',
         topK: 'Top-K {{value}}',
-        knowledgeGraph: '知识图谱',
         keyword: '关键词增强',
         crossLanguages: '{{count}} 种跨语言',
         metadataAuto: '自动元数据过滤',
@@ -1265,7 +1286,6 @@ export default {
         vectorSimilarityWeightTooltip:
           '用于关键词相似度与向量相似度或 rerank 分数的融合。',
         topKTooltip: '初始召回或送入 rerank 模型的片段数量。',
-        useKg: '使用知识图谱',
         highlight: '高亮匹配文本',
         keyword: '关键词增强',
         crossLanguage: '跨语言翻译',
@@ -1704,9 +1724,6 @@ export default {
         singleFile: '单文件',
         global: '全局',
         maxToken: '最大 Token',
-        threshold: '聚类阈值',
-        maxCluster: '最大聚类数',
-        randomSeed: '随机种子',
         prompt: '提示词',
         graphRagEnhancement: 'GraphRAG 增强',
         method: '方法',

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { compilationKeys } from '@/hooks/use-knowledge-compilation'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { Feedback } from '../common'
+import { SearchField, useTopicSearch } from './topic-nav'
 import { NavigationEntries } from '../document-outline'
 
 interface Confirmation {
@@ -21,9 +22,11 @@ interface Confirmation {
 export function NavigationView({ id }: { id: string }) {
   const { t } = useTranslation()
   const client = useQueryClient()
+  const search = useTopicSearch()
+  const term = search.question
   const query = useQuery({
-    queryKey: compilationKeys.result(id, 'navigation'),
-    queryFn: ({ signal }) => compilationAPI.navigation(id, signal),
+    queryKey: compilationKeys.result(id, 'navigation', 'root', term),
+    queryFn: ({ signal }) => compilationAPI.navigation(id, term, signal),
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -35,10 +38,18 @@ export function NavigationView({ id }: { id: string }) {
     meta: { errorFeedback: MutationErrorFeedback.Local },
     mutationFn: ({ revision, target }: Confirmation) =>
       compilationAPI.deleteNavigation(id, revision, target),
+    onMutate: () =>
+      client.cancelQueries({
+        queryKey: compilationKeys.result(id, 'navigation', 'children'),
+      }),
     onSuccess: () => ask(null),
     // A failed cleanup can follow an already committed pointer swap.
     onSettled: () =>
-      client.invalidateQueries({ queryKey: compilationKeys.dataset(id) }),
+      // Re-read the root first. Its revision keys the child queries, and
+      // the branch being removed might no longer exist after the write.
+      client.invalidateQueries({
+        queryKey: compilationKeys.result(id, 'navigation', 'root'),
+      }),
   })
   const prompt = (choice: Confirmation) => {
     removal.reset()
@@ -51,7 +62,7 @@ export function NavigationView({ id }: { id: string }) {
     /^[0-9a-f]{64}$/.test(data.revision)
       ? data.revision
       : null
-  const count = data?.documents.length ?? 0
+  const count = data?.doc_count ?? 0
   const conflict =
     removal.error instanceof APIError &&
     [404, 409].includes(removal.error.status)
@@ -65,7 +76,9 @@ export function NavigationView({ id }: { id: string }) {
             tabIndex={-1}
             className="me-auto font-medium focus-ring"
           >
-            {t('knowledge.compilation.navigationTitle', { n: count })}
+            {data?.doc_count === undefined
+              ? t('knowledge.compilation.navigationTab')
+              : t('knowledge.compilation.navigationTitle', { n: count })}
           </h2>
           <Button
             size="icon-sm"
@@ -90,17 +103,40 @@ export function NavigationView({ id }: { id: string }) {
             </Button>
           )}
         </div>
+        <div className="flex items-center gap-space-xs">
+          <div className="min-w-0 flex-1">
+            <SearchField
+              search={search}
+              label={t('knowledge.compilation.navigationSearch')}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={
+              !search.text.trim() ||
+              (query.isFetching && term === search.text.trim())
+            }
+            onClick={() => search.ask()}
+          >
+            {t('knowledge.compilation.methodSearch')}
+          </Button>
+        </div>
         {query.isError ? (
           <Feedback error={query.error} retry={() => void query.refetch()} />
         ) : query.isPending ? (
           <output>{t('knowledge.common.loading')}</output>
-        ) : count === 0 ? (
+        ) : !query.data.items.length ? (
           <p className="text-fg-muted">
-            {t('knowledge.compilation.navigationEmpty')}
+            {term
+              ? t('knowledge.compilation.navigationNoMatch')
+              : t('knowledge.compilation.navigationEmpty')}
           </p>
         ) : (
           <NavigationEntries
             id={id}
+            key={term}
+            keywords={term}
             data={query.data}
             remove={
               revision && !removal.isPending && !query.isFetching

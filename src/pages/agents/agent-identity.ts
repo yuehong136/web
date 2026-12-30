@@ -45,16 +45,3 @@ export function flowTypeName(t: TFunction, flow: Kind): string {
   )
   return label ? `${kind} · ${typeName(t, label)}` : kind
 }
-
-/**
- * Whether the agent is the reader's own. Only its owner can change an agent,
- * so this also says who may, and who edited it last. Undefined while either
- * side is unknown.
- */
-export function isOwnAgent(
-  flow: Pick<AgentFlow, 'user_id' | 'tenant_id'>,
-  userId?: string,
-) {
-  const owner = flow.user_id || flow.tenant_id
-  return owner && userId ? owner === userId : undefined
-}

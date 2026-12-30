@@ -238,9 +238,7 @@ function brokenReferences(
 }
 
 const lacksDataset = (form: Form) =>
-  form.retrieval_from !== RetrievalFrom.Memory &&
-  !filled(form.dataset_ids) &&
-  !filled(form.kb_ids)
+  form.retrieval_from !== RetrievalFrom.Memory && !filled(form.dataset_ids)
 
 /** The conversation variables, or null when this canvas does not tell. */
 function conversationVariables({
@@ -311,10 +309,12 @@ export function checkGraph(
       issues.push({
         kind: 'noDataset',
         ...about(node),
-        ...(box && {
-          nodeId: box.id,
-          toolId: String(tool.id || tool.component_name),
-        }),
+        ...(box &&
+          typeof tool.id === 'string' &&
+          tool.id && {
+            nodeId: box.id,
+            toolId: tool.id,
+          }),
       })
     }
   }

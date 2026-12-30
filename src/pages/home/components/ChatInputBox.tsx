@@ -13,7 +13,6 @@ import type { MCPServer } from '@/types/mcp'
 import type { MyLLMProvider } from '@/stores/model'
 import type { ContextManifest } from '@/lib/ai-workspace/contracts'
 import { lazyPanel } from '@/components/ui/lazy-panel'
-import '@/components/patterns/chat/tide-composer.css'
 
 // The first draft has no scope to inspect. The same implementation is warmed
 // by the idle conversation preload and shared by submitted answers.
@@ -125,6 +124,7 @@ export function ChatInputBox({
   const { t } = useTranslation()
   return (
     <ChatComposer
+      resizable
       ref={inputRef}
       // Keep all tool buttons reachable. Only the model name may shrink.
       className="tide-composer [&_.chat-composer-toolbar>div:first-child]:min-w-max"

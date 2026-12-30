@@ -17,7 +17,7 @@ export const useWatchAgentChange = (hydrated: HydratedGraph) => {
   const save = useSaveDraft(hydrated)
 
   // Reading the saved canvas back gives a new `save`, not a new 20 s.
-  const autosave = useEffectEvent(() => void save())
+  const autosave = useEffectEvent(() => void save(true))
 
   // 监听节点、边和名称的变化，防抖保存。订阅 store 而不是渲染：否则拖动节点的
   // 每一帧都会重新渲染整个编辑页。

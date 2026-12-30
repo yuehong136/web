@@ -96,13 +96,11 @@ function CatalogDetails({ model }: { model: CatalogModel }) {
     [
       t('settings.models.modelCatalog.context'),
       // Presets without a token limit (image, video, speech) declare 0.
-      !!model.max_tokens && <TokenCount value={model.max_tokens} />,
+      !!model.context_length && <TokenCount value={model.context_length} />,
     ],
     [
       t('settings.models.modelCatalog.output'),
-      !!model.max_completion_tokens && (
-        <TokenCount value={model.max_completion_tokens} />
-      ),
+      model.max_output !== undefined && <TokenCount value={model.max_output} />,
     ],
     [
       t('settings.models.modelCatalog.maxDimension'),
@@ -168,6 +166,7 @@ function CatalogDetails({ model }: { model: CatalogModel }) {
 function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
   const { t } = useTranslation()
   const { copiedStates, copyWithFeedback } = useCopyFeedback()
+  const showOutput = offers.some((offer) => offer.max_output !== undefined)
   const region = (value: string) =>
     value === 'cn'
       ? t('settings.models.regions.cn')
@@ -186,6 +185,11 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
           <TableHead>
             {t('settings.models.modelCatalog.contextShort')}
           </TableHead>
+          {showOutput && (
+            <TableHead className="whitespace-normal">
+              {t('settings.models.modelCatalog.output')}
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -258,12 +262,24 @@ function ProviderOffers({ offers }: { offers: CatalogOffer[] }) {
               <TableCell
                 data-label={t('settings.models.modelCatalog.contextShort')}
               >
-                {offer.max_tokens ? (
-                  <ContextSize plain tokens={offer.max_tokens} />
+                {offer.context_length ? (
+                  <ContextSize plain tokens={offer.context_length} />
                 ) : (
                   <span className="text-fg-muted">—</span>
                 )}
               </TableCell>
+              {showOutput && (
+                <TableCell
+                  data-label={t('settings.models.modelCatalog.output')}
+                  className="tabular-nums"
+                >
+                  {offer.max_output !== undefined ? (
+                    grouped(offer.max_output)
+                  ) : (
+                    <span className="text-fg-muted">—</span>
+                  )}
+                </TableCell>
+              )}
             </TableRow>
           )
         })}

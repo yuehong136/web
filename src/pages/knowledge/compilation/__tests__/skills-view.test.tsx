@@ -27,23 +27,28 @@ vi.mock('../markdown', () => ({
 }))
 
 const entry = (key: string, ...children: SkillNode[]): SkillNode => ({
-  skill_kwd: key,
-  children_kwd: children,
-  md_with_weight: 'summary',
+  kwd: key,
+  children: children,
+  title: key,
+  page_type: 'skill',
+  inlinks: 0,
+  outlinks: children.length,
 })
 const tree = (allowed = true) => ({
   kb_id: 'kb',
   can_delete: allowed,
-  skill_with_weight: [
-    entry('Parent', entry('Branch', entry('Leaf'))),
-    entry('Other'),
-  ],
+  total: 4,
+  tree: [entry('Parent', entry('Branch', entry('Leaf'))), entry('Other')],
 })
 const page = (name: string) => ({
   id: 'node-' + name,
   kb_id: 'kb',
-  skill_kwd: name,
-  md_with_weight: 'content ' + name,
+  kwd: name,
+  title: name,
+  inlinks: [],
+  outlinks: [],
+  source_doc_ids: [],
+  content_md: 'content ' + name,
 })
 
 let client: QueryClient
@@ -218,7 +223,8 @@ it('deletes a skill after a question, keeps it when that fails, and goes on to o
   await until(() => expect(named('Delete', dialog()!)?.disabled).toBe(false))
   vi.mocked(compilationAPI.skills).mockResolvedValue({
     ...tree(),
-    skill_with_weight: [entry('Parent'), entry('Other')],
+    total: 2,
+    tree: [entry('Parent'), entry('Other')],
   })
   await click('Delete', dialog()!)
   await until(() => expect(dialog()).toBeNull())
@@ -237,7 +243,12 @@ it('deletes all skills through their own request, not with the index', async () 
   await until(() =>
     expect(dialog()?.textContent).toContain('private skills are kept'),
   )
-  vi.mocked(compilationAPI.skills).mockResolvedValue(null)
+  vi.mocked(compilationAPI.skills).mockResolvedValue({
+    kb_id: 'kb',
+    can_delete: false,
+    total: 0,
+    tree: [],
+  })
   await click('Confirm', dialog()!)
   await until(() =>
     expect(host.textContent).toContain('Turn your documents into skills'),
@@ -289,7 +300,8 @@ it('reads the skills again after a build that was over when it was first seen', 
   const before = vi.mocked(compilationAPI.skills).mock.calls.length
   vi.mocked(compilationAPI.skills).mockResolvedValue({
     ...tree(),
-    skill_with_weight: [entry('New')],
+    total: 1,
+    tree: [entry('New')],
   })
   await act(async () => {
     client.setQueryData(compilationKeys.trace('kb', 'skill'), {
@@ -305,12 +317,12 @@ it('leaves the header the service writes out of the text, and other text alone',
   vi.mocked(compilationAPI.skill)
     .mockResolvedValueOnce({
       ...page('Parent'),
-      md_with_weight:
+      content_md:
         '---\nname: Parent\ndescription: >\n  Intro\nlevel: 2\nnum_documents: 1\n---\n\n## Overview\n\nIntro',
     })
     .mockResolvedValueOnce({
       ...page('Other'),
-      md_with_weight: '---\nname: Other\n---\n\nOther content',
+      content_md: '---\nname: Other\n---\n\nOther content',
     })
   await open()
   await until(() => expect(host.textContent).toContain('## Overview'))

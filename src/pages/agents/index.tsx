@@ -20,7 +20,6 @@ import {
 } from '@/lib/agent'
 import { MutationErrorFeedback } from '@/lib/mutation-error-feedback'
 import { toast } from '@/lib/toast'
-import { importDsl } from '@/pages/agent/utils/dsl-bridge'
 import { useAuthStore } from '@/stores/auth'
 import { useCollectionView } from '@/stores/collection-view'
 import type { AgentCanvasType, AgentFlow } from '@/types/agent'
@@ -32,6 +31,7 @@ import { AgentTagEditor } from './components/agent-tag-editor'
 import { AgentToolbar } from './components/agent-toolbar'
 import { CreateAgentDialog } from './components/create-agent-dialog'
 import { DuplicateAgentDialog } from './components/duplicate-agent-dialog'
+import type { AgentImport } from './components/import-agent-dialog'
 import { ImportAgentDialog, warmImport } from './components/import-agent'
 import { RenameAgentDialog } from './components/rename-agent-dialog'
 import { useAgentListState } from './hooks/use-agent-list-state'
@@ -95,11 +95,9 @@ export default function AgentsPage() {
     navigate(buildAgentCanvasPath(flow.id, payload.kind))
   }
 
-  const handleImport = async (payload: { title: string; file: File }) => {
-    const { kind, dsl } = importDsl(JSON.parse(await payload.file.text()))
-
+  const handleImport = async ({ title, kind, dsl }: AgentImport) => {
     const flow = await setAgent.setAgent({
-      title: payload.title,
+      title,
       canvas_type: kind,
       canvas_category: resolveCanvasCategory(kind),
       dsl,

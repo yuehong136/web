@@ -1,4 +1,5 @@
 import { probeTimedOut } from '@/api/provider-verification'
+import { stepFunEndpointError } from './instance-payload'
 import { invalidInstanceName } from './connection-batch'
 import type { ConnectionBatch } from './use-connection-batch'
 import { useEffect, useRef, useState } from 'react'
@@ -27,6 +28,17 @@ import { ProviderTasks } from './provider-tasks'
 import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
+import {
+  connectionUpdate,
+  createSettingsEdit,
+  refreshSettingsEdit,
+  settingsChange,
+} from './instance-settings'
+import {
+  CredentialField,
+  InstanceSettingsFields,
+  VoiceIdField,
+} from './instance-settings-fields'
 
 /**
  * One connection of a provider: an address and a credential. The row shows
@@ -70,11 +82,10 @@ export function ConnectionRow({
   const queued = batch?.entries.find(
     (entry) => entry.kind === 'update' && entry.id === instance.id,
   )
-  const staged =
-    editing && queued?.kind === 'update' ? queued.changes : undefined
-  const [draftName, setDraftName] = useState(
-    staged?.instance_name ?? instance.instance_name,
-  )
+  const pending = editing && queued?.kind === 'update' ? queued : undefined
+  const staged = pending?.changes
+  const [nameOverride, setDraftName] = useState(staged?.instance_name)
+  const draftName = nameOverride ?? instance.instance_name
   const [nameError, setNameError] = useState<
     'nameTaken' | 'invalidName' | null
   >(null)
@@ -82,12 +93,30 @@ export function ConnectionRow({
     useModelProviderMutation<
       Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
     >()
-  const [key, setKey] = useState(staged?.api_key ?? '')
+  const [previous, setPrevious] = useState(pending?.original ?? instance)
+  const [edit, setEdit] = useState(() =>
+    createSettingsEdit(previous, staged?.api_key),
+  )
+  const [key, setKey] = useState(
+    edit.fields.length ? '' : (staged?.api_key ?? ''),
+  )
   const [voiceId, setVoiceId] = useState('')
-  const [baseUrl, setBaseUrl] = useState(staged?.base_url ?? instance.base_url)
-  const [region, setRegion] = useState(staged?.region ?? instance.region)
+  const [urlOverride, setBaseUrl] = useState(staged?.base_url)
+  const [regionOverride, setRegion] = useState(staged?.region)
+  const baseUrl = urlOverride ?? instance.base_url
+  const region = regionOverride ?? instance.region
   const [activate, setActivate] = useState(staged?.status === 'active')
   const [clear, setClear] = useState(!!staged?.clear_api_key)
+  if (previous !== instance) {
+    setPrevious(instance)
+    const refreshed = refreshSettingsEdit(previous, instance, edit)
+    setEdit(refreshed.edit)
+    if (refreshed.targetChanged) {
+      setKey('')
+      setVoiceId('')
+      setClear(false)
+    }
+  }
   const [failure, setFailure] = useState<unknown>(null)
   const [removing, setRemoving] = useState(false)
   const mutation = useModelProviderMutation()
@@ -102,10 +131,22 @@ export function ConnectionRow({
   const kling = instance.provider_name === 'Kling'
   const mistral = instance.provider_name === 'Mistral'
   const stepFun = instance.provider_name === 'StepFun'
-  const changedEndpoint =
-    (mistral || stepFun) && (baseUrl ?? '').trim() !== (instance.base_url ?? '')
+  const soMark = instance.provider_name === 'SoMark'
+  const changedEndpoint = (baseUrl ?? '').trim() !== (instance.base_url ?? '')
+  const settings = settingsChange(instance, edit, changedEndpoint)
+  const parser = ['PaddleOCR', 'OpenDataLoader', 'MinerU'].includes(
+    instance.provider_name,
+  )
   const needsKey =
-    !key.trim() && (changedEndpoint || (stepFun && region !== instance.region))
+    !!settings.error ||
+    (!key.trim() &&
+      (((mistral || stepFun || (soMark && instance.has_api_key && !clear)) &&
+        changedEndpoint) ||
+        (stepFun && region !== instance.region)))
+  const targetError =
+    stepFun &&
+    (changedEndpoint || region !== instance.region) &&
+    stepFunEndpointError(baseUrl.trim(), region)
   const google = instance.provider_name === 'Google Cloud'
   const regional =
     stepFun ||
@@ -121,30 +162,22 @@ export function ConnectionRow({
     onEditingChange(!editing)
   }
   const submit = (stage: boolean) => {
-    if (mutation.isPending || needsKey) return
+    if (mutation.isPending || needsKey || targetError) return
     const nextName = draftName.trim()
     if (invalidInstanceName(nextName)) {
       setNameError('invalidName')
       nameInput.current?.focus()
       return
     }
-    const nextRegion = google ? region.trim() : region
-    const nextKey =
-      mistral && voiceId.trim() && !key.trimStart().startsWith('{')
-        ? JSON.stringify({ api_key: key.trim(), voice_id: voiceId.trim() })
-        : google
-          ? key.trim()
-          : key
-    const changes = {
-      ...(!active && activate && { status: 'active' as const }),
-      ...(nextName !== instance.instance_name && {
-        instance_name: nextName,
-      }),
-      ...(!google && baseUrl !== instance.base_url && { base_url: baseUrl }),
-      ...(nextRegion !== instance.region && { region: nextRegion }),
-      ...(key.trim() && { api_key: nextKey }),
-      ...(!google && clear && { clear_api_key: true }),
-    }
+    const changes = connectionUpdate(instance, settings, {
+      name: nameOverride === undefined ? undefined : nextName,
+      url: urlOverride,
+      region: regionOverride,
+      key,
+      voiceId,
+      activate,
+      clear,
+    })
     if (stage && batch) {
       batch.stageEdit(instance, changes)
       onEditingChange(false)
@@ -168,6 +201,7 @@ export function ConnectionRow({
         onSuccess: () => {
           setKey('')
           setVoiceId('')
+          setEdit(createSettingsEdit(instance))
           onEditingChange(false)
         },
         onError: (error) => {
@@ -364,6 +398,7 @@ export function ConnectionRow({
             <Input
               ref={nameInput}
               id={`name-${instance.id}`}
+              autoComplete="new-password"
               label={t('settings.models.instances.name')}
               maxLength={128}
               required
@@ -383,96 +418,61 @@ export function ConnectionRow({
               }}
             />
           </div>
-          <div className="flex flex-col gap-space-xs sm:col-span-2">
-            <Label htmlFor={`key-${instance.id}`}>
-              {t(
-                google
-                  ? 'settings.models.form.serviceAccountKey'
-                  : 'settings.models.instances.credential',
-              )}
-            </Label>
-            <Input
-              id={`key-${instance.id}`}
-              type="password"
-              aria-describedby={
-                google || (stepFun && needsKey)
-                  ? `key-hint-${instance.id}`
-                  : undefined
-              }
-              aria-required={(stepFun && needsKey) || undefined}
-              disabled={clear}
-              autoComplete="new-password"
-              value={key}
-              onChange={(event) => {
-                const next = event.target.value
-                setKey(next)
-                if (!next.trim() || next.trimStart().startsWith('{'))
-                  setVoiceId('')
-              }}
-              placeholder={
-                stepFun && needsKey
-                  ? undefined
-                  : t('settings.models.localModel.editKeyHint')
-              }
-            />
-            {(google || (stepFun && needsKey)) && (
-              <output
-                id={`key-hint-${instance.id}`}
-                className="text-xs text-fg-muted"
-              >
-                {t(
-                  google
-                    ? 'settings.models.form.vertexKeyHint'
-                    : 'settings.models.regions.newKey',
-                )}
-              </output>
-            )}
-            {!google && !kling && (
-              <label
-                htmlFor={`clear-${instance.id}`}
-                className="flex items-center gap-space-sm text-sm text-fg-muted"
-              >
-                <Checkbox
-                  id={`clear-${instance.id}`}
-                  disabled={!!key.trim()}
-                  checked={clear}
-                  onCheckedChange={(checked) => setClear(checked === true)}
+          {edit.fields.length > 0 ? (
+            <>
+              {!clear && (
+                <InstanceSettingsFields
+                  instance={instance}
+                  edit={edit}
+                  onChange={setEdit}
+                  error={settings.error}
                 />
-                {t('settings.models.instances.clearKey')}
-              </label>
-            )}
-          </div>
-          {mistral && !key.trimStart().startsWith('{') && (
-            <div className="flex flex-col gap-space-xs sm:col-span-2">
-              <Label htmlFor={`voice-${instance.id}`}>
-                {t('settings.models.form.mistralVoiceId')}
-              </Label>
-              <Input
-                id={`voice-${instance.id}`}
-                value={voiceId}
-                disabled={clear || !key.trim()}
-                aria-describedby={`voice-hint-${instance.id}`}
-                autoComplete="off"
-                onChange={(event) => setVoiceId(event.target.value)}
-              />
-              <p
-                id={`voice-hint-${instance.id}`}
-                className="text-xs text-fg-muted"
-              >
-                {t('settings.models.form.mistralVoiceHint')}
-              </p>
-            </div>
+              )}
+              {parser && instance.has_api_key && (
+                <Label
+                  htmlFor={`clear-${instance.id}`}
+                  className="flex items-center gap-space-sm text-sm text-fg-muted sm:col-span-2"
+                >
+                  <Checkbox
+                    id={`clear-${instance.id}`}
+                    checked={clear}
+                    disabled={!!settings.credential || !!settings.error}
+                    onCheckedChange={(value) => setClear(value === true)}
+                  />
+                  {t('settings.models.form.clearOptions')}
+                </Label>
+              )}
+            </>
+          ) : (
+            <CredentialField
+              instance={instance}
+              credential={key}
+              setKey={setKey}
+              setVoiceId={setVoiceId}
+              needsKey={needsKey}
+              clear={clear}
+              setClear={setClear}
+            />
           )}
-          {!google && !kling && (
+          {mistral && !key.trimStart().startsWith('{') && (
+            <VoiceIdField
+              id={instance.id}
+              value={voiceId}
+              disabled={clear || !key.trim()}
+              onChange={setVoiceId}
+            />
+          )}
+          {!google && !kling && !parser && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`url-${instance.id}`}>
                 {t('settings.models.instances.baseUrl')}
               </Label>
               <Input
                 id={`url-${instance.id}`}
+                autoComplete="new-password"
                 value={baseUrl}
                 onChange={(event) => {
-                  if (stepFun) setKey('')
+                  if (stepFun || soMark) setKey('')
                   setBaseUrl(event.target.value)
                 }}
               />
@@ -482,6 +482,7 @@ export function ConnectionRow({
             <div className="flex flex-col gap-space-xs">
               <ProviderRegionField
                 urls={urls}
+                baseUrl={baseUrl}
                 id={`region-${instance.id}`}
                 provider={instance.provider_name}
                 value={region}
@@ -492,7 +493,7 @@ export function ConnectionRow({
               />
             </div>
           )}
-          {!kling && !regional && (
+          {!kling && !regional && !parser && (
             <div className="flex flex-col gap-space-xs">
               <Label htmlFor={`region-${instance.id}`}>
                 {t(
@@ -535,7 +536,7 @@ export function ConnectionRow({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={mutation.isPending || needsKey}
+                disabled={mutation.isPending || needsKey || !!targetError}
                 onClick={() => submit(true)}
               >
                 {t('settings.models.batch.stage')}
@@ -544,7 +545,7 @@ export function ConnectionRow({
             <Button
               type="submit"
               size="sm"
-              disabled={needsKey}
+              disabled={needsKey || !!targetError}
               loading={mutation.isPending}
             >
               {t(

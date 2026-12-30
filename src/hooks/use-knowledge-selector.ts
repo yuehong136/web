@@ -1,12 +1,12 @@
+import { useAuthStore } from '@/stores/auth'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   infiniteQueryOptions,
-  keepPreviousData,
   useInfiniteQuery,
-  useQueries,
   useQueryClient,
 } from '@tanstack/react-query'
 import { knowledgeAPI } from '@/api/knowledge'
+import { useSelectedKnowledge } from '@/hooks/use-selected-knowledge'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { knowledgeKeys } from '@/hooks/use-knowledge-request'
 import { DocumentParserType } from '@/types/document-parser'
@@ -43,8 +43,17 @@ export function useKnowledgeSelector({
   const typed = searchValue.trim()
   const keywords = useDebouncedValue(typed, 200)
   const queryClient = useQueryClient()
+  const actor = useAuthStore((s) => s.user?.id)
+  const tenant = useAuthStore((s) => s.tenant?.id)
   const listOptions = infiniteQueryOptions({
-    queryKey: [...knowledgeKeys.lists(), 'selector', keywords, parserId ?? ''],
+    queryKey: [
+      ...knowledgeKeys.lists(),
+      'selector',
+      tenant,
+      actor,
+      keywords,
+      parserId ?? '',
+    ],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       load
@@ -64,7 +73,12 @@ export function useKnowledgeSelector({
   const query = useInfiniteQuery({
     ...listOptions,
     // The rows on screen stay until the next search has its own.
-    placeholderData: keepPreviousData,
+    placeholderData: (data, previous) => {
+      const scope = previous?.queryKey.slice(-4, -2)
+      return scope && scope[0] === tenant && scope[1] === actor
+        ? data
+        : undefined
+    },
     enabled: open,
   })
   const known = useMemo(
@@ -78,25 +92,8 @@ export function useKnowledgeSelector({
       ),
     [initial, extra, query.data],
   )
-  const details = useQueries({
-    queries: selectedIds.map((id) => ({
-      queryKey: knowledgeKeys.detail(id),
-      queryFn: () => knowledgeAPI.knowledgeBase.get(id),
-      enabled: !known.has(id),
-      staleTime: 5 * 60 * 1000,
-    })),
-  })
-  const selectedKbs = selectedIds.map(
-    (id, index) => known.get(id) ?? details[index].data,
-  )
-  useEffect(() => {
-    for (const id of selectedIds) {
-      const kb = known.get(id)
-      if (kb && queryClient.getQueryData(knowledgeKeys.detail(id)) !== kb) {
-        queryClient.setQueryData(knowledgeKeys.detail(id), kb)
-      }
-    }
-  }, [known, queryClient, selectedIds])
+  const selection = useSelectedKnowledge(selectedIds, known)
+  const { selectedKbs } = selection
   // Unknown selected models fail closed until their detail is resolved.
   const unresolved = selectedKbs.some((kb) => !kb?.embd_id)
   const selectedModels = new Set(selectedKbs.map((kb) => kb?.embd_id))
@@ -155,10 +152,7 @@ export function useKnowledgeSelector({
     },
     searchValue,
     setSearchValue,
-    selectedKbs,
-    /** Chosen ids whose name is still on its way. */
-    isResolving: (index: number) =>
-      !selectedKbs[index] && details[index].isLoading,
+    ...selection,
     isDisabled,
     isSearching: isSearching || skipping,
     displayKbs,

@@ -174,17 +174,6 @@ function getLatestUserContent(session: AgentSession | undefined) {
   return undefined
 }
 
-function getSessionMessages(payload: AgentSession | undefined) {
-  if (Array.isArray(payload?.messages)) {
-    return payload.messages
-  }
-
-  const record = payload as Record<string, unknown> | undefined
-  return Array.isArray(record?.message)
-    ? (record.message as AgentSessionMessage[])
-    : []
-}
-
 export function adaptAgentSessionMessage(
   payload: AgentSessionMessage | undefined,
 ): AgentSessionMessage {
@@ -203,7 +192,7 @@ export function adaptAgentSessionMessage(
 export function adaptAgentSession(
   payload: AgentSession | undefined,
 ): AgentSession {
-  const original = getSessionMessages(payload)
+  const original = payload?.messages ?? []
   const messages = original.map(adaptAgentSessionMessage)
   // Python embeds references on the answer. Older sessions return one
   // group per assistant turn, excluding the opening greeting.
@@ -265,20 +254,15 @@ export function adaptAgentSession(
 }
 
 export function adaptAgentSessionList(
-  payload: AgentSessionListResponse | AgentSession[] | undefined,
+  payload: AgentSessionListResponse,
 ): AgentSessionListResponse {
-  if (Array.isArray(payload)) {
-    const sessions = payload.map(adaptAgentSession)
-    return {
-      sessions,
-      total: sessions.length,
-    }
-  }
-
-  const sessions = (payload?.sessions || []).map(adaptAgentSession)
   return {
-    sessions,
-    total: payload?.total ?? sessions.length,
+    sessions: payload.sessions.map((session) =>
+      session.messages
+        ? { ...adaptAgentSession(session), name: session.name }
+        : session,
+    ),
+    total: payload.total,
   }
 }
 

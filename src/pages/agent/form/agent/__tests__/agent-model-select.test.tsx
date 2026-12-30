@@ -36,6 +36,13 @@ function AgentModel({ value }: { value: string }) {
   return (
     <Form {...form}>
       <LLMSelectField type="chat" valueMode="nameWithProvider" />
+      <button
+        type="button"
+        data-focus-model
+        onClick={() => form.setFocus('llm_id')}
+      >
+        Focus field
+      </button>
       <output>{selected}</output>
     </Form>
   )
@@ -89,11 +96,14 @@ it('offers only the owner’s enabled chat models and keeps an unavailable saved
       ),
     )
     expect(container.querySelector('output')?.textContent).toBe(ours[6].id)
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '[aria-haspopup="dialog"]',
+    )!
     await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!
-        .click(),
+      container.querySelector<HTMLButtonElement>('[data-focus-model]')!.click(),
     )
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+    await act(async () => trigger.click())
     const selectable = [
       ...document.querySelectorAll<HTMLElement>('[role="option"]'),
     ].filter((item) => item.getAttribute('aria-disabled') !== 'true')

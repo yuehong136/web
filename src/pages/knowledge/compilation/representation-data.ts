@@ -35,7 +35,8 @@ export function indexGraph(
     if (!kind) {
       // Wiki relationships use page slugs. A missing slug must never fall
       // back to the title or storage ID of an unrelated page in this slice.
-      if (entity.slug) add(keys, entity.slug, key)
+      if (entity.slug && entity.type)
+        add(keys, JSON.stringify([entity.type, entity.slug]), key)
     } else {
       if (entity.id || entity.slug) add(keys, entity.id || entity.slug!, key)
       if (entity.name) add(names, entity.name, key)
@@ -52,8 +53,14 @@ export function indexGraph(
   const resolve = (key: string) =>
     keys.has(key) ? keys.get(key) : names.get(key)
   graph.relations.forEach((relation, index) => {
-    const source = resolve(relation.from)
-    const target = resolve(relation.to)
+    const source = resolve(
+      kind
+        ? relation.from
+        : JSON.stringify([relation.from_type, relation.from]),
+    )
+    const target = resolve(
+      kind ? relation.to : JSON.stringify([relation.to_type, relation.to]),
+    )
     if (!source || !target || source === target) return
     if (
       (attach &&

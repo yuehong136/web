@@ -847,8 +847,8 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
   const tokenChunkerNode = buildGraphNode(Operator.TokenChunker, {
     id: 'TokenChunker:token-1',
     form: {
-      delimiter_mode: 'delimiter',
-      delimiters: [{ value: '\n' }],
+      delimiter_mode: 'token_size',
+      delimiters: [{ value: '\n' }, { value: 'a|' }, { value: '`END`' }],
       enable_children: true,
       children_delimiters: [{ value: '##' }],
       image_table_context_window: 3,
@@ -979,7 +979,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
     dsl.components['TitleChunker:title-1']?.obj.component_name,
     Operator.TitleChunker,
   )
-  assert.deepEqual(tokenChunkerParams.delimiters, ['\n'])
+  assert.deepEqual(tokenChunkerParams.delimiters, ['\n', 'a|', '`END`'])
   assert.deepEqual(tokenChunkerParams.children_delimiters, ['##'])
   assert.equal(
     'enable_children' in
@@ -991,6 +991,7 @@ test('high-risk rebuilt operators serialize UI-only form state back to backend r
   )
   const tokenChunkerParamsFull = (dsl.components['TokenChunker:token-1']?.obj
     .params || {}) as Record<string, unknown>
+  assert.equal(tokenChunkerParamsFull.delimiter_mode, 'token_size')
   assert.equal('image_table_context_window' in tokenChunkerParamsFull, false)
   assert.equal(tokenChunkerParamsFull.table_context_size, 3)
   assert.equal(tokenChunkerParamsFull.image_context_size, 3)
@@ -1496,6 +1497,31 @@ test('fixed ingestion chunkers survive editing and a fresh import with their edg
   }
 })
 
+test('tokenizer search selection survives an editor preview save and reopen', () => {
+  const id = 'Tokenizer:last'
+  for (const selection of [
+    undefined,
+    ['full_text'],
+    ['embedding'],
+    ['full_text', 'embedding'],
+    [],
+  ]) {
+    const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
+    const tokenizer = buildGraphNode(Operator.Tokenizer, { id })
+    tokenizer.data.form = selection ? { search_method: selection } : {}
+    graph.nodes.push(tokenizer)
+    const saved = serializeGraphToDsl({ graph })
+    const expected = selection ?? ['embedding', 'full_text']
+    assert.deepEqual(saved.components[id]?.obj.params.search_method, expected)
+    const reopened = deserializeDslToGraph(saved).graph
+    assert.deepEqual(
+      serializeGraphToDsl({ graph: reopened }).components[id]?.obj.params
+        .search_method,
+      expected,
+    )
+  }
+})
+
 test('legacy book editors remove tokenizer model overrides and preserve other settings', () => {
   const id = 'Tokenizer:last'
   const graph = buildInitialGraph(AgentCanvasType.PIPELINE)
@@ -1607,4 +1633,206 @@ test('a delegated Agent keeps its display name, instance, description and empty 
     assert.equal(nested?.params.max_rounds, 5)
     assert.equal(nested?.params.prompts, '')
   }
+})
+
+test('retrieval controls retire from the graph and executable tools without changing other operators', () => {
+  const current = {
+    cross_languages: ['Dutch'],
+    top_n: 5,
+    dataset_ids: ['kb'],
+    description: 'Sources',
+  }
+  const stale = { ...current, use_kg: false, toc_enhance: true }
+  const other = {
+    component_name: Operator.Google,
+    id: 'web',
+    params: { use_kg: true },
+  }
+  const tools = [
+    { component_name: Operator.Retrieval, id: 'search', params: stale },
+    other,
+  ]
+  const retrieval = buildGraphNode(Operator.Retrieval, {
+    id: 'Retrieval:root',
+    form: stale,
+  })
+  const agent = buildGraphNode(Operator.Agent, {
+    id: 'Agent:search',
+    form: { tools },
+  })
+  for (const node of [retrieval, agent]) {
+    assert.ok(!JSON.stringify(node.data.form).includes('"toc_enhance"'))
+  }
+  // Also save an existing draft before its forms have been reopened.
+  const graph = {
+    nodes: [
+      { ...retrieval, data: { ...retrieval.data, form: stale } },
+      { ...agent, data: { ...agent.data, form: { tools } } },
+    ],
+    edges: [],
+  }
+  const draft = serializeGraphToDsl({ graph })
+  const restored = deserializeDslToGraph(draft).graph
+  const saved = serializeGraphToDsl({ graph: restored })
+  for (const dsl of [draft, saved]) {
+    const retrievalNode = dsl.components[retrieval.id]
+    const agentNode = dsl.components[agent.id]
+    assert.ok(retrievalNode)
+    assert.ok(agentNode)
+    const params = retrievalNode.obj.params
+    assert.equal(params.top_n, 5)
+    assert.deepEqual(params.cross_languages, ['Dutch'])
+    assert.deepEqual(params.dataset_ids, ['kb'])
+    assert.deepEqual(agentNode.obj.params.tools, [
+      { ...tools[0], params: current },
+      other,
+    ])
+    for (const output of [dsl.graph, dsl.components]) {
+      assert.equal(JSON.stringify(output).includes('"toc_enhance"'), false)
+      assert.equal(JSON.stringify(output).match(/"use_kg"/g)?.length, 1)
+    }
+  }
+  assert.equal(stale.toc_enhance, true)
+})
+
+test('Agent tool configuration survives save and reopening with two independent retrievals', () => {
+  const names = [
+    'CodeExec',
+    'GoogleScholar',
+    'KeenableSearch',
+    'QueritSearch',
+    'TavilyExtract',
+    'TavilySearch',
+    'YahooFinance',
+  ]
+  const tools = [
+    ...names.map((component_name, index) => ({
+      component_name,
+      id: 'tool-' + index,
+      name: component_name,
+      params: { description: 'settings-' + index },
+    })),
+    ...['first', 'second'].map((id) => ({
+      component_name: 'Retrieval',
+      id,
+      name: id,
+      params: { dataset_ids: [id], top_n: 3 },
+    })),
+  ]
+  const parent = buildGraphNode(Operator.Agent, {
+    id: 'parent',
+    form: { tools },
+  })
+  const saved = serializeGraphToDsl({ graph: { nodes: [parent], edges: [] } })
+  const restored = deserializeDslToGraph(saved)
+  const copy = serializeGraphToDsl({ graph: restored.graph })
+  const rows = copy.components.parent!.obj.params.tools as typeof tools
+  assert.deepEqual(
+    rows.map((row) => row.component_name),
+    [...names, 'Retrieval', 'Retrieval'],
+  )
+  assert.deepEqual(
+    rows.slice(-2).map((row) => row.params),
+    tools.slice(-2).map((row) => row.params),
+  )
+  assert.deepEqual(
+    rows.slice(0, 7).map((row) => row.params),
+    tools.slice(0, 7).map((row) => row.params),
+  )
+  const node = restored.graph.nodes.find((item) => item.id === 'parent')!
+  assert.ok(node.data.form && typeof node.data.form === 'object')
+  node.data.form = {
+    ...node.data.form,
+    tools: rows.filter((item) => item.id !== 'first'),
+  }
+  const trimmed = serializeGraphToDsl({ graph: restored.graph })
+  const remaining = trimmed.components.parent!.obj.params.tools as typeof tools
+  assert.deepEqual(
+    remaining
+      .filter((row) => row.component_name === 'Retrieval')
+      .map((row) => row.params),
+    [tools.at(-1)!.params],
+  )
+  assert.equal(
+    (saved.components.parent!.obj.params.tools as typeof tools).length,
+    9,
+  )
+})
+
+test('saved canvas selections migrate once for a retrieval node and an agent tool', () => {
+  const source = buildGraphNode(Operator.Retrieval, { id: 'Retrieval:one' })
+  const agent = buildGraphNode(Operator.Agent, { id: 'Agent:two' })
+  for (const dataset_ids of [undefined, [], ['current']]) {
+    const form = { kb_ids: ['old'], ...(dataset_ids ? { dataset_ids } : {}) }
+    const tools = [
+      { component_name: Operator.Retrieval, id: 'search', params: form },
+    ]
+    const snapshot = {
+      nodes: [
+        { ...source, data: { ...source.data, form } },
+        { ...agent, data: { ...agent.data, form: { tools } } },
+      ],
+      edges: [],
+    }
+    const { graph } = deserializeDslToGraph({ graph: snapshot })
+    const saved = serializeGraphToDsl({ graph })
+    const expected = dataset_ids ?? ['old']
+    assert.deepEqual(
+      saved.components[source.id]?.obj.params.dataset_ids,
+      expected,
+    )
+    assert.deepEqual(saved.components[agent.id]?.obj.params.tools, [
+      { ...tools[0], params: { dataset_ids: expected } },
+    ])
+    for (const value of [graph, saved.graph, saved.components])
+      assert.ok(!JSON.stringify(value).includes('"kb_ids"'))
+    assert.deepEqual(form.kb_ids, ['old'])
+  }
+})
+
+test('tools without IDs get stable owner-specific IDs on hydration and keep them on the next edit', () => {
+  const agent = (id: string) => {
+    const node = buildGraphNode(Operator.Agent, { id })
+    const tools = ['one', 'two', 'three'].map((source, index) => ({
+      component_name: Operator.Retrieval,
+      ...(index === 1 ? { id: 'Retrieval:explicit' } : {}),
+      name: 'Search',
+      params: { dataset_ids: [source], query: '{begin@topic}' },
+    }))
+    return { ...node, data: { ...node.data, form: { tools } } }
+  }
+  const nodes = [agent('Agent:one'), agent('Agent:two')]
+  const hydrate = () =>
+    deserializeDslToGraph({ graph: { nodes, edges: [] } }).graph
+  const graph = hydrate()
+  const form = (node: (typeof graph.nodes)[number]) =>
+    node.data.form as ReturnType<typeof agent>['data']['form']
+  const ids = (value: typeof graph) =>
+    value.nodes.map((node) => form(node).tools.map(({ id }) => id))
+  const initial = ids(graph)
+  const [first, second] = initial
+  assert.ok(first && second)
+  assert.ok(first[0] && first[2] && second[0])
+  assert.equal(first[1], 'Retrieval:explicit')
+  assert.notEqual(first[0], first[2])
+  assert.notEqual(first[0], second[0])
+  assert.deepEqual(ids(hydrate()), initial)
+  const original = nodes[0]?.data.form.tools[0]
+  assert.ok(original)
+  assert.equal(original.id, undefined)
+
+  const owner = graph.nodes[0]
+  assert.ok(owner)
+  form(owner).tools.splice(1, 1)
+  const saved = serializeGraphToDsl({ graph })
+  const reopened = deserializeDslToGraph(saved).graph
+  assert.deepEqual(ids(reopened), [[first[0], first[2]], second])
+  const restored = reopened.nodes[0]
+  assert.ok(restored)
+  const remaining = form(restored).tools[1]
+  assert.ok(remaining)
+  assert.deepEqual(remaining.params, {
+    dataset_ids: ['three'],
+    query: '{begin@topic}',
+  })
 })

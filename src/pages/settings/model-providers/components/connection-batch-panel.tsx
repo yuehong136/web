@@ -103,6 +103,7 @@ export function ConnectionBatchPanel({
                 className="min-w-0 flex-1 basis-48 bg-sunken"
                 required
                 value={instanceName(entry)}
+                autoComplete="new-password"
                 disabled={saving || editing}
                 aria-invalid={!!error}
                 aria-describedby={error ? id + '-error' : undefined}

@@ -1,7 +1,20 @@
+const WORKSPACE_USER_ID = 'browser-fixture'
+
+/** The editor loads its own canvas, version list and paged session list. */
+export function ownedCanvasResponse(pathname, agent) {
+  const detail = pathname.endsWith('/' + agent.id)
+  return JSON.stringify({
+    code: 0,
+    message: '',
+    data: detail ? { ...agent, user_id: WORKSPACE_USER_ID } : [],
+    ...(pathname.endsWith('/sessions') ? { total: 0 } : {}),
+  })
+}
+
 /** Controlled HTTP/SSE fixtures only; no provider calls or real credentials. */
 export async function installWorkspaceFixtures(context) {
   const user = {
-    id: 'browser-fixture',
+    id: WORKSPACE_USER_ID,
     tenant_id: 'fixture',
     email: 'fixture@example.test',
     nickname: 'Fixture',

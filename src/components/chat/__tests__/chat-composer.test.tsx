@@ -21,7 +21,7 @@ const render = (
   value = 'draft',
   options: Pick<
     ChatComposerProps,
-    'disabled' | 'allowEmpty' | 'slots' | 'transcriptionScope'
+    'disabled' | 'allowEmpty' | 'slots' | 'transcriptionScope' | 'resizable'
   > = {},
 ) =>
   act(async () =>
@@ -227,6 +227,20 @@ const voiceButton = (name: string) =>
   host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const clickVoice = (name: string) => act(async () => voiceButton(name).click())
 
+it.each([undefined, null, true, 'present'])(
+  'keeps text usable when getUserMedia is not callable (%s)',
+  async (getUserMedia) => {
+    const { transcribe } = microphone()
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+    await render({ kind: 'ready' }, 'typed message', scope)
+    expect(voiceButton(startVoice)).toBeNull()
+    expect(send).not.toHaveBeenCalled()
+    await key()
+    expect(send).toHaveBeenCalledExactlyOnceWith('typed message')
+    expect(transcribe).not.toHaveBeenCalled()
+  },
+)
+
 it.each([
   ['audio/webm;codecs=opus', 'webm'],
   ['audio/mp4', 'm4a'],
@@ -239,7 +253,9 @@ it.each([
     await render()
     expect(voiceButton(startVoice)).toBeNull()
     await render({ kind: 'ready' }, 'draft', scope)
+    expect(voiceButton(startVoice).type).toBe('button')
     await clickVoice(startVoice)
+    expect(voiceButton(endVoice).type).toBe('button')
     expect(getUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true })
     await key()
     await render({ kind: 'ready' }, 'edited', scope)
@@ -261,7 +277,9 @@ it('cancels active recording on Escape and discards late permission grants', asy
   getUserMedia.mockReturnValueOnce(granting.promise)
   await render({ kind: 'ready' }, 'draft', scope)
   await clickVoice(startVoice)
+  expect(voiceButton('Cancel voice input').type).toBe('button')
   await clickVoice('Cancel voice input')
+  expect(send).not.toHaveBeenCalled()
   await act(async () => granting.resolve(stream))
   expect(stopTrack).toHaveBeenCalledOnce()
   await clickVoice(startVoice)
@@ -320,4 +338,119 @@ it('keeps text intact when microphone permission or transcription fails', async 
   expect(change).not.toHaveBeenCalled()
   await key()
   expect(send).toHaveBeenCalledExactlyOnceWith('draft')
+})
+
+it('opts in a local resize control and keeps keyboard resizing separate from draft and attachment submission', async () => {
+  await render()
+  expect(host.querySelector('input[type="range"]')).toBeNull()
+  const viewport = Object.assign(new EventTarget(), { height: 1024 })
+  vi.stubGlobal('visualViewport', viewport)
+  const remove = vi.spyOn(viewport, 'removeEventListener')
+  const options = {
+    resizable: true,
+    allowEmpty: true,
+    slots: { attachments: <span>report.pdf</span> },
+  }
+  await render({ kind: 'ready' }, 'draft', options)
+  const handle = host.querySelector<HTMLInputElement>('input[type="range"]')!
+  const field = host.querySelector('textarea')!
+  const resize = (key: string) =>
+    act(async () => {
+      handle.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      )
+    })
+  expect(handle.getAttribute('aria-label')).toBe('Resize message input')
+  await resize('End')
+  expect(field.style.height).toBe('400px')
+  await resize('ArrowDown')
+  expect(field.style.height).toBe('384px')
+  viewport.height = 400
+  await act(async () => {
+    viewport.dispatchEvent(new Event('resize'))
+  })
+  expect(handle.max).toBe('180')
+  expect(field.style.height).toBe('180px')
+  await resize('Home')
+  expect(field.style.height).toBe('40px')
+  await resize('ArrowUp')
+  expect(field.style.height).toBe('56px')
+  await act(async () => {
+    await setProductLanguage('zh-CN')
+  })
+  expect(host.querySelector('textarea')).toBe(field)
+  expect(field.style.height).toBe('56px')
+  expect(handle.getAttribute('aria-label')).toBe('调整输入框高度')
+  await resize('Enter')
+  expect(field.hasAttribute('data-manual-height')).toBe(false)
+  expect(send).not.toHaveBeenCalled()
+  expect(change).not.toHaveBeenCalled()
+  expect(field.value).toBe('draft')
+  await resize('End')
+  await render({ kind: 'ready' }, '', options)
+  expect(host.textContent).toContain('report.pdf')
+  expect(field.style.height).toBe('180px')
+  await key({ isComposing: true })
+  expect(send).not.toHaveBeenCalled()
+  await key()
+  expect(send).toHaveBeenCalledExactlyOnceWith('')
+  await render()
+  expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
+  expect(field.hasAttribute('data-manual-height')).toBe(false)
+})
+
+it('captures just one pointer, restores the previous size on cancellation and detaches during a drag', async () => {
+  const options = { resizable: true }
+  await render({ kind: 'ready' }, 'draft', options)
+  const handle = host.querySelector<HTMLElement>(
+    '.composer-resize-handle > span',
+  )!
+  const capture = vi.fn()
+  handle.setPointerCapture = capture
+  const text = host.querySelector('textarea')!
+  const pointer = (type: string, clientY: number, pointerId = 7, button = 0) =>
+    act(async () => {
+      const event = Object.assign(
+        new MouseEvent(type, {
+          button,
+          clientY,
+          bubbles: true,
+          cancelable: true,
+        }),
+        { pointerId, pointerType: 'touch' },
+      )
+      handle.dispatchEvent(event)
+    })
+  await pointer('pointerdown', 200, 7, 2)
+  expect(capture).not.toHaveBeenCalled()
+  await pointer('pointerdown', 200)
+  await pointer('pointermove', 50, 9)
+  expect(text.hasAttribute('data-manual-height')).toBe(false)
+  await pointer('pointermove', 50)
+  expect(text.style.height).toBe('190px')
+  await pointer('pointercancel', 50)
+  expect(text.hasAttribute('data-manual-height')).toBe(false)
+  await pointer('pointerdown', 200)
+  await pointer('pointermove', 100)
+  await pointer('pointerup', 100)
+  await pointer('lostpointercapture', 100)
+  expect(text.style.height).toBe('140px')
+  await pointer('pointerdown', 100)
+  await pointer('pointermove', 300)
+  expect(text.style.height).toBe('40px')
+  await pointer('lostpointercapture', 300)
+  expect(text.style.height).toBe('140px')
+  await pointer('pointerdown', 200)
+  await pointer('pointermove', 50)
+  await act(async () => {
+    root.render(null)
+  })
+  await pointer('pointerup', 50)
+  await render({ kind: 'ready' }, 'new', options)
+  expect(
+    host.querySelector('textarea')?.hasAttribute('data-manual-height'),
+  ).toBe(false)
+  expect(document.body.style.cursor).toBe('')
+  expect(send).not.toHaveBeenCalled()
+  expect(change).not.toHaveBeenCalled()
 })

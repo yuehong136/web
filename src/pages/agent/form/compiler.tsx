@@ -1,9 +1,18 @@
-import { useForm } from 'react-hook-form'
+import { lazy, Suspense, useRef, useState } from 'react'
+import { Plus, Library, Layers, FileText } from 'lucide-react'
+import { useForm, useWatch, type ResolverResult } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { SelectWithSearch } from '@/components/ui/select-with-search'
-import { Form, FormField } from '@/components/ui/form'
-import { initialCompilerValues } from '../constant/compiler'
+import { Form } from '@/components/ui/form'
+import {
+  compilerSelection,
+  initialCompilerValues,
+  pipelineGroups,
+  selectCompiler,
+  type CompilerFormValues,
+  type CompilerSelection,
+} from '../constant/compiler'
 import { useCompilerGroups } from '../hooks/use-compiler-groups'
 import { useFormValues } from '../hooks/use-form-values'
 import { useWatchFormChange } from '../hooks/use-watch-form-change'
@@ -11,104 +20,170 @@ import type { INextOperatorForm } from '../types'
 import { FormWrapper, Output, buildOutputList } from './components'
 import { LLMSelectField } from './components/llm-select-field'
 
+const CreateCompilerGroup = lazy(async () => {
+  const { CreateCompilerGroup } = await import('./create-compiler-group')
+  return { default: CreateCompilerGroup }
+})
+
 export function CompilerForm({ node }: INextOperatorForm) {
   const { t } = useTranslation()
-  const { shared, groups, options } = useCompilerGroups()
+  const catalogue = useCompilerGroups()
+  const { shared, pending, failed, sections, entries } = catalogue
+  const opener = useRef<HTMLButtonElement>(null)
+  const [creation, setCreation] = useState<{ canSelect: boolean } | null>(null)
   const values = useFormValues(initialCompilerValues, node)
-  const form = useForm<typeof initialCompilerValues>({ defaultValues: values })
+  const form = useForm<CompilerFormValues>({
+    defaultValues: values,
+    resolver: (input): ResolverResult<CompilerFormValues> =>
+      compilerSelection(input) === 'invalid'
+        ? {
+            values: {},
+            errors: {
+              root: {
+                compiler: {
+                  type: 'selection',
+                  message: t('flow.compilerReselect'),
+                },
+              },
+            },
+          }
+        : { values: input, errors: {} },
+  })
   useWatchFormChange(node?.id, form)
+  const selection = compilerSelection(useWatch({ control: form.control }))
+  const chosen =
+    selection && selection !== 'invalid'
+      ? entries.find(
+          ({ id, field }) => id === selection.id && field === selection.field,
+        )
+      : undefined
+  const missing =
+    selection && selection !== 'invalid' && !chosen && !pending && !failed
+  const apply = (next?: CompilerSelection) => {
+    form.reset(selectCompiler(form.getValues(), next), {
+      keepDefaultValues: true,
+      keepTouched: true,
+    })
+  }
   return (
     <Form {...form}>
       <FormWrapper>
-        <LLMSelectField placeholder={t('flow.compilerModelFallback')} />
-        <FormField
-          control={form.control}
-          name="compilation_template_group_ids"
-          render={({ field }) => {
-            // Persisted compiler nodes may run several groups. Only a deliberate
-            // choice replaces those IDs, and the execution contract stays a list.
-            const selected = Array.isArray(field.value) ? field.value : []
-            const missing = selected.filter(
-              (id) => !options.some((option) => option.id === id),
-            )
-            return (
-              <fieldset className="min-w-0 space-y-space-sm text-sm">
-                <legend className="font-medium">
-                  {t('flow.compilerGroups')}
-                </legend>
-                {shared ? (
-                  <p className="text-fg-muted">{t('flow.compilerOwner')}</p>
-                ) : groups.isError ? (
+        {shared ? (
+          <p className="text-sm text-fg-muted">{t('flow.compilerOwner')}</p>
+        ) : (
+          <>
+            <fieldset className="min-w-0 space-y-space-sm text-sm">
+              <legend className="font-medium">
+                {t('flow.compilerSource')}
+              </legend>
+              {selection === 'invalid' && (
+                <p role="alert" className="text-danger-fg">
+                  {t('flow.compilerReselect')}
+                </p>
+              )}
+              {missing && (
+                <p role="alert" className="text-danger-fg">
+                  {t('flow.compilerMissing')}
+                </p>
+              )}
+              {failed && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-space-sm text-fg-muted"
+                >
+                  <span>{t('flow.compilerLoadError')}</span>
                   <Button
                     variant="outline"
                     type="button"
-                    onClick={() => void groups.refetch()}
+                    size="sm"
+                    onClick={catalogue.retry}
                   >
                     {t('common.retry')}
                   </Button>
-                ) : groups.isPending ? (
-                  t('common.loading')
-                ) : (
-                  <>
-                    {!options.length && (
-                      <p className="text-fg-muted">{t('flow.compilerEmpty')}</p>
-                    )}
-                    {selected.length > 1 && (
-                      <div className="space-y-space-xs text-fg-muted">
-                        <p>
-                          {t('flow.compilerSavedGroups', {
-                            total: selected.length,
-                          })}
-                        </p>
-                        <ul className="list-inside list-disc break-words">
-                          {selected.map((id, index) => (
-                            <li key={index}>
-                              {options.find((item) => item.id === id)?.name ??
-                                id}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {!!options.length && (
-                      <SelectWithSearch
-                        ariaLabel={t('flow.compilerGroups')}
-                        placeholder={t('flow.compilerGroups')}
-                        options={options.map(({ id, name, templates }) => ({
-                          label: name,
-                          value: id,
-                          description: templates.some(
-                            ({ kind }) => kind === 'tree',
-                          )
-                            ? t('flow.compilerTree')
-                            : undefined,
-                        }))}
-                        allowClear
-                        value={selected.length === 1 ? selected[0] : ''}
-                        onChange={(id) => field.onChange(id ? [id] : [])}
-                      />
-                    )}
-                    {!!missing.length && (
-                      <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() =>
-                          field.onChange(
-                            selected.filter((id) => !missing.includes(id)),
-                          )
-                        }
-                      >
-                        {t('flow.compilerMissing', { count: missing.length })}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </fieldset>
-            )
-          }}
-        />
+                </div>
+              )}
+              {pending && (
+                <output className="text-fg-muted">{t('common.loading')}</output>
+              )}
+              {!pending && !failed && !entries.length && (
+                <p className="text-fg-muted">{t('flow.compilerEmpty')}</p>
+              )}
+              {!!entries.length && (
+                <SelectWithSearch
+                  ariaLabel={t('flow.compilerSource')}
+                  placeholder={t('flow.compilerPlaceholder')}
+                  options={sections.map((section) => ({
+                    ...section,
+                    options: section.options.map((item) => {
+                      const Icon =
+                        item.field === 'compilation_template_group_id'
+                          ? Layers
+                          : item.field === 'compilation_template_id'
+                            ? FileText
+                            : Library
+                      return {
+                        ...item,
+                        icon: (
+                          <Icon
+                            aria-hidden="true"
+                            className="size-icon-sm shrink-0 text-fg-muted"
+                          />
+                        ),
+                      }
+                    }),
+                  }))}
+                  allowClear
+                  value={chosen?.value ?? ''}
+                  onChange={(value) => {
+                    const entry = entries.find((item) => item.value === value)
+                    if (!value || entry) apply(entry)
+                  }}
+                />
+              )}
+              {chosen?.description && (
+                <p className="text-xs break-words text-fg-muted">
+                  {chosen.description}
+                </p>
+              )}
+              {catalogue.personalAvailable && (
+                <Button
+                  ref={opener}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  aria-expanded={!!creation}
+                  onClick={() => setCreation({ canSelect: !selection })}
+                >
+                  <Plus aria-hidden="true" />
+                  {t('knowledge.compilation.newGroup')}
+                </Button>
+              )}
+            </fieldset>
+            <LLMSelectField placeholder={t('flow.compilerModelFallback')} />
+          </>
+        )}
         <Output list={buildOutputList(initialCompilerValues.outputs)} />
       </FormWrapper>
+      {creation && !shared && (
+        <Suspense fallback={<output>{t('common.loading')}</output>}>
+          <CreateCompilerGroup
+            returnFocusRef={opener}
+            canSelect={creation.canSelect}
+            onDone={(group) => {
+              if (
+                creation.canSelect &&
+                group?.id?.trim() &&
+                pipelineGroups([group]).length &&
+                !compilerSelection(form.getValues())
+              ) {
+                apply({ field: 'compilation_template_group_id', id: group.id })
+              }
+              setCreation(null)
+            }}
+          />
+        </Suspense>
+      )}
     </Form>
   )
 }

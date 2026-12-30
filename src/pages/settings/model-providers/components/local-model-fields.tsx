@@ -88,12 +88,15 @@ export const LocalModelFields = (props: LocalModelFieldsProps) => {
         </label>
         <Input
           id="local-model-url"
+          autoComplete="new-password"
           value={props.baseUrl}
           onChange={(event) => props.onBaseUrlChange(event.target.value)}
           placeholder={
-            props.providerName === 'Ollama'
-              ? 'http://localhost:11434'
-              : 'http://localhost:8000'
+            props.providerName === 'FunASR'
+              ? undefined
+              : props.providerName === 'Ollama'
+                ? 'http://localhost:11434'
+                : 'http://localhost:8000'
           }
         />
       </div>
@@ -107,6 +110,7 @@ export const LocalModelFields = (props: LocalModelFieldsProps) => {
         <div className="relative">
           <Input
             id="local-model-key"
+            autoComplete="new-password"
             type={props.showApiKey ? 'text' : 'password'}
             value={props.apiKey}
             onChange={(event) => props.onApiKeyChange(event.target.value)}

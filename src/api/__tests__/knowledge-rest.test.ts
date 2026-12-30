@@ -143,8 +143,64 @@ test('chunk management uses canonical RESTful routes and preserves the UI model'
     keywords: undefined,
     available: false,
   })
-  assert.deepEqual(calls[3]?.data, { chunk_ids: ['chunk-1'], available_int: 0 })
+  assert.deepEqual(calls[3]?.data, { chunk_ids: ['chunk-1'], available: false })
   assert.deepEqual(calls[4]?.config?.data, { chunk_ids: ['chunk-1'] })
+})
+
+test('chunk lists only read the public document and chunk projection', async () => {
+  const original = apiClient.get
+  const scope = { kb_id: 'kb', doc_id: 'doc' }
+  const legacy = {
+    chunk_id: 'wrong',
+    doc_id: 'wrong',
+    content_with_weight: 'wrong',
+    important_kwd: ['wrong'],
+    question_kwd: ['wrong'],
+    img_id: 'wrong',
+    position_int: [[1, 2, 3, 4, 5]],
+    available_int: 1,
+  }
+  const doc = { id: 'doc', dataset_id: 'kb', parser_id: 'wrong' }
+  const current = {
+    ...doc,
+    chunk_method: 'naive',
+    token_count: 0,
+    chunk_count: 1,
+  }
+  const item = {
+    ...legacy,
+    id: 'chunk',
+    document_id: 'doc',
+    content: '',
+    available: false,
+  }
+  const respond = (document: object, row: object) => {
+    apiClient.get = (async () => ({
+      doc: document,
+      total: 1,
+      chunks: [row],
+    })) as typeof apiClient.get
+  }
+  try {
+    respond(current, item)
+    const list = await knowledgeDocumentAPI.listChunks(scope)
+    assert.equal(list.doc.parser_id, 'naive')
+    const first = list.chunks[0]!
+    assert.equal(first.chunk_id, 'chunk')
+    assert.equal(first.doc_id, 'doc')
+    assert.equal(first.content_with_weight, '')
+    assert.equal(first.available_int, 0)
+    assert.equal(first.img_id, '')
+    assert.deepEqual(first.positions, [])
+    assert.deepEqual(first.important_kwd, [])
+    assert.deepEqual(first.question_kwd, [])
+    respond(doc, item)
+    await assert.rejects(knowledgeDocumentAPI.listChunks(scope), APIError)
+    respond(current, legacy)
+    await assert.rejects(knowledgeDocumentAPI.listChunks(scope), APIError)
+  } finally {
+    apiClient.get = original
+  }
 })
 
 test('chunk status requires confirmation even on a successful HTTP response', async () => {
@@ -789,7 +845,7 @@ test('runtime probe uses the public REST endpoint and only accepts the Go marker
   }
 })
 
-test('dataset content language round-trips through ext in both runtimes', async (t) => {
+test('dataset content language round-trips directly in both runtimes', async (t) => {
   const puts: unknown[] = []
   t.mock.method(apiClient, 'put', async (path: string, body: unknown) => {
     assert.equal(path, '/v1/datasets/kb')
@@ -805,7 +861,7 @@ test('dataset content language round-trips through ext in both runtimes', async 
     assert.equal(saved.language, 'English')
     assert.deepEqual(puts.pop(), {
       name: 'Library',
-      ext: { language: 'English' },
+      language: 'English',
     })
     await knowledgeAPI.knowledgeBase.update(data, runtime)
     assert.deepEqual(puts.pop(), { name: 'Library' })
@@ -825,13 +881,14 @@ test('document keyword windows carry the canonical weighted text, image and posi
     })
     return {
       total: 15,
-      doc: { id: 'doc', dataset_id: 'kb' },
+      doc: { id: 'doc', dataset_id: 'kb', chunk_method: 'naive' },
       chunks: [
         {
           id: 'last',
           document_id: 'doc',
           content: '**weighted**',
           image_id: 'kb/image',
+          doc_type_kwd: 'image',
           positions,
           available: true,
         },
@@ -850,6 +907,7 @@ test('document keyword windows carry the canonical weighted text, image and posi
     assert.equal(result.total, 15)
     assert.equal(result.chunks[0]?.content_with_weight, '**weighted**')
     assert.equal(result.chunks[0]?.img_id, 'kb/image')
+    assert.equal(result.chunks[0]?.doc_type_kwd, 'image')
     assert.deepEqual(result.chunks[0]?.positions, positions)
   } finally {
     apiClient.get = original

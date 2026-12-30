@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { SoMarkModelOptions } from './somark-fields'
+import { soMarkOptions } from './somark-config'
 import { toggleModelType } from './provider-form-schema'
 const gatewayTypes: ModelType[] = [
   'chat',
@@ -41,25 +43,34 @@ export function InstanceModelEditor({
   existingNames?: ReadonlySet<string>
   /** The provider's catalog models to offer by name; choosing one fills in what the catalog declares. */
   candidates?: readonly CatalogModel[]
-  model?: Pick<TenantModel, 'name' | 'model_types' | 'max_tokens' | 'is_tools'>
+  model?: Pick<
+    TenantModel,
+    'name' | 'model_types' | 'max_tokens' | 'is_tools' | 'extra'
+  >
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
+  const parser = provider === 'SoMark'
+  const [options, setOptions] = useState(() =>
+    soMarkOptions(parser ? (model?.extra ?? draft?.extra) : undefined),
+  )
   const kling = provider === 'Kling'
   const speechOnly = provider === 'FunASR'
-  const allowedTypes: readonly ModelType[] = kling
-    ? ['image_generation', 'video_generation']
-    : speechOnly
-      ? ['speech2text']
-      : provider === 'New API' || provider === 'RAGcon'
-        ? gatewayTypes
-        : modelTypeSchema.options
+  const allowedTypes: readonly ModelType[] = parser
+    ? ['ocr']
+    : kling
+      ? ['image_generation', 'video_generation']
+      : speechOnly
+        ? ['speech2text']
+        : provider === 'New API' || provider === 'RAGcon'
+          ? gatewayTypes
+          : modelTypeSchema.options
   const [name, setName] = useState(model?.name ?? draft?.model_name ?? '')
   const [types, setTypes] = useState<ModelType[]>(
     model?.model_types ??
       draft?.model_types ??
-      (kling ? [] : speechOnly ? ['speech2text'] : ['chat']),
+      (parser ? ['ocr'] : kling ? [] : speechOnly ? ['speech2text'] : ['chat']),
   )
   const [tokens, setTokens] = useState<number | undefined>(
     model?.max_tokens ?? draft?.max_tokens ?? 0,
@@ -71,7 +82,7 @@ export function InstanceModelEditor({
   return (
     <form
       inert={pending}
-      className="flex flex-col gap-space-base px-space-lg pb-space-lg"
+      className="flex min-h-0 flex-col gap-space-base overflow-y-auto px-space-lg pb-space-lg"
       onSubmit={async (event) => {
         event.preventDefault()
         if (pending) return
@@ -97,7 +108,10 @@ export function InstanceModelEditor({
             model_name: name.trim(),
             model_types: types,
             max_tokens: tokens,
-            is_tools: !types.includes('video_generation') && tools,
+            is_tools: !parser && !types.includes('video_generation') && tools,
+            ...(parser
+              ? { extra: { ...options, somark_cs_format: 'image' } }
+              : {}),
           })
         } catch {
           setFailed(true)
@@ -120,7 +134,7 @@ export function InstanceModelEditor({
           setTypes(
             allowedTypes.filter((type) => known.model_types.includes(type)),
           )
-          setTokens(known.max_tokens ?? 0)
+          setTokens(known.context_length ?? 0)
           setTools(known.is_tools ?? false)
         }}
         required
@@ -135,56 +149,64 @@ export function InstanceModelEditor({
           ))}
         </datalist>
       ) : null}
-      <fieldset disabled={kling} className="flex flex-wrap gap-space-sm">
-        <legend>{t('settings.models.localModel.type')}</legend>
-        {allowedTypes.map((type) => (
-          <label
-            key={type}
-            htmlFor={`${id}-${type}`}
-            className="flex items-center gap-space-xs"
-          >
-            <Checkbox
-              id={`${id}-${type}`}
-              checked={types.includes(type)}
-              onCheckedChange={(checked) =>
-                setTypes((current) =>
-                  toggleModelType(current, type, checked === true),
-                )
-              }
-            />
-            {t(`common.modelPicker.capabilities.${type}`)}
-          </label>
-        ))}
-      </fieldset>
-      <Label htmlFor={`${id}-tokens`}>
-        {t('settings.models.instances.maxTokens')}
-      </Label>
-      <Input
-        disabled={kling}
-        type="number"
-        id={`${id}-tokens`}
-        value={tokens ?? ''}
-        onChange={(event) =>
-          setTokens(
-            event.target.value === '' ? undefined : Number(event.target.value),
-          )
-        }
-        min={0}
-        step={1}
-        max={2147483647}
-      />
-      {!kling && !types.includes('video_generation') && (
-        <label
-          htmlFor={`${id}-tools`}
-          className="flex items-center gap-space-sm"
-        >
-          <Checkbox
-            id={`${id}-tools`}
-            checked={tools}
-            onCheckedChange={(checked) => setTools(checked === true)}
+      {parser ? (
+        <SoMarkModelOptions options={options} onChange={setOptions} expanded />
+      ) : (
+        <>
+          <fieldset disabled={kling} className="flex flex-wrap gap-space-sm">
+            <legend>{t('settings.models.localModel.type')}</legend>
+            {allowedTypes.map((type) => (
+              <label
+                key={type}
+                htmlFor={`${id}-${type}`}
+                className="flex items-center gap-space-xs"
+              >
+                <Checkbox
+                  id={`${id}-${type}`}
+                  checked={types.includes(type)}
+                  onCheckedChange={(checked) =>
+                    setTypes((current) =>
+                      toggleModelType(current, type, checked === true),
+                    )
+                  }
+                />
+                {t(`common.modelPicker.capabilities.${type}`)}
+              </label>
+            ))}
+          </fieldset>
+          <Label htmlFor={`${id}-tokens`}>
+            {t('settings.models.instances.maxTokens')}
+          </Label>
+          <Input
+            disabled={kling}
+            type="number"
+            id={`${id}-tokens`}
+            value={tokens ?? ''}
+            onChange={(event) =>
+              setTokens(
+                event.target.value === ''
+                  ? undefined
+                  : Number(event.target.value),
+              )
+            }
+            min={0}
+            step={1}
+            max={2147483647}
           />
-          {t('settings.models.localModel.tools')}
-        </label>
+          {!kling && !types.includes('video_generation') && (
+            <label
+              htmlFor={`${id}-tools`}
+              className="flex items-center gap-space-sm"
+            >
+              <Checkbox
+                id={`${id}-tools`}
+                checked={tools}
+                onCheckedChange={(checked) => setTools(checked === true)}
+              />
+              {t('settings.models.localModel.tools')}
+            </label>
+          )}
+        </>
       )}
       {failed && (
         <p role="alert" className="text-danger-fg">

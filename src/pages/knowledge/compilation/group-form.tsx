@@ -1,3 +1,4 @@
+import { wikiMode } from '@/api/knowledge-templates'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ import type {
 } from '@/api/knowledge-compilation'
 import { WikiPreset, type WikiLayout } from './wiki-preset'
 import { Feedback } from './common'
+import { summaryDefaults } from '@/lib/knowledge/raptor-config'
 import { TemplateFields, hasInvalidFields } from './template-fields'
 
 // Saved names are user data. Suggest a distinct name only when adding a
@@ -45,12 +47,14 @@ export function GroupForm({
   group,
   initialName = '',
   editor,
+  pipelineOnly = false,
   done,
 }: {
   group?: CompilationGroup
   initialName?: string
   editor: ReturnType<typeof useTemplateGroups>
-  done: () => void
+  pipelineOnly?: boolean
+  done: (group?: CompilationGroup) => void
 }) {
   const { t } = useTranslation()
   const prefix = useId()
@@ -71,6 +75,7 @@ export function GroupForm({
     ...(group?.templates ?? []),
     ...(templates.data ?? []).filter(
       (item) =>
+        (!pipelineOnly || item.kind !== 'wiki') &&
         !['empty', 'session_graph', 'session_essence'].includes(item.kind) &&
         !group?.templates.some((current) => current.kind === item.kind),
     ),
@@ -85,7 +90,8 @@ export function GroupForm({
       (name, index) => !name || longName(name) || names.indexOf(name) !== index,
     ),
   )
-  const wiki = selected.find((item) => item.kind === 'artifacts')
+  const wiki = selected.find((item) => item.kind === 'wiki')
+  const savedWiki = group?.templates.find((item) => item.kind === 'wiki')
   const steps = [
     t('knowledge.compilation.details'),
     t('knowledge.compilation.configure'),
@@ -104,11 +110,20 @@ export function GroupForm({
     name,
     description,
     // Built-in IDs identify choices, not saved children of this group.
-    templates: selected.map(({ id, ...fields }) =>
-      group?.templates.some((item) => item.id === id)
+    templates: selected.map(({ id, ...fields }) => {
+      if (fields.kind === 'tree') {
+        const settings: Record<string, unknown> = {
+          ...summaryDefaults,
+          max_errors: 3,
+          rechunk: false,
+          ...(fields.config.raptor as Record<string, unknown>),
+        }
+        fields.config = { ...fields.config, raptor: settings }
+      }
+      return group?.templates.some((item) => item.id === id)
         ? { ...fields, id }
-        : fields,
-    ),
+        : fields
+    }),
   }
   const replace = (next: CompilationTemplate) =>
     select(selected.map((item) => (item.id === next.id ? next : item)))
@@ -122,6 +137,7 @@ export function GroupForm({
       }}
       onSubmit={(event) => {
         event.preventDefault()
+        if (pipelineOnly) event.stopPropagation()
         if (save.isPending) return
         if (!canSubmit) {
           const invalid = event.currentTarget.querySelector<HTMLElement>(
@@ -207,7 +223,11 @@ export function GroupForm({
         {step === 1 && (
           <>
             <p className="text-fg-muted">
-              {t('knowledge.compilation.groupNote')}
+              {t(
+                pipelineOnly
+                  ? 'knowledge.compilation.templates'
+                  : 'knowledge.compilation.groupNote',
+              )}
             </p>
             {templates.isPending && t('knowledge.common.loading')}
             <Feedback
@@ -223,14 +243,13 @@ export function GroupForm({
                     : item.display_name?.trim() ||
                       item.name?.trim() ||
                       (item.kind === 'knowledge_graph'
-                        ? t('knowledge.search.badges.knowledgeGraph')
+                        ? t('knowledge.nav.graph')
                         : item.kind.replaceAll('_', ' '))
               const chosen = selected.find((value) => value.id === item.id)
               const disabled = selected.some(
                 (value) =>
-                  (value.kind === 'artifacts') !==
-                    (item.kind === 'artifacts') ||
-                  (item.kind === 'artifacts' && item.id !== value.id),
+                  (value.kind === 'wiki') !== (item.kind === 'wiki') ||
+                  (item.kind === 'wiki' && item.id !== value.id),
               )
               return (
                 <div key={item.id} className="grid min-w-0 gap-space-xs">
@@ -296,6 +315,7 @@ export function GroupForm({
         {step === 2 && wiki && (
           <WikiPreset
             config={wiki.config}
+            originalMode={savedWiki && wikiMode(savedWiki.config)}
             draft={draft}
             changeDraft={changeDraft}
             update={(config) => replace({ ...wiki, config })}
@@ -326,7 +346,13 @@ export function GroupForm({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-space-xs">
+      <div
+        className={
+          pipelineOnly
+            ? 'sticky bottom-0 z-10 flex flex-wrap gap-space-xs border-t border-line bg-overlay py-space-sm'
+            : 'flex flex-wrap gap-space-xs'
+        }
+      >
         {step > 0 && (
           <Button
             type="button"
@@ -347,7 +373,7 @@ export function GroupForm({
           type="button"
           disabled={save.isPending}
           variant="ghost"
-          onClick={done}
+          onClick={() => done()}
         >
           {t('knowledge.common.cancel')}
         </Button>

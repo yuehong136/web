@@ -27,6 +27,10 @@ export const searchSettingsResource = {
     model: 'Model',
     preset: 'Generation preset',
     select: 'Choose a preset',
+    defaults: 'Search defaults',
+    defaultModel: 'Use default model',
+    generationHint:
+      'Summaries and follow-up questions share these settings. Turn a control off to use the default and back on to restore your value.',
     precise: 'Precise',
     balanced: 'Balanced',
     creative: 'Creative',

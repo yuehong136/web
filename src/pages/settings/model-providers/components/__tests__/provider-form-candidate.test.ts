@@ -20,12 +20,6 @@ test('provider families keep one normalized candidate, zero limits and credentia
       ['speech2text'],
     ],
     [
-      'XunFei Spark',
-      { modelName: 'spark', sparkApiPassword: 'password' },
-      { spark_api_password: 'password' },
-      ['chat'],
-    ],
-    [
       'Fish Audio',
       { modelName: 's1', fishAudioAk: 'key', fishAudioRefId: 'voice-id' },
       { fish_audio_ak: 'key', fish_audio_refid: 'voice-id' },
@@ -55,7 +49,7 @@ test('provider families keep one normalized candidate, zero limits and credentia
         modelType: 'chat',
         vision: true,
       },
-      { api_key: 'key', api_version: '2024-02-01' },
+      { api_key: 'key', api_version: '2024-10-21' },
       ['chat', 'image2text'],
     ],
     [
@@ -294,7 +288,7 @@ test('special cloud models register all selected capabilities in one atomic cand
     ...createProviderDraft('XunFei Spark'),
     modelName: 'multi',
     modelType: 'chat,tts',
-    sparkApiPassword: 'synthetic',
+    apiKey: 'synthetic',
     sparkAppId: 'app',
     sparkApiSecret: 'secret',
     sparkApiKey: 'key',
@@ -372,7 +366,7 @@ test('Vertex keeps the private envelope identical for verification and saving', 
   }
 })
 
-test('SoMark validates a hosted endpoint and uses one OCR envelope for verify and save', () => {
+test('SoMark validates hosted access and keeps model options out of the shared key', () => {
   const draft = createProviderDraft('SoMark')
   draft.modelName = ' scanner '
   assert.equal(draft.baseUrl, 'https://somark.cn/api/v1')
@@ -391,10 +385,8 @@ test('SoMark validates a hosted endpoint and uses one OCR envelope for verify an
   draft.baseUrl = 'http://private.invalid/parse'
   const local = collect()
   assert.ok(local.ok)
-  assert.equal(
-    Object.hasOwn(local.fields.api_key as object, 'somark_api_key'),
-    false,
-  )
+  assert.equal(local.apiKey, '')
+  assert.equal(Object.hasOwn(local.fields, 'api_key'), false)
   draft.baseUrl = 'https://somark.cn/api/v1'
   draft.apiKey = ' synthetic '
   draft.somark.somark_enable_table_cross_page = true
@@ -420,14 +412,25 @@ test('SoMark validates a hosted endpoint and uses one OCR envelope for verify an
   assert.deepEqual(instance, { instance_name: 'office', ...request })
   assert.deepEqual(request.custom_model, {
     model_name: 'scanner',
+    extra: { ...draft.somark, somark_cs_format: 'image' },
     model_types: ['ocr'],
     max_tokens: 0,
     is_tools: false,
   })
   assert.equal(request.base_url, draft.baseUrl)
-  assert.deepEqual(JSON.parse(request.api_key), {
-    somark_api_key: 'synthetic',
-    somark_base_url: draft.baseUrl,
+  assert.equal(request.api_key, 'synthetic')
+  assert.throws(
+    () =>
+      buildConnectionCandidate(
+        'SoMark',
+        '{"somark_api_key":"old"}',
+        baseUrl,
+        fields,
+        '',
+      ),
+    /raw-credential-required/,
+  )
+  assert.deepEqual(request.custom_model?.extra, {
     somark_image_format: 'url',
     somark_formula_format: 'latex',
     somark_table_format: 'markdown',
@@ -746,13 +749,15 @@ test('one Azure model probe reads the current deployment, version and key withou
     return candidate
   }
   const before = probe()
+  draft.azureApiVersion = '2024-02-01'
+  assert.equal(JSON.parse(probe().api_key).api_version, '2024-02-01')
   draft.modelName = 'second'
   draft.apiKey = 'fixture-two'
   draft.azureApiVersion = '2025-01-01-preview'
   const after = probe()
   assert.deepEqual(JSON.parse(before.api_key), {
     api_key: 'fixture-one',
-    api_version: '2024-02-01',
+    api_version: '2024-10-21',
   })
   assert.deepEqual(JSON.parse(after.api_key), {
     api_key: 'fixture-two',
@@ -762,4 +767,68 @@ test('one Azure model probe reads the current deployment, version and key withou
   assert.equal(after.custom_model?.model_name, 'second')
   assert.deepEqual(after.custom_model?.model_types, ['chat', 'image2text'])
   assert.deepEqual(after.model_ids, [])
+})
+
+test('Spark binds a direct MaaS ID and only carries speech settings for a selected voice capability', () => {
+  const provider = 'XunFei Spark'
+  const draft = { ...createProviderDraft(provider), apiKey: ' synthetic ' }
+  const form = buildProviderFormCandidate(provider, draft, false, true)
+  assert.ok(form.ok)
+  const candidate = buildConnectionCandidate(
+    provider,
+    form.apiKey,
+    form.baseUrl,
+    form.fields,
+    '',
+  )
+  assert.equal(candidate.api_key, 'synthetic')
+  assert.equal(candidate.base_url, 'https://maas-api.cn-huabei-1.xf-yun.com/v2')
+  assert.deepEqual(candidate.custom_model, {
+    model_name: 'spark-x2.5-1.7b',
+    model_types: ['chat'],
+    max_tokens: 128000,
+    is_tools: true,
+  })
+  assert.equal(
+    buildProviderFormCandidate(
+      provider,
+      { ...draft, apiKey: '{"spark_api_password":"private"}' },
+      false,
+      true,
+    ).ok,
+    false,
+  )
+  const voice = {
+    ...draft,
+    modelType: 'chat,tts',
+    sparkAppId: 'voice',
+    sparkApiSecret: 'secret',
+    sparkApiKey: 'key',
+  }
+  const both = buildProviderFormCandidate(provider, voice, false, true)
+  assert.ok(both.ok)
+  assert.deepEqual(
+    JSON.parse(
+      buildConnectionCandidate(
+        provider,
+        both.apiKey,
+        both.baseUrl,
+        both.fields,
+        '',
+      ).api_key,
+    ),
+    {
+      spark_api_password: 'synthetic',
+      spark_app_id: 'voice',
+      spark_api_secret: 'secret',
+      spark_api_key: 'key',
+    },
+  )
+  const chat = buildProviderFormCandidate(
+    provider,
+    changeProviderDraft(voice, 'modelType', 'chat'),
+    false,
+    true,
+  )
+  assert.deepEqual(chat, form)
 })

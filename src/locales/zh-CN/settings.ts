@@ -45,6 +45,8 @@ export default {
         invalidUrl: '请输入 HTTP 或 HTTPS 服务地址，去掉凭据、查询参数和片段。',
         advanced: '输出格式与页面布局',
         noImages: '不输出图片',
+        scope: '仅影响当前 OCR 模型。',
+        somark_cs_format: '化学结构式',
         somark_image_format: '图片',
         somark_formula_format: '公式',
         somark_table_format: '表格',
@@ -92,6 +94,11 @@ export default {
       filterCapabilitiesHint: '可多选，仅显示同时支持所有已选能力的提供商。',
 
       regions: {
+        stepTarget: '区域或订阅',
+        stepPlan: 'Step Plan 订阅',
+        stepPlanHint:
+          '请使用 Step Plan 专用密钥。服务地址留空时使用下方订阅端点。',
+        stepConflict: '请检查所选目标与服务地址，或清空地址以使用官方端点。',
         newKey: '切换区域或地址后，请输入目标服务的 API 密钥。',
         cn: '中国',
         intl: '国际',
@@ -129,7 +136,30 @@ export default {
         thinking: '推理',
         manual: '手动配置',
       },
+      batchTest: {
+        check: '测试模型（{{count}}）',
+        retry: '重试失败项（{{count}}）',
+        progress: '正在测试 {{done}} / {{total}}',
+        result: '通过 {{passed}} · 失败 {{failed}}',
+        stop: '停止',
+        stopped: '已停止。',
+        checking: '正在测试连接',
+        queued: '等待测试',
+        detail:
+          '将向当前结果中启用的模型发送测试请求。服务商可能对这些调用收费，包括生成图片或视频的费用。',
+        retryDetail: '仅向失败的模型再次发送请求，服务商可能对这些调用收费。',
+      },
       form: {
+        clearOptions: '清除已保存的解析配置和凭据',
+        apiKeyPlaceholder: '输入 API 密钥',
+        fishReferenceHint: '留空时使用所选模型或其默认音色。',
+        pickAlgorithm: '选择算法',
+        privateProject: '项目 ID 已保存',
+        savedCredential: '已保存，留空即可保留。',
+        replaceCredential: '要更改这些设置，请重新填写整组凭据。',
+        endpointError: '输入 HTTP 或 HTTPS 地址，不含凭据、查询参数或片段。',
+        invalidOptions: '请检查必填项和请求超时时间。',
+        accessId: '访问密钥 ID',
         vertexKeyHint: '粘贴完整的服务账号 JSON 或其 Base64 编码。',
         vertexRegionHint:
           '视频生成请填 global。Gemini 对话可填 eu、us、global 或单个区域，如 us-central1。',
@@ -256,6 +286,7 @@ export default {
         cancelled: '已取消',
       },
       sync: {
+        edited: '已调整',
         refresh: '刷新模型',
         title: '同步模型',
         count: '可添加 {{total}}',
@@ -301,6 +332,8 @@ export default {
         add: '添加实例',
         addModel: '添加模型',
         editModelTypes: '编辑模型',
+        needsType: '未分类',
+        setTypeHint: '编辑模型并选择类型后即可使用。',
         testModel: '测试此模型',
         probePassed: '上次测试通过',
         probeFailed: '上次测试失败',
@@ -1946,6 +1979,7 @@ export default {
       disconnectTitle: '断开 Langfuse 连接？',
       disconnectHint:
         '将删除此工作区已保存的密钥。Langfuse 中已有的追踪记录会保留。',
+      alreadyDisconnected: '此工作区已无 Langfuse 连接，无需再次断开。',
       disconnectFailed: '无法断开 Langfuse 连接，请重试。',
     },
     apiKeys: {

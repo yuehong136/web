@@ -286,7 +286,7 @@ describe('Explore request owns setup, frames and completion', () => {
     expect(harness.chat.latestTaskId).toBe('B-task')
     await act(async () => harness.chat.handleStop())
     expect(bSignal.aborted).toBe(true)
-    expect(api.cancelTask).toHaveBeenCalledExactlyOnceWith('B-task')
+    expect(api.cancelTask).not.toHaveBeenCalled()
     expect(harness.chat.status).toBe(AgentRuntimeStatus.STOPPED)
     b.end()
     await act(async () => second.pending)

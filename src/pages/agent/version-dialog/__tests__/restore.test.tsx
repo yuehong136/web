@@ -157,13 +157,21 @@ function serve() {
     const wire = clone(body as Record<string, unknown>)
     sent.push(wire)
     const failure = fails(wire)
-    if (failure === 'refused' || failure === 'offline') return offline()
+    if (failure === 'refused') throw new APIError(403, 'DENIED', 'forbidden')
+    if (failure === 'offline') return offline()
     const dsl = (
       typeof wire.dsl === 'string' ? JSON.parse(wire.dsl) : wire.dsl
     ) as AgentDsl
-    flow = { ...flow, ...(wire.title ? { title: wire.title } : {}), dsl }
+    flow = {
+      ...flow,
+      ...(wire.title ? { title: wire.title } : {}),
+      dsl,
+      update_time: 1234 + sent.length,
+    }
     versions = [{ id: `v${versions.length + 1}`, dsl }, ...versions]
-    return failure === 'answer lost' ? offline() : true
+    return failure === 'answer lost'
+      ? offline()
+      : { update_time: flow.update_time }
   })
 }
 
@@ -294,6 +302,7 @@ beforeEach(async () => {
     id: 'a1',
     title: 'Support',
     user_id: 'me',
+    update_time: 1200,
     canvas_type: 'agent',
     canvas_category: 'agent_canvas',
     dsl: versions[0].dsl,
@@ -534,6 +543,7 @@ describe('when a step fails', () => {
     expect(sent).toHaveLength(1)
     expect(dialog()).toBeNull()
     expect(answer()).toBe('old')
+    expect(useAgentDraft.getState().savedAt).toBe(flow.update_time)
   })
 
   it('knows a version of an older product by the names the server gives it', async () => {
@@ -743,6 +753,22 @@ it('restores a pipeline, which is neither published nor copied', async () => {
     'File',
     'Parser:initial',
   ])
+})
+
+it('restores a revision beyond the first sixty changes from the unpaged history', async () => {
+  const archived = stored('early', 'west')
+  versions.push(
+    ...Array.from({ length: 60 }, (_, i) => ({
+      id: 'item-' + i,
+      dsl: stored('edit ' + i, 'north'),
+    })),
+    { id: 'first', dsl: archived },
+  )
+  await start()
+  await ask('first')
+  await confirm()
+  expect(sentDsl(0)).toEqual(archived)
+  expect(answer()).toBe('early')
 })
 
 it('opens on the newest version with content when the canvas was lost', async () => {

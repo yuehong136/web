@@ -2,6 +2,7 @@
 // over edges and typing in a node's form. perf-harness.mjs repeats the
 // scenario and takes medians.
 import { cdpMetrics, longTaskSummary, openProfiledPage } from './perf-page.mjs'
+import { ownedCanvasResponse } from './workspace-fixtures.mjs'
 
 const AGENT_ID = 'canvas-agent'
 const COLUMNS = 10
@@ -106,13 +107,10 @@ export async function installLargeAgent(context, graph) {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          code: 0,
-          message: '',
-          data: new URL(route.request().url()).pathname.endsWith(AGENT_ID)
-            ? agent
-            : [],
-        }),
+        body: ownedCanvasResponse(
+          new URL(route.request().url()).pathname,
+          agent,
+        ),
       }),
   )
 }
