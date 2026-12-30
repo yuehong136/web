@@ -33,6 +33,48 @@ export const supportsModelDiscovery = (provider: string) =>
     'VolcEngine',
   ].includes(provider)
 
+export function discoveryRequirements(
+  provider: string,
+  url: string,
+  key: string,
+) {
+  const gateway = provider === 'New API'
+  const aimlapi = provider === 'aimlapi.com'
+  const hostedNvidia =
+    provider === 'NVIDIA' &&
+    (!url.trim() ||
+      !URL.canParse(url) ||
+      new URL(url).hostname === 'integrate.api.nvidia.com')
+  const requiresKey =
+    gateway ||
+    hostedNvidia ||
+    aimlapi ||
+    provider === 'Tongyi-Qianwen' ||
+    provider === 'Gemini' ||
+    provider === 'GreenPT' ||
+    provider === 'RAGcon' ||
+    provider === 'VolcEngine'
+  const optionalKeyEndpoint = [
+    'Ollama',
+    'FunASR',
+    'LocalAI',
+    'LM-Studio',
+    'Xinference',
+    'VLLM',
+  ].includes(provider)
+  const requiresUrl =
+    optionalKeyEndpoint ||
+    provider === 'HuggingFace' ||
+    gateway ||
+    provider === 'RAGcon' ||
+    provider === 'OpenAI-API-Compatible'
+  const ready = (!requiresKey || !!key.trim()) && (!requiresUrl || !!url.trim())
+  // Public catalogs can still be discovered without the credential required for an actual probe.
+  const canVerify =
+    ready && (!!key.trim() || optionalKeyEndpoint || provider === 'MinerU')
+  return { gateway, aimlapi, requiresKey, requiresUrl, ready, canVerify }
+}
+
 /** Presentation metadata must never leak into model registration payloads. */
 export function discoveredModelRegistration(
   model: InstanceModelInput,

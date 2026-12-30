@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { instanceSchema, type ModelInstance } from '@/api/llm-provider-types'
 import {
+  connectionUpdate,
   createSettingsEdit,
   refreshSettingsEdit,
   settingsChange,
@@ -24,6 +25,71 @@ function instance(
 }
 
 describe('credential-preserving connection edits', () => {
+  it('distinguishes untouched fields from explicit clears when building the update', () => {
+    const current = {
+      ...instance('OpenAI'),
+      base_url: 'https://new.invalid',
+      region: 'west',
+    }
+    const draft = { activate: false, clear: false, key: '', voiceId: '' }
+    expect(connectionUpdate(current, {}, draft)).toEqual({})
+    expect(
+      connectionUpdate(
+        current,
+        {},
+        {
+          ...draft,
+          name: 'east',
+          url: '',
+          region: '',
+          clear: true,
+        },
+      ),
+    ).toEqual({ base_url: '', region: '', clear_api_key: true })
+    expect(
+      connectionUpdate(
+        current,
+        { resetBaseUrl: true, credential: 'structured' },
+        { ...draft, key: 'unstructured', url: 'https://custom.invalid' },
+      ),
+    ).toEqual({ api_key: 'structured', base_url: '' })
+  })
+
+  it('preserves provider-specific key and endpoint rules on update', () => {
+    const draft = {
+      activate: true,
+      clear: false,
+      key: ' sample ',
+      voiceId: ' voice ',
+    }
+    expect(
+      connectionUpdate(
+        instance('Google Cloud'),
+        {},
+        {
+          ...draft,
+          clear: true,
+          url: 'https://unused.invalid',
+          region: '  europe-west1 ',
+        },
+      ),
+    ).toEqual({ api_key: 'sample', region: 'europe-west1' })
+    expect(
+      connectionUpdate(
+        { ...instance('Mistral'), status: 'inactive' },
+        {},
+        draft,
+      ),
+    ).toEqual({
+      api_key: JSON.stringify({ api_key: 'sample', voice_id: 'voice' }),
+      status: 'active',
+    })
+    const key = JSON.stringify({ api_key: 'existing', voice_id: 'saved' })
+    expect(
+      connectionUpdate(instance('Mistral'), {}, { ...draft, key }),
+    ).toEqual({ api_key: key })
+  })
+
   it('keeps only edited fields on refresh and never carries a replacement key across an address change', () => {
     const old = instance('Azure-OpenAI', { api_version: '2024-06-01' })
     const current = instance('Azure-OpenAI', { api_version: '2024-10-21' })

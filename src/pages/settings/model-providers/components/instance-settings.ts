@@ -1,4 +1,4 @@
-import type { ModelInstance } from '@/api/llm-provider-types'
+import type { InstanceUpdate, ModelInstance } from '@/api/llm-provider-types'
 import { buildOpenDataLoaderParams } from './api-key-modal-utils'
 import {
   buildPaddleOCRParams,
@@ -292,4 +292,47 @@ export function settingsChange(
         ? settings.api_key
         : JSON.stringify(settings),
   }
+}
+
+/** Only submit edited values. A refreshed server field must never become a
+ * pending write, even when reopening a staged update. */
+export function connectionUpdate(
+  instance: ModelInstance,
+  settings: SettingsChange,
+  draft: {
+    name?: string
+    url?: string
+    region?: string
+    key: string
+    voiceId: string
+    activate: boolean
+    clear: boolean
+  },
+): InstanceUpdate {
+  const { name, url, key, voiceId } = draft
+  const google = instance.provider_name === 'Google Cloud'
+  const region = google ? draft.region?.trim() : draft.region
+  const changes: InstanceUpdate = {}
+  if (instance.status !== 'active' && draft.activate) changes.status = 'active'
+  if (name !== undefined && name !== instance.instance_name)
+    changes.instance_name = name
+  if (region !== undefined && region !== instance.region)
+    changes.region = region
+  if (settings.resetBaseUrl) changes.base_url = ''
+  else if (!google && url !== undefined && url !== instance.base_url)
+    changes.base_url = url
+  if (settings.credential) changes.api_key = settings.credential
+  else if (key.trim()) {
+    const mistralVoice =
+      instance.provider_name === 'Mistral' &&
+      voiceId.trim() &&
+      !key.trimStart().startsWith('{')
+    changes.api_key = mistralVoice
+      ? JSON.stringify({ api_key: key.trim(), voice_id: voiceId.trim() })
+      : google
+        ? key.trim()
+        : key
+  }
+  if (!google && draft.clear) changes.clear_api_key = true
+  return changes
 }
