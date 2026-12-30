@@ -217,11 +217,15 @@ async function owner(): Promise<object> {
   const chosen = live.items.find(
     (item) => item.model_name === 'controlled/embedding',
   )
-  assert.equal(chosen?.source, 'remote')
+  assert.ok(chosen)
+  assert.equal(chosen.source, 'remote')
+  assert.deepEqual(chosen.model_types, ['embedding'])
+  assert.equal(chosen.max_tokens, 4567)
+  const { model_name, model_types, max_tokens, is_tools } = chosen
   const selection = {
     version: live.version,
-    remote: true,
-    model_names: ['controlled/embedding'],
+    remote: live.remote,
+    models: [{ model_name, model_types, max_tokens, is_tools }],
   }
   const imported = await api.importModels(
     providerName,
@@ -235,7 +239,7 @@ async function owner(): Promise<object> {
     first.instance_id,
     selection,
   )
-  assert.deepEqual(replay.skipped, selection.model_names)
+  assert.deepEqual(replay.skipped, [chosen.model_name])
   assert.equal(replay.added.length, 0)
   assert.equal(
     (await api.models()).find((row) => row.name === 'controlled/embedding')?.id,
