@@ -1810,18 +1810,28 @@ test('tools without IDs get stable owner-specific IDs on hydration and keep them
   const ids = (value: typeof graph) =>
     value.nodes.map((node) => form(node).tools.map(({ id }) => id))
   const initial = ids(graph)
-  assert.ok(initial[0][0])
-  assert.equal(initial[0][1], 'Retrieval:explicit')
-  assert.notEqual(initial[0][0], initial[0][2])
-  assert.notEqual(initial[0][0], initial[1][0])
+  const [first, second] = initial
+  assert.ok(first && second)
+  assert.ok(first[0] && first[2] && second[0])
+  assert.equal(first[1], 'Retrieval:explicit')
+  assert.notEqual(first[0], first[2])
+  assert.notEqual(first[0], second[0])
   assert.deepEqual(ids(hydrate()), initial)
-  assert.equal(nodes[0].data.form.tools[0].id, undefined)
+  const original = nodes[0]?.data.form.tools[0]
+  assert.ok(original)
+  assert.equal(original.id, undefined)
 
-  form(graph.nodes[0]).tools.splice(1, 1)
+  const owner = graph.nodes[0]
+  assert.ok(owner)
+  form(owner).tools.splice(1, 1)
   const saved = serializeGraphToDsl({ graph })
   const reopened = deserializeDslToGraph(saved).graph
-  assert.deepEqual(ids(reopened), [[initial[0][0], initial[0][2]], initial[1]])
-  assert.deepEqual(form(reopened.nodes[0]).tools[1].params, {
+  assert.deepEqual(ids(reopened), [[first[0], first[2]], second])
+  const restored = reopened.nodes[0]
+  assert.ok(restored)
+  const remaining = form(restored).tools[1]
+  assert.ok(remaining)
+  assert.deepEqual(remaining.params, {
     dataset_ids: ['three'],
     query: '{begin@topic}',
   })

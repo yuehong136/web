@@ -219,8 +219,13 @@ void test('Wikipedia and PubMed expose JSON to downstream nodes and omit unconfi
       id: 'Agent:3',
       form: {
         tools: [
-          { component_name: Operator.PubMed, params: { top_n: 8, email: '' } },
           {
+            id: 'PubMed:first',
+            component_name: Operator.PubMed,
+            params: { top_n: 8, email: '' },
+          },
+          {
+            id: 'PubMed:second',
             component_name: Operator.PubMed,
             params: { top_n: 3, email: 'user@example.com' },
           },
@@ -245,8 +250,13 @@ void test('Wikipedia and PubMed expose JSON to downstream nodes and omit unconfi
     outputs,
   })
   assert.deepEqual(dsl.components['Agent:3']?.obj.params.tools, [
-    { component_name: Operator.PubMed, params: { top_n: 8 } },
     {
+      id: 'PubMed:first',
+      component_name: Operator.PubMed,
+      params: { top_n: 8 },
+    },
+    {
+      id: 'PubMed:second',
       component_name: Operator.PubMed,
       params: { top_n: 3, email: 'user@example.com' },
     },
