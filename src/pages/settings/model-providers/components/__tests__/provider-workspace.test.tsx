@@ -1189,3 +1189,56 @@ it('refreshes untouched fields, keeps the pending name and never transfers a key
     { instance_name: 'backup' },
   )
 })
+
+it('keeps unclassified models editable without verification or a default capability', async () => {
+  const pending = {
+    ...model,
+    model_types: [],
+    effective_status: 'inactive',
+    extra: { verify: 'success' },
+  }
+  mocks.instances.mockResolvedValue([instance()])
+  mocks.models.mockResolvedValue([pending])
+  mocks.editModel.mockImplementation(async () => {
+    const saved = { ...model, model_types: ['embedding'] }
+    mocks.models.mockResolvedValue([saved])
+    return saved
+  })
+  await render()
+  await vi.waitFor(async () => {
+    await flush()
+    expect(container.textContent).toContain('Type needed')
+  })
+  const trigger = container.querySelector<HTMLButtonElement>(
+    '[aria-label="Edit model"]',
+  )!
+  expect(trigger.disabled).toBe(false)
+  await act(async () => trigger.click())
+  const dialog = document.querySelector('dialog[open]')!
+  const types = [...dialog.querySelectorAll<HTMLLabelElement>('fieldset label')]
+  expect(dialog.querySelector('fieldset [aria-checked="true"]')).toBeNull()
+  const embedding = types
+    .find((label) => label.textContent === 'Embedding')!
+    .querySelector<HTMLButtonElement>('[role=checkbox]')!
+  await act(async () => embedding.click())
+  await act(async () =>
+    dialog.querySelector<HTMLButtonElement>('[type=submit]')!.click(),
+  )
+  await flush()
+  expect(mocks.verifyInstance).not.toHaveBeenCalled()
+  expect(mocks.editModel).toHaveBeenCalledExactlyOnceWith(
+    'OpenAI',
+    'instance-a',
+    model.id,
+    {
+      model_name: model.name,
+      model_types: ['embedding'],
+      max_tokens: 0,
+      is_tools: false,
+    },
+  )
+  await vi.waitFor(async () => {
+    await flush()
+    expect(container.textContent).not.toContain('Type needed')
+  })
+})

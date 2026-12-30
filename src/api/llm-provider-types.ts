@@ -31,10 +31,10 @@ export const modelIdSchema = z.string().check(z.regex(/^[0-9a-f]{32}$/))
 const text = z.string().check(z.minLength(1))
 const optionalText = z.optional(z.string())
 const count = z.int().check(z.nonnegative())
-const capabilities = z.array(responseModelTypeSchema).check(
-  z.minLength(1),
-  z.refine((types) => new Set(types).size === types.length),
-)
+const registeredTypes = z
+  .array(responseModelTypeSchema)
+  .check(z.refine((types) => new Set(types).size === types.length))
+const capabilities = registeredTypes.check(z.minLength(1))
 export const providerSchema = z.looseObject({
   id: z.optional(text),
   name: text,
@@ -163,29 +163,36 @@ const soMarkFields = {
   somark_keep_header_footer: z.optional(z.boolean()),
 }
 export const soMarkOptionsSchema = z.object(soMarkFields)
-export const tenantModelSchema = z.looseObject({
-  id: modelIdSchema,
-  tenant_id: z.optional(text),
-  name: text,
-  provider_id: text,
-  provider_name: text,
-  instance_id: text,
-  instance_name: text,
-  model_types: capabilities,
-  status: modelStatusSchema,
-  effective_status: modelStatusSchema,
-  extra: z.optional(
-    z.object({
-      ...soMarkFields,
-      is_tools: z.optional(z.boolean()),
-      thinking: z.optional(z.boolean()),
-      verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
-    }),
-  ),
-  max_tokens: count,
-  is_tools: z.boolean(),
-  image_generation: z.optional(imageGenerationSchema),
-})
+export const tenantModelSchema = z
+  .looseObject({
+    id: modelIdSchema,
+    tenant_id: z.optional(text),
+    name: text,
+    provider_id: text,
+    provider_name: text,
+    instance_id: text,
+    instance_name: text,
+    model_types: registeredTypes,
+    status: modelStatusSchema,
+    effective_status: modelStatusSchema,
+    extra: z.optional(
+      z.object({
+        ...soMarkFields,
+        is_tools: z.optional(z.boolean()),
+        thinking: z.optional(z.boolean()),
+        verify: z.optional(z.enum(['success', 'fail', 'unknown'])),
+      }),
+    ),
+    max_tokens: count,
+    is_tools: z.boolean(),
+    image_generation: z.optional(imageGenerationSchema),
+  })
+  .check(
+    z.refine(
+      (row) =>
+        row.model_types.length > 0 || row.effective_status === 'inactive',
+    ),
+  )
 export const modelDefaultSchema = z.looseObject({
   model_type: responseModelTypeSchema,
   model_id: z.union([modelIdSchema, z.literal('')]),

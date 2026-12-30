@@ -332,6 +332,8 @@ export default {
         add: '添加实例',
         addModel: '添加模型',
         editModelTypes: '编辑模型',
+        needsType: '未分类',
+        setTypeHint: '编辑模型并选择类型后即可使用。',
         testModel: '测试此模型',
         probePassed: '上次测试通过',
         probeFailed: '上次测试失败',
