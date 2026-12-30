@@ -29,6 +29,7 @@ import { ConnectionModels } from './connection-models'
 import { InstanceModelForm } from './instance-model-form'
 import { ModelMutationError } from './model-mutation-error'
 import {
+  connectionUpdate,
   createSettingsEdit,
   refreshSettingsEdit,
   settingsChange,
@@ -81,10 +82,8 @@ export function ConnectionRow({
   const queued = batch?.entries.find(
     (entry) => entry.kind === 'update' && entry.id === instance.id,
   )
-  const staged =
-    editing && queued?.kind === 'update' ? queued.changes : undefined
-  // Keep overrides separate so a background refresh cannot turn an untouched
-  // server value into a write, even when reopening a staged update.
+  const pending = editing && queued?.kind === 'update' ? queued : undefined
+  const staged = pending?.changes
   const [nameOverride, setDraftName] = useState(staged?.instance_name)
   const draftName = nameOverride ?? instance.instance_name
   const [nameError, setNameError] = useState<
@@ -94,9 +93,7 @@ export function ConnectionRow({
     useModelProviderMutation<
       Awaited<ReturnType<typeof modelProvidersAPI.verifyInstance>>
     >()
-  const [previous, setPrevious] = useState(
-    editing && queued?.kind === 'update' ? queued.original : instance,
-  )
+  const [previous, setPrevious] = useState(pending?.original ?? instance)
   const [edit, setEdit] = useState(() =>
     createSettingsEdit(previous, staged?.api_key),
   )
@@ -172,29 +169,15 @@ export function ConnectionRow({
       nameInput.current?.focus()
       return
     }
-    const nextRegion = google ? region.trim() : region
-    const nextKey =
-      mistral && voiceId.trim() && !key.trimStart().startsWith('{')
-        ? JSON.stringify({ api_key: key.trim(), voice_id: voiceId.trim() })
-        : google
-          ? key.trim()
-          : key
-    const changes = {
-      ...(!active && activate && { status: 'active' as const }),
-      ...(nameOverride !== undefined &&
-        nextName !== instance.instance_name && {
-          instance_name: nextName,
-        }),
-      ...(!google &&
-        urlOverride !== undefined &&
-        urlOverride !== instance.base_url && { base_url: urlOverride }),
-      ...(regionOverride !== undefined &&
-        nextRegion !== instance.region && { region: nextRegion }),
-      ...(key.trim() && { api_key: nextKey }),
-      ...(settings.credential && { api_key: settings.credential }),
-      ...(settings.resetBaseUrl && { base_url: '' }),
-      ...(!google && clear && { clear_api_key: true }),
-    }
+    const changes = connectionUpdate(instance, settings, {
+      name: nameOverride === undefined ? undefined : nextName,
+      url: urlOverride,
+      region: regionOverride,
+      key,
+      voiceId,
+      activate,
+      clear,
+    })
     if (stage && batch) {
       batch.stageEdit(instance, changes)
       onEditingChange(false)
