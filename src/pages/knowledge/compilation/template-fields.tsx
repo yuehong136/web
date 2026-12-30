@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Slider } from '@/components/ui/slider'
 import {
   DefaultRaptorPrompt,
+  optionalTreeSettings,
   summaryDefaults,
   treeSettings,
 } from '@/lib/knowledge/raptor-config'
@@ -118,7 +119,7 @@ function SynthesisFields({
 
 export function hasInvalidFields(template: CompilationTemplate) {
   if (template.kind === 'tree')
-    return !treeSettings.optional().safeParse(template.config.raptor).success
+    return !optionalTreeSettings.safeParse(template.config.raptor).success
   if (invalidExample(synthesisFor(template))) return true
   return sections.some((section) => {
     const block = template.config[section] as Block | undefined
