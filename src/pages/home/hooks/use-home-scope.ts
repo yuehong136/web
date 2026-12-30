@@ -61,9 +61,13 @@ function syncWithVisit({
   const asked = isFirstVisit ? request : null
   const left = enterEntry(session, entry)
   const isOther = synced?.scope !== scope || synced.target !== target
-  // How deep to search is chosen for the next question of one conversation.
-  if (isOther || asked?.newChat)
-    useHomeStore.getState().setRetrievalDepth(undefined)
+  // Turn-specific choices belong to the current conversation.
+  if (isOther || asked?.newChat) {
+    useHomeStore.setState({
+      thinkingMode: undefined,
+      retrievalDepth: undefined,
+    })
+  }
   if (isOther) {
     session.synced = { scope, target }
     startNewThread(

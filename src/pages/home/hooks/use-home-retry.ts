@@ -89,6 +89,7 @@ export function useHomeRetry({
       const accepted = send(text, files, {
         regenerate: true,
         questionId: messages[question].id,
+        thinkingMode: messages[question].thinkingMode,
         retrievalDepth: messages[question].retrievalDepth,
         docIds: messages[question].docIds,
         // An unchanged question is only asked again.

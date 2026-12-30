@@ -12,7 +12,8 @@ import {
   ChatComposer,
   type ChatComposerRef,
 } from '@/components/chat/chat-composer'
-import type { RetrievalDepth } from '@/api/conversation'
+import type { RetrievalDepth, ThinkingMode } from '@/api/conversation'
+import { ThinkingSelect } from '@/components/chat/thinking-select'
 import { RetrievalDepthSelect } from '@/components/chat/retrieval-depth-select'
 import { ComposerQuote } from '@/components/chat/composer-quote'
 import { DocumentScopeChips } from '@/components/chat/document-scope-chips'
@@ -103,7 +104,9 @@ export interface ExploreComposerProps {
   onAttachmentsOpenChange: (open: boolean) => void
   /** Files are being dragged over the page. */
   dragging: boolean
+  thinkingMode?: ThinkingMode
   retrievalDepth?: RetrievalDepth
+  onThinkingChange?: (mode?: ThinkingMode) => void
   onRetrievalDepthChange?: (depth?: RetrievalDepth) => void
   internet: boolean
   onInternetChange: (enabled: boolean) => void
@@ -166,6 +169,8 @@ export function ExploreComposer({
   onAttachmentsOpenChange,
   dragging,
   retrievalDepth,
+  thinkingMode,
+  onThinkingChange,
   onRetrievalDepthChange,
   internet,
   onInternetChange,
@@ -304,6 +309,13 @@ export function ExploreComposer({
                   const next = at.removeAtSymbol(value)
                   if (next !== value) onChange(next)
                 }}
+              />
+            )}
+            {onThinkingChange && (
+              <ThinkingSelect
+                value={thinkingMode}
+                onChange={onThinkingChange}
+                disabled={disabled}
               />
             )}
             {onRetrievalDepthChange && (

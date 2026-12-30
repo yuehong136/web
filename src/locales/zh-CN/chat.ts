@@ -1,5 +1,15 @@
 export default {
   chat: {
+    turnThinking: {
+      label: '思考',
+      useAppThinking: '跟随应用',
+      appThinkingHelp: '应用未设置时，默认关闭。',
+      systemThinking: '系统默认',
+      systemThinkingHelp: '使用系统设置，当前为关闭。',
+      nextThinking: '下一条提问的思考模式',
+      on: '开启',
+      off: '关闭',
+    },
     retrievalDepth: {
       pin: '记住此应用的检索深度',
       unpin: '仅对下一次提问使用此深度',

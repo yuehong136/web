@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { RetrievalDepth } from '@/api/conversation'
+import type { RetrievalDepth, ThinkingMode } from '@/api/conversation'
 
 /** More than this is a dataset of its own, and would bury the draft. */
 export const MAX_SCOPED_DOCUMENTS = 20
@@ -20,6 +20,7 @@ export const DocumentScopeContext = createContext<DocumentScope | null>(null)
 
 /** What the reader chose for one question, besides its words. */
 export interface TurnOptions {
+  thinkingMode?: ThinkingMode
   retrievalDepth?: RetrievalDepth
   docIds?: readonly string[]
 }

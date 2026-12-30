@@ -20,11 +20,8 @@ export const translations = {
   'explore.comparison.view': '모델 답변 보기',
   'explore.comparison.settings': '{{model}} 설정',
   'explore.comparison.temperature': '온도',
-  'explore.comparison.thinking': '추론',
   'explore.comparison.thinkingHelp': '추론을 지원하는 모델에만 적용됩니다.',
   'explore.comparison.inherit': '기본값',
-  'explore.comparison.on': '켜기',
-  'explore.comparison.off': '끄기',
   'explore.comparison.reset': '초기화',
   'explore.comparison.nextOnly':
     '다음 질문부터 적용됩니다. 다시 시도할 때는 원래 설정이 사용됩니다.',

@@ -6,7 +6,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ThinkingSelect } from '@/components/chat/thinking-select'
 import { Spinner } from '@/components/ui/spinner'
 import { getLLMModelValue, type MyLLMProvider } from '@/stores/model'
 import { useTranslation } from 'react-i18next'
@@ -160,22 +160,11 @@ function Parameters({
           />
         </div>
         <div className="space-y-space-sm">
-          <p>{t('explore.comparison.thinking')}</p>
-          <SegmentedControl
-            fullWidth
-            size="sm"
-            aria-label={t('explore.comparison.thinking')}
-            value={thinking === undefined ? 'default' : thinking ? 'on' : 'off'}
-            onValueChange={(next) =>
-              comparison.configure(index, {
-                thinking: next === 'default' ? undefined : next === 'on',
-              })
-            }
-            options={[
-              { value: 'default', label: t('explore.comparison.inherit') },
-              { value: 'on', label: t('explore.comparison.on') },
-              { value: 'off', label: t('explore.comparison.off') },
-            ]}
+          <p>{t('chat.turnThinking.label')}</p>
+          <ThinkingSelect
+            variant="field"
+            value={thinking}
+            onChange={(mode) => comparison.configure(index, { thinking: mode })}
           />
           <p className="text-xs text-fg-subtle">
             {t('explore.comparison.thinkingHelp')}

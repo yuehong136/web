@@ -76,6 +76,9 @@ export interface ConversationSession {
 /** Per-question search depth. Zero disables deeper retrieval, omission inherits the app. */
 export type RetrievalDepth = 0 | 1 | 2 | 3 | 4
 
+// Omission follows the app. An explicit default resets a saved preference.
+export type ThinkingMode = 'enabled' | 'disabled' | 'default'
+
 export interface CompletionRequest {
   chat_id: string
   session_id: string
@@ -92,6 +95,7 @@ export interface CompletionRequest {
   filter_condition?: string
   metadata_condition?: MetadataCondition
   reasoning?: RetrievalDepth | boolean
+  thinking?: ThinkingMode
   internet?: boolean // 联网搜索开关，应用需配置 Tavily
   audio_output?: 'configured' | 'none'
 }
@@ -101,6 +105,7 @@ export interface ComparisonRequest extends Pick<
   CompletionRequest,
   | 'chat_id'
   | 'messages'
+  | 'thinking'
   | 'reasoning'
   | 'internet'
   | 'quote'
@@ -108,7 +113,6 @@ export interface ComparisonRequest extends Pick<
 > {
   llm_id: string
   temperature?: number
-  thinking?: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

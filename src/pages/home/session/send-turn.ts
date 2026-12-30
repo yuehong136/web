@@ -103,6 +103,7 @@ export async function sendAppTurn(
     questionId,
     restore,
     edited,
+    thinkingMode,
     retrievalDepth,
     docIds,
   }: HomeSendOptions,
@@ -145,6 +146,7 @@ export async function sendAppTurn(
     })
     const canSearch = hasKnowledgeSearch(selectedApp)
     const depth = canSearch ? retrievalDepth : undefined
+    userMessage.thinkingMode = thinkingMode
     userMessage.retrievalDepth = depth
     if (canSearch && docIds?.length) userMessage.docIds = docIds
     const answerId = assistantMessage.id
@@ -180,6 +182,7 @@ export async function sendAppTurn(
         messages,
         ...(branch ? { regenerate: true } : {}),
         quote: true,
+        ...(thinkingMode && { thinking: thinkingMode }),
         ...(depth === undefined ? {} : { reasoning: depth }),
       },
       signal,
